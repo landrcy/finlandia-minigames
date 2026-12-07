@@ -1,11 +1,16 @@
-# • finlandia • Minigames Mod (`v5.0.3`)
+# • finlandia • Minigames Mod (`v5.0.4`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **Monumental 8-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 8 huge radius-17 themed game islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + Wind Charges & overhauled Fireballs), a **Custom Native Java Pillars of Fortune** (8 Bedrock Pillars, 30s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & 8-Player), a **Deeply Polished & Live-Verified Dungeon of the Arbalist**, and **4 more full community-created Minecraft minigame maps** ported & pre-verified on **Minecraft 26.3**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.2` → **`5.0.3`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.3` → **`5.0.4`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.0.4`
+- **Fixed *Dungeon of the Arbalist* Vanilla Mob Loot & Equipment Drops**:
+  - Added [`ArbalistNoVanillaMobLootMixin`](src/main/java/io/github/landrcy/finlandia/mixin/ArbalistNoVanillaMobLootMixin.java) suppressing vanilla `LivingEntity.dropAllDeathLoot` (vanilla mob loot tables, equipped armor/boots/heads/weapons, and stray vanilla XP orbs) strictly inside `finlandia:arbalist` while keeping Survival Overworld mob loot 100% untouched.
+  - Also zeroed `DeathLootTable:"minecraft:empty"` and all `drop_chances` in `game:enemy/initialize.mcfunction` and fixed the skeleton-horse miniboss `saddle` drop chance (`2.0f` → `0.0f`). Arbalist enemies now drop ONLY their intended custom `game:enemy_drops/*` treasure nuggets/emeralds, health potions, miniboss keys, and stat boosters — never rotten flesh, carrots, potatoes, leather/iron boots, or stone buttons!
 
 ## What's New in `v5.0.3`
 - **Brand-New Custom *Pillars of Fortune* (Native Java in `finlandia:pillars_of_fortune`)**:
@@ -63,8 +68,8 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **
 
 ## Installation (Server + Client)
 1. Install **Fabric Loader `0.20.1+`** + **Fabric API `0.169.0+26.3`** for **Minecraft 26.3** (Java 25).
-2. Drop `finlandia-minigames-5.0.3-mc26.3-fabric.jar` into `mods/` on both server and client.
-3. **Recommended**: Create a **fresh world** for `v5.0.3` (existing worlds also auto-build the custom 8-pillar Pillars of Fortune arena and refresh all fixes cleanly!).
+2. Drop `finlandia-minigames-5.0.4-mc26.3-fabric.jar` into `mods/` on both server and client.
+3. **Recommended**: Create a **fresh world** for `v5.0.4` (existing worlds also auto-upgrade cleanly!).
 
 ## Commands
 - `/hub` or `/lobby` — Warp to the Grand Floating-Islands Sky Hub from anywhere
@@ -74,4 +79,4 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **
 - `/ready` (or `/bw ready`) — Toggle Ready-Up in Bed Wars or Pillars of Fortune lobby (2/3 rounded up; Solo supported in Pillars!)
 - `/bw size <small|medium|large|dreamgrove|eastwood|aquarium>` — Switch between the 3 real Hypixel Bed Wars maps
 - `/leave` or `/exit` — Cleanly exit your current game/map and restore your state
-- `/finlandia` — Show server status & version (`5.0.3`)
+- `/finlandia` — Show server status & version (`5.0.4`)

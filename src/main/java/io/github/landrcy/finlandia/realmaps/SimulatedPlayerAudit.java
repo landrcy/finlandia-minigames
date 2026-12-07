@@ -666,7 +666,35 @@ public final class SimulatedPlayerAudit {
             sb.getOrCreatePlayerScore(ScoreHolder.forNameOnly("$cutscene"), gameObj, true).set(0);
         }
 
-        // Execute REAL Arbalist enemy_drops/default loot spawn right at simPlayer's feet!
+        // 1. Verify killing equipped Arbalist zombies drops ZERO vanilla loot (rotten flesh/carrots/boots/buttons) or XP orbs!
+        AABB box = simPlayer.getBoundingBox().inflate(5.0);
+        for (ItemEntity stale : arb.getEntities(EntityTypes.ITEM, box, e -> true)) {
+            stale.discard();
+        }
+        int xpBefore = arb.getEntities(EntityTypes.EXPERIENCE_ORB, box, e -> true).size();
+        for (int i = 0; i < 10; i++) {
+            var z = EntityTypes.ZOMBIE.create(arb, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            if (z != null) {
+                z.setPos(simPlayer.getX() + 1.0, simPlayer.getY(), simPlayer.getZ());
+                z.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));
+                z.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.STONE_BUTTON));
+                z.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+                arb.addFreshEntity(z);
+                z.hurtServer(arb, arb.damageSources().playerAttack(simPlayer), 1000.0f);
+            }
+        }
+        List<ItemEntity> vanillaDrops = arb.getEntities(EntityTypes.ITEM, box, e -> true);
+        int xpAfter = arb.getEntities(EntityTypes.EXPERIENCE_ORB, box, e -> true).size();
+        FinlandiaMod.LOGGER.info("[VERIFY-SIM] Arbalist 10 booted zombies killed => vanillaDrops={}, xpOrbsDelta={}",
+                vanillaDrops.size(), (xpAfter - xpBefore));
+        if (!vanillaDrops.isEmpty() || xpAfter > xpBefore) {
+            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Arbalist zombies leaked vanilla loot/boots/XP! drops={}, xp={}",
+                    vanillaDrops.size(), (xpAfter - xpBefore));
+            failedChecks++;
+            for (ItemEntity bad : vanillaDrops) bad.discard();
+        }
+
+        // 2. Execute REAL Arbalist enemy_drops/default loot spawn right at simPlayer's feet!
         CommandSourceStack src = server.getFunctions().getGameLoopSender()
                 .withLevel(arb)
                 .withPosition(simPlayer.position());
@@ -674,7 +702,6 @@ public final class SimulatedPlayerAudit {
                 + " " + simPlayer.getZ() + " loot game:enemy_drops/default");
 
         // Inspect EXACT dropped ItemEntities (verify IntTag {treasure:1}, NOT ByteTag {treasure:1b}!) and simulate pickup
-        AABB box = simPlayer.getBoundingBox().inflate(3.0);
         List<ItemEntity> drops = arb.getEntities(EntityTypes.ITEM, box, e -> true);
         FinlandiaMod.LOGGER.info("[VERIFY-SIM] Arbalist loot spawn dropped {} ItemEntity(s):", drops.size());
         if (drops.isEmpty()) {
