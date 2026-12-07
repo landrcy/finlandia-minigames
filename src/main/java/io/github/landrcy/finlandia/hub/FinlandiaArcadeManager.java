@@ -21,10 +21,13 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -39,13 +42,14 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Master controller for the • finlandia • v4.0.0 Grand Floating-Islands Sky Hub,
+ * Master controller for the • finlandia • Grand Floating-Islands Sky Hub,
  * walk-in island portals, island Villager NPCs, Nether Star Game Selector,
- * Survival Overworld portal, Void Bed Wars, and all 10 authentic imported minigame maps.
+ * Survival Overworld portal, Void Bed Wars, and all authentic imported minigame maps.
  */
 public final class FinlandiaArcadeManager {
 
     private static final long PORTAL_COOLDOWN_TICKS = 50L;
+    private static final int HUB_BUFF_DURATION_TICKS = 80;
 
     private final PlayerStateStore sharedStates = new PlayerStateStore();
     private final PlayerStateStore survivalStates = new PlayerStateStore();
@@ -120,15 +124,27 @@ public final class FinlandiaArcadeManager {
     }
 
     public void sendToHub(ServerPlayer player, MinecraftServer server) {
+        if (player.isRemoved()) {
+            return;
+        }
         if (isInRegularVanillaDimension(player) && !isInAnyGame(player.getUUID())) {
             survivalStates.captureOrUpdate(player);
         }
-        leaveCurrentGame(player, server, true);
+        // Exit any current game WITHOUT triggering a redundant intermediate teleport
+        leaveCurrentGameForWarp(player, server);
         sharedStates.discard(player.getUUID());
         ServerLevel voidLevel = FinlandiaWorlds.getVoidLevel(server);
         HubBuilder.ensureHubBuilt(voidLevel);
 
         Vec3 hubSpawn = HubBuilder.getSpawnPos();
+        int hcx = BlockPos.containing(hubSpawn).getX() >> 4;
+        int hcz = BlockPos.containing(hubSpawn).getZ() >> 4;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                voidLevel.getChunk(hcx + dx, hcz + dz, ChunkStatus.FULL, true);
+            }
+        }
+
         player.removeAllEffects();
         player.getInventory().clearContent();
         player.setGameMode(GameType.ADVENTURE);
@@ -139,6 +155,7 @@ public final class FinlandiaArcadeManager {
         player.fallDistance = 0.0;
         portalCooldownUntil.put(player.getUUID(), serverTick + PORTAL_COOLDOWN_TICKS);
         player.teleportTo(voidLevel, hubSpawn.x, hubSpawn.y, hubSpawn.z, Set.of(), 180.0f, 0.0f, true);
+        applyHubMovementBuffs(player);
         ensurePlayerHasMenuStar(player);
 
         SoundHelper.sendTitle(
@@ -151,8 +168,19 @@ public final class FinlandiaArcadeManager {
         syncHudToAll(server);
     }
 
+    /**
+     * Grants Speed II + Jump Boost II (ambient, no particles/icon) while exploring the Grand Sky Hub.
+     */
+    private static void applyHubMovementBuffs(ServerPlayer player) {
+        player.addEffect(new MobEffectInstance(MobEffects.SPEED, HUB_BUFF_DURATION_TICKS, 1, true, false, false));
+        player.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, HUB_BUFF_DURATION_TICKS, 1, true, false, false));
+    }
+
     public void sendToSurvival(ServerPlayer player, MinecraftServer server) {
-        leaveCurrentGame(player, server, true);
+        if (player.isRemoved()) {
+            return;
+        }
+        leaveCurrentGameForWarp(player, server);
         sharedStates.discard(player.getUUID());
         portalCooldownUntil.put(player.getUUID(), serverTick + PORTAL_COOLDOWN_TICKS);
 
@@ -184,6 +212,9 @@ public final class FinlandiaArcadeManager {
     }
 
     public boolean joinGame(ServerPlayer player, String gameId, MinecraftServer server) {
+        if (player.isRemoved()) {
+            return false;
+        }
         if (HubBuilder.TARGET_SURVIVAL.equalsIgnoreCase(gameId)) {
             sendToSurvival(player, server);
             return true;
@@ -196,8 +227,10 @@ public final class FinlandiaArcadeManager {
         if (isInRegularVanillaDimension(player) && !isInAnyGame(player.getUUID())) {
             survivalStates.captureOrUpdate(player);
         }
-        // Automatically exit any prior game cleanly before warping into the new one
-        leaveCurrentGame(player, server, true);
+        // Exit any prior game cleanly WITHOUT a redundant intermediate teleport to Hub!
+        leaveCurrentGameForWarp(player, server);
+        // Clear Hub Speed/Jump buffs cleanly before entering the minigame
+        player.removeAllEffects();
 
         portalCooldownUntil.put(player.getUUID(), serverTick + PORTAL_COOLDOWN_TICKS);
         FinlandiaGame target = targetOpt.get();
@@ -217,6 +250,15 @@ public final class FinlandiaArcadeManager {
             survivalStates.restore(player, server);
         }
         portalCooldownUntil.remove(player.getUUID());
+    }
+
+    private void leaveCurrentGameForWarp(ServerPlayer player, MinecraftServer server) {
+        FinlandiaGame game = playerGames.remove(player.getUUID());
+        if (game != null) {
+            game.leaveForWarp(player, server);
+            return;
+        }
+        bedWarsManager.leaveArena(player, true, false);
     }
 
     public void leaveCurrentGame(ServerPlayer player, MinecraftServer server, boolean silent) {
@@ -264,9 +306,10 @@ public final class FinlandiaArcadeManager {
         // Clean out player mappings after games reset
         playerGames.entrySet().removeIf(e -> !e.getValue().isParticipant(e.getKey()));
 
-        // Keep players standing on the Grand Sky Hub safe, emit portal particles, sweep stray animals, & handle walk-in portals
+        // Keep players standing on the Grand Sky Hub safe, buffed with Speed II + Jump Boost II, emit portal particles, sweep stray animals, & handle walk-in portals
         ServerLevel hubLevel = FinlandiaWorlds.getVoidLevel(server);
         boolean voidActive = FinlandiaWorlds.isVoidDimensionActive(server);
+        boolean refreshHubBuffs = (serverTick % 20L == 0L);
         if (hubLevel != null) {
             boolean anyOnHub = false;
             BlockPos hc = FinlandiaWorlds.HUB_CENTER;
@@ -279,6 +322,9 @@ public final class FinlandiaArcadeManager {
                 if (onHub) {
                     anyOnHub = true;
                     player.getFoodData().setFoodLevel(20);
+                    if (refreshHubBuffs) {
+                        applyHubMovementBuffs(player);
+                    }
                     if (player.getY() < hc.getY() - 18) {
                         Vec3 hubSpawn = HubBuilder.getSpawnPos();
                         player.teleportTo(hubLevel, hubSpawn.x, hubSpawn.y, hubSpawn.z, Set.of(), 180.0f, 0.0f, true);
@@ -389,11 +435,16 @@ public final class FinlandiaArcadeManager {
         if (npcTarget != null && isInVoidHub(player)) {
             MinecraftServer server = player.level().getServer();
             SoundHelper.play(player, SoundEvents.UI_BUTTON_CLICK, 0.8f, 1.3f);
-            if (HubBuilder.TARGET_SURVIVAL.equals(npcTarget)) {
-                sendToSurvival(player, server);
-            } else {
-                joinGame(player, npcTarget, server);
-            }
+            FinlandiaMod.scheduleNextTick(server, () -> {
+                if (player.hasDisconnected() || player.isRemoved()) {
+                    return;
+                }
+                if (HubBuilder.TARGET_SURVIVAL.equals(npcTarget)) {
+                    sendToSurvival(player, server);
+                } else {
+                    joinGame(player, npcTarget, server);
+                }
+            });
             return InteractionResult.SUCCESS;
         }
         FinlandiaGame game = resolveGameFor(player.getUUID());

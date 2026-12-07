@@ -108,7 +108,12 @@ public final class BedWarsArcadeAdapter implements FinlandiaGame {
 
     @Override
     public void leave(ServerPlayer player, MinecraftServer server, boolean silent) {
-        manager.leaveArena(player, silent);
+        manager.leaveArena(player, silent, true);
+    }
+
+    @Override
+    public void leaveForWarp(ServerPlayer player, MinecraftServer server) {
+        manager.leaveArena(player, true, false);
     }
 
     @Override

@@ -16,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -23,6 +24,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -87,12 +89,20 @@ public final class RealMapGame implements FinlandiaGame {
 
     @Override
     public boolean join(ServerPlayer player, MinecraftServer server) {
+        if (player.isRemoved()) {
+            return false;
+        }
         ServerLevel targetLevel = server.getLevel(spec.dimension());
         if (targetLevel == null) {
             player.sendSystemMessage(Component.literal("Dimension " + spec.dimension().identifier()
                     + " is not available in this world save. Create a new world to play real imported maps!")
                     .withStyle(ChatFormatting.RED));
             return false;
+        }
+
+        // Ensure Arbalist & combat maps never lose hostile mobs/NPCs due to Peaceful difficulty
+        if ("arbalist".equals(spec.id()) && server.getWorldData().getDifficulty() == Difficulty.PEACEFUL) {
+            server.setDifficulty(Difficulty.NORMAL, true);
         }
 
         sharedStates.captureIfAbsent(player);
@@ -109,18 +119,37 @@ public final class RealMapGame implements FinlandiaGame {
         player.addTag(spec.playerTag());
 
         Vec3 sp = spec.spawnPos();
+        // Pre-load the 3x3 chunk region around spawn BEFORE teleporting so the client receives its
+        // spawn chunk immediately after ClientboundRespawnPacket (prevents "Loading terrain..." stalls!)
+        int spawnCX = BlockPos.containing(sp).getX() >> 4;
+        int spawnCZ = BlockPos.containing(sp).getZ() >> 4;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                targetLevel.getChunk(spawnCX + dx, spawnCZ + dz, ChunkStatus.FULL, true);
+            }
+        }
+
         // Force respawn inside THIS map's dimension so dying never sends the player to the Overworld!
         applyMapRespawnPoint(player);
         player.teleportTo(targetLevel, sp.x, sp.y, sp.z, Set.of(), spec.spawnYaw(), spec.spawnPitch(), true);
 
-        // Run the real map's own join function if present (e.g. mw:event/player_joined, general:join_game, island_fall:intro)
+        // Defer the real map's own join function (e.g. mw:event/player_joined, general:join_game, island_fall:intro)
+        // by 1 server tick so ClientboundRespawnPacket + LEVEL_CHUNKS_LOAD_START + spawn chunks flush cleanly first!
         if (spec.joinFunction() != null) {
-            server.getFunctions().get(spec.joinFunction()).ifPresent(fn -> {
-                CommandSourceStack src = server.getFunctions().getGameLoopSender()
-                        .withLevel(targetLevel)
-                        .withEntity(player)
-                        .withPosition(sp);
-                server.getFunctions().execute(fn, src);
+            UUID joiningId = player.getUUID();
+            FinlandiaMod.scheduleNextTick(server, () -> {
+                ServerPlayer current = server.getPlayerList().getPlayer(joiningId);
+                if (current == null || current.isRemoved() || !participants.contains(joiningId) || current.level() != targetLevel) {
+                    return;
+                }
+                server.getFunctions().get(spec.joinFunction()).ifPresent(fn -> {
+                    CommandSourceStack src = server.getFunctions().getGameLoopSender()
+                            .withLevel(targetLevel)
+                            .withEntity(current)
+                            .withPosition(sp);
+                    server.getFunctions().execute(fn, src);
+                });
+                ensureLobbyMenuStarIfSafe(current);
             });
         }
 
@@ -188,6 +217,15 @@ public final class RealMapGame implements FinlandiaGame {
 
     @Override
     public void leave(ServerPlayer player, MinecraftServer server, boolean silent) {
+        leaveInternal(player, server, silent, true);
+    }
+
+    @Override
+    public void leaveForWarp(ServerPlayer player, MinecraftServer server) {
+        leaveInternal(player, server, true, false);
+    }
+
+    private void leaveInternal(ServerPlayer player, MinecraftServer server, boolean silent, boolean restorePosition) {
         participants.remove(player.getUUID());
         player.removeTag(spec.playerTag());
         if ("arbalist".equals(spec.id())) {
@@ -213,7 +251,11 @@ public final class RealMapGame implements FinlandiaGame {
         resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE, 3.0);
         resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE, 0.0);
         resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED, 4.0);
-        sharedStates.restore(player, server);
+        if (restorePosition) {
+            sharedStates.restore(player, server);
+        } else {
+            sharedStates.restoreWithoutTeleport(player);
+        }
         if (!silent) {
             player.sendSystemMessage(Component.literal("Left " + spec.displayName() + ".")
                     .withStyle(ChatFormatting.YELLOW));

@@ -21,6 +21,8 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -28,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.0.0 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.0.2 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -42,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.0.0");
+                .orElse("5.0.2");
     }
 
     public static Identifier id(String path) {
@@ -51,6 +53,18 @@ public final class FinlandiaMod implements ModInitializer {
 
     public static FinlandiaArcadeManager getArcadeManager() {
         return ARCADE;
+    }
+
+    /**
+     * Always schedules {@code action} onto the NEXT server tick (never synchronously inline like
+     * {@link MinecraftServer#execute(Runnable)}, which runs immediately on the server thread!).
+     * Essential for cross-dimension teleports triggered from {@code ServerPlayConnectionEvents.JOIN},
+     * container clicks, entity interactions, and post-respawn join functions.
+     */
+    public static void scheduleNextTick(MinecraftServer server, Runnable action) {
+        if (server != null) {
+            server.schedule(new TickTask(server.getTickCount() + 1, action));
+        }
     }
 
     @Override
@@ -85,13 +99,18 @@ public final class FinlandiaMod implements ModInitializer {
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(ARCADE::shutdownAll);
 
-        // 4. Connection Events -> Give Nether Star + Sync Right-Side HUD + Clean Leave
+        // 4. Connection Events -> Defer Hub warp to the NEXT tick AFTER placeNewPlayer finishes addNewPlayer!
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
-                server.execute(() -> ARCADE.onPlayerConnect(handler.player, server)));
+                scheduleNextTick(server, () -> {
+                    ServerPlayer sp = handler.player;
+                    if (!sp.hasDisconnected() && !sp.isRemoved()) {
+                        ARCADE.onPlayerConnect(sp, server);
+                    }
+                }));
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             ARCADE.onPlayerDisconnect(handler.player, server);
-            server.execute(() -> ARCADE.syncHudToAll(server));
+            scheduleNextTick(server, () -> ARCADE.syncHudToAll(server));
         });
 
         // 5. Villager Shop & NPC Interception

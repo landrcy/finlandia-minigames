@@ -76,6 +76,10 @@ public final class BedWarsManager {
     }
 
     public boolean leaveArena(ServerPlayer player, boolean silent) {
+        return leaveArena(player, silent, true);
+    }
+
+    public boolean leaveArena(ServerPlayer player, boolean silent, boolean restorePosition) {
         BedWarsSession session = sessionByPlayer.remove(player.getUUID());
         if (session == null) {
             if (!silent) {
@@ -84,7 +88,7 @@ public final class BedWarsManager {
             }
             return false;
         }
-        session.leave(player, silent);
+        session.leave(player, silent, restorePosition);
         if (player.level().getServer() != null) {
             syncHudToAll(player.level().getServer());
         }

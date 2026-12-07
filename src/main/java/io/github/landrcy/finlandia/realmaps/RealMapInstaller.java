@@ -9,11 +9,14 @@ import io.github.landrcy.finlandia.FinlandiaMod;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerScoreboard;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.scores.Objective;
@@ -32,13 +35,13 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * Auto-extracts the 4 pre-upgraded MC 26.3 authentic minigame worlds from the mod JAR into
+ * Auto-extracts the pre-upgraded MC 26.3 authentic minigame worlds from the mod JAR into
  * their dedicated custom dimensions on first boot, copies Arbalist's custom map artworks and
  * command storages, and seeds all map scoreboards &amp; teams cleanly into the server.
  */
 public final class RealMapInstaller {
 
-    private static final String MARKER_FILE = ".finlandia_realmap_v500_installed";
+    private static final String MARKER_FILE = ".finlandia_realmap_v502_installed";
     private static final String BUNDLE_ROOT = "finlandia-maps";
     private static volatile LevelStorageSource.LevelStorageAccess lastStorageSource;
 
@@ -107,7 +110,7 @@ public final class RealMapInstaller {
                 }
 
                 Files.createDirectories(dimPath);
-                Files.writeString(marker, "v5.0.0\n", StandardCharsets.UTF_8);
+                Files.writeString(marker, "v5.0.2\n", StandardCharsets.UTF_8);
                 FinlandiaMod.LOGGER.info("Installed authentic MC 26.3 map '{}' into {} ({} files).",
                         spec.displayName(), spec.dimension().identifier(), copied);
             } catch (IOException ex) {
@@ -119,8 +122,8 @@ public final class RealMapInstaller {
     /**
      * Called on {@code ServerLifecycleEvents.SERVER_STARTED}:
      * ensures command blocks work cleanly, force-loads each custom dimension's critical
-     * machinery chunks (RNG chests, scratch signs, command block rooms), seeds scoreboard
-     * objectives/teams/constants, and initializes Makers Wars II.
+     * machinery chunks AND 3x3 spawn chunks so warping never stalls on "Loading terrain...",
+     * seeds scoreboard objectives/teams/constants, and initializes Makers Wars II &amp; Pillars.
      */
     public static void seedScoreboardsAndInit(MinecraftServer server) {
         // Ensure command blocks are active and quiet for real maps
@@ -130,7 +133,20 @@ public final class RealMapInstaller {
         rules.set(GameRules.SEND_COMMAND_FEEDBACK, false, server);
         rules.set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, server);
 
-        // Force-load each real map's critical machinery chunks (since custom dimensions have no vanilla spawn chunks!)
+        // Force-load 3x3 Hub spawn chunks in finlandia:void_arena so /hub and initial spawn are always instant!
+        ServerLevel hubLevel = io.github.landrcy.finlandia.core.FinlandiaWorlds.getVoidLevel(server);
+        if (hubLevel != null) {
+            int hcx = io.github.landrcy.finlandia.core.FinlandiaWorlds.HUB_CENTER.getX() >> 4;
+            int hcz = io.github.landrcy.finlandia.core.FinlandiaWorlds.HUB_CENTER.getZ() >> 4;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    hubLevel.setChunkForced(hcx + dx, hcz + dz, true);
+                    hubLevel.getChunk(hcx + dx, hcz + dz, ChunkStatus.FULL, true);
+                }
+            }
+        }
+
+        // Force-load each real map's critical machinery chunks AND 3x3 spawn area (since custom dimensions have no vanilla spawn chunks!)
         for (RealMapSpec spec : RealMapSpec.ALL) {
             ServerLevel dimLevel = server.getLevel(spec.dimension());
             if (dimLevel == null) {
@@ -143,8 +159,27 @@ public final class RealMapInstaller {
                     forcedCount++;
                 }
             }
-            FinlandiaMod.LOGGER.info("Force-loaded {} machinery chunk(s) in {} for '{}'.",
-                    forcedCount, spec.dimension().identifier(), spec.displayName());
+            int spawnCX = BlockPos.containing(spec.spawnPos()).getX() >> 4;
+            int spawnCZ = BlockPos.containing(spec.spawnPos()).getZ() >> 4;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    int cx = spawnCX + dx;
+                    int cz = spawnCZ + dz;
+                    dimLevel.setChunkForced(cx, cz, true);
+                    dimLevel.getChunk(cx, cz, ChunkStatus.FULL, true);
+                }
+            }
+            if ("islandfall".equals(spec.id())) {
+                // Island Fall immediately teleports joining players to its sky-island lobby at (-232, 90, 2610)
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        dimLevel.setChunkForced(-15 + dx, 163 + dz, true);
+                        dimLevel.getChunk(-15 + dx, 163 + dz, ChunkStatus.FULL, true);
+                    }
+                }
+            }
+            FinlandiaMod.LOGGER.info("Force-loaded {} machinery chunk(s) + 3x3 spawn chunks around ({},{}) in {} for '{}'.",
+                    forcedCount, spawnCX, spawnCZ, spec.dimension().identifier(), spec.displayName());
         }
 
         Optional<ModContainer> containerOpt = FabricLoader.getInstance().getModContainer(FinlandiaMod.MOD_ID);
@@ -159,7 +194,7 @@ public final class RealMapInstaller {
             }
         }
 
-        // Run init functions (e.g. mw:load) once inside their own dimension
+        // Run init functions (e.g. mw:load, jkpof:load) once inside their own dimension
         for (RealMapSpec spec : RealMapSpec.ALL) {
             if (spec.initFunction() == null) {
                 continue;
@@ -182,12 +217,15 @@ public final class RealMapInstaller {
             );
         }
 
-        // Re-enforce global command block & quiet gamerules AFTER all map init functions run
-        // so no individual map datapack can accidentally disable command blocks for other maps!
+        // Re-enforce global command block, non-peaceful difficulty, & quiet gamerules AFTER all map init functions run
+        // so no individual map datapack can accidentally disable command blocks or delete Arbalist hostile mobs!
         rules.set(GameRules.COMMAND_BLOCKS_WORK, true, server);
         rules.set(GameRules.COMMAND_BLOCK_OUTPUT, false, server);
         rules.set(GameRules.SEND_COMMAND_FEEDBACK, false, server);
         rules.set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, server);
+        if (server.getWorldData().getDifficulty() == Difficulty.PEACEFUL) {
+            server.setDifficulty(Difficulty.NORMAL, true);
+        }
     }
 
     private static void seedScoreboardFromJson(RealMapSpec spec, Path jsonPath, ServerScoreboard scoreboard) {

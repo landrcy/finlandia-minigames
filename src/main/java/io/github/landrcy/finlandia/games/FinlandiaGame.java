@@ -42,6 +42,14 @@ public interface FinlandiaGame {
 
     void leave(ServerPlayer player, MinecraftServer server, boolean silent);
 
+    /**
+     * Leaves the game silently without performing a return-to-snapshot teleport, used when
+     * the caller is immediately warping the player to another game, the Sky Hub, or Survival.
+     */
+    default void leaveForWarp(ServerPlayer player, MinecraftServer server) {
+        leave(player, server, true);
+    }
+
     boolean startFromLobby(ServerPlayer starter, MinecraftServer server);
 
     void openLobbyConfig(ServerPlayer player);

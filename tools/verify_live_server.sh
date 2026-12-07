@@ -36,7 +36,7 @@ cd "$MODDIR"
 ) > "$LOG" 2>&1 || true
 
 echo "=== SERVER BOOT & REAL-MAP VERIFICATION REPORT ==="
-grep -E "Built • finlandia •|Installed authentic|Initialized '|Seeded '|\[VERIFY\]|\[VERIFY-FAIL\]|VERIFICATION END|Loaded .* advancements|Loaded .* functions|Done \(" "$LOG" | head -n 160 || true
+grep -E "Built • finlandia •|Installed authentic|Initialized '|Seeded '|\[VERIFY\]|\[VERIFY-SIM|\[VERIFY-FAIL\]|VERIFICATION END|Loaded .* advancements|Loaded .* functions|Done \(" "$LOG" | head -n 220 || true
 echo "=== DATAPACK / PARSING ERRORS COUNT ==="
 grep -cE "Failed to load|Parsing error|Couldn't parse|Unknown item|Unknown block|Unknown function|ERROR\]" "$LOG" || true
 echo "=== SAMPLE ERRORS (FIRST 60) ==="

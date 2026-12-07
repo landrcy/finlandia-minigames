@@ -136,27 +136,45 @@ public final class GameSelectorMenu extends ChestMenu {
             return;
         }
         if (slotId < 54) {
+            var server = viewer.level().getServer();
             if (slotId == SLOT_SURVIVAL) {
                 viewer.closeContainer();
-                arcade.sendToSurvival(viewer, viewer.level().getServer());
+                io.github.landrcy.finlandia.FinlandiaMod.scheduleNextTick(server, () -> {
+                    if (!viewer.hasDisconnected() && !viewer.isRemoved()) {
+                        arcade.sendToSurvival(viewer, server);
+                    }
+                });
                 return;
             }
             if (slotId == SLOT_WARP_HUB) {
                 viewer.closeContainer();
                 SoundHelper.play(viewer, SoundEvents.ENDERMAN_TELEPORT, 0.8f, 1.2f);
-                arcade.sendToHub(viewer, viewer.level().getServer());
+                io.github.landrcy.finlandia.FinlandiaMod.scheduleNextTick(server, () -> {
+                    if (!viewer.hasDisconnected() && !viewer.isRemoved()) {
+                        arcade.sendToHub(viewer, server);
+                    }
+                });
                 return;
             }
             if (slotId == SLOT_LEAVE_GAME) {
                 viewer.closeContainer();
-                arcade.sendToHub(viewer, viewer.level().getServer());
+                io.github.landrcy.finlandia.FinlandiaMod.scheduleNextTick(server, () -> {
+                    if (!viewer.hasDisconnected() && !viewer.isRemoved()) {
+                        arcade.sendToHub(viewer, server);
+                    }
+                });
                 return;
             }
             FinlandiaGame chosen = slotToGame.get(slotId);
             if (chosen != null) {
+                String chosenId = chosen.id();
                 viewer.closeContainer();
                 SoundHelper.play(viewer, SoundEvents.UI_BUTTON_CLICK, 0.8f, 1.3f);
-                arcade.joinGame(viewer, chosen.id(), viewer.level().getServer());
+                io.github.landrcy.finlandia.FinlandiaMod.scheduleNextTick(server, () -> {
+                    if (!viewer.hasDisconnected() && !viewer.isRemoved()) {
+                        arcade.joinGame(viewer, chosenId, server);
+                    }
+                });
             }
             return;
         }

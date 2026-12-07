@@ -65,6 +65,7 @@ public final class RealMapVerifier {
     private static int arbalistSimTime = 0;
     private static int pendingTotalChecked = 0;
     private static int pendingTotalFailed = 0;
+    private static final SimulatedPlayerAudit SIM_AUDIT = new SimulatedPlayerAudit();
 
     public static void verifyIfRequested(MinecraftServer server, LevelStorageSource.LevelStorageAccess storageSource) {
         if (!Boolean.getBoolean("finlandia.verifyCommands")
@@ -381,6 +382,15 @@ public final class RealMapVerifier {
      * and auto {@code CommandBlock.tick()} execute identically to real multiplayer gameplay!
      */
     public static void tickIfActive(MinecraftServer server) {
+        if (SIM_AUDIT.isRunning()) {
+            SIM_AUDIT.tick(server);
+            if (!SIM_AUDIT.isRunning()) {
+                pendingTotalFailed += SIM_AUDIT.getFailedChecks();
+                FinlandiaMod.LOGGER.info("========== FINLANDIA v5.0.2 REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
+                        pendingTotalChecked, pendingTotalFailed);
+            }
+            return;
+        }
         if (!arbalistLiveRunning) {
             return;
         }
@@ -474,8 +484,14 @@ public final class RealMapVerifier {
         if (gameObj != null) sb.getOrCreatePlayerScore(ScoreHolder.forNameOnly("$time"), gameObj, true).set(0);
 
         pendingTotalFailed += failed;
-        FinlandiaMod.LOGGER.info("========== FINLANDIA v5.0.0 REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
-                pendingTotalChecked, pendingTotalFailed);
+
+        // Now start the live simulated ServerPlayer 7-game audit!
+        SIM_AUDIT.start(server);
+        if (!SIM_AUDIT.isRunning()) {
+            pendingTotalFailed += SIM_AUDIT.getFailedChecks();
+            FinlandiaMod.LOGGER.info("========== FINLANDIA v5.0.2 REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
+                    pendingTotalChecked, pendingTotalFailed);
+        }
     }
 
     private static int verifyBedWarsRealMaps(MinecraftServer server) {

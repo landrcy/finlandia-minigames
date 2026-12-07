@@ -369,6 +369,10 @@ public final class BedWarsSession {
     }
 
     public void leave(ServerPlayer player, boolean silent) {
+        leave(player, silent, true);
+    }
+
+    public void leave(ServerPlayer player, boolean silent, boolean restorePosition) {
         UUID uuid = player.getUUID();
         if (!participants.remove(uuid)) {
             return;
@@ -384,7 +388,11 @@ public final class BedWarsSession {
             }
         }
 
-        playerStates.restore(player, server);
+        if (restorePosition) {
+            playerStates.restore(player, server);
+        } else {
+            playerStates.restoreWithoutTeleport(player);
+        }
 
         if (!silent) {
             broadcast(Component.literal(player.getName().getString()).withStyle(ChatFormatting.GRAY)

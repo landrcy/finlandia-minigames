@@ -108,7 +108,7 @@ public final class PlayerSnapshot {
         );
     }
 
-    public void restoreTo(ServerPlayer player, MinecraftServer server) {
+    public void restoreStateOnly(ServerPlayer player) {
         player.removeAllEffects();
         Inventory inv = player.getInventory();
         inv.clearContent();
@@ -131,6 +131,11 @@ public final class PlayerSnapshot {
             player.addEffect(new MobEffectInstance(effect));
         }
         player.setRespawnPosition(respawnConfig, false);
+        player.containerMenu.broadcastChanges();
+    }
+
+    public void restoreTo(ServerPlayer player, MinecraftServer server) {
+        restoreStateOnly(player);
 
         ServerLevel targetLevel = server.getLevel(dimension);
         if (targetLevel == null) {

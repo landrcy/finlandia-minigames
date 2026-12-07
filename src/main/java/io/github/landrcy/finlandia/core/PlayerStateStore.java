@@ -52,6 +52,13 @@ public final class PlayerStateStore {
         }
     }
 
+    public void restoreWithoutTeleport(ServerPlayer player) {
+        PlayerSnapshot snapshot = snapshots.remove(player.getUUID());
+        if (snapshot != null) {
+            snapshot.restoreStateOnly(player);
+        }
+    }
+
     public void discard(UUID uuid) {
         snapshots.remove(uuid);
     }
