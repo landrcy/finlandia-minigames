@@ -14,24 +14,27 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Tracks Bed Wars <b>Decay Grates</b> (copper grates) through their full 20-second lifecycle:
+ * Tracks Bed Wars <b>Decay Grates</b> (copper grates) through their crisp fast lifecycle:
  * <ul>
- *     <li>0s..5s (0..99 ticks): Clean Copper Grate</li>
- *     <li>5s (100 ticks): Oxidizes to Exposed Copper Grate</li>
- *     <li>10s (200 ticks): Oxidizes to Weathered Copper Grate</li>
- *     <li>15s (300 ticks): Oxidizes to Oxidized Copper Grate (fully oxidized)</li>
- *     <li>15s..20s (300..399 ticks): Displays player-style breaking crack stages 0..9 over 5 seconds</li>
- *     <li>20s (400 ticks): Shatters with block-break particles &amp; sound and vanishes (no drop)</li>
+ *     <li>0s..1s (0..19 ticks): Clean Copper Grate</li>
+ *     <li>1s (20 ticks): Oxidizes to Exposed Copper Grate</li>
+ *     <li>2s (40 ticks): Oxidizes to Weathered Copper Grate</li>
+ *     <li>3s (60 ticks): Oxidizes to Oxidized Copper Grate (fully oxidized)</li>
+ *     <li>3s..4s (60..79 ticks): 1-second pause before breaking starts</li>
+ *     <li>4s..5.65s (80..112 ticks): Player-style breaking crack stages 0..9 (3x faster than 5s = 33 ticks)</li>
+ *     <li>5.65s (113 ticks): Shatters with block-break particles &amp; sound and vanishes (no drop)</li>
  * </ul>
  */
 public final class DecayGrateTracker {
 
-    public static final int OXIDIZE_STEP_TICKS = 100;   // 5 seconds
-    public static final int EXPOSED_TICK = 100;         // 5 seconds
-    public static final int WEATHERED_TICK = 200;       // 10 seconds
-    public static final int OXIDIZED_TICK = 300;        // 15 seconds (fully oxidized -> cracking starts)
-    public static final int BREAK_DURATION_TICKS = 100; // 5 seconds of crack progress 0..9
-    public static final int VANISH_TICK = OXIDIZED_TICK + BREAK_DURATION_TICKS; // 400 ticks (20s)
+    public static final int OXIDIZE_STEP_TICKS = 20;    // 1 second
+    public static final int EXPOSED_TICK = 20;          // 1 second
+    public static final int WEATHERED_TICK = 40;        // 2 seconds
+    public static final int OXIDIZED_TICK = 60;         // 3 seconds (fully oxidized)
+    public static final int PRE_BREAK_PAUSE_TICKS = 20; // 1 second pause before breaking starts
+    public static final int BREAK_START_TICK = OXIDIZED_TICK + PRE_BREAK_PAUSE_TICKS; // 80 ticks (4s)
+    public static final int BREAK_DURATION_TICKS = 33;  // 3x faster than 5s (~1.65s for crack stages 0..9)
+    public static final int VANISH_TICK = BREAK_START_TICK + BREAK_DURATION_TICKS; // 113 ticks (~5.65s)
 
     private static final class Entry {
         final BlockPos pos;
@@ -77,13 +80,14 @@ public final class DecayGrateTracker {
     }
 
     /**
-     * Computes the vanilla block-breaking crack stage (0..9) for an age in ticks, or -1 if not yet cracking.
+     * Computes the vanilla block-breaking crack stage (0..9) for an age in ticks, or -1 if not yet cracking
+     * (including during the 1-second pause after reaching full oxidation).
      */
     public static int crackStageForAge(long ageTicks) {
-        if (ageTicks < OXIDIZED_TICK || ageTicks >= VANISH_TICK) {
+        if (ageTicks < BREAK_START_TICK || ageTicks >= VANISH_TICK) {
             return -1;
         }
-        return (int) Math.min(9L, (ageTicks - OXIDIZED_TICK) / 10L);
+        return (int) Math.min(9L, ((ageTicks - BREAK_START_TICK) * 10L) / BREAK_DURATION_TICKS);
     }
 
     public void trackPlacement(ServerLevel level, BlockPos pos, long currentTick) {
@@ -150,7 +154,7 @@ public final class DecayGrateTracker {
             }
             entry.confirmedPlaced = true;
 
-            // 1. Vanish after 20 seconds (15s oxidation + 5s cracking)
+            // 1. Vanish after 3s oxidation + 1s pause + 1.65s fast cracking (113 ticks)
             if (age >= VANISH_TICK) {
                 if (entry.lastCrackStage >= 0) {
                     level.destroyBlockProgress(entry.breakerId, entry.pos, -1);
@@ -164,7 +168,7 @@ public final class DecayGrateTracker {
                 continue;
             }
 
-            // 2. Step through oxidation every 5 seconds (100 ticks)
+            // 2. Step through oxidation every 1 second (20 ticks)
             Block targetBlock = blockForAge(age);
             if (!current.is(targetBlock)) {
                 BlockState nextState = targetBlock.defaultBlockState();
@@ -179,13 +183,13 @@ public final class DecayGrateTracker {
                 level.playSound(null, entry.pos, SoundEvents.COPPER_GRATE_STEP, SoundSource.BLOCKS, 0.55f, 0.9f);
             }
 
-            // 3. Once fully oxidized (age >= 300), show player-style block breaking cracks 0..9 over 5 seconds
+            // 3. After 1s pause at full oxidation (age >= 80), show 3x faster block breaking cracks 0..9
             int stage = crackStageForAge(age);
             if (stage >= 0) {
-                if (stage != entry.lastCrackStage || (age - OXIDIZED_TICK) % 20L == 0L) {
+                if (stage != entry.lastCrackStage) {
                     level.destroyBlockProgress(entry.breakerId, entry.pos, stage);
-                    if (stage != entry.lastCrackStage && stage % 2 == 0) {
-                        level.playSound(null, entry.pos, SoundEvents.COPPER_GRATE_HIT, SoundSource.BLOCKS, 0.4f, 0.85f + stage * 0.03f);
+                    if (stage % 2 == 0) {
+                        level.playSound(null, entry.pos, SoundEvents.COPPER_GRATE_HIT, SoundSource.BLOCKS, 0.4f, 0.9f + stage * 0.03f);
                     }
                     entry.lastCrackStage = stage;
                 }

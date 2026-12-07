@@ -185,6 +185,9 @@ public final class BedWarsShopMenu extends ChestMenu {
 
         ItemStack stack = switch (offer.special()) {
             case POTION_SPEED, POTION_JUMP, POTION_INVIS, POTION_STRENGTH -> BedWarsShopCatalog.createPotionStack(offer.special());
+            case KNOCKBACK_STICK -> BedWarsShopCatalog.createKnockbackStickPreview(1);
+            case KNOCKBACK_STICK_2 -> BedWarsShopCatalog.createKnockbackStickPreview(2);
+            case KNOCKBACK_STICK_3 -> BedWarsShopCatalog.createKnockbackStickPreview(3);
             case LUNGE_SPEAR -> {
                 ItemStack preview = new ItemStack(displayItem, 1);
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -245,6 +248,9 @@ public final class BedWarsShopMenu extends ChestMenu {
         }
 
         stack.set(DataComponents.LORE, new ItemLore(lore));
+        if (!alreadyOwned && !maxed) {
+            BedWarsShopCatalog.tagShopCostBadge(stack, currency, cost);
+        }
         return stack;
     }
 
@@ -375,13 +381,9 @@ public final class BedWarsShopMenu extends ChestMenu {
                 }
                 yield sword;
             }
-            case KNOCKBACK_STICK -> {
-                ItemStack stick = new ItemStack(Items.STICK, 1);
-                stick.set(DataComponents.CUSTOM_NAME, Component.literal("Knockback Stick")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)));
-                BedWarsShopCatalog.tryEnchant(viewer, stick, Enchantments.KNOCKBACK, 1);
-                yield stick;
-            }
+            case KNOCKBACK_STICK -> BedWarsShopCatalog.createKnockbackStick(viewer, 1);
+            case KNOCKBACK_STICK_2 -> BedWarsShopCatalog.createKnockbackStick(viewer, 2);
+            case KNOCKBACK_STICK_3 -> BedWarsShopCatalog.createKnockbackStick(viewer, 3);
             case BOW_POWER -> {
                 ItemStack bow = new ItemStack(Items.BOW, 1);
                 bow.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);

@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.1.2 (MC 26.3) — Custom SkyWars (8 Starter Islands + Grand Mid Citadel, per-chest open-triggered 1:00 restock timers increasing by +10s per restock, Swords, Spears, Fireworks & Maces!), Always Day & No Weather across all games, 5-Island Grand Floating-Islands Sky Hub, Real Hypixel Bed Wars Maps (Dreamgrove, Eastwood, Aquarium + ★ Special Shop + Base Upgrades + Decay Grates), Makers Wars II, Custom 8-Player/Solo Pillars of Fortune, and Dungeon of the Arbalist safely Vaulted.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.1.3 (MC 26.3) — Custom SkyWars (invisible locked chest tiers, 1:00+10s per-chest timers, all 7 Spears), Always Day & No Weather across all games, 5-Island Grand Sky Hub, Real Hypixel Bed Wars Maps (2x wider borders, connected fences & panes, Fire Stick, fast Decay Grates, golden-cork Strength III Potion, Purple/Yellow/Green Knockback Sticks I-III, and black-outlined currency-colored corner cost badges on every shop icon!), Makers Wars II, Pillars of Fortune, and Vaulted Arbalist.",
   "authors": [
     "landrcy"
   ],
@@ -18,7 +18,11 @@
     ]
   },
   "mixins": [
-    "finlandia.mixins.json"
+    "finlandia.mixins.json",
+    {
+      "config": "finlandia.client.mixins.json",
+      "environment": "client"
+    }
   ],
   "depends": {
     "fabricloader": ">=${loader_version}",

@@ -490,11 +490,41 @@ public final class RealMapVerifier {
                     spawnsOk++;
                 }
             }
-            FinlandiaMod.LOGGER.info("[VERIFY] Real Hypixel Bed Wars '{}' ({}): beds={}/4, spawnsOk={}/4, diaGens={}, emGens={}",
+            int connectedBlocks = 0;
+            int totalConnectable = 0;
+            if (size == BedWarsMapSize.MEDIUM) {
+                BlockPos.MutableBlockPos scan = new BlockPos.MutableBlockPos();
+                for (int dx = -76; dx <= 76; dx++) {
+                    for (int dy = -20; dy <= 38; dy++) {
+                        for (int dz = -76; dz <= 76; dz++) {
+                            scan.set(testCenter.getX() + dx, testCenter.getY() + dy, testCenter.getZ() + dz);
+                            var st = voidLevel.getBlockState(scan);
+                            if (st.getBlock() instanceof net.minecraft.world.level.block.CrossCollisionBlock) {
+                                totalConnectable++;
+                                if (Boolean.TRUE.equals(st.getValue(net.minecraft.world.level.block.CrossCollisionBlock.NORTH))
+                                        || Boolean.TRUE.equals(st.getValue(net.minecraft.world.level.block.CrossCollisionBlock.EAST))
+                                        || Boolean.TRUE.equals(st.getValue(net.minecraft.world.level.block.CrossCollisionBlock.SOUTH))
+                                        || Boolean.TRUE.equals(st.getValue(net.minecraft.world.level.block.CrossCollisionBlock.WEST))) {
+                                    connectedBlocks++;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            boolean borderExpandedOk = switch (size) {
+                case SMALL -> size.getBorderRadius() >= 104;
+                case MEDIUM -> size.getBorderRadius() >= 116;
+                case LARGE -> size.getBorderRadius() >= 134;
+            };
+            FinlandiaMod.LOGGER.info("[VERIFY] Real Hypixel Bed Wars '{}' ({}): beds={}/4, spawnsOk={}/4, diaGens={}, emGens={}, borderR={}, expandedOk={}, connectedFencesPanes={}/{}",
                     size.getMapName(), size.getDisplayName(), bedsOk, spawnsOk,
-                    arena.getDiamondGenerators().size(), arena.getEmeraldGenerators().size());
-            if (bedsOk != 4 || spawnsOk != 4 || arena.getDiamondGenerators().size() != 4 || arena.getEmeraldGenerators().size() != 4) {
-                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Bed Wars '{}' anchor verification failed!", size.getMapName());
+                    arena.getDiamondGenerators().size(), arena.getEmeraldGenerators().size(),
+                    size.getBorderRadius(), borderExpandedOk, connectedBlocks, totalConnectable);
+            if (bedsOk != 4 || spawnsOk != 4 || arena.getDiamondGenerators().size() != 4
+                    || arena.getEmeraldGenerators().size() != 4 || !borderExpandedOk
+                    || (size == BedWarsMapSize.MEDIUM && connectedBlocks < 200)) {
+                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Bed Wars '{}' anchor/border/connected-fences verification failed!", size.getMapName());
                 failed++;
             }
         }

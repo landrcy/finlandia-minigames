@@ -32,8 +32,8 @@ public final class PillarsArenaBuilder {
     public static final int PILLAR_TOP_Y = 95;
     public static final int VOID_Y = 48;
     public static final int BUILD_MIN_Y = 52;
-    public static final int BUILD_MAX_Y = 138;
-    public static final int ARENA_HORIZONTAL_LIMIT = 46;
+    public static final int BUILD_MAX_Y = 162;
+    public static final int ARENA_HORIZONTAL_LIMIT = 78;
 
     public static final int LOBBY_Y = 145;
     public static final int LOBBY_HALF_SIZE = 7;

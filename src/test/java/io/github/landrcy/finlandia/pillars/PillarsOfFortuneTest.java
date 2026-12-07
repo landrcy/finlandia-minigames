@@ -117,12 +117,13 @@ class PillarsOfFortuneTest {
     }
 
     @Test
-    void bedWarsSpecialShopHasAllEightCustomNonHypixelItemsOnlyInSpecialTab() {
+    void bedWarsSpecialShopAndV513FeaturesMatchSpec() {
         assertEquals(9, BedWarsShopCatalog.ShopTab.values().length);
         var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
         var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
         var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
-        assertEquals(8, specialOffers.size());
+        var meleeOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.MELEE);
+        assertEquals(10, specialOffers.size());
 
         // 1. Wind Charge: 16 for 6 Gold
         assertEquals(Items.WIND_CHARGE, BedWarsShopCatalog.WIND_CHARGE.icon());
@@ -137,8 +138,10 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.LUNGE_SPEAR.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.LUNGE_SPEAR, BedWarsShopCatalog.LUNGE_SPEAR.special());
 
-        // 3. Blaze Rod (Fire Aspect III): 8 Gold
+        // 3. Fire Stick (renamed from Blaze Rod, Fire Aspect III): 8 Gold
         assertEquals(Items.BLAZE_ROD, BedWarsShopCatalog.BLAZE_ROD.icon());
+        assertEquals("Fire Stick", BedWarsShopCatalog.BLAZE_ROD.name());
+        assertFalse(BedWarsShopCatalog.BLAZE_ROD.name().toLowerCase().contains("blaze"));
         assertEquals(1, BedWarsShopCatalog.BLAZE_ROD.amount());
         assertEquals(8, BedWarsShopCatalog.BLAZE_ROD.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.BLAZE_ROD.currency());
@@ -165,7 +168,7 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.LIGHTNING_ARROW.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.LIGHTNING_ARROW, BedWarsShopCatalog.LIGHTNING_ARROW.special());
 
-        // 7. Strength III Potion (10s): 1 Emerald
+        // 7. Strength III Potion (10s) with golden-cork sprite: 1 Emerald
         assertEquals(Items.POTION, BedWarsShopCatalog.STRENGTH_POT.icon());
         assertEquals(1, BedWarsShopCatalog.STRENGTH_POT.amount());
         assertEquals(1, BedWarsShopCatalog.STRENGTH_POT.cost());
@@ -180,7 +183,44 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.SpecialKind.DECAY_GRATE, BedWarsShopCatalog.DECAY_GRATE.special());
         assertFalse(BedWarsShopCatalog.DECAY_GRATE.name().toLowerCase().contains("copper"));
 
-        // ALL 8 custom items live ONLY in ★ Special — NEVER on Quick Buy (main screen) or classic Utility!
+        // 9-10. Banded Knockback Sticks I / II / III pricing & shop tab placement
+        assertEquals(20, BedWarsShopCatalog.KB_STICK.cost());
+        assertEquals(BedWarsShopCatalog.Currency.IRON, BedWarsShopCatalog.KB_STICK.currency());
+        assertEquals(5, BedWarsShopCatalog.KB_STICK_2.cost());
+        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.KB_STICK_2.currency());
+        assertEquals(4, BedWarsShopCatalog.KB_STICK_3.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.KB_STICK_3.currency());
+        assertTrue(meleeOffers.contains(BedWarsShopCatalog.KB_STICK));
+        assertTrue(meleeOffers.contains(BedWarsShopCatalog.KB_STICK_2));
+        assertTrue(meleeOffers.contains(BedWarsShopCatalog.KB_STICK_3));
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.KB_STICK_2));
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.KB_STICK_3));
+
+        // Verify all v5.1.3 custom textures & MC 26.3 item/model assets exist on the classpath
+        String[] requiredAssets = {
+                "assets/finlandia/textures/item/golden_cork_potion.png",
+                "assets/finlandia/textures/item/kb_stick_1.png",
+                "assets/finlandia/textures/item/kb_stick_2.png",
+                "assets/finlandia/textures/item/kb_stick_3.png",
+                "assets/finlandia/items/strength_potion.json",
+                "assets/finlandia/items/kb_stick_1.json",
+                "assets/finlandia/items/kb_stick_2.json",
+                "assets/finlandia/items/kb_stick_3.json",
+                "assets/finlandia/models/item/strength_potion.json",
+                "assets/finlandia/models/item/kb_stick_1.json",
+                "assets/finlandia/models/item/kb_stick_2.json",
+                "assets/finlandia/models/item/kb_stick_3.json"
+        };
+        for (String asset : requiredAssets) {
+            assertTrue(getClass().getClassLoader().getResource(asset) != null, "Missing v5.1.3 asset: " + asset);
+        }
+
+        // Verify corner cost badge tag keys & expanded 2x farther borders
+        assertEquals("finlandia_shop_cost", BedWarsShopCatalog.SHOP_COST_TAG);
+        assertEquals("finlandia_shop_currency", BedWarsShopCatalog.SHOP_CURRENCY_TAG);
+        assertTrue(PillarsArenaBuilder.ARENA_HORIZONTAL_LIMIT >= 76);
+
+        // ALL 10 custom items live ONLY in ★ Special (or Melee for KB II/III) — NEVER on Quick Buy or classic Utility!
         for (BedWarsShopCatalog.ShopOffer custom : specialOffers) {
             assertFalse(quickBuyOffers.contains(custom), "Custom item should not appear on Quick Buy: " + custom.id());
             assertFalse(utilityOffers.contains(custom), "Custom item should not appear in Utility: " + custom.id());
@@ -190,17 +230,18 @@ class PillarsOfFortuneTest {
         assertEquals(6, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST);
         assertEquals(5, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST);
 
-        // Decay Grate oxidation (every 5s = 100t) & 5s breaking crack timeline (300..399t -> vanish 400t)
+        // Fast Decay Grate timeline: oxidize every 1s (20/40/60t), 1s pause (60..79t), 3x faster cracks (80..112t), vanish 113t
         var cg = Blocks.COPPER_GRATE.weathering();
         assertEquals(cg.unaffected(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(0));
-        assertEquals(cg.unaffected(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(99));
-        assertEquals(cg.exposed(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(100));
-        assertEquals(cg.weathered(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(200));
-        assertEquals(cg.oxidized(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(300));
-        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(299));
-        assertEquals(0, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(300));
-        assertEquals(5, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(350));
-        assertEquals(9, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(399));
-        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(400));
+        assertEquals(cg.unaffected(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(19));
+        assertEquals(cg.exposed(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(20));
+        assertEquals(cg.weathered(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(40));
+        assertEquals(cg.oxidized(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(60));
+        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(60));
+        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(79));
+        assertEquals(0, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(80));
+        assertEquals(5, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(97));
+        assertEquals(9, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(112));
+        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(113));
     }
 }

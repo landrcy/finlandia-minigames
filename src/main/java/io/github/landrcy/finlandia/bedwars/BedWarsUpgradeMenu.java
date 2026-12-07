@@ -243,6 +243,9 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
         }
 
         stack.set(DataComponents.LORE, new ItemLore(lore));
+        if (!maxed) {
+            BedWarsShopCatalog.tagShopCostBadge(stack, BedWarsShopCatalog.Currency.DIAMOND, nextCost);
+        }
         container.setItem(slot, stack);
     }
 
@@ -271,6 +274,9 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
         }
 
         stack.set(DataComponents.LORE, new ItemLore(lore));
+        if (!full) {
+            BedWarsShopCatalog.tagShopCostBadge(stack, BedWarsShopCatalog.Currency.DIAMOND, cost);
+        }
         container.setItem(slot, stack);
     }
 

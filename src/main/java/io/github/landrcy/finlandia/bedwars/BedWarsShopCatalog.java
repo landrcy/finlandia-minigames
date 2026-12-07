@@ -123,6 +123,8 @@ public final class BedWarsShopCatalog {
         TEAM_GLASS,
         SWORD,
         KNOCKBACK_STICK,
+        KNOCKBACK_STICK_2,
+        KNOCKBACK_STICK_3,
         ARMOR_CHAIN,
         ARMOR_IRON,
         ARMOR_DIAMOND,
@@ -189,8 +191,14 @@ public final class BedWarsShopCatalog {
             "diamond_sword", "Diamond Sword", "Top-tier melee damage.",
             Items.DIAMOND_SWORD, 1, Currency.EMERALD, 4, SpecialKind.SWORD);
     public static final ShopOffer KB_STICK = new ShopOffer(
-            "kb_stick", "Stick (Knockback I)", "Send enemies flying into the void!",
-            Items.STICK, 1, Currency.GOLD, 5, SpecialKind.KNOCKBACK_STICK);
+            "kb_stick", "Stick (Knockback I)", "Purple-grip Knockback I stick — send enemies flying into the void!",
+            Items.STICK, 1, Currency.IRON, 20, SpecialKind.KNOCKBACK_STICK);
+    public static final ShopOffer KB_STICK_2 = new ShopOffer(
+            "kb_stick_2", "Stick (Knockback II)", "Yellow-band Knockback II stick — heavy knockback punch!",
+            Items.STICK, 1, Currency.GOLD, 5, SpecialKind.KNOCKBACK_STICK_2);
+    public static final ShopOffer KB_STICK_3 = new ShopOffer(
+            "kb_stick_3", "Stick (Knockback III)", "Green-band Knockback III stick — extreme void-launching power!",
+            Items.STICK, 1, Currency.EMERALD, 4, SpecialKind.KNOCKBACK_STICK_3);
 
     public static final ShopOffer CHAIN_ARMOR = new ShopOffer(
             "chain_armor", "Permanent Chainmail Armor", "Chainmail leggings & boots that persist on respawn.",
@@ -260,7 +268,7 @@ public final class BedWarsShopCatalog {
             "lunge_spear", "Lunge Spear (Lunge III, Sharp III)", "Wooden Spear with 3 Lunges (3 max durability) and ZERO hunger cost!",
             Items.WOODEN_SPEAR, 1, Currency.GOLD, 10, SpecialKind.LUNGE_SPEAR);
     public static final ShopOffer BLAZE_ROD = new ShopOffer(
-            "blaze_rod", "Blaze Rod (Fire Aspect III)", "Scorching melee rod enchanted with Fire Aspect III!",
+            "blaze_rod", "Fire Stick", "Scorching melee stick enchanted with Fire Aspect III!",
             Items.BLAZE_ROD, 1, Currency.GOLD, 8, SpecialKind.FIRE_BLAZE_ROD);
     public static final ShopOffer MACE = new ShopOffer(
             "mace", "Mace (1 Durability)", "Devastating 1-hit aerial smash weapon! Breaks after 1 use.",
@@ -272,10 +280,10 @@ public final class BedWarsShopCatalog {
             "lightning_arrow", "Lightning Arrow", "Spectral Arrow that calls down a lightning strike wherever it lands!",
             Items.SPECTRAL_ARROW, 3, Currency.EMERALD, 1, SpecialKind.LIGHTNING_ARROW);
     public static final ShopOffer STRENGTH_POT = new ShopOffer(
-            "strength_pot", "Strength III Potion (10s)", "Massive burst melee damage (Strength III) for 10 seconds!",
+            "strength_pot", "Strength III Potion (10s)", "Golden-cork burst potion: Strength III for 10 seconds!",
             Items.POTION, 1, Currency.EMERALD, 1, SpecialKind.POTION_STRENGTH);
     public static final ShopOffer DECAY_GRATE = new ShopOffer(
-            "decay_grate", "Decay Grate", "Oxidizes every 5s, then cracks like a player mining it over 5s before vanishing!",
+            "decay_grate", "Decay Grate", "Oxidizes every 1s, pauses 1s, then cracks & vanishes 3x faster!",
             Items.COPPER_GRATE.weathering().unaffected(), 8, Currency.GOLD, 2, SpecialKind.DECAY_GRATE);
 
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
@@ -288,7 +296,7 @@ public final class BedWarsShopCatalog {
                     GOLDEN_APPLE, FIREBALL, TNT
             );
             case BLOCKS -> List.of(WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN);
-            case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK);
+            case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK, KB_STICK_2, KB_STICK_3);
             case ARMOR -> List.of(CHAIN_ARMOR, IRON_ARMOR, DIAMOND_ARMOR);
             case TOOLS -> List.of(SHEARS, PICKAXE, AXE);
             case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
@@ -296,7 +304,8 @@ public final class BedWarsShopCatalog {
             case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, WATER_BUCKET);
             case SPECIAL -> List.of(
                     WIND_CHARGE, LUNGE_SPEAR, BLAZE_ROD, MACE,
-                    TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE
+                    TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE,
+                    KB_STICK_2, KB_STICK_3
             );
         };
     }
@@ -348,19 +357,74 @@ public final class BedWarsShopCatalog {
             );
             case POTION_STRENGTH -> new PotionContents(
                     Optional.empty(),
-                    Optional.of(0xCC1122),
+                    Optional.empty(), // Uses real vanilla MobEffects.STRENGTH color (0xFFC700)!
                     List.of(new MobEffectInstance(MobEffects.STRENGTH, 10 * 20, 2)),
                     Optional.empty()
             );
             default -> PotionContents.EMPTY;
         };
         stack.set(DataComponents.POTION_CONTENTS, contents);
+        if (kind == SpecialKind.POTION_STRENGTH) {
+            // Custom golden-cork Strength Potion sprite based directly on vanilla potion.png + potion_overlay.png!
+            stack.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("strength_potion"));
+        }
         return stack;
     }
 
     public static final String BW_ITEM_TAG = "finlandia_bw_item";
     public static final String ID_LIGHTNING_ARROW = "lightning_arrow";
     public static final String ID_DECAY_GRATE = "decay_grate";
+    public static final String SHOP_COST_TAG = "finlandia_shop_cost";
+    public static final String SHOP_CURRENCY_TAG = "finlandia_shop_currency";
+
+    /**
+     * Tags a GUI display icon with its shop cost &amp; currency so the client draws a crisp
+     * black-outlined currency-colored cost number in the icon corner (never attached to purchased items).
+     */
+    public static void tagShopCostBadge(ItemStack displayStack, Currency currency, int cost) {
+        if (displayStack == null || displayStack.isEmpty() || currency == null || cost <= 0) {
+            return;
+        }
+        CompoundTag tag = displayStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        tag.putInt(SHOP_COST_TAG, cost);
+        tag.putString(SHOP_CURRENCY_TAG, currency.name().toLowerCase(java.util.Locale.ROOT));
+        CustomData.set(DataComponents.CUSTOM_DATA, displayStack, tag);
+    }
+
+    /**
+     * Creates a shop preview stack for Knockback Stick I (purple grip), II (yellow band), or III (green band)
+     * with enchanted glint and its custom banded pixel-art model.
+     */
+    public static ItemStack createKnockbackStickPreview(int level) {
+        int clamped = Math.max(1, Math.min(3, level));
+        ItemStack stick = new ItemStack(Items.STICK, 1);
+        stick.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("kb_stick_" + clamped));
+        stick.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        return stick;
+    }
+
+    /**
+     * Creates a purchased Knockback Stick (I = purple grip, II = yellow band, III = green band)
+     * with real Knockback I/II/III enchantment and custom banded pixel-art model.
+     */
+    public static ItemStack createKnockbackStick(ServerPlayer player, int level) {
+        int clamped = Math.max(1, Math.min(3, level));
+        ItemStack stick = createKnockbackStickPreview(clamped);
+        ChatFormatting color = switch (clamped) {
+            case 1 -> ChatFormatting.LIGHT_PURPLE;
+            case 2 -> ChatFormatting.GOLD;
+            default -> ChatFormatting.GREEN;
+        };
+        String roman = switch (clamped) {
+            case 1 -> "I";
+            case 2 -> "II";
+            default -> "III";
+        };
+        stick.set(DataComponents.CUSTOM_NAME, Component.literal("Knockback Stick " + roman)
+                .withStyle(s -> s.withItalic(false).withColor(color).withBold(true)));
+        tryEnchant(player, stick, Enchantments.KNOCKBACK, clamped);
+        return stick;
+    }
 
     /**
      * Creates the custom Bed Wars Lunge Spear: Wooden Spear with Lunge III, Sharpness III,
@@ -387,12 +451,12 @@ public final class BedWarsShopCatalog {
     }
 
     /**
-     * Creates the custom Bed Wars Blaze Rod enchanted with Fire Aspect III.
+     * Creates the custom Bed Wars Fire Stick (Blaze Rod enchanted with Fire Aspect III, named "Fire Stick").
      */
     public static ItemStack createFireBlazeRod(ServerPlayer player) {
         ItemStack rod = new ItemStack(Items.BLAZE_ROD, 1);
         rod.set(DataComponents.CUSTOM_NAME,
-                Component.literal("Blaze Rod").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+                Component.literal("Fire Stick").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
         tryEnchant(player, rod, Enchantments.FIRE_ASPECT, 3);
         rod.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("Fire Aspect III • Sets enemies ablaze!")
@@ -456,16 +520,16 @@ public final class BedWarsShopCatalog {
 
     /**
      * Creates a stack of Bed Wars Decay Grates (copper grates named {@code Decay Grate} that oxidize
-     * every 5 seconds and then crack and vanish over 5 seconds).
+     * every 1s, pause 1s when fully oxidized, then crack &amp; vanish 3x faster!).
      */
     public static ItemStack createDecayGrates(int amount) {
         ItemStack grates = new ItemStack(Items.COPPER_GRATE.weathering().unaffected(), Math.max(1, amount));
         grates.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Decay Grate").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
         grates.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Temporary grate • Oxidizes every 5s")
+                Component.literal("Temporary grate • Oxidizes every 1s")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Then cracks & vanishes over 5s!")
+                Component.literal("1s pause, then cracks & vanishes 3x faster!")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
         )));
         CompoundTag tag = new CompoundTag();

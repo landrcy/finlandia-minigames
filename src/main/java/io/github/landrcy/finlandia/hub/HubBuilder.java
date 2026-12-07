@@ -863,8 +863,12 @@ public final class HubBuilder {
 
     private static void set(ServerLevel level, BlockPos pos, Block block) {
         BlockState bs = block.defaultBlockState();
-        if (!level.getBlockState(pos).equals(bs)) {
-            level.setBlock(pos, bs, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        int flags = (block instanceof net.minecraft.world.level.block.CrossCollisionBlock
+                || block instanceof net.minecraft.world.level.block.WallBlock)
+                ? Block.UPDATE_CLIENTS
+                : (Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        if (!level.getBlockState(pos).equals(bs) || flags == Block.UPDATE_CLIENTS) {
+            level.setBlock(pos, bs, flags);
         }
     }
 

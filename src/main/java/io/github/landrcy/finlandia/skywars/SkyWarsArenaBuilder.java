@@ -49,8 +49,8 @@ public final class SkyWarsArenaBuilder {
 
     public static final int VOID_Y = 52;
     public static final int BUILD_MIN_Y = 58;
-    public static final int BUILD_MAX_Y = 140;
-    public static final int ARENA_HORIZONTAL_LIMIT = 64;
+    public static final int BUILD_MAX_Y = 164;
+    public static final int ARENA_HORIZONTAL_LIMIT = 86;
 
     public static final int LOBBY_Y = 148;
     public static final int LOBBY_HALF_SIZE = 7;

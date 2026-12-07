@@ -262,11 +262,37 @@ public final class BedWarsMapBuilder {
         int cz = center.getZ();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int count = tpl.xs().length;
+        List<BlockPos> connectable = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             m.set(cx + tpl.xs()[i], cy + tpl.ys()[i], cz + tpl.zs()[i]);
             BlockState bs = states[tpl.pids()[i] & 0xFFFF];
             if (bs != null && !bs.isAir()) {
                 level.setBlock(m, bs, FAST_PLACE_FLAGS);
+                Block blk = bs.getBlock();
+                if (blk instanceof net.minecraft.world.level.block.CrossCollisionBlock
+                        || blk instanceof net.minecraft.world.level.block.WallBlock
+                        || blk instanceof net.minecraft.world.level.block.FenceGateBlock) {
+                    connectable.add(m.immutable());
+                }
+            }
+        }
+
+        // Reconnect all fences, glass panes, iron bars, fence gates & walls to their pasted neighbors!
+        var rng = level.getRandom();
+        Direction[] horizontalDirs = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+        for (BlockPos pos : connectable) {
+            BlockState orig = level.getBlockState(pos);
+            BlockState updated = orig;
+            for (Direction dir : horizontalDirs) {
+                BlockPos np = pos.relative(dir);
+                updated = updated.updateShape(level, level, pos, dir, np, level.getBlockState(np), rng);
+            }
+            if (updated.getBlock() instanceof net.minecraft.world.level.block.WallBlock) {
+                BlockPos up = pos.above();
+                updated = updated.updateShape(level, level, pos, Direction.UP, up, level.getBlockState(up), rng);
+            }
+            if (!updated.equals(orig)) {
+                level.setBlock(pos, updated, FAST_PLACE_FLAGS);
             }
         }
         return count;
