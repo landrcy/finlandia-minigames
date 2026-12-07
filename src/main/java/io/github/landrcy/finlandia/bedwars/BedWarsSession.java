@@ -310,6 +310,7 @@ public final class BedWarsSession {
         this.arena = BedWarsMapBuilder.buildArena(level, arena.getName(), arena.getCenter(), newSize);
 
         Vec3 newLobby = arena.getLobbySpawn();
+        preferredTeams.entrySet().removeIf(entry -> !newSize.hasTeam(entry.getValue()));
         for (ServerPlayer sp : getOnlineParticipants()) {
             sp.teleportTo(level, newLobby.x, newLobby.y, newLobby.z, Set.of(), 0.0f, 0.0f, true);
             io.github.landrcy.finlandia.hub.HubItems.replaceHubItem(
@@ -317,6 +318,12 @@ public final class BedWarsSession {
                     io.github.landrcy.finlandia.hub.HubItems.ID_MAP_SIZE,
                     1,
                     io.github.landrcy.finlandia.hub.HubItems.createMapSizeItem(newSize)
+            );
+            io.github.landrcy.finlandia.hub.HubItems.replaceHubItem(
+                    sp,
+                    io.github.landrcy.finlandia.hub.HubItems.ID_GAME_CONFIG,
+                    2,
+                    io.github.landrcy.finlandia.hub.HubItems.createTeamChooserItem(newSize)
             );
         }
 
@@ -352,9 +359,10 @@ public final class BedWarsSession {
     }
 
     public void cyclePreferredTeam(ServerPlayer player) {
+        List<BedWarsTeamColor> available = arena.getMapSize().getTeams();
         BedWarsTeamColor current = preferredTeams.get(player.getUUID());
-        BedWarsTeamColor[] all = BedWarsTeamColor.values();
-        BedWarsTeamColor next = current == null ? all[0] : all[(current.ordinal() + 1) % all.length];
+        int idx = current == null ? -1 : available.indexOf(current);
+        BedWarsTeamColor next = available.get((idx + 1) % available.size());
         selectPreferredTeam(player, next);
     }
 
@@ -364,6 +372,12 @@ public final class BedWarsSession {
         }
         if (state != State.WAITING && state != State.STARTING) {
             player.sendSystemMessage(Component.literal("You can only pick a team before the match starts!").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        if (!arena.getMapSize().hasTeam(color)) {
+            player.sendSystemMessage(Component.literal(arena.getMapSize().getMapName() + " ("
+                    + arena.getMapSize().getDisplayName() + ") only supports Red & Blue teams!")
+                    .withStyle(ChatFormatting.RED));
             return false;
         }
         preferredTeams.put(player.getUUID(), color);
@@ -452,7 +466,8 @@ public final class BedWarsSession {
         emeraldTier = 1;
         bedsAutoDestroyed = false;
 
-        // Reset team states & assign players evenly (honoring team preferences first)
+        // Reset team states & assign players evenly across this map's active teams (2 on 1v1 Ruins, 4 on 4-team maps)
+        List<BedWarsTeamColor> mapTeams = arena.getMapSize().getTeams();
         for (BedWarsTeamColor color : BedWarsTeamColor.values()) {
             teamStates.put(color, new BedWarsTeamState(color));
         }
@@ -460,21 +475,22 @@ public final class BedWarsSession {
         lastFireballTick.clear();
 
         List<ServerPlayer> online = getOnlineParticipants();
-        // Assign players with explicit preference first
+        int maxPerTeam = Math.max(1, (online.size() + mapTeams.size() - 1) / mapTeams.size());
+        // Assign players with explicit preference first (only if supported by this map and within team balance cap)
         List<ServerPlayer> unassigned = new ArrayList<>();
         for (ServerPlayer player : online) {
             BedWarsTeamColor pref = preferredTeams.get(player.getUUID());
-            if (pref != null && teamStates.get(pref).getMembers().size() < 4) {
+            if (pref != null && arena.getBase(pref) != null && teamStates.get(pref).getMembers().size() < maxPerTeam) {
                 assignToTeam(player, pref);
             } else {
                 unassigned.add(player);
             }
         }
-        // Distribute remaining players to smallest teams
+        // Distribute remaining players to smallest active map teams
         for (ServerPlayer player : unassigned) {
-            BedWarsTeamColor best = BedWarsTeamColor.RED;
+            BedWarsTeamColor best = mapTeams.getFirst();
             int minSize = Integer.MAX_VALUE;
-            for (BedWarsTeamColor color : BedWarsTeamColor.values()) {
+            for (BedWarsTeamColor color : mapTeams) {
                 int sz = teamStates.get(color).getMembers().size();
                 if (sz < minSize) {
                     minSize = sz;
@@ -484,7 +500,7 @@ public final class BedWarsSession {
             assignToTeam(player, best);
         }
 
-        // Empty teams start with no bed & eliminated so victory logic works cleanly for 2, 3, or 4 teams
+        // Empty or unused teams start with no bed & eliminated so victory logic works cleanly for 2, 3, or 4 teams
         BedWarsMapBuilder.clearWaitingLobby(level, arena.getCenter(), arena.getMapSize());
         BedWarsMapBuilder.restoreBeds(level, arena);
 
@@ -494,8 +510,10 @@ public final class BedWarsSession {
                 ts.setBedAlive(false);
                 ts.setEliminated(true);
                 BedWarsArena.TeamBase base = arena.getBase(color);
-                level.setBlock(base.bedFootPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                level.setBlock(base.bedHeadPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                if (base != null) {
+                    level.setBlock(base.bedFootPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    level.setBlock(base.bedHeadPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
             }
         }
 
@@ -954,13 +972,16 @@ public final class BedWarsSession {
     private void tickBaseEffectsAndTraps() {
         double healRadiusSq = arena.getMapSize().getHealPoolRadius() * arena.getMapSize().getHealPoolRadius();
         double trapRadiusSq = arena.getMapSize().getTrapTriggerRadius() * arena.getMapSize().getTrapTriggerRadius();
-        for (BedWarsTeamColor color : BedWarsTeamColor.values()) {
+        for (BedWarsTeamColor color : arena.getMapSize().getTeams()) {
             BedWarsTeamState tState = teamStates.get(color);
             if (tState.isEliminated()) {
                 continue;
             }
             tState.tickTrapCooldown();
             BedWarsArena.TeamBase base = arena.getBase(color);
+            if (base == null) {
+                continue;
+            }
             Vec3 basePos = base.spawnPos();
 
             // Refresh global Haste & Base Auras (Heal Pool, Base Speed I, Base Haste I) for teammates
@@ -1046,13 +1067,15 @@ public final class BedWarsSession {
             upgradeGenerators(level, BedWarsGenerator.TieredGenerator.Kind.EMERALD, 3);
         } else if (elapsedMatchSeconds == 1080 && !bedsAutoDestroyed) {
             bedsAutoDestroyed = true;
-            for (BedWarsTeamColor color : BedWarsTeamColor.values()) {
+            for (BedWarsTeamColor color : arena.getMapSize().getTeams()) {
                 BedWarsTeamState ts = teamStates.get(color);
                 if (ts.isBedAlive()) {
                     ts.setBedAlive(false);
                     BedWarsArena.TeamBase base = arena.getBase(color);
-                    level.setBlock(base.bedFootPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    level.setBlock(base.bedHeadPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    if (base != null) {
+                        level.setBlock(base.bedFootPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        level.setBlock(base.bedHeadPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
                 }
             }
             broadcast(Component.literal("BED DESTRUCTION > ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
@@ -1651,7 +1674,7 @@ public final class BedWarsSession {
 
     private void checkTeamEliminationsAndVictory() {
         List<BedWarsTeamColor> survivingTeams = new ArrayList<>();
-        for (BedWarsTeamColor color : BedWarsTeamColor.values()) {
+        for (BedWarsTeamColor color : arena.getMapSize().getTeams()) {
             BedWarsTeamState ts = teamStates.get(color);
             if (ts.isEliminated()) {
                 continue;
@@ -1851,8 +1874,9 @@ public final class BedWarsSession {
         BedWarsPlayerState pState = playerGameStates.get(viewer.getUUID());
         BedWarsTeamColor viewerTeam = pState != null ? pState.getTeam() : preferredTeams.get(viewer.getUUID());
 
+        int waitingCap = (arena.getMapSize().isDuel1v1() && participants.size() <= 2) ? 2 : MAX_PLAYERS;
         String phaseText = switch (state) {
-            case WAITING -> "Waiting (" + participants.size() + "/" + MAX_PLAYERS + ")";
+            case WAITING -> "Waiting (" + participants.size() + "/" + waitingCap + ")";
             case STARTING -> "Starting in " + countdownSeconds + "s";
             case ACTIVE -> formatClock(elapsedMatchSeconds);
             case ENDING -> "Match Ended (" + endingSecondsRemaining + "s)";
@@ -1861,7 +1885,7 @@ public final class BedWarsSession {
         String nextEventText = state == State.ACTIVE ? computeNextEventText() : "";
         List<ServerHudSyncPayload.TeamStatus> teams = new ArrayList<>();
         if (state == State.ACTIVE || state == State.ENDING) {
-            for (BedWarsTeamColor color : BedWarsTeamColor.values()) {
+            for (BedWarsTeamColor color : arena.getMapSize().getTeams()) {
                 BedWarsTeamState ts = teamStates.get(color);
                 teams.add(new ServerHudSyncPayload.TeamStatus(
                         color.getShortLetter(),

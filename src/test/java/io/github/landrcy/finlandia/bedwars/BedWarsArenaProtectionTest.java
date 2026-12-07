@@ -151,6 +151,18 @@ class BedWarsArenaProtectionTest {
         assertTrue(BedWarsMapSize.SMALL.getBorderRadius() < BedWarsMapSize.MEDIUM.getBorderRadius());
         assertTrue(BedWarsMapSize.MEDIUM.getBorderRadius() < BedWarsMapSize.LARGE.getBorderRadius());
 
+        assertEquals(BedWarsMapSize.DUEL, BedWarsMapSize.fromName("1v1").orElseThrow());
+        assertEquals(BedWarsMapSize.DUEL, BedWarsMapSize.fromName("ruins").orElseThrow());
+        assertEquals(BedWarsMapSize.DUEL, BedWarsMapSize.fromName("duel").orElseThrow());
+        assertTrue(BedWarsMapSize.DUEL.isDuel1v1());
+        assertEquals(2, BedWarsMapSize.DUEL.getTeamCount());
+        assertTrue(BedWarsMapSize.DUEL.hasTeam(BedWarsTeamColor.RED));
+        assertTrue(BedWarsMapSize.DUEL.hasTeam(BedWarsTeamColor.BLUE));
+        assertFalse(BedWarsMapSize.DUEL.hasTeam(BedWarsTeamColor.GREEN));
+        assertFalse(BedWarsMapSize.DUEL.hasTeam(BedWarsTeamColor.YELLOW));
+        assertEquals(2, BedWarsMapSize.DUEL.getDiamondGeneratorCount());
+        assertEquals(2, BedWarsMapSize.DUEL.getEmeraldGeneratorCount());
+
         assertEquals(BedWarsMapSize.SMALL, BedWarsMapSize.fromName("small").orElseThrow());
         assertEquals(BedWarsMapSize.SMALL, BedWarsMapSize.fromName("dreamgrove").orElseThrow());
         assertEquals(BedWarsMapSize.MEDIUM, BedWarsMapSize.fromName("medium").orElseThrow());

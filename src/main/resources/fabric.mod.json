@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.1.8 (MC 26.3) — Balanced Slap Fish (7 durability, Knockback IV, 3 Emeralds), 50% faster Decay Grates (~3.7s total), Berserk Potion with Instant Damage II, centered 3D wrapped-grip Knockback Sticks I-III, wall-blocked Sonic Boom (Warden's Heart), multi-line wrapped shop tooltips, Custom SkyWars, Always Day & No Weather, 5-Island Grand Sky Hub, Real Hypixel Bed Wars Maps (2x borders, connected fences, corner cost badges, Fire Stick), Makers Wars II, Pillars of Fortune, and Vaulted Arbalist.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.1.9 (MC 26.3) — New Authentic Hypixel 1v1 Bed Wars Map (Ruins: Red vs Blue, 2 Diamond & 2 Emerald gens), Balanced Slap Fish (7 durability, Knockback IV, 3 Emeralds), 50% faster Decay Grates (~3.7s total), Berserk Potion with Instant Damage II, centered 3D wrapped-grip Knockback Sticks I-III, wall-blocked Sonic Boom (Warden's Heart), multi-line wrapped shop tooltips, Custom SkyWars, Always Day & No Weather, 5-Island Grand Sky Hub, Real Hypixel Bed Wars Maps (Ruins 1v1, Dreamgrove, Eastwood, Aquarium), Makers Wars II, Pillars of Fortune, and Vaulted Arbalist.",
   "authors": [
     "landrcy"
   ],

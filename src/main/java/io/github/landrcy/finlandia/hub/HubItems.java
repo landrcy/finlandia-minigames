@@ -88,10 +88,19 @@ public final class HubItems {
                 List.of(
                         Component.literal("Choose Real Hypixel Bed Wars Map:")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                        Component.literal("Small: Dreamgrove • Medium: Eastwood • Large: Aquarium")
+                        Component.literal("1v1: Ruins • Small: Dreamgrove")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                        Component.literal("Medium: Eastwood • Large: Aquarium")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
                 )
         );
+    }
+
+    public static ItemStack createTeamChooserItem(io.github.landrcy.finlandia.bedwars.BedWarsMapSize size) {
+        String subtitle = size != null && size.isDuel1v1()
+                ? "Right-click to toggle Red / Blue (1v1)"
+                : "Right-click to cycle Red / Blue / Green / Yellow";
+        return createConfigItem(Items.WOOL.red(), "Choose Team", subtitle);
     }
 
     public static ItemStack createConfigItem(Item icon, String title, String subtitle) {
@@ -139,8 +148,7 @@ public final class HubItems {
         player.getInventory().clearContent();
         player.getInventory().setItem(0, createReadyStar(isReady));
         player.getInventory().setItem(1, createMapSizeItem(mapSize));
-        player.getInventory().setItem(2, createConfigItem(
-                Items.WOOL.red(), "Choose Team", "Right-click to cycle Red / Blue / Green / Yellow"));
+        player.getInventory().setItem(2, createTeamChooserItem(mapSize));
         player.getInventory().setItem(4, createGameMenuStar());
         player.getInventory().setItem(8, createReturnHubBed());
         player.containerMenu.broadcastChanges();

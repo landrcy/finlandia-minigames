@@ -4,8 +4,9 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Configurable real Hypixel 4-team Bed Wars maps mapped across Small, Medium, and Large scales:
+ * Configurable real Hypixel Bed Wars maps across 1v1 Duel, Small, Medium, and Large scales:
  * <ul>
+ *   <li>{@link #DUEL} — <b>Ruins</b> (2-team 1v1 duel! Red vs Blue stone ruins, 2 Diamond &amp; 2 Emerald gens)</li>
  *   <li>{@link #SMALL} — <b>Dreamgrove</b> (fast-rush enchanted forest &amp; diagonal stone terraces)</li>
  *   <li>{@link #MEDIUM} — <b>Eastwood</b> (iconic timber-canyon bridges &amp; fortified mesa Mid)</li>
  *   <li>{@link #LARGE} — <b>Aquarium</b> (grand glass fish-tank centerpiece &amp; coral sea-bridges)</li>
@@ -13,12 +14,46 @@ import java.util.Optional;
  * Every map is enclosed inside a hollow {@link io.github.landrcy.finlandia.block.NothingBlock} border shell.
  */
 public enum BedWarsMapSize {
+    DUEL(
+            "1v1",
+            "1v1",
+            "Ruins",
+            "finlandia-bedwars/ruins.bwt",
+            "Real Hypixel 1v1 duel map! Red vs Blue stone ruins, 2 Diamond & 2 Emerald gens",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE),
+            2,
+            2,
+            70,
+            47,
+            10,
+            12,
+            8,
+            20,
+            8,
+            8,
+            6,
+            false,
+            116,
+            114,
+            -34,
+            78,
+            -26,
+            64,
+            -30,
+            38,
+            8,
+            15.0,
+            13.0
+    ),
     SMALL(
             "small",
             "Small",
             "Dreamgrove",
             "finlandia-bedwars/dreamgrove.bwt",
             "Real Hypixel fast-rush map! Enchanted trees, terrace bases & 4 Emerald gens",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE, BedWarsTeamColor.GREEN, BedWarsTeamColor.YELLOW),
+            4,
+            4,
             58,
             45,
             9,
@@ -47,6 +82,9 @@ public enum BedWarsMapSize {
             "Eastwood",
             "finlandia-bedwars/eastwood.bwt",
             "Real Hypixel classic! Timber canyon bases, mesa bridges & 4 Emerald gens",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE, BedWarsTeamColor.GREEN, BedWarsTeamColor.YELLOW),
+            4,
+            4,
             66,
             52,
             10,
@@ -75,6 +113,9 @@ public enum BedWarsMapSize {
             "Aquarium",
             "finlandia-bedwars/aquarium.bwt",
             "Real Hypixel grand arena! Giant glass fish-tank Mid, coral arches & 4 Emerald gens",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE, BedWarsTeamColor.GREEN, BedWarsTeamColor.YELLOW),
+            4,
+            4,
             78,
             60,
             12,
@@ -105,6 +146,9 @@ public enum BedWarsMapSize {
     private final String mapName;
     private final String templateResource;
     private final String description;
+    private final java.util.List<BedWarsTeamColor> teams;
+    private final int diamondGeneratorCount;
+    private final int emeraldGeneratorCount;
     private final int islandDistance;
     private final int diamondDistance;
     private final int teamHalfWidth;
@@ -133,6 +177,9 @@ public enum BedWarsMapSize {
             String mapName,
             String templateResource,
             String description,
+            java.util.List<BedWarsTeamColor> teams,
+            int diamondGeneratorCount,
+            int emeraldGeneratorCount,
             int islandDistance,
             int diamondDistance,
             int teamHalfWidth,
@@ -160,6 +207,9 @@ public enum BedWarsMapSize {
         this.mapName = mapName;
         this.templateResource = templateResource;
         this.description = description;
+        this.teams = teams;
+        this.diamondGeneratorCount = diamondGeneratorCount;
+        this.emeraldGeneratorCount = emeraldGeneratorCount;
         this.islandDistance = islandDistance;
         this.diamondDistance = diamondDistance;
         this.teamHalfWidth = teamHalfWidth;
@@ -201,6 +251,30 @@ public enum BedWarsMapSize {
 
     public String getDescription() {
         return description;
+    }
+
+    public java.util.List<BedWarsTeamColor> getTeams() {
+        return teams;
+    }
+
+    public int getTeamCount() {
+        return teams.size();
+    }
+
+    public boolean hasTeam(BedWarsTeamColor color) {
+        return color != null && teams.contains(color);
+    }
+
+    public boolean isDuel1v1() {
+        return this == DUEL;
+    }
+
+    public int getDiamondGeneratorCount() {
+        return diamondGeneratorCount;
+    }
+
+    public int getEmeraldGeneratorCount() {
+        return emeraldGeneratorCount;
     }
 
     public int getIslandDistance() {
@@ -322,6 +396,7 @@ public enum BedWarsMapSize {
         }
         String norm = raw.trim().toLowerCase(Locale.ROOT);
         return switch (norm) {
+            case "1v1", "duel", "duels", "ruins", "2team", "1vs1" -> Optional.of(DUEL);
             case "small", "sm", "s", "dreamgrove" -> Optional.of(SMALL);
             case "medium", "med", "m", "normal", "default", "eastwood" -> Optional.of(MEDIUM);
             case "large", "lg", "l", "big", "aquarium" -> Optional.of(LARGE);

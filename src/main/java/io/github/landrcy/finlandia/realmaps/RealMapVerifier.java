@@ -513,16 +513,21 @@ public final class RealMapVerifier {
                 }
             }
             boolean borderExpandedOk = switch (size) {
+                case DUEL -> size.getBorderRadius() >= 114;
                 case SMALL -> size.getBorderRadius() >= 104;
                 case MEDIUM -> size.getBorderRadius() >= 116;
                 case LARGE -> size.getBorderRadius() >= 134;
             };
-            FinlandiaMod.LOGGER.info("[VERIFY] Real Hypixel Bed Wars '{}' ({}): beds={}/4, spawnsOk={}/4, diaGens={}, emGens={}, borderR={}, expandedOk={}, connectedFencesPanes={}/{}",
-                    size.getMapName(), size.getDisplayName(), bedsOk, spawnsOk,
+            int expectedTeams = size.getTeamCount();
+            int expectedDia = size.getDiamondGeneratorCount();
+            int expectedEm = size.getEmeraldGeneratorCount();
+            FinlandiaMod.LOGGER.info("[VERIFY] Real Hypixel Bed Wars '{}' ({}): beds={}/{}, spawnsOk={}/{}, diaGens={}, emGens={}, borderR={}, expandedOk={}, connectedFencesPanes={}/{}",
+                    size.getMapName(), size.getDisplayName(), bedsOk, expectedTeams, spawnsOk, expectedTeams,
                     arena.getDiamondGenerators().size(), arena.getEmeraldGenerators().size(),
                     size.getBorderRadius(), borderExpandedOk, connectedBlocks, totalConnectable);
-            if (bedsOk != 4 || spawnsOk != 4 || arena.getDiamondGenerators().size() != 4
-                    || arena.getEmeraldGenerators().size() != 4 || !borderExpandedOk
+            if (bedsOk != expectedTeams || spawnsOk != expectedTeams
+                    || arena.getDiamondGenerators().size() != expectedDia
+                    || arena.getEmeraldGenerators().size() != expectedEm || !borderExpandedOk
                     || (size == BedWarsMapSize.MEDIUM && connectedBlocks < 200)) {
                 FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Bed Wars '{}' anchor/border/connected-fences verification failed!", size.getMapName());
                 failed++;

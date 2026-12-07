@@ -1035,6 +1035,33 @@ public final class SimulatedPlayerAudit {
                             vl.setBlock(wp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                         }
 
+                        // Verify live 1v1 Bed Wars map switch (Ruins: 2 bases Red & Blue, 2 Diamond, 2 Emerald, rejects Green/Yellow)
+                        var bwMgr = FinlandiaMod.getArcadeManager().getBedWarsManager();
+                        var bwSessOpt = bwMgr.getPlayerSession(simPlayer.getUUID());
+                        boolean duel1v1Ok = false;
+                        if (bwSessOpt.isPresent()) {
+                            var bwSess = bwSessOpt.get();
+                            boolean switchedToDuel = bwSess.changeMapSize(simPlayer, io.github.landrcy.finlandia.bedwars.BedWarsMapSize.DUEL);
+                            var duelArena = bwSess.getArena();
+                            boolean rejectedGreen = !bwSess.selectPreferredTeam(simPlayer, io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.GREEN);
+                            boolean acceptedBlue = bwSess.selectPreferredTeam(simPlayer, io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.BLUE);
+                            bwSess.cyclePreferredTeam(simPlayer); // BLUE -> RED (never GREEN/YELLOW!)
+                            var hudDuel = bwSess.buildHudPayload(simPlayer, 1);
+                            boolean hudHasRuins = hudDuel.extraLines().stream().anyMatch(s -> s.contains("Ruins") && s.contains("1v1"));
+                            boolean hudHasRed = hudDuel.extraLines().stream().anyMatch(s -> s.contains("Red"));
+                            duel1v1Ok = switchedToDuel
+                                    && duelArena.getMapSize() == io.github.landrcy.finlandia.bedwars.BedWarsMapSize.DUEL
+                                    && duelArena.getBases().size() == 2
+                                    && duelArena.getBase(io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.RED) != null
+                                    && duelArena.getBase(io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.BLUE) != null
+                                    && duelArena.getBase(io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.GREEN) == null
+                                    && duelArena.getDiamondGenerators().size() == 2
+                                    && duelArena.getEmeraldGenerators().size() == 2
+                                    && rejectedGreen && acceptedBlue && hudHasRuins && hudHasRed;
+                            // Restore default Medium map cleanly
+                            bwSess.changeMapSize(simPlayer, io.github.landrcy.finlandia.bedwars.BedWarsMapSize.DEFAULT);
+                        }
+
                         boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
                                 && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.END_STONE.defaultBlockState(), true)
@@ -1042,8 +1069,8 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.1.8 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks123={}, zeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, baseUpgrades={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, fbRules={}",
-                                dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, windChargeOk, spearOk,
+                                "[VERIFY-SIM] Bed Wars v5.1.9 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, duel1v1(Ruins)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks123={}, zeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, baseUpgrades={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, fbRules={}",
+                                dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, duel1v1Ok, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
                                 lightningStrikeOk, (lightningItemOk && lightningStrikeOk),
                                 hasInstDmg2, tooltipWrapOk, strengthPotOk, baseUpgradesOk,
@@ -1054,7 +1081,7 @@ public final class SimulatedPlayerAudit {
                                 sonicWallBlocked, sonicFarSafe, sonicLiveOk, (sonicItemOk && sonicLiveOk),
                                 slapDurLost, slapFishOk,
                                 bwFbRulesOk);
-                        if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !windChargeOk || !spearOk
+                        if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !duel1v1Ok || !windChargeOk || !spearOk
                                 || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
                                 || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
                                 || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !bwFbRulesOk) {

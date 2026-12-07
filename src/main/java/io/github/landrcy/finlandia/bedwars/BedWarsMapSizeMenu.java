@@ -24,13 +24,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 27-slot waiting-lobby GUI allowing players to choose between Small, Medium, and Large Bed Wars maps.
+ * 27-slot waiting-lobby GUI allowing players to choose between 1v1 Duel (Ruins), Small (Dreamgrove),
+ * Medium (Eastwood), and Large (Aquarium) Bed Wars maps.
  */
 public final class BedWarsMapSizeMenu extends ChestMenu {
 
-    private static final int SLOT_SMALL = 11;
-    private static final int SLOT_MEDIUM = 13;
-    private static final int SLOT_LARGE = 15;
+    private static final int SLOT_DUEL = 10;
+    private static final int SLOT_SMALL = 12;
+    private static final int SLOT_MEDIUM = 14;
+    private static final int SLOT_LARGE = 16;
 
     private final SimpleContainer container;
     private final ServerPlayer viewer;
@@ -73,6 +75,7 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
         }
 
         BedWarsMapSize current = session.getArena().getMapSize();
+        placeSizeOption(SLOT_DUEL, BedWarsMapSize.DUEL, Items.IRON_SWORD, ChatFormatting.RED, current == BedWarsMapSize.DUEL);
         placeSizeOption(SLOT_SMALL, BedWarsMapSize.SMALL, Items.OAK_SAPLING, ChatFormatting.GREEN, current == BedWarsMapSize.SMALL);
         placeSizeOption(SLOT_MEDIUM, BedWarsMapSize.MEDIUM, Items.RED_SANDSTONE, ChatFormatting.GOLD, current == BedWarsMapSize.MEDIUM);
         placeSizeOption(SLOT_LARGE, BedWarsMapSize.LARGE, Items.PRISMARINE_BRICKS, ChatFormatting.AQUA, current == BedWarsMapSize.LARGE);
@@ -89,20 +92,25 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
         }
 
         List<Component> lore = new ArrayList<>();
-        lore.add(Component.literal(size.getDescription())
-                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
+        for (String line : BedWarsShopCatalog.wrapDescription(size.getDescription(), 34)) {
+            lore.add(Component.literal(line)
+                    .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
+        }
         lore.add(Component.empty());
+        boolean duel = size.isDuel1v1();
         lore.add(Component.literal("• Source: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal("Authentic Hypixel 4v4v4v4 Map")
+                .append(Component.literal(duel ? "Authentic Hypixel 1v1 / 2-Team Map" : "Authentic Hypixel 4v4v4v4 Map")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD))));
         lore.add(Component.literal("• Arena Bounds: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 .append(Component.literal(size.getArenaDiameter() + "x" + size.getArenaDiameter() + " blocks")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))));
         lore.add(Component.literal("• Generators: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal("4 Team Forges, 4 Diamond, 4 Emerald")
+                .append(Component.literal(size.getTeamCount() + " Forges, "
+                        + size.getDiamondGeneratorCount() + " Diamond, "
+                        + size.getEmeraldGeneratorCount() + " Emerald")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))));
         lore.add(Component.literal("• Teams: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal("Red, Blue, Green & Yellow (full bases + chests)")
+                .append(Component.literal(duel ? "Red vs Blue (1v1 Duel)" : "Red, Blue, Green & Yellow")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.WHITE))));
         lore.add(Component.empty());
         if (selected) {
@@ -124,6 +132,7 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
         }
         if (slotId < 27) {
             BedWarsMapSize chosen = switch (slotId) {
+                case SLOT_DUEL -> BedWarsMapSize.DUEL;
                 case SLOT_SMALL -> BedWarsMapSize.SMALL;
                 case SLOT_MEDIUM -> BedWarsMapSize.MEDIUM;
                 case SLOT_LARGE -> BedWarsMapSize.LARGE;

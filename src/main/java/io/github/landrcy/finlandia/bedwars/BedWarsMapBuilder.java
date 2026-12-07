@@ -125,6 +125,41 @@ public final class BedWarsMapBuilder {
             List<BlockPos> emeraldGens
     ) {
         switch (mapSize) {
+            case DUEL -> {
+                // RUINS (1v1 / 2-Team): exact 180-degree rotational symmetry around (0, 0): RED (South +Z) <-> BLUE (North -Z)
+                BedWarsTeamColor[] order = {BedWarsTeamColor.RED, BedWarsTeamColor.BLUE};
+                int[] rotIndices = {0, 2};
+                Direction[] bedFacings = {Direction.NORTH, Direction.SOUTH};
+                for (int i = 0; i < 2; i++) {
+                    BedWarsTeamColor team = order[i];
+                    int r = rotIndices[i];
+                    BlockPos islandCenter = rotPos(center, 0, 0, 77, r);
+                    BlockPos bedFoot = rotPos(center, 4, 2, 65, r);
+                    BlockPos bedHead = rotPos(center, 4, 2, 64, r);
+                    BlockPos spawnBlk = rotPos(center, 0, 3, 77, r);
+                    BlockPos forgeBlk = rotPos(center, 0, 2, 82, r);
+                    BlockPos itemShopBlk = rotPos(center, -6, 3, 79, r);
+                    BlockPos upgradeShopBlk = rotPos(center, 6, 3, 79, r);
+
+                    Vec3 spawnPos = new Vec3(spawnBlk.getX() + 0.5, spawnBlk.getY(), spawnBlk.getZ() + 0.5);
+                    Vec3 forgePos = new Vec3(forgeBlk.getX() + 0.5, forgeBlk.getY() + 0.65, forgeBlk.getZ() + 0.5);
+                    Vec3 itemShopPos = new Vec3(itemShopBlk.getX() + 0.5, itemShopBlk.getY(), itemShopBlk.getZ() + 0.5);
+                    Vec3 upgradeShopPos = new Vec3(upgradeShopBlk.getX() + 0.5, upgradeShopBlk.getY(), upgradeShopBlk.getZ() + 0.5);
+
+                    float spawnYaw = yawToward(spawnPos.x, spawnPos.z, center.getX() + 0.5, center.getZ() + 0.5);
+                    float itemYaw = yawToward(itemShopPos.x, itemShopPos.z, spawnPos.x, spawnPos.z);
+                    float upgradeYaw = yawToward(upgradeShopPos.x, upgradeShopPos.z, spawnPos.x, spawnPos.z);
+
+                    bases.put(team, new BedWarsArena.TeamBase(
+                            team, islandCenter, spawnPos, spawnYaw, forgePos,
+                            bedFoot, bedHead, bedFacings[i], itemShopPos, itemYaw, upgradeShopPos, upgradeYaw
+                    ));
+                }
+                diamondGens.add(center.offset(-47, 0, -10));
+                diamondGens.add(center.offset(47, 0, 10));
+                emeraldGens.add(center.offset(-17, 0, 6));
+                emeraldGens.add(center.offset(17, 0, -6));
+            }
             case SMALL -> {
                 // DREAMGROVE: 4-fold rotational symmetry around (0, 0): RED -> BLUE -> GREEN -> YELLOW
                 BedWarsTeamColor[] order = {

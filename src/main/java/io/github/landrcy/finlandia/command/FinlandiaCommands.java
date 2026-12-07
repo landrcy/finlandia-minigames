@@ -192,7 +192,7 @@ public final class FinlandiaCommands {
             String raw = StringArgumentType.getString(ctx, "size");
             Optional<BedWarsMapSize> sizeOpt = BedWarsMapSize.fromName(raw);
             if (sizeOpt.isEmpty()) {
-                player.sendSystemMessage(Component.literal("Valid Bed Wars map sizes: small, medium, large")
+                player.sendSystemMessage(Component.literal("Valid Bed Wars maps: 1v1 (ruins), small (dreamgrove), medium (eastwood), large (aquarium)")
                         .withStyle(ChatFormatting.RED));
                 return 0;
             }
@@ -244,7 +244,7 @@ public final class FinlandiaCommands {
                                             String rawSize = StringArgumentType.getString(ctx, "size");
                                             Optional<BedWarsMapSize> sizeOpt = BedWarsMapSize.fromName(rawSize);
                                             if (sizeOpt.isEmpty()) {
-                                                player.sendSystemMessage(Component.literal("Valid Bed Wars map sizes: small, medium, large")
+                                                player.sendSystemMessage(Component.literal("Valid Bed Wars maps: 1v1 (ruins), small (dreamgrove), medium (eastwood), large (aquarium)")
                                                         .withStyle(ChatFormatting.RED));
                                                 return 0;
                                             }
@@ -369,7 +369,7 @@ public final class FinlandiaCommands {
             names.append(g.displayName());
         }
         source.sendSuccess(() -> Component.literal("Games (" + arcade.getGames().size() + "): " + names).withStyle(ChatFormatting.GRAY), false);
-        source.sendSuccess(() -> Component.literal("Commands: /hub | /survival | /menu | /play <game> | /ready | /bw size <small|medium|large> | /leave")
+        source.sendSuccess(() -> Component.literal("Commands: /hub | /survival | /menu | /play <game> | /ready | /bw size <1v1|small|medium|large> | /leave")
                 .withStyle(ChatFormatting.YELLOW), false);
     }
 
@@ -383,8 +383,8 @@ public final class FinlandiaCommands {
                 .append(Component.literal(" - Open the Game Selector menu (4 games)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /ready (or /bw ready)").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Toggle Ready in Bed Wars, Pillars of Fortune, or SkyWars lobby").withStyle(ChatFormatting.GRAY)), false);
-        source.sendSuccess(() -> Component.literal("  /bw map <dreamgrove|eastwood|aquarium>").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Pick Small (Dreamgrove), Medium (Eastwood), or Large (Aquarium)").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /bw map <1v1|dreamgrove|eastwood|aquarium>").withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal(" - Pick 1v1 (Ruins), Small (Dreamgrove), Medium (Eastwood), or Large (Aquarium)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /leave").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Exit your current minigame or real map cleanly").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /bw").withStyle(ChatFormatting.YELLOW)
