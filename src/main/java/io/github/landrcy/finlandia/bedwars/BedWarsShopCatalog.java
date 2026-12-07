@@ -281,7 +281,7 @@ public final class BedWarsShopCatalog {
             "lightning_arrow", "Lightning Arrow", "Spectral Arrow that calls down a lightning strike wherever it lands!",
             Items.SPECTRAL_ARROW, 3, Currency.EMERALD, 1, SpecialKind.LIGHTNING_ARROW);
     public static final ShopOffer STRENGTH_POT = new ShopOffer(
-            "strength_pot", "Strength III Potion (10s)", "Golden-cork burst potion: Strength III for 10 seconds!",
+            "strength_pot", "Berserk Potion", "5s Strength III, Regeneration & Speed II — deals Instant Damage on drink!",
             Items.POTION, 1, Currency.EMERALD, 1, SpecialKind.POTION_STRENGTH);
     public static final ShopOffer DECAY_GRATE = new ShopOffer(
             "decay_grate", "Decay Grate", "Oxidizes every 1s, pauses 1s, then cracks & vanishes 3x faster!",
@@ -361,15 +361,20 @@ public final class BedWarsShopCatalog {
             );
             case POTION_STRENGTH -> new PotionContents(
                     Optional.empty(),
-                    Optional.empty(), // Uses real vanilla MobEffects.STRENGTH color (0xFFC700)!
-                    List.of(new MobEffectInstance(MobEffects.STRENGTH, 10 * 20, 2)),
+                    Optional.of(0xFFC700), // Authentic vanilla Strength Potion liquid color!
+                    List.of(
+                            new MobEffectInstance(MobEffects.STRENGTH, 5 * 20, 2),       // Strength III (5s)
+                            new MobEffectInstance(MobEffects.REGENERATION, 5 * 20, 0),   // Regeneration I (5s)
+                            new MobEffectInstance(MobEffects.SPEED, 5 * 20, 1),          // Speed II (5s)
+                            new MobEffectInstance(MobEffects.INSTANT_DAMAGE, 1, 0)       // Instant Damage (berserk trade-off!)
+                    ),
                     Optional.empty()
             );
             default -> PotionContents.EMPTY;
         };
         stack.set(DataComponents.POTION_CONTENTS, contents);
         if (kind == SpecialKind.POTION_STRENGTH) {
-            // Custom golden-cork Strength Potion sprite based directly on vanilla potion.png + potion_overlay.png!
+            // Custom golden-cork Berserk Potion sprite based directly on vanilla potion.png + potion_overlay.png!
             stack.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("strength_potion"));
         }
         return stack;
@@ -613,5 +618,39 @@ public final class BedWarsShopCatalog {
     public static Component formatCostLine(Currency currency, int cost) {
         return Component.literal("Cost: ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(cost + " " + currency.getDisplayName()).withStyle(currency.getColor()));
+    }
+
+    /**
+     * Wraps a tooltip description cleanly into stacked multi-line layers so no shop or upgrade
+     * tooltip ever stretches across the screen.
+     */
+    public static List<String> wrapDescription(String text, int maxLineLength) {
+        if (text == null || text.isBlank()) {
+            return List.of();
+        }
+        int limit = Math.max(16, maxLineLength);
+        List<String> lines = new java.util.ArrayList<>();
+        for (String paragraph : text.split("\n")) {
+            String[] words = paragraph.trim().split("\\s+");
+            StringBuilder current = new StringBuilder();
+            for (String word : words) {
+                if (word.isEmpty()) {
+                    continue;
+                }
+                if (current.isEmpty()) {
+                    current.append(word);
+                } else if (current.length() + 1 + word.length() <= limit) {
+                    current.append(' ').append(word);
+                } else {
+                    lines.add(current.toString());
+                    current.setLength(0);
+                    current.append(word);
+                }
+            }
+            if (!current.isEmpty()) {
+                lines.add(current.toString());
+            }
+        }
+        return lines;
     }
 }

@@ -220,7 +220,9 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
                 .withStyle(s -> s.withItalic(false).withColor(titleColor).withBold(maxed)));
 
         List<Component> lore = new ArrayList<>();
-        lore.add(Component.literal(description).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
+        for (String line : BedWarsShopCatalog.wrapDescription(description, 34)) {
+            lore.add(Component.literal(line).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
+        }
         lore.add(Component.empty());
 
         for (int i = 0; i < tierCosts.length; i++) {
@@ -261,7 +263,9 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
                 .withStyle(s -> s.withItalic(false).withColor(canAfford ? ChatFormatting.YELLOW : ChatFormatting.RED)));
 
         List<Component> lore = new ArrayList<>();
-        lore.add(Component.literal(trap.getDescription()).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
+        for (String line : BedWarsShopCatalog.wrapDescription(trap.getDescription(), 34)) {
+            lore.add(Component.literal(line).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
+        }
         lore.add(Component.empty());
         if (full) {
             lore.add(Component.literal("Trap queue is full (3/3)!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED)));

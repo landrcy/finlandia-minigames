@@ -851,18 +851,28 @@ public final class SimulatedPlayerAudit {
                     int boltsAfter = vl.getEntities(EntityTypes.LIGHTNING_BOLT, boltBox, e -> true).size();
                     boolean lightningStrikeOk = boltsAfter > boltsBefore && testArrow.isRemoved();
 
-                    // Verify Strength III Potion (10s = 200t, amp 2, real vanilla Strength color + golden-cork model) for 1 Emerald
-                    ItemStack strengthPot = BedWarsShopCatalog.createPotionStack(BedWarsShopCatalog.SpecialKind.POTION_STRENGTH);
-                    var potContents = strengthPot.get(DataComponents.POTION_CONTENTS);
-                    boolean strengthPotOk = potContents != null
-                            && potContents.customColor().isEmpty()
-                            && potContents.customEffects().size() == 1
-                            && potContents.customEffects().get(0).getEffect().equals(MobEffects.STRENGTH)
-                            && potContents.customEffects().get(0).getAmplifier() == 2
-                            && potContents.customEffects().get(0).getDuration() == 200
-                            && FinlandiaMod.id("strength_potion").equals(strengthPot.get(DataComponents.ITEM_MODEL))
+                    // Verify Berserk Potion (1 Emerald, golden-cork sprite): 5s Strength III + 5s Regen I + 5s Speed II + Instant Damage!
+                    ItemStack berserkPot = BedWarsShopCatalog.createPotionStack(BedWarsShopCatalog.SpecialKind.POTION_STRENGTH);
+                    var potContents = berserkPot.get(DataComponents.POTION_CONTENTS);
+                    boolean hasStr5s = potContents != null && potContents.customEffects().stream().anyMatch(e ->
+                            e.getEffect().equals(MobEffects.STRENGTH) && e.getAmplifier() == 2 && e.getDuration() == 100);
+                    boolean hasRegen5s = potContents != null && potContents.customEffects().stream().anyMatch(e ->
+                            e.getEffect().equals(MobEffects.REGENERATION) && e.getAmplifier() == 0 && e.getDuration() == 100);
+                    boolean hasSpeed2_5s = potContents != null && potContents.customEffects().stream().anyMatch(e ->
+                            e.getEffect().equals(MobEffects.SPEED) && e.getAmplifier() == 1 && e.getDuration() == 100);
+                    boolean hasInstDmg = potContents != null && potContents.customEffects().stream().anyMatch(e ->
+                            e.getEffect().equals(MobEffects.INSTANT_DAMAGE) && e.getAmplifier() == 0);
+                    var wrappedSonicLines = BedWarsShopCatalog.wrapDescription(BedWarsShopCatalog.SONIC_BOOM.description(), 34);
+                    boolean tooltipWrapOk = wrappedSonicLines.size() >= 3
+                            && wrappedSonicLines.stream().allMatch(l -> l.length() <= 34);
+                    boolean strengthPotOk = "Berserk Potion".equals(BedWarsShopCatalog.STRENGTH_POT.name())
+                            && potContents != null
+                            && potContents.customEffects().size() == 4
+                            && hasStr5s && hasRegen5s && hasSpeed2_5s && hasInstDmg
+                            && FinlandiaMod.id("strength_potion").equals(berserkPot.get(DataComponents.ITEM_MODEL))
                             && BedWarsShopCatalog.STRENGTH_POT.cost() == 1
-                            && BedWarsShopCatalog.STRENGTH_POT.currency() == BedWarsShopCatalog.Currency.EMERALD;
+                            && BedWarsShopCatalog.STRENGTH_POT.currency() == BedWarsShopCatalog.Currency.EMERALD
+                            && tooltipWrapOk;
 
                     // Verify Base Speed I (6 Diamonds) & Base Haste I (5 Diamonds) team upgrades
                     var testTeam = new io.github.landrcy.finlandia.bedwars.BedWarsTeamState(

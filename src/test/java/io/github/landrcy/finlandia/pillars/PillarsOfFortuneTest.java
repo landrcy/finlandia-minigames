@@ -168,7 +168,8 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.LIGHTNING_ARROW.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.LIGHTNING_ARROW, BedWarsShopCatalog.LIGHTNING_ARROW.special());
 
-        // 7. Strength III Potion (10s) with golden-cork sprite: 1 Emerald
+        // 7. Berserk Potion (5s Strength III, 5s Regen, 5s Speed II + Instant Damage) with golden-cork sprite: 1 Emerald
+        assertEquals("Berserk Potion", BedWarsShopCatalog.STRENGTH_POT.name());
         assertEquals(Items.POTION, BedWarsShopCatalog.STRENGTH_POT.icon());
         assertEquals(1, BedWarsShopCatalog.STRENGTH_POT.amount());
         assertEquals(1, BedWarsShopCatalog.STRENGTH_POT.cost());
@@ -203,6 +204,11 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.SONIC_BOOM.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.SONIC_BOOM, BedWarsShopCatalog.SONIC_BOOM.special());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.SONIC_BOOM));
+        var wrappedSonic = BedWarsShopCatalog.wrapDescription(BedWarsShopCatalog.SONIC_BOOM.description(), 34);
+        assertTrue(wrappedSonic.size() >= 3, "Long shop tooltips must wrap onto multiple lines!");
+        for (String line : wrappedSonic) {
+            assertTrue(line.length() <= 34, "Wrapped tooltip line too wide: " + line);
+        }
         assertEquals(20, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.CHARGE_TICKS);
         assertEquals(20.0, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.RANGE_BLOCKS);
         assertEquals(14.0f, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.DAMAGE_HP);

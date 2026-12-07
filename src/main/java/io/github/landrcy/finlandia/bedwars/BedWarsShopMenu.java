@@ -232,8 +232,10 @@ public final class BedWarsShopMenu extends ChestMenu {
                     .copy().withStyle(style -> style.withItalic(false)));
         }
         lore.add(Component.empty());
-        lore.add(Component.literal(offer.description())
-                .withStyle(style -> style.withItalic(false).withColor(ChatFormatting.GRAY)));
+        for (String line : BedWarsShopCatalog.wrapDescription(offer.description(), 34)) {
+            lore.add(Component.literal(line)
+                    .withStyle(style -> style.withItalic(false).withColor(ChatFormatting.GRAY)));
+        }
         lore.add(Component.empty());
 
         if (maxed) {
@@ -400,11 +402,11 @@ public final class BedWarsShopMenu extends ChestMenu {
             }
             case POTION_SPEED, POTION_JUMP, POTION_INVIS, POTION_STRENGTH -> {
                 ItemStack pot = BedWarsShopCatalog.createPotionStack(offer.special());
+                boolean berserk = offer.special() == BedWarsShopCatalog.SpecialKind.POTION_STRENGTH;
                 pot.set(DataComponents.CUSTOM_NAME, Component.literal(offer.name())
-                        .withStyle(s -> s.withItalic(false).withColor(
-                                offer.special() == BedWarsShopCatalog.SpecialKind.POTION_STRENGTH
-                                        ? ChatFormatting.RED
-                                        : ChatFormatting.AQUA)));
+                        .withStyle(s -> s.withItalic(false)
+                                .withBold(berserk)
+                                .withColor(berserk ? ChatFormatting.RED : ChatFormatting.AQUA)));
                 yield pot;
             }
             case FIREBALL -> {
