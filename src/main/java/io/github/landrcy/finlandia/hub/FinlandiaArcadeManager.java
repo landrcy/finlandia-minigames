@@ -108,6 +108,15 @@ public final class FinlandiaArcadeManager {
                 .append(Component.literal(" star (or ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("/survival").withStyle(ChatFormatting.GREEN))
                 .append(Component.literal(").").withStyle(ChatFormatting.GRAY)));
+        if (!FinlandiaWorlds.isVoidDimensionActive(server)) {
+            player.sendSystemMessage(Component.literal("Tip: ").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
+                    .append(Component.literal("This older world doesn't have the ")
+                            .withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal("finlandia:void_arena").withStyle(ChatFormatting.AQUA))
+                    .append(Component.literal(" void dimension enabled. Create a fresh world (or enable the ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal("finlandia").withStyle(ChatFormatting.GOLD))
+                    .append(Component.literal(" datapack) for 100% pure sky-void worlds!").withStyle(ChatFormatting.GRAY)));
+        }
     }
 
     public void sendToHub(ServerPlayer player, MinecraftServer server) {
@@ -255,17 +264,24 @@ public final class FinlandiaArcadeManager {
         // Clean out player mappings after games reset
         playerGames.entrySet().removeIf(e -> !e.getValue().isParticipant(e.getKey()));
 
-        // Keep players standing on the Grand Sky Hub safe, emit portal particles, & handle walk-in portals
-        ServerLevel voidLevel = server.getLevel(FinlandiaWorlds.VOID_DIMENSION);
-        if (voidLevel != null) {
+        // Keep players standing on the Grand Sky Hub safe, emit portal particles, sweep stray animals, & handle walk-in portals
+        ServerLevel hubLevel = FinlandiaWorlds.getVoidLevel(server);
+        boolean voidActive = FinlandiaWorlds.isVoidDimensionActive(server);
+        if (hubLevel != null) {
             boolean anyOnHub = false;
+            BlockPos hc = FinlandiaWorlds.HUB_CENTER;
             for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
-                if (player.level() == voidLevel && !isInAnyGame(player.getUUID())) {
+                boolean onHub = player.level() == hubLevel
+                        && !isInAnyGame(player.getUUID())
+                        && (voidActive || (player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE
+                                && Math.abs(player.getX() - hc.getX()) <= 115
+                                && Math.abs(player.getZ() - hc.getZ()) <= 115));
+                if (onHub) {
                     anyOnHub = true;
                     player.getFoodData().setFoodLevel(20);
-                    if (player.getY() < FinlandiaWorlds.HUB_CENTER.getY() - 18) {
+                    if (player.getY() < hc.getY() - 18) {
                         Vec3 hubSpawn = HubBuilder.getSpawnPos();
-                        player.teleportTo(voidLevel, hubSpawn.x, hubSpawn.y, hubSpawn.z, Set.of(), 180.0f, 0.0f, true);
+                        player.teleportTo(hubLevel, hubSpawn.x, hubSpawn.y, hubSpawn.z, Set.of(), 180.0f, 0.0f, true);
                         continue;
                     }
                     // Walk-in shimmering island portal detection (with warp cooldown)
@@ -287,7 +303,10 @@ public final class FinlandiaArcadeManager {
                 }
             }
             if (anyOnHub && (serverTick % 5L == 0L)) {
-                HubBuilder.emitPortalParticles(voidLevel);
+                HubBuilder.emitPortalParticles(hubLevel);
+            }
+            if (serverTick % 40L == 0L) {
+                HubBuilder.sweepStrayHubMobs(hubLevel);
             }
         }
 
@@ -483,8 +502,19 @@ public final class FinlandiaArcadeManager {
     }
 
     private boolean isInVoidHub(ServerPlayer player) {
-        return player.level().dimension().equals(FinlandiaWorlds.VOID_DIMENSION)
-                && !isInAnyGame(player.getUUID());
+        if (isInAnyGame(player.getUUID())) {
+            return false;
+        }
+        if (player.level().dimension().equals(FinlandiaWorlds.VOID_DIMENSION)) {
+            return true;
+        }
+        MinecraftServer server = player.level().getServer();
+        if (server != null && !FinlandiaWorlds.isVoidDimensionActive(server)
+                && player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE) {
+            BlockPos hc = FinlandiaWorlds.HUB_CENTER;
+            return Math.abs(player.getX() - hc.getX()) <= 115 && Math.abs(player.getZ() - hc.getZ()) <= 115;
+        }
+        return false;
     }
 
     private boolean isInRegularVanillaDimension(ServerPlayer player) {

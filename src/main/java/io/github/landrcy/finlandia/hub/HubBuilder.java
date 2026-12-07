@@ -12,10 +12,16 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -24,14 +30,15 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Builds the monumental v5.0.0 <b>• finlandia • Grand Floating-Islands Sky Hub</b> inside
+ * Builds the monumental v5.0.1 <b>• finlandia • Grand Floating-Islands Sky Hub</b> inside
  * {@code finlandia:void_arena}:
  * <ul>
- *   <li>A lush central circular sky island (<b>radius 26</b>, 53x53 blocks) with a tiered quartz &amp;
- *       emerald beacon fountain, 4 custom trees, flower beds, lantern gazebos, and cascading void waterfalls</li>
+ *   <li>A lush central circular sky island (<b>radius 26</b>, 53x53 blocks) with a sleek underground
+ *       emerald beacon shooting cleanly through a flush glowing quartz &amp; sea-lantern plaza medallion,
+ *       4 persistent custom trees, flower beds, lantern posts, and cascading void waterfalls</li>
  *   <li><b>8 spacious themed mega floating islands</b> (<b>radius 17</b>, 35x35 blocks — 4.5x larger surface
  *       area than v4.0.0!) spaced cleanly every 45° for all 7 Minigames + Survival Overworld</li>
- *   <li>Wide 5-block arched stone &amp; oak sky-bridges, grand 5x6 walk-in shimmering portal arches,
+ *   <li>Wide 5-block arched stone &amp; oak sky-bridges, grand 7x6 walk-in shimmering portal arches,
  *       rich world-themed landmark architecture on every island, interactive Villager NPCs, and holograms</li>
  * </ul>
  */
@@ -44,6 +51,7 @@ public final class HubBuilder {
     public static final int MAIN_RADIUS = 26;
     public static final int SATELLITE_DIST = 74;
     public static final int SATELLITE_RADIUS = 17;
+    private static final int SKY_CLEAR_RADIUS = SATELLITE_DIST + SATELLITE_RADIUS + 20;
 
     public record IslandPortal(
             String targetId,
@@ -109,10 +117,12 @@ public final class HubBuilder {
 
     public static void ensureHubBuilt(ServerLevel voidLevel) {
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        // v5.0.0 hub marker block: EMERALD_BLOCK under the central beacon (v4 used DIAMOND_BLOCK)
-        // so existing v4 worlds automatically rebuild cleanly into the bigger 8-island v5.0.0 Hub!
-        BlockPos v5Marker = c.offset(0, -1, 0);
-        if (hubBuilt && !cachedPortals.isEmpty() && voidLevel.getBlockState(v5Marker).is(Blocks.EMERALD_BLOCK)) {
+        // v5.0.1 underground beacon + version marker: BEACON at y-2, GOLD_BLOCK at y-4, AIR at y+1.
+        // Any older v4 (DIAMOND_BLOCK at y-1) or v5.0.0 (BEACON at y, glass at y+1) hub upgrades cleanly!
+        boolean hasUndergroundBeacon = voidLevel.getBlockState(c.offset(0, -2, 0)).is(Blocks.BEACON)
+                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.GOLD_BLOCK)
+                && voidLevel.getBlockState(c.offset(0, 1, 0)).isAir();
+        if (hubBuilt && !cachedPortals.isEmpty() && hasUndergroundBeacon) {
             return;
         }
         hubBuilt = true;
@@ -121,31 +131,29 @@ public final class HubBuilder {
         int cy = c.getY();
         int cz = c.getZ();
 
-        // Clear any previous hub entities (old v3/v4 holograms & NPCs)
-        AABB wipeBox = new AABB(cx - 108, cy - 24, cz - 108, cx + 108, cy + 40, cz + 108);
+        boolean isOverworldFallback = voidLevel.dimension().equals(Level.OVERWORLD);
+        boolean isLegacyUpgrade = !hasUndergroundBeacon
+                && (voidLevel.getBlockState(c.offset(0, -1, 0)).is(Blocks.DIAMOND_BLOCK)
+                || voidLevel.getBlockState(c.offset(0, -1, 0)).is(Blocks.EMERALD_BLOCK)
+                || voidLevel.getBlockState(c).is(Blocks.BEACON));
+
+        // 0a. Clear any previous hub entities AND any stray sky animals/mobs/items in the Hub volume!
+        AABB wipeBox = new AABB(cx - 130, cy - 35, cz - 130, cx + 130, cy + 170, cz + 130);
         for (Entity e : voidLevel.getEntities((Entity) null, wipeBox,
-                ent -> ent.entityTags().contains(HUB_ENTITY_TAG) || ent.entityTags().contains("finlandia_hub_holo"))) {
+                ent -> !(ent instanceof Player) && (
+                        ent.entityTags().contains(HUB_ENTITY_TAG)
+                                || ent.entityTags().contains("finlandia_hub_holo")
+                                || ent instanceof Mob))) {
             e.discard();
         }
 
-        // If upgrading an existing v4 hub (DIAMOND_BLOCK marker), clear old v4 satellite band (r=21..60) first!
-        if (voidLevel.getBlockState(v5Marker).is(Blocks.DIAMOND_BLOCK)) {
-            for (int dx = -58; dx <= 58; dx++) {
-                for (int dz = -58; dz <= 58; dz++) {
-                    int distSq = dx * dx + dz * dz;
-                    if (distSq > (MAIN_RADIUS - 2) * (MAIN_RADIUS - 2) && distSq <= 58 * 58) {
-                        for (int dy = -12; dy <= 16; dy++) {
-                            BlockPos p = new BlockPos(cx + dx, cy + dy, cz + dz);
-                            if (!voidLevel.getBlockState(p).isAir()) {
-                                set(voidLevel, p, Blocks.AIR);
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        // 0b. Fast chunk-section full-sky clear (skips empty void sections in O(1)!):
+        // wipes ALL floating tree leaves, dirt peaks, or old v4/v5 debris all the way up to Y+160!
+        int minClearY = (isOverworldFallback || isLegacyUpgrade) ? (cy - 18) : (cy + 1);
+        int maxClearY = Math.min(voidLevel.getMaxY(), cy + 160);
+        clearSkyCylinderFast(voidLevel, cx, cz, SKY_CLEAR_RADIUS, minClearY, maxClearY);
 
-        // 1. Build Grand Central Sky Island (radius 26)
+        // 1. Build Grand Central Sky Island (radius 26) with underground beacon
         buildCentralIsland(voidLevel, cx, cy, cz);
 
         // 2. Build 8 Massive Connected Floating Islands + Wide Arched Sky-Bridges + Portals + NPCs + Landmarks
@@ -214,8 +222,75 @@ public final class HubBuilder {
                         .append(Component.literal("★ Game Selector").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
 
         cachedPortals = Collections.unmodifiableList(builtPortals);
-        FinlandiaMod.LOGGER.info("Built • finlandia • v5.0.0 Grand Sky Hub (center r={}, {} mega islands r={} at d={}).",
-                MAIN_RADIUS, builtPortals.size(), SATELLITE_RADIUS, SATELLITE_DIST);
+        FinlandiaMod.LOGGER.info("Built • finlandia • v{} Grand Sky Hub (center r={}, {} mega islands r={} at d={}, underground beacon).",
+                FinlandiaMod.getModVersion(), MAIN_RADIUS, builtPortals.size(), SATELLITE_RADIUS, SATELLITE_DIST);
+    }
+
+    /**
+     * Ultra-fast chunk-section cylinder clear: skips empty void sections in O(1) via {@link LevelChunkSection#hasOnlyAir()},
+     * while vaporizing any floating Overworld tree leaves, dirt peaks, or old Hub debris across the entire sky!
+     */
+    private static void clearSkyCylinderFast(ServerLevel level, int cx, int cz, int radius, int minY, int maxY) {
+        int minChunkX = (cx - radius) >> 4;
+        int maxChunkX = (cx + radius) >> 4;
+        int minChunkZ = (cz - radius) >> 4;
+        int maxChunkZ = (cz + radius) >> 4;
+        int radSq = radius * radius;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                LevelChunk chunk = level.getChunk(chunkX, chunkZ);
+                LevelChunkSection[] sections = chunk.getSections();
+                int chunkMinY = chunk.getMinY();
+                int baseX = chunkX << 4;
+                int baseZ = chunkZ << 4;
+
+                for (int si = 0; si < sections.length; si++) {
+                    LevelChunkSection section = sections[si];
+                    if (section == null || section.hasOnlyAir()) {
+                        continue;
+                    }
+                    int secBaseY = chunkMinY + (si << 4);
+                    if (secBaseY + 15 < minY || secBaseY > maxY) {
+                        continue;
+                    }
+                    int lyStart = Math.max(0, minY - secBaseY);
+                    int lyEnd = Math.min(15, maxY - secBaseY);
+                    for (int ly = lyStart; ly <= lyEnd; ly++) {
+                        int wy = secBaseY + ly;
+                        for (int lx = 0; lx < 16; lx++) {
+                            int dx = (baseX + lx) - cx;
+                            int dxSq = dx * dx;
+                            if (dxSq > radSq) continue;
+                            for (int lz = 0; lz < 16; lz++) {
+                                int dz = (baseZ + lz) - cz;
+                                if (dxSq + dz * dz > radSq) continue;
+                                if (!section.getBlockState(lx, ly, lz).isAir()) {
+                                    level.setBlock(cursor.set(baseX + lx, wy, baseZ + lz),
+                                            air, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Sweeps any stray non-hub animals/mobs (sheep, cows, wolves, monsters) from the Hub sky volume.
+     */
+    public static void sweepStrayHubMobs(ServerLevel level) {
+        BlockPos c = FinlandiaWorlds.HUB_CENTER;
+        AABB box = new AABB(
+                c.getX() - 125, c.getY() - 30, c.getZ() - 125,
+                c.getX() + 125, Math.min(level.getMaxY(), c.getY() + 170), c.getZ() + 125);
+        for (Entity e : level.getEntities((Entity) null, box,
+                ent -> ent instanceof Mob && !ent.entityTags().contains(HUB_ENTITY_TAG))) {
+            e.discard();
+        }
     }
 
     private static void buildCentralIsland(ServerLevel level, int cx, int cy, int cz) {
@@ -248,7 +323,7 @@ public final class HubBuilder {
                             block = ((dx + dz) & 1) == 0 ? Blocks.STONE_BRICKS : Blocks.POLISHED_ANDESITE;
                         }
                     } else if (dy == -1) {
-                        block = (dx == 0 && dz == 0) ? Blocks.EMERALD_BLOCK : (dist < 20.0 ? Blocks.DIRT : Blocks.STONE);
+                        block = (dist < 20.0 ? Blocks.DIRT : Blocks.STONE);
                     } else if (dy >= -4) {
                         block = ((dx + dz + dy) % 3 == 0) ? Blocks.COBBLESTONE : Blocks.STONE;
                     } else if (dy >= -8) {
@@ -272,15 +347,19 @@ public final class HubBuilder {
             }
         }
 
-        // Glowing central beacon monument (3x3 emerald base below, beacon at y, cyan glass beam)
+        // Sleek UNDERGROUND emerald beacon monument — buried below the plaza floor so ONLY
+        // the flush glowing cyan glass tile & beacon beam rise seamlessly out of the center!
+        set(level, new BlockPos(cx, cy - 4, cz), Blocks.GOLD_BLOCK); // v5.0.1 hub marker
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                set(level, new BlockPos(cx + dx, cy - 1, cz + dz), Blocks.EMERALD_BLOCK);
-                set(level, new BlockPos(cx + dx, cy, cz + dz),
-                        (dx == 0 && dz == 0) ? Blocks.BEACON : Blocks.SEA_LANTERN);
+                boolean isCenter = (dx == 0 && dz == 0);
+                set(level, new BlockPos(cx + dx, cy - 3, cz + dz), Blocks.EMERALD_BLOCK);
+                set(level, new BlockPos(cx + dx, cy - 2, cz + dz), isCenter ? Blocks.BEACON : Blocks.QUARTZ_BLOCK);
+                set(level, new BlockPos(cx + dx, cy - 1, cz + dz), isCenter ? Blocks.STAINED_GLASS.lightBlue() : Blocks.SMOOTH_QUARTZ);
+                set(level, new BlockPos(cx + dx, cy, cz + dz), isCenter ? Blocks.STAINED_GLASS.lightBlue() : Blocks.SEA_LANTERN);
+                set(level, new BlockPos(cx + dx, cy + 1, cz + dz), Blocks.AIR);
             }
         }
-        set(level, new BlockPos(cx, cy + 1, cz), Blocks.STAINED_GLASS.lightBlue());
 
         // 4 decorative tall custom trees + flower gardens placed nicely between the 8 radial avenues!
         for (int i = 0; i < 4; i++) {
@@ -334,6 +413,10 @@ public final class HubBuilder {
         for (int h = 0; h < 6; h++) {
             set(level, new BlockPos(tx, ty + h, tz), log);
         }
+        BlockState leafState = leaves.defaultBlockState();
+        if (leafState.hasProperty(LeavesBlock.PERSISTENT)) {
+            leafState = leafState.setValue(LeavesBlock.PERSISTENT, true);
+        }
         for (int dy = 3; dy <= 7; dy++) {
             int rad = (dy == 3 || dy == 4) ? 2 : (dy <= 6 ? 1 : 0);
             for (int dx = -rad; dx <= rad; dx++) {
@@ -341,7 +424,7 @@ public final class HubBuilder {
                     if (rad == 2 && Math.abs(dx) == 2 && Math.abs(dz) == 2) continue;
                     BlockPos p = new BlockPos(tx + dx, ty + dy, tz + dz);
                     if (level.getBlockState(p).isAir()) {
-                        set(level, p, leaves);
+                        level.setBlock(p, leafState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                     }
                 }
             }
@@ -585,7 +668,7 @@ public final class HubBuilder {
         for (int side : new int[]{-1, 1}) {
             set(level, back.offset(side * 2, 1, 0), Blocks.SNOW_BLOCK);
             set(level, back.offset(side * 2, 2, 0), Blocks.SNOW_BLOCK);
-            set(level, back.offset(side * 2, 3, 0), Blocks.CARVED_PUMPKIN);
+            set(level, back.offset(side * 2, 3, 0), Blocks.PUMPKIN);
         }
     }
 

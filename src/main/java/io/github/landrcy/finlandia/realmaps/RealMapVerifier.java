@@ -239,14 +239,25 @@ public final class RealMapVerifier {
         FinlandiaMod.LOGGER.info("[VERIFY] Custom map artworks: {} total .dat files installed, {}/{} base samples non-blank.",
                 totalMapFiles, mapsLoaded, sampleMapIds.length);
 
-        // 7. Verify Monumental 8-Island Grand Sky Hub!
+        // 7. Verify Monumental 8-Island Grand Sky Hub + Underground Beacon + Clean Sky!
         int hubPortals = HubBuilder.getPortals().size();
-        if (hubPortals != 8) {
-            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Grand Sky Hub has {} portals (expected 8)!", hubPortals);
+        ServerLevel hubLvl = FinlandiaWorlds.getVoidLevel(server);
+        BlockPos hc = FinlandiaWorlds.HUB_CENTER;
+        boolean beaconOk = hubLvl.getBlockState(hc.offset(0, -2, 0)).is(Blocks.BEACON)
+                && hubLvl.getBlockState(hc.offset(0, -3, 0)).is(Blocks.EMERALD_BLOCK)
+                && hubLvl.getBlockState(hc).is(Blocks.STAINED_GLASS.lightBlue())
+                && hubLvl.getBlockState(hc.offset(0, 1, 0)).isAir();
+        AABB hubMobBox = new AABB(hc.getX() - 125, hc.getY() - 30, hc.getZ() - 125,
+                hc.getX() + 125, hc.getY() + 160, hc.getZ() + 125);
+        long strayHubMobs = hubLvl.getEntities((net.minecraft.world.entity.Entity) null, hubMobBox,
+                e -> e instanceof net.minecraft.world.entity.Mob && !e.entityTags().contains("finlandia_hub_entity")).size();
+        if (hubPortals != 8 || !beaconOk || strayHubMobs > 0) {
+            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Grand Sky Hub check failed: portals={}, undergroundBeacon={}, strayMobs={}!",
+                    hubPortals, beaconOk, strayHubMobs);
             totalFailed++;
         } else {
-            FinlandiaMod.LOGGER.info("[VERIFY] Grand Sky Hub v5.0.0 verified: {} mega floating islands (r={}) + central plaza (r={}).",
-                    hubPortals, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS);
+            FinlandiaMod.LOGGER.info("[VERIFY] Grand Sky Hub v{} verified: {} mega islands (r={}), central plaza (r={}), underground beacon flush, 0 stray sky mobs.",
+                    FinlandiaMod.getModVersion(), hubPortals, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS);
         }
 
         // 8. Verify cosmetic achievements stripped (zero display UI tabs/toasts on minigame achievements)
