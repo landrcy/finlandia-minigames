@@ -25,12 +25,12 @@ import java.util.Map;
 
 /**
  * 54-slot Game Selector GUI opened by right-clicking the {@code ★ Game Selector} Nether Star
- * or running {@code /menu}. Displays all 11 v4.0.0 minigames + Survival Overworld + Sky Hub!
+ * or running {@code /menu}. Displays all 7 v5.0.0 minigames + Survival Overworld + Sky Hub!
  */
 public final class GameSelectorMenu extends ChestMenu {
 
-    // 11 symmetric showcase slots across rows 2 & 3 (6 on row 2, 5 centered on row 3)
-    private static final int[] GAME_SLOTS = {10, 11, 12, 14, 15, 16, 20, 21, 22, 23, 24};
+    // 7 symmetric showcase slots across rows 2 & 4 (4 spaced on row 2, 3 centered on row 4)
+    private static final int[] GAME_SLOTS = {10, 12, 14, 16, 29, 31, 33};
     private static final int SLOT_SURVIVAL = 47;
     private static final int SLOT_WARP_HUB = 49;
     private static final int SLOT_LEAVE_GAME = 51;
@@ -51,7 +51,7 @@ public final class GameSelectorMenu extends ChestMenu {
     public static void open(ServerPlayer player, FinlandiaArcadeManager arcade) {
         player.openMenu(new SimpleMenuProvider(
                 (syncId, inv, p) -> new GameSelectorMenu(syncId, inv, new SimpleContainer(54), player, arcade),
-                Component.literal("• finlandia • Game Selector (11 Games)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                Component.literal("• finlandia • Game Selector (7 Games)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
         ));
     }
 

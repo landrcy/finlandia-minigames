@@ -59,19 +59,19 @@ public final class BedWarsArcadeAdapter implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "Hypixel-style void Bed Wars with generators & villager shops!";
+        return "Authentic Hypixel Bed Wars maps (Dreamgrove, Eastwood & Aquarium)!";
     }
 
     @Override
     public List<String> menuLore() {
-        String currentSize = manager.getSession(DEFAULT_ARENA)
-                .map(s -> s.getArena().getMapSize().getDisplayName())
-                .orElse(BedWarsMapSize.DEFAULT.getDisplayName());
+        BedWarsMapSize current = manager.getSession(DEFAULT_ARENA)
+                .map(s -> s.getArena().getMapSize())
+                .orElse(BedWarsMapSize.DEFAULT);
         return List.of(
-                "Pure Void Dimension (no normal world below!)",
-                "Map Sizes: Small, Medium & Large (Now: " + currentSize + ")",
+                "Real Hypixel 4-Team Maps (Now: " + current.getMapName() + " • " + current.getDisplayName() + ")",
+                "Small: Dreamgrove • Medium: Eastwood • Large: Aquarium",
                 "Ready-Up Start: 2/3 of players (rounded up)",
-                "Item Shop & Diamond Team Upgrade Villagers"
+                "Item Shop, Diamond Team Upgrades & Void Protection"
         );
     }
 

@@ -59,7 +59,7 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
     public static void open(ServerPlayer player, BedWarsSession session, MinecraftServer server, FinlandiaArcadeManager arcade) {
         player.openMenu(new SimpleMenuProvider(
                 (syncId, inv, p) -> new BedWarsMapSizeMenu(syncId, inv, new SimpleContainer(27), player, session, server, arcade),
-                Component.literal("• Bed Wars Map Size •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                Component.literal("• Bed Wars Map Selector •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
         ));
     }
 
@@ -73,16 +73,16 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
         }
 
         BedWarsMapSize current = session.getArena().getMapSize();
-        placeSizeOption(SLOT_SMALL, BedWarsMapSize.SMALL, Items.WOOL.lime(), ChatFormatting.GREEN, current == BedWarsMapSize.SMALL);
-        placeSizeOption(SLOT_MEDIUM, BedWarsMapSize.MEDIUM, Items.WOOL.yellow(), ChatFormatting.YELLOW, current == BedWarsMapSize.MEDIUM);
-        placeSizeOption(SLOT_LARGE, BedWarsMapSize.LARGE, Items.WOOL.red(), ChatFormatting.RED, current == BedWarsMapSize.LARGE);
+        placeSizeOption(SLOT_SMALL, BedWarsMapSize.SMALL, Items.OAK_SAPLING, ChatFormatting.GREEN, current == BedWarsMapSize.SMALL);
+        placeSizeOption(SLOT_MEDIUM, BedWarsMapSize.MEDIUM, Items.RED_SANDSTONE, ChatFormatting.GOLD, current == BedWarsMapSize.MEDIUM);
+        placeSizeOption(SLOT_LARGE, BedWarsMapSize.LARGE, Items.PRISMARINE_BRICKS, ChatFormatting.AQUA, current == BedWarsMapSize.LARGE);
 
         broadcastChanges();
     }
 
     private void placeSizeOption(int slot, BedWarsMapSize size, Item iconItem, ChatFormatting color, boolean selected) {
         ItemStack icon = new ItemStack(iconItem, 1);
-        icon.set(DataComponents.CUSTOM_NAME, Component.literal(size.getDisplayName() + " Map")
+        icon.set(DataComponents.CUSTOM_NAME, Component.literal("★ " + size.getMapName() + " (" + size.getDisplayName() + ")")
                 .withStyle(s -> s.withItalic(false).withColor(color).withBold(true)));
         if (selected) {
             icon.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -92,28 +92,24 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
         lore.add(Component.literal(size.getDescription())
                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
         lore.add(Component.empty());
+        lore.add(Component.literal("• Source: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                .append(Component.literal("Authentic Hypixel 4v4v4v4 Map")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD))));
         lore.add(Component.literal("• Arena Bounds: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 .append(Component.literal(size.getArenaDiameter() + "x" + size.getArenaDiameter() + " blocks")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))));
-        lore.add(Component.literal("• Team Islands: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal(size.getTeamIslandWidth() + "x" + size.getTeamIslandLength())
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.WHITE))));
-        lore.add(Component.literal("• Mid Island: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal(size.getMidDiameter() + "x" + size.getMidDiameter()
-                                + " (" + (size.hasFourEmeraldGenerators() ? "4" : "2") + " Emerald Gens)")
+        lore.add(Component.literal("• Generators: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                .append(Component.literal("4 Team Forges, 4 Diamond, 4 Emerald")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))));
-        lore.add(Component.literal("• Diamond Islands: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal("4x (" + size.getDiamondDiameter() + "x" + size.getDiamondDiameter() + ")")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))));
-        lore.add(Component.literal("• Bridge to Mid: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal("~" + size.getBridgeGapToMid() + " blocks")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))));
+        lore.add(Component.literal("• Teams: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                .append(Component.literal("Red, Blue, Green & Yellow (full bases + chests)")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.WHITE))));
         lore.add(Component.empty());
         if (selected) {
             lore.add(Component.literal("✔ Currently Selected")
                     .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)));
         } else {
-            lore.add(Component.literal("Click to rebuild map as " + size.getDisplayName() + "!")
+            lore.add(Component.literal("Click to load " + size.getMapName() + " (" + size.getDisplayName() + ")!")
                     .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)));
         }
 

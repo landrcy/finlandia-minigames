@@ -3,5 +3,6 @@ build/
 run/
 .idea/
 *.iml
+out/
 .DS_Store
 logs/

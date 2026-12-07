@@ -28,7 +28,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v4.0.0 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.0.0 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -42,7 +42,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("4.0.0");
+                .orElse("5.0.0");
     }
 
     public static Identifier id(String path) {
@@ -79,7 +79,10 @@ public final class FinlandiaMod implements ModInitializer {
         });
 
         // 4. Central Tick Loop & Clean Server Shutdown
-        ServerTickEvents.END_SERVER_TICK.register(ARCADE::tickServer);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            ARCADE.tickServer(server);
+            RealMapVerifier.tickIfActive(server);
+        });
         ServerLifecycleEvents.SERVER_STOPPING.register(ARCADE::shutdownAll);
 
         // 4. Connection Events -> Give Nether Star + Sync Right-Side HUD + Clean Leave

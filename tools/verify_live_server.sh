@@ -19,13 +19,13 @@ view-distance=4
 simulation-distance=4
 PROPS
 
-echo "=== Booting REAL Headless Minecraft 26.3 Fabric Server with Finlandia v4.0.0 ==="
+echo "=== Booting REAL Headless Minecraft 26.3 Fabric Server with Finlandia v5.0.0 ==="
 cd "$MODDIR"
 (
   exec env JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 FINLANDIA_VERIFY_COMMANDS=true \
     ./gradlew runServer --no-daemon --console=plain < <(
       for _ in $(seq 1 300); do
-        if grep -q "FINLANDIA REAL-MAP 26.3 VERIFICATION END" "$LOG" 2>/dev/null; then
+        if grep -q "REAL-MAP 26.3 VERIFICATION END" "$LOG" 2>/dev/null; then
           sleep 2
           echo "stop"
           break

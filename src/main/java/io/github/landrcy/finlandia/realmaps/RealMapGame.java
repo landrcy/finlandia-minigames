@@ -164,16 +164,11 @@ public final class RealMapGame implements FinlandiaGame {
         if (!player.isAlive()) {
             return;
         }
-        // Only auto-place while in Adventure lobby (except Lucky Pillars lobby which uses Survival to mine Lucky Blocks)
         GameType gm = player.gameMode.getGameModeForPlayer();
-        boolean isLuckyPillars = "luckypillars".equals(spec.id());
-        if (gm != GameType.ADVENTURE && !isLuckyPillars) {
+        if (gm != GameType.ADVENTURE) {
             return;
         }
         if ("arbalist".equals(spec.id()) && player.entityTags().contains("playing")) {
-            return;
-        }
-        if ("murdermystery".equals(spec.id()) && player.entityTags().contains("ingame")) {
             return;
         }
         Inventory inv = player.getInventory();
@@ -195,6 +190,16 @@ public final class RealMapGame implements FinlandiaGame {
     public void leave(ServerPlayer player, MinecraftServer server, boolean silent) {
         participants.remove(player.getUUID());
         player.removeTag(spec.playerTag());
+        if ("arbalist".equals(spec.id())) {
+            for (String tag : List.of("playing", "mechanics", "in_generation", "parkour", "tutorial",
+                    "in_boss_room", "holding_map", "shown_item_message", "temporary_tag")) {
+                player.removeTag(tag);
+            }
+            var readyObj = server.getScoreboard().getObjective("ready");
+            if (readyObj != null) {
+                server.getScoreboard().getOrCreatePlayerScore(player, readyObj, true).set(0);
+            }
+        }
         server.getScoreboard().removePlayerFromTeam(player.getScoreboardName());
         player.removeAllEffects();
         player.setGlowingTag(false);
@@ -236,9 +241,6 @@ public final class RealMapGame implements FinlandiaGame {
         if (targetLevel == null) {
             return;
         }
-        // Keep player inside this map's dimension and tagged for its datapacks/command blocks!
-        // Preserve in-dimension team spawnpoints (e.g., Beaconators Strikers/Defenders pads),
-        // while guaranteeing players never fall back to the Overworld.
         newPlayer.addTag(spec.playerTag());
         ServerPlayer.RespawnConfig currentRespawn = newPlayer.getRespawnConfig();
         if (currentRespawn == null || !spec.dimension().equals(currentRespawn.respawnData().dimension())) {
@@ -276,8 +278,13 @@ public final class RealMapGame implements FinlandiaGame {
             return;
         }
 
-        // Remove disconnected players or living players who manually teleported out of this dimension
+        // Guarantee Arbalist's RNG chest chunk (0, 0) stays force-loaded even across game resets!
         boolean checkLobbyStar = (tickCounter % 20L) == 0L;
+        if (checkLobbyStar && "arbalist".equals(spec.id())) {
+            level.setChunkForced(0, 0, true);
+        }
+
+        // Remove disconnected players or living players who manually teleported out of this dimension
         participants.removeIf(uuid -> {
             ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
             if (sp == null) {

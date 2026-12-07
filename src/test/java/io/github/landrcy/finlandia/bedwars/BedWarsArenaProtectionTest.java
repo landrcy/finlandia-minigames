@@ -152,9 +152,16 @@ class BedWarsArenaProtectionTest {
         assertTrue(BedWarsMapSize.MEDIUM.getBorderRadius() < BedWarsMapSize.LARGE.getBorderRadius());
 
         assertEquals(BedWarsMapSize.SMALL, BedWarsMapSize.fromName("small").orElseThrow());
+        assertEquals(BedWarsMapSize.SMALL, BedWarsMapSize.fromName("dreamgrove").orElseThrow());
         assertEquals(BedWarsMapSize.MEDIUM, BedWarsMapSize.fromName("medium").orElseThrow());
+        assertEquals(BedWarsMapSize.MEDIUM, BedWarsMapSize.fromName("eastwood").orElseThrow());
         assertEquals(BedWarsMapSize.LARGE, BedWarsMapSize.fromName("large").orElseThrow());
+        assertEquals(BedWarsMapSize.LARGE, BedWarsMapSize.fromName("aquarium").orElseThrow());
         assertTrue(BedWarsMapSize.fromName("unknown").isEmpty());
+        for (BedWarsMapSize size : BedWarsMapSize.values()) {
+            assertTrue(getClass().getClassLoader().getResource(size.getTemplateResource()) != null,
+                    "Missing real Hypixel Bed Wars template: " + size.getTemplateResource());
+        }
     }
 
     @Test

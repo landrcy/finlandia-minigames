@@ -73,6 +73,10 @@ public final class FinlandiaCommands {
                 if (size.getId().startsWith(rem)) {
                     builder.suggest(size.getId());
                 }
+                String mapLower = size.getMapName().toLowerCase(Locale.ROOT);
+                if (mapLower.startsWith(rem)) {
+                    builder.suggest(mapLower);
+                }
             }
             return builder.buildFuture();
         };
@@ -376,15 +380,15 @@ public final class FinlandiaCommands {
         source.sendSuccess(() -> Component.literal("  /survival").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Warp back to the regular Survival Overworld").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /menu (or /play <game>)").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Open the Game Selector menu (11 games)").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal(" - Open the Game Selector menu (7 games)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /ready (or /bw ready)").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Toggle Ready in Bed Wars lobby (2/3 rounded up to start)").withStyle(ChatFormatting.GRAY)), false);
-        source.sendSuccess(() -> Component.literal("  /bw size <small|medium|large>").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Pick Small, Medium, or Large Bed Wars arena").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /bw map <dreamgrove|eastwood|aquarium>").withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal(" - Pick Small (Dreamgrove), Medium (Eastwood), or Large (Aquarium)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /leave").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Exit your current minigame or real map cleanly").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /bw").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Warp straight into pure-Void Bed Wars").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal(" - Warp straight into Bed Wars").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /finlandia star | /finlandia survival | /finlandia leave").withStyle(ChatFormatting.GOLD), false);
     }
 }

@@ -38,7 +38,7 @@ import java.util.stream.Stream;
  */
 public final class RealMapInstaller {
 
-    private static final String MARKER_FILE = ".finlandia_realmap_v400_installed";
+    private static final String MARKER_FILE = ".finlandia_realmap_v500_installed";
     private static final String BUNDLE_ROOT = "finlandia-maps";
     private static volatile LevelStorageSource.LevelStorageAccess lastStorageSource;
 
@@ -107,7 +107,7 @@ public final class RealMapInstaller {
                 }
 
                 Files.createDirectories(dimPath);
-                Files.writeString(marker, "v4.0.0\n", StandardCharsets.UTF_8);
+                Files.writeString(marker, "v5.0.0\n", StandardCharsets.UTF_8);
                 FinlandiaMod.LOGGER.info("Installed authentic MC 26.3 map '{}' into {} ({} files).",
                         spec.displayName(), spec.dimension().identifier(), copied);
             } catch (IOException ex) {
@@ -181,6 +181,13 @@ public final class RealMapInstaller {
                             spec.initFunction(), spec.displayName())
             );
         }
+
+        // Re-enforce global command block & quiet gamerules AFTER all map init functions run
+        // so no individual map datapack can accidentally disable command blocks for other maps!
+        rules.set(GameRules.COMMAND_BLOCKS_WORK, true, server);
+        rules.set(GameRules.COMMAND_BLOCK_OUTPUT, false, server);
+        rules.set(GameRules.SEND_COMMAND_FEEDBACK, false, server);
+        rules.set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, server);
     }
 
     private static void seedScoreboardFromJson(RealMapSpec spec, Path jsonPath, ServerScoreboard scoreboard) {

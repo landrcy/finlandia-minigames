@@ -4,33 +4,39 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Configurable arena sizes for Void Bed Wars.
- * Every size features spacious stone team islands, larger diamond/mid islands,
- * and a matching hollow {@link io.github.landrcy.finlandia.block.NothingBlock} border shell.
+ * Configurable real Hypixel 4-team Bed Wars maps mapped across Small, Medium, and Large scales:
+ * <ul>
+ *   <li>{@link #SMALL} — <b>Dreamgrove</b> (fast-rush enchanted forest &amp; diagonal stone terraces)</li>
+ *   <li>{@link #MEDIUM} — <b>Eastwood</b> (iconic timber-canyon bridges &amp; fortified mesa Mid)</li>
+ *   <li>{@link #LARGE} — <b>Aquarium</b> (grand glass fish-tank centerpiece &amp; coral sea-bridges)</li>
+ * </ul>
+ * Every map is enclosed inside a hollow {@link io.github.landrcy.finlandia.block.NothingBlock} border shell.
  */
 public enum BedWarsMapSize {
     SMALL(
             "small",
             "Small",
-            "Fast rush battles with roomy 17x19 islands & 2 Emerald gens",
-            54,
-            37,
-            8,
+            "Dreamgrove",
+            "finlandia-bedwars/dreamgrove.bwt",
+            "Real Hypixel fast-rush map! Enchanted trees, terrace bases & 4 Emerald gens",
+            58,
+            45,
             9,
+            11,
             6,
             13,
             6,
             6,
             4,
-            false,
-            76,
-            74,
+            true,
+            88,
+            86,
             -24,
-            48,
-            -14,
-            30,
+            52,
+            -15,
+            34,
             -24,
-            36,
+            38,
             8,
             13.0,
             11.0
@@ -38,25 +44,27 @@ public enum BedWarsMapSize {
     MEDIUM(
             "medium",
             "Medium",
-            "Spacious classic arena with 21x23 islands, 35x35 Mid & 4 Emerald gens",
-            72,
-            50,
+            "Eastwood",
+            "finlandia-bedwars/eastwood.bwt",
+            "Real Hypixel classic! Timber canyon bases, mesa bridges & 4 Emerald gens",
+            66,
+            52,
             10,
-            11,
+            12,
             7,
-            17,
+            16,
             7,
             7,
             5,
             true,
-            98,
             96,
+            94,
             -26,
-            52,
-            -16,
-            34,
+            56,
+            -18,
+            38,
             -26,
-            40,
+            42,
             8,
             16.0,
             13.0
@@ -64,23 +72,25 @@ public enum BedWarsMapSize {
     LARGE(
             "large",
             "Large",
-            "Massive tournament arena with 25x27 islands, 45x45 Mid & 4 Emerald gens",
-            94,
-            65,
+            "Aquarium",
+            "finlandia-bedwars/aquarium.bwt",
+            "Real Hypixel grand arena! Giant glass fish-tank Mid, coral arches & 4 Emerald gens",
+            78,
+            60,
             12,
-            13,
+            14,
             8,
-            22,
+            21,
             8,
             9,
             6,
             true,
-            124,
-            122,
+            114,
+            112,
             -28,
-            56,
-            -18,
-            38,
+            58,
+            -20,
+            40,
             -28,
             44,
             8,
@@ -92,6 +102,8 @@ public enum BedWarsMapSize {
 
     private final String id;
     private final String displayName;
+    private final String mapName;
+    private final String templateResource;
     private final String description;
     private final int islandDistance;
     private final int diamondDistance;
@@ -118,6 +130,8 @@ public enum BedWarsMapSize {
     BedWarsMapSize(
             String id,
             String displayName,
+            String mapName,
+            String templateResource,
             String description,
             int islandDistance,
             int diamondDistance,
@@ -143,6 +157,8 @@ public enum BedWarsMapSize {
     ) {
         this.id = id;
         this.displayName = displayName;
+        this.mapName = mapName;
+        this.templateResource = templateResource;
         this.description = description;
         this.islandDistance = islandDistance;
         this.diamondDistance = diamondDistance;
@@ -173,6 +189,14 @@ public enum BedWarsMapSize {
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    public String getMapName() {
+        return mapName;
+    }
+
+    public String getTemplateResource() {
+        return templateResource;
     }
 
     public String getDescription() {
@@ -298,9 +322,9 @@ public enum BedWarsMapSize {
         }
         String norm = raw.trim().toLowerCase(Locale.ROOT);
         return switch (norm) {
-            case "small", "sm", "s" -> Optional.of(SMALL);
-            case "medium", "med", "m", "normal", "default" -> Optional.of(MEDIUM);
-            case "large", "lg", "l", "big" -> Optional.of(LARGE);
+            case "small", "sm", "s", "dreamgrove" -> Optional.of(SMALL);
+            case "medium", "med", "m", "normal", "default", "eastwood" -> Optional.of(MEDIUM);
+            case "large", "lg", "l", "big", "aquarium" -> Optional.of(LARGE);
             default -> Optional.empty();
         };
     }

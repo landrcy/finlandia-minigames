@@ -35,9 +35,9 @@ public final class HubItems {
                 Component.literal("★ Game Selector").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true))
                         .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
                 List.of(
-                        Component.literal("11 Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                        Component.literal("Bed Wars, Pillars, Lucky Pillars, Spleef, Elytra,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                        Component.literal("Mob Hide & Seek, Prop Hunt, Murder Mystery & more!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                        Component.literal("7 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                        Component.literal("Bed Wars (Real Hypixel Maps), Makers Wars II,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("Arbalist, Island Fall, Pillars, Spleef & Elytra Race!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 )
         );
     }
@@ -81,13 +81,14 @@ public final class HubItems {
         return tagged(
                 Items.MAP,
                 ID_MAP_SIZE,
-                Component.literal("Map Size: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true))
-                        .append(Component.literal(size.getDisplayName()).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)))
+                Component.literal("Map: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true))
+                        .append(Component.literal(size.getMapName() + " (" + size.getDisplayName() + ")")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)))
                         .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
                 List.of(
-                        Component.literal("Choose Small, Medium, or Large Bed Wars map!")
+                        Component.literal("Choose Real Hypixel Bed Wars Map:")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                        Component.literal("Current: " + size.getDisplayName() + " (" + size.getArenaDiameter() + "x" + size.getArenaDiameter() + ")")
+                        Component.literal("Small: Dreamgrove • Medium: Eastwood • Large: Aquarium")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
                 )
         );

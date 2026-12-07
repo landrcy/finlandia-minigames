@@ -318,8 +318,8 @@ public final class BedWarsSession {
         String actor = requester != null ? requester.getName().getString() : "Server";
         broadcast(Component.literal(actor).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
                 .append(Component.literal(" switched the Bed Wars map to ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(newSize.getDisplayName().toUpperCase()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
-                .append(Component.literal(" (" + newSize.getArenaDiameter() + "x" + newSize.getArenaDiameter() + ")!").withStyle(ChatFormatting.YELLOW)));
+                .append(Component.literal(newSize.getMapName()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                .append(Component.literal(" (" + newSize.getDisplayName() + ")!").withStyle(ChatFormatting.YELLOW)));
         SoundHelper.playAll(getOnlineParticipants(), SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.2f);
         return true;
     }
@@ -498,14 +498,15 @@ public final class BedWarsSession {
             SoundHelper.sendTitle(
                     player,
                     Component.literal("BED WARS").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                    Component.literal(arena.getMapSize().getDisplayName() + " Map — Protect your bed!").withStyle(ChatFormatting.YELLOW),
+                    Component.literal(arena.getMapSize().getMapName() + " (" + arena.getMapSize().getDisplayName() + ") — Protect your bed!").withStyle(ChatFormatting.YELLOW),
                     5, 45, 10
             );
             SoundHelper.play(player, SoundEvents.PLAYER_LEVELUP, 0.9f, 1.1f);
         }
 
         broadcast(Component.literal("========================================").withStyle(ChatFormatting.GREEN));
-        broadcast(Component.literal("  BED WARS — " + arena.getMapSize().getDisplayName().toUpperCase() + " MAP").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
+        broadcast(Component.literal("  BED WARS — " + arena.getMapSize().getMapName().toUpperCase()
+                + " (" + arena.getMapSize().getDisplayName() + ")").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
         broadcast(Component.literal("  Protect your bed and destroy enemy beds!").withStyle(ChatFormatting.YELLOW));
         broadcast(Component.literal("  Upgrade yourself and your team at the Villagers!").withStyle(ChatFormatting.YELLOW));
         broadcast(Component.literal("========================================").withStyle(ChatFormatting.GREEN));
@@ -1761,7 +1762,7 @@ public final class BedWarsSession {
                     : "§e★ Ready: §f" + ready + "/" + req + " §7(Click ★)";
             extra = List.of(
                     readyLine,
-                    "§7Map: §b" + arena.getMapSize().getDisplayName(),
+                    "§7Map: §b" + arena.getMapSize().getMapName() + " §7(" + arena.getMapSize().getDisplayName() + ")",
                     viewerTeam != null ? "§7Team: §f" + viewerTeam.getDisplayName() : "§7Team: §fAuto"
             );
         } else {

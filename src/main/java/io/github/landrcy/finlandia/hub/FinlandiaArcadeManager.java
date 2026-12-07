@@ -82,12 +82,8 @@ public final class FinlandiaArcadeManager {
         key = switch (key) {
             case "tntfall" -> "islandfall";
             case "pof", "pillarsoffortune", "pillars_of_fortune" -> "pillars";
-            case "lp", "lucky", "lucky_pillars", "luckyblockpillars" -> "luckypillars";
             case "ultimatespleef" -> "spleef";
             case "elytra", "elytra_race" -> "elytrarace";
-            case "hns", "hideandseek", "mob_hide_and_seek", "mobhunt" -> "mobhide";
-            case "ph", "prop_hunt" -> "prophunt";
-            case "mm", "murder", "murder_mystery", "backstabbed" -> "murdermystery";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));
@@ -139,7 +135,7 @@ public final class FinlandiaArcadeManager {
         SoundHelper.sendTitle(
                 player,
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.literal("11 Minigames + Survival • Walk a Sky-Bridge or use ★ Star!").withStyle(ChatFormatting.AQUA),
+                Component.literal("7 Minigames + Survival • Walk a Sky-Bridge or use ★ Star!").withStyle(ChatFormatting.AQUA),
                 5, 45, 10
         );
         SoundHelper.play(player, SoundEvents.ENDERMAN_TELEPORT, 0.8f, 1.2f);
