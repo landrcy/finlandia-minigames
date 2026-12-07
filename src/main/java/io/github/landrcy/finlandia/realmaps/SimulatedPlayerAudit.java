@@ -601,7 +601,7 @@ public final class SimulatedPlayerAudit {
                     int maxDur = spear.getMaxDamage();
                     boolean spearOk = spear.is(Items.WOODEN_SPEAR) && maxDur == 3 && lungeLvl == 3 && sharpLvl == 3
                             && !spear.has(DataComponents.UNBREAKABLE)
-                            && BedWarsShopCatalog.LUNGE_SPEAR.cost() == 5
+                            && BedWarsShopCatalog.LUNGE_SPEAR.cost() == 10
                             && BedWarsShopCatalog.LUNGE_SPEAR.currency() == BedWarsShopCatalog.Currency.GOLD
                             && specialOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR);
 
@@ -622,14 +622,14 @@ public final class SimulatedPlayerAudit {
                             && BedWarsShopCatalog.MACE.currency() == BedWarsShopCatalog.Currency.EMERALD
                             && specialOffers.contains(BedWarsShopCatalog.MACE);
 
-                    // Verify Trident (3 Emeralds, Loyalty I)
+                    // Verify Trident (6 Emeralds, Loyalty I)
                     ItemStack trident = BedWarsShopCatalog.createLoyaltyTrident(simPlayer);
                     int loyaltyLvl = trident.getEnchantments().getLevel(
                             enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.LOYALTY));
                     boolean tridentOk = trident.is(Items.TRIDENT)
                             && loyaltyLvl == 1
                             && trident.has(DataComponents.UNBREAKABLE)
-                            && BedWarsShopCatalog.TRIDENT.cost() == 3
+                            && BedWarsShopCatalog.TRIDENT.cost() == 6
                             && BedWarsShopCatalog.TRIDENT.currency() == BedWarsShopCatalog.Currency.EMERALD
                             && specialOffers.contains(BedWarsShopCatalog.TRIDENT);
 

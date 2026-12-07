@@ -131,10 +131,10 @@ class PillarsOfFortuneTest {
         assertTrue(specialOffers.contains(BedWarsShopCatalog.WIND_CHARGE));
         assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.WIND_CHARGE));
 
-        // 2. Lunge Spear: Wooden Spear, 5 Gold, Lunge III + Sharpness III, 3 max durability
+        // 2. Lunge Spear: Wooden Spear, 10 Gold, Lunge III + Sharpness III, 3 max durability
         assertEquals(Items.WOODEN_SPEAR, BedWarsShopCatalog.LUNGE_SPEAR.icon());
         assertEquals(1, BedWarsShopCatalog.LUNGE_SPEAR.amount());
-        assertEquals(5, BedWarsShopCatalog.LUNGE_SPEAR.cost());
+        assertEquals(10, BedWarsShopCatalog.LUNGE_SPEAR.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.LUNGE_SPEAR.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.LUNGE_SPEAR, BedWarsShopCatalog.LUNGE_SPEAR.special());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR));
@@ -149,10 +149,10 @@ class PillarsOfFortuneTest {
         assertTrue(specialOffers.contains(BedWarsShopCatalog.MACE));
         assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.MACE));
 
-        // 4. Trident (Loyalty I): 3 Emeralds
+        // 4. Trident (Loyalty I): 6 Emeralds
         assertEquals(Items.TRIDENT, BedWarsShopCatalog.TRIDENT.icon());
         assertEquals(1, BedWarsShopCatalog.TRIDENT.amount());
-        assertEquals(3, BedWarsShopCatalog.TRIDENT.cost());
+        assertEquals(6, BedWarsShopCatalog.TRIDENT.cost());
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.TRIDENT.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.TRIDENT_LOYALTY, BedWarsShopCatalog.TRIDENT.special());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.TRIDENT));

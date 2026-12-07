@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.0.7`)
+# • finlandia • Minigames Mod (`v5.0.8`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **Monumental 8-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 8 huge radius-17 themed game islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + **★ Special Shop** with Wind Charges, Lunge Spear, Mace, Loyalty Trident & Lightning Arrows + overhauled Fireballs), a **Custom Native Java Pillars of Fortune** (8 Bedrock Pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & 8-Player), a **Deeply Polished & Live-Verified Dungeon of the Arbalist**, and **4 more full community-created Minecraft minigame maps** ported & pre-verified on **Minecraft 26.3**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.6` → **`5.0.7`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.7` → **`5.0.8`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.0.8`
+- **Bed Wars `★ Special` Shop Weapon Price Balance**:
+  - **Lunge Spear (Lunge III, Sharp III, 3 Durability)**: doubled from `5 Gold` → **`10 Gold`**.
+  - **Trident (Loyalty I)**: doubled from `3 Emeralds` → **`6 Emeralds`**.
+  - **Mace (1 Durability)** (`1 Emerald`), **Lightning Arrow** (`3` for `1 Emerald`), and **Wind Charge** (`16` for `6 Gold`) remain unchanged.
 
 ## What's New in `v5.0.7`
 - **3 New Bed Wars `★ Special` Shop Items** (also featured in **Quick Buy**):
@@ -83,8 +89,8 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **
 
 ## Installation (Server + Client)
 1. Install **Fabric Loader `0.20.1+`** + **Fabric API `0.169.0+26.3`** for **Minecraft 26.3** (Java 25).
-2. Drop `finlandia-minigames-5.0.7-mc26.3-fabric.jar` into `mods/` on both server and client.
-3. **Recommended**: Create a **fresh world** for `v5.0.7` (existing worlds also auto-upgrade cleanly!).
+2. Drop `finlandia-minigames-5.0.8-mc26.3-fabric.jar` into `mods/` on both server and client.
+3. **Recommended**: Create a **fresh world** for `v5.0.8` (existing worlds also auto-upgrade cleanly!).
 
 ## Commands
 - `/hub` or `/lobby` — Warp to the Grand Floating-Islands Sky Hub from anywhere
@@ -94,4 +100,4 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **
 - `/ready` (or `/bw ready`) — Toggle Ready-Up in Bed Wars or Pillars of Fortune lobby (2/3 rounded up; Solo supported in Pillars!)
 - `/bw size <small|medium|large|dreamgrove|eastwood|aquarium>` — Switch between the 3 real Hypixel Bed Wars maps
 - `/leave` or `/exit` — Cleanly exit your current game/map and restore your state
-- `/finlandia` — Show server status & version (`5.0.7`)
+- `/finlandia` — Show server status & version (`5.0.8`)

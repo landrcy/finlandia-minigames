@@ -255,13 +255,13 @@ public final class BedWarsShopCatalog {
             Items.WIND_CHARGE, 16, Currency.GOLD, 6, SpecialKind.NONE);
     public static final ShopOffer LUNGE_SPEAR = new ShopOffer(
             "lunge_spear", "Lunge Spear (Lunge III, Sharp III)", "Wooden Spear with 3 Lunges (3 max durability) and ZERO hunger cost!",
-            Items.WOODEN_SPEAR, 1, Currency.GOLD, 5, SpecialKind.LUNGE_SPEAR);
+            Items.WOODEN_SPEAR, 1, Currency.GOLD, 10, SpecialKind.LUNGE_SPEAR);
     public static final ShopOffer MACE = new ShopOffer(
             "mace", "Mace (1 Durability)", "Devastating 1-hit aerial smash weapon! Breaks after 1 use.",
             Items.MACE, 1, Currency.EMERALD, 1, SpecialKind.MACE);
     public static final ShopOffer TRIDENT = new ShopOffer(
             "trident", "Trident (Loyalty I)", "Throw it at enemies and watch it fly right back to your hand!",
-            Items.TRIDENT, 1, Currency.EMERALD, 3, SpecialKind.TRIDENT_LOYALTY);
+            Items.TRIDENT, 1, Currency.EMERALD, 6, SpecialKind.TRIDENT_LOYALTY);
     public static final ShopOffer LIGHTNING_ARROW = new ShopOffer(
             "lightning_arrow", "Lightning Arrow", "Spectral Arrow that calls down a lightning strike wherever it lands!",
             Items.SPECTRAL_ARROW, 3, Currency.EMERALD, 1, SpecialKind.LIGHTNING_ARROW);
