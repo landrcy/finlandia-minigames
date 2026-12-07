@@ -58,8 +58,23 @@ class PillarsOfFortuneTest {
         assertEquals(4, PillarsOfFortuneGame.requiredReadyCount(6));
         assertEquals(5, PillarsOfFortuneGame.requiredReadyCount(7));
         assertEquals(6, PillarsOfFortuneGame.requiredReadyCount(8));
-        assertEquals(30, PillarsOfFortuneGame.ITEM_INTERVAL_SECONDS);
-        assertEquals(600, PillarsOfFortuneGame.ITEM_INTERVAL_TICKS);
+        assertEquals(10, PillarsOfFortuneGame.ITEM_INTERVAL_MIN_SECONDS);
+        assertEquals(15, PillarsOfFortuneGame.ITEM_INTERVAL_MAX_SECONDS);
+        assertEquals(200, PillarsOfFortuneGame.ITEM_INTERVAL_MIN_TICKS);
+        assertEquals(300, PillarsOfFortuneGame.ITEM_INTERVAL_MAX_TICKS);
+
+        RandomSource rng = RandomSource.create(12345L);
+        int minSeen = Integer.MAX_VALUE;
+        int maxSeen = Integer.MIN_VALUE;
+        for (int i = 0; i < 200; i++) {
+            int ticks = PillarsOfFortuneGame.rollNextItemIntervalTicks(rng);
+            assertTrue(ticks >= 200 && ticks <= 300, "Interval ticks out of 10-15s range: " + ticks);
+            assertEquals(0, ticks % 20, "Interval should be whole seconds");
+            minSeen = Math.min(minSeen, ticks);
+            maxSeen = Math.max(maxSeen, ticks);
+        }
+        assertEquals(200, minSeen);
+        assertEquals(300, maxSeen);
     }
 
     @Test

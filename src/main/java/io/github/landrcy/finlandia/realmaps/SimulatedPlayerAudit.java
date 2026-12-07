@@ -474,7 +474,7 @@ public final class SimulatedPlayerAudit {
                             cobbleSafe, endStoneSafe, terraSafe, bedrockSafe, damagedSelf,
                             String.format("%.2f", kbMag), (conn.motionPackets - motionBefore));
 
-                    if (!solo || drops < 1 || nextTicks < 400 || invItems < 1
+                    if (!solo || drops < 1 || nextTicks < 180 || nextTicks > 300 || invItems < 1
                             || !woolBroken || !plankBroken || !cobbleSafe || !endStoneSafe || !terraSafe || !bedrockSafe
                             || !damagedSelf || !kbSynced) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars Solo / Fireball test failed!");
