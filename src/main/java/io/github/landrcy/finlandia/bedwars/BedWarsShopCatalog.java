@@ -143,7 +143,8 @@ public final class BedWarsShopCatalog {
         MACE,
         TRIDENT_LOYALTY,
         LIGHTNING_ARROW,
-        DECAY_GRATE
+        DECAY_GRATE,
+        SONIC_BOOM
     }
 
     public record ShopOffer(
@@ -285,6 +286,9 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer DECAY_GRATE = new ShopOffer(
             "decay_grate", "Decay Grate", "Oxidizes every 1s, pauses 1s, then cracks & vanishes 3x faster!",
             Items.COPPER_GRATE.weathering().unaffected(), 8, Currency.GOLD, 2, SpecialKind.DECAY_GRATE);
+    public static final ShopOffer SONIC_BOOM = new ShopOffer(
+            "sonic_boom", "Sonic Boom", "1-use Warden's Heart! Zooms in 1s, then fires a 20-block Sonic Boom (7 hearts, pierces armor, huge KB — hits teammates too!).",
+            Items.ECHO_SHARD, 1, Currency.EMERALD, 2, SpecialKind.SONIC_BOOM);
 
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
         return switch (tab) {
@@ -305,7 +309,7 @@ public final class BedWarsShopCatalog {
             case SPECIAL -> List.of(
                     WIND_CHARGE, LUNGE_SPEAR, BLAZE_ROD, MACE,
                     TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE,
-                    KB_STICK_2, KB_STICK_3
+                    KB_STICK_2, KB_STICK_3, SONIC_BOOM
             );
         };
     }
@@ -374,6 +378,7 @@ public final class BedWarsShopCatalog {
     public static final String BW_ITEM_TAG = "finlandia_bw_item";
     public static final String ID_LIGHTNING_ARROW = "lightning_arrow";
     public static final String ID_DECAY_GRATE = "decay_grate";
+    public static final String ID_SONIC_BOOM = "sonic_boom";
     public static final String SHOP_COST_TAG = "finlandia_shop_cost";
     public static final String SHOP_CURRENCY_TAG = "finlandia_shop_currency";
 
@@ -538,12 +543,50 @@ public final class BedWarsShopCatalog {
         return grates;
     }
 
+    /**
+     * Creates the shop preview icon for the Sonic Boom ability (Warden's Heart custom sprite).
+     */
+    public static ItemStack createSonicBoomPreview() {
+        ItemStack stack = new ItemStack(Items.ECHO_SHARD, 1);
+        stack.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("sonic_boom"));
+        return stack;
+    }
+
+    /**
+     * Creates the 1-use Bed Wars Sonic Boom item (Warden's Heart custom sprite, 2 Emeralds):
+     * right-click to zoom in with Slowness for 1s, then fire a 20-block Warden Sonic Boom
+     * dealing 7 hearts (armor-piercing) + massive knockback (hits enemies AND teammates!).
+     */
+    public static ItemStack createSonicBoom() {
+        ItemStack heart = createSonicBoomPreview();
+        heart.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Sonic Boom").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+        heart.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("1-Use Warden's Heart • 20 Block Range")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                Component.literal("Right-click: Slowness camera zoom + 1s charge")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                Component.literal("7 Hearts (Pierces Armor) + Massive Knockback")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Hits enemies AND teammates!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_SONIC_BOOM);
+        CustomData.set(DataComponents.CUSTOM_DATA, heart, tag);
+        return heart;
+    }
+
     public static boolean isLightningArrow(ItemStack stack) {
         return ID_LIGHTNING_ARROW.equals(getCustomTag(stack));
     }
 
     public static boolean isDecayGrate(ItemStack stack) {
         return ID_DECAY_GRATE.equals(getCustomTag(stack));
+    }
+
+    public static boolean isSonicBoom(ItemStack stack) {
+        return ID_SONIC_BOOM.equals(getCustomTag(stack));
     }
 
     private static String getCustomTag(ItemStack stack) {

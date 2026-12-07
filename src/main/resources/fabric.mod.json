@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.1.3 (MC 26.3) — Custom SkyWars (invisible locked chest tiers, 1:00+10s per-chest timers, all 7 Spears), Always Day & No Weather across all games, 5-Island Grand Sky Hub, Real Hypixel Bed Wars Maps (2x wider borders, connected fences & panes, Fire Stick, fast Decay Grates, golden-cork Strength III Potion, Purple/Yellow/Green Knockback Sticks I-III, and black-outlined currency-colored corner cost badges on every shop icon!), Makers Wars II, Pillars of Fortune, and Vaulted Arbalist.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.1.4 (MC 26.3) — New Bed Wars Sonic Boom ability (Warden's Heart, 2 Emeralds, 1 use, 1s Slowness camera zoom charge, 20-block armor-piercing 7-heart Warden Sonic Boom with massive knockback that hits enemies & teammates!), Custom SkyWars, Always Day & No Weather, 5-Island Grand Sky Hub, Real Hypixel Bed Wars Maps (2x borders, connected fences, corner cost badges, Fire Stick, fast Decay Grates, golden-cork Strength III Potion, banded Knockback Sticks I-III), Makers Wars II, Pillars of Fortune, and Vaulted Arbalist.",
   "authors": [
     "landrcy"
   ],

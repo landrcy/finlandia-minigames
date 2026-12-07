@@ -106,6 +106,7 @@ public final class BedWarsSession {
     private final List<BedWarsGenerator.TieredGenerator> tieredGenerators = new ArrayList<>();
     private final List<TrackedTnt> trackedTnts = new ArrayList<>();
     private final DecayGrateTracker decayGrates = new DecayGrateTracker();
+    private final SonicBoomAbility sonicBooms = new SonicBoomAbility();
 
     private long tickCount = 0L;
     private int countdownSeconds = COUNTDOWN_SECONDS;
@@ -115,6 +116,7 @@ public final class BedWarsSession {
     private int emeraldTier = 1;
     private boolean bedsAutoDestroyed = false;
     private boolean applyingFireballBlastDamage = false;
+    private boolean applyingSonicBoomDamage = false;
 
     public BedWarsSession(MinecraftServer server, BedWarsArena arena, PlayerStateStore playerStates) {
         this.server = server;
@@ -382,6 +384,7 @@ public final class BedWarsSession {
         }
         readyPlayers.remove(uuid);
         preferredTeams.remove(uuid);
+        sonicBooms.cancelCharge(player);
 
         BedWarsPlayerState pState = playerGameStates.remove(uuid);
         if (pState != null) {
@@ -618,6 +621,7 @@ public final class BedWarsSession {
         forgeGenerators.clear();
         trackedTnts.clear();
         decayGrates.clearAll(level);
+        sonicBooms.clearAll(level);
 
         // Sweep any stray dropped resources or BedWars-tagged entities inside the Nothing Block shell
         BlockPos c = arena.getCenter();
@@ -877,8 +881,9 @@ public final class BedWarsSession {
             }
         }
 
-        // 3b. Tick Decay Grates (5s oxidation steps -> 5s player-style breaking cracks -> vanish)
+        // 3b. Tick Decay Grates (1s oxidation steps -> 1s pause -> 3x faster cracks -> vanish) & Sonic Boom charges
         decayGrates.tick(level, arena, tickCount);
+        sonicBooms.tick(level, this, tickCount);
 
         // 4. Tick players: hunger/saturation lock, ghost maintenance, spawn protect, void check, respawn timer
         for (ServerPlayer player : getOnlineParticipants()) {
@@ -1167,6 +1172,10 @@ public final class BedWarsSession {
         if (held.is(Items.FIRE_CHARGE)) {
             return launchFireball(player, hand);
         }
+        // Intercept 1-use Sonic Boom (Warden's Heart) before block interaction
+        if (BedWarsShopCatalog.isSonicBoom(held)) {
+            return activateSonicBoom(player, hand);
+        }
 
         BlockPos clickedPos = hit.getBlockPos();
         BlockState clickedState = player.level().getBlockState(clickedPos);
@@ -1242,10 +1251,32 @@ public final class BedWarsSession {
             return InteractionResult.FAIL;
         }
         ItemStack stack = player.getItemInHand(hand);
+        if (BedWarsShopCatalog.isSonicBoom(stack)) {
+            return activateSonicBoom(player, hand);
+        }
         if (!stack.is(Items.FIRE_CHARGE)) {
             return InteractionResult.PASS;
         }
         return launchFireball(player, hand);
+    }
+
+    /**
+     * Activates the 1-use Sonic Boom (Warden's Heart) ability: consumes 1 item and starts the
+     * 1-second Slowness camera zoom-in charge before firing a 20-block Warden Sonic Boom.
+     */
+    private InteractionResult activateSonicBoom(ServerPlayer player, InteractionHand hand) {
+        if (sonicBooms.isCharging(player.getUUID())) {
+            return InteractionResult.SUCCESS;
+        }
+        ItemStack stack = player.getItemInHand(hand);
+        if (!BedWarsShopCatalog.isSonicBoom(stack)) {
+            return InteractionResult.PASS;
+        }
+        if (!player.isCreative()) {
+            stack.shrink(1);
+        }
+        sonicBooms.startCharge(getLevel(), player, tickCount);
+        return InteractionResult.SUCCESS;
     }
 
     /**
@@ -1385,13 +1416,32 @@ public final class BedWarsSession {
                 BedWarsPlayerState attackerState = playerGameStates.get(attacker.getUUID());
                 if (attackerState != null) {
                     if (attackerState.getTeam() == victimState.getTeam()) {
-                        return applyingFireballBlastDamage; // Fireballs deal damage to everyone; melee/arrows keep no friendly fire
+                        return applyingFireballBlastDamage || applyingSonicBoomDamage; // Fireballs & Sonic Boom hit teammates too; melee/arrows keep no friendly fire
                     }
                     victimState.recordDamageFrom(attacker.getUUID(), tickCount);
                 }
             }
         }
         return true;
+    }
+
+    public boolean areTeammates(UUID first, UUID second) {
+        if (first == null || second == null || first.equals(second)) {
+            return false;
+        }
+        BedWarsPlayerState a = playerGameStates.get(first);
+        BedWarsPlayerState b = playerGameStates.get(second);
+        return a != null && b != null && a.getTeam() == b.getTeam();
+    }
+
+    public boolean applySonicBoomDamage(ServerLevel level, net.minecraft.world.entity.LivingEntity target, DamageSource source, float amount) {
+        boolean prev = applyingSonicBoomDamage;
+        applyingSonicBoomDamage = true;
+        try {
+            return target.hurtServer(level, source, amount);
+        } finally {
+            applyingSonicBoomDamage = prev;
+        }
     }
 
     /**
@@ -1462,6 +1512,7 @@ public final class BedWarsSession {
     }
 
     private void handlePlayerDeath(ServerPlayer victim, ServerPlayer killer, boolean voidDeath) {
+        sonicBooms.cancelCharge(victim);
         BedWarsPlayerState victimState = playerGameStates.get(victim.getUUID());
         if (victimState == null || victimState.isPermanentlyEliminated() || victimState.isRespawning()) {
             return;
@@ -1764,6 +1815,7 @@ public final class BedWarsSession {
     public void resetNow() {
         ServerLevel level = getLevel();
         decayGrates.clearAll(level);
+        sonicBooms.clearAll(level);
         despawnManagedEntities(level);
         BedWarsMapBuilder.resetArenaBlocks(level, arena);
 

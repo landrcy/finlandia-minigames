@@ -739,12 +739,12 @@ public final class SimulatedPlayerAudit {
                     long dayTick = Math.floorMod(owClockInst.totalTicks(), 24000L);
                     boolean permanentDayOk = advanceTimeOff && owClockInst.isPaused() && dayTick >= 1000L && dayTick <= 11000L;
 
-                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 10 custom items ONLY in Special, NOT Quick Buy!)
+                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 11 custom items ONLY in Special, NOT Quick Buy!)
                     boolean nearBw = Math.abs(simPlayer.getX() - FinlandiaWorlds.BEDWARS_CENTER.getX()) < 150;
                     boolean toggled = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
                     var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
                     var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
-                    boolean specialOnlyOk = specialOffers.size() == 10
+                    boolean specialOnlyOk = specialOffers.size() == 11
                             && specialOffers.stream().noneMatch(quickBuyOffers::contains);
 
                     boolean windChargeOk = BedWarsShopCatalog.WIND_CHARGE.amount() == 16
@@ -909,6 +909,76 @@ public final class SimulatedPlayerAudit {
                     int crackPktsDelta = conn.blockDestructionPackets - crackPktsBefore;
                     boolean decayLiveOk = dg0 && dg1s && dg2s && dg3s && dgPauseOk && dgVanished && crackPktsDelta >= 3;
 
+                    // Verify Sonic Boom (Warden's Heart): 2 Emeralds, 1 use, 1s Slowness zoom charge, 20-block range,
+                    // EXACT 7 hearts (14.0 HP) piercing FULL Diamond Armor, massive knockback, strict 20-block range!
+                    ItemStack sonicItem = BedWarsShopCatalog.createSonicBoom();
+                    boolean sonicItemOk = sonicItem.getCount() == 1
+                            && "Sonic Boom".equals(sonicItem.getHoverName().getString())
+                            && BedWarsShopCatalog.isSonicBoom(sonicItem)
+                            && FinlandiaMod.id("sonic_boom").equals(sonicItem.get(DataComponents.ITEM_MODEL))
+                            && BedWarsShopCatalog.SONIC_BOOM.cost() == 2
+                            && BedWarsShopCatalog.SONIC_BOOM.currency() == BedWarsShopCatalog.Currency.EMERALD
+                            && specialOffers.contains(BedWarsShopCatalog.SONIC_BOOM);
+
+                    // Aim straight South (+Z: yaw=0, pitch=0) and place a FULL Diamond-armored target at 12 blocks + out-of-range target at 25 blocks
+                    simPlayer.setYRot(0.0f);
+                    simPlayer.setXRot(0.0f);
+                    simPlayer.setYHeadRot(0.0f);
+                    var nearTarget = EntityTypes.ZOMBIE.create(vl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                    var farTarget = EntityTypes.ZOMBIE.create(vl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                    boolean sonicLiveOk = false;
+                    float nearDmgDealt = 0.0f;
+                    double nearKbMag = 0.0;
+                    boolean sonicZoomOk = false;
+                    boolean sonicZoomCleared = false;
+                    boolean sonicFarSafe = false;
+                    if (nearTarget != null && farTarget != null) {
+                        nearTarget.setNoAi(true);
+                        nearTarget.setPos(simPlayer.getX(), simPlayer.getY(), simPlayer.getZ() + 12.0);
+                        nearTarget.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+                        nearTarget.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+                        nearTarget.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+                        nearTarget.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+                        nearTarget.setHealth(nearTarget.getMaxHealth());
+                        vl.addFreshEntity(nearTarget);
+
+                        farTarget.setNoAi(true);
+                        farTarget.setPos(simPlayer.getX(), simPlayer.getY(), simPlayer.getZ() + 25.0);
+                        farTarget.setHealth(farTarget.getMaxHealth());
+                        vl.addFreshEntity(farTarget);
+
+                        float nearHpBefore = nearTarget.getHealth();
+                        float farHpBefore = farTarget.getHealth();
+
+                        var sonicAbility = new io.github.landrcy.finlandia.bedwars.SonicBoomAbility();
+                        boolean started = sonicAbility.startCharge(vl, simPlayer, 100L);
+                        boolean duplicateBlocked = !sonicAbility.startCharge(vl, simPlayer, 101L);
+                        var slowEffect = simPlayer.getEffect(MobEffects.SLOWNESS);
+                        sonicZoomOk = started && duplicateBlocked && slowEffect != null
+                                && slowEffect.getAmplifier() >= io.github.landrcy.finlandia.bedwars.SonicBoomAbility.CHARGE_SLOWNESS_AMPLIFIER;
+
+                        // Mid-charge (tick 110 = 0.5s): still charging, target NOT hit yet!
+                        sonicAbility.tick(vl, null, 110L);
+                        boolean midUnfired = sonicAbility.isCharging(simPlayer.getUUID())
+                                && Math.abs(nearTarget.getHealth() - nearHpBefore) < 0.01f;
+
+                        // At 1.0s (tick 120): Slowness clears and Warden Sonic Boom fires!
+                        sonicAbility.tick(vl, null, 120L);
+                        sonicZoomCleared = !sonicAbility.isCharging(simPlayer.getUUID())
+                                && !simPlayer.hasEffect(MobEffects.SLOWNESS);
+                        nearDmgDealt = nearHpBefore - nearTarget.getHealth();
+                        nearKbMag = nearTarget.getDeltaMovement().length();
+                        sonicFarSafe = Math.abs(farTarget.getHealth() - farHpBefore) < 0.01f;
+
+                        sonicLiveOk = sonicZoomOk && midUnfired && sonicZoomCleared
+                                && Math.abs(nearDmgDealt - 14.0f) < 0.05f // EXACT 7 hearts piercing full Diamond Armor!
+                                && nearKbMag >= 2.8
+                                && sonicFarSafe;
+
+                        nearTarget.discard();
+                        farTarget.discard();
+                    }
+
                     boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
                             && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.END_STONE.defaultBlockState(), true)
@@ -916,18 +986,22 @@ public final class SimulatedPlayerAudit {
                             && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] Bed Wars v5.1.3 checks: permDay(tick={})={}, specialOnly(10)={}, nearArena={}, readyToggled={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks123={}, zeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, strIII10sGoldCork={}, baseUpgrades={}, decayGrate(item={},live={},pause={},crackPkts=+{})={}, fbRules={}",
+                            "[VERIFY-SIM] Bed Wars v5.1.4 checks: permDay(tick={})={}, specialOnly(11)={}, nearArena={}, readyToggled={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks123={}, zeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, strIII10sGoldCork={}, baseUpgrades={}, decayGrate(item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},farSafe={},live={})={}, fbRules={}",
                             dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, windChargeOk, spearOk,
                             fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
                             lightningStrikeOk, (lightningItemOk && lightningStrikeOk),
                             strengthPotOk, baseUpgradesOk,
                             decayItemOk, decayLiveOk, dgPauseOk, crackPktsDelta, (decayItemOk && decayLiveOk),
+                            sonicItemOk, sonicZoomOk, sonicZoomCleared,
+                            String.format(java.util.Locale.ROOT, "%.1f", nearDmgDealt),
+                            String.format(java.util.Locale.ROOT, "%.2f", nearKbMag),
+                            sonicFarSafe, sonicLiveOk, (sonicItemOk && sonicLiveOk),
                             bwFbRulesOk);
                     if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !windChargeOk || !spearOk
                             || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
                             || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
-                            || !decayLiveOk || !bwFbRulesOk) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.3 checks failed!");
+                            || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !bwFbRulesOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.4 checks failed!");
                         failedChecks++;
                     }
                     clickMenuSlot(server, "survival", 47);
