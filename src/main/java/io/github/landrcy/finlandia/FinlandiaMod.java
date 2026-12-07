@@ -1,0 +1,162 @@
+package io.github.landrcy.finlandia;
+
+import io.github.landrcy.finlandia.block.FinlandiaBlocks;
+import io.github.landrcy.finlandia.command.FinlandiaCommands;
+import io.github.landrcy.finlandia.hub.FinlandiaArcadeManager;
+import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
+import io.github.landrcy.finlandia.realmaps.RealMapInstaller;
+import io.github.landrcy.finlandia.realmaps.RealMapVerifier;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Common/Server entrypoint for • finlandia • Minigames v4.0.0 (Minecraft 26.3 Fabric).
+ */
+public final class FinlandiaMod implements ModInitializer {
+
+    public static final String MOD_ID = "finlandia";
+    public static final String SERVER_NAME = "finlandia";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    private static final FinlandiaArcadeManager ARCADE = new FinlandiaArcadeManager();
+
+    public static String getModVersion() {
+        return FabricLoader.getInstance()
+                .getModContainer(MOD_ID)
+                .map(c -> c.getMetadata().getVersion().getFriendlyString())
+                .orElse("4.0.0");
+    }
+
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    }
+
+    public static FinlandiaArcadeManager getArcadeManager() {
+        return ARCADE;
+    }
+
+    @Override
+    public void onInitialize() {
+        LOGGER.info("Initializing • {} • Minigames v{} ({} games)",
+                SERVER_NAME, getModVersion(), ARCADE.getGames().size());
+
+        // 0. Register Custom Blocks & Items (Nothing Block border + Lucky Block)
+        FinlandiaBlocks.register();
+
+        // 1. Register Server -> Client HUD Sync Packet
+        PayloadTypeRegistry.clientboundPlay().register(ServerHudSyncPayload.TYPE, ServerHudSyncPayload.CODEC);
+
+        // 2. Register Brigadier Commands (/hub, /lobby, /survival, /menu, /play, /leave, /bw, /finlandia)
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                FinlandiaCommands.register(dispatcher, ARCADE));
+
+        // 3. Build Grand Sky Hub, Seed Real-Map Scoreboards, Init Maps & Optional Startup Verification
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            io.github.landrcy.finlandia.hub.HubBuilder.ensureHubBuilt(
+                    io.github.landrcy.finlandia.core.FinlandiaWorlds.getVoidLevel(server));
+            RealMapInstaller.seedScoreboardsAndInit(server);
+            if (RealMapInstaller.getLastStorageSource() != null) {
+                RealMapVerifier.verifyIfRequested(server, RealMapInstaller.getLastStorageSource());
+            }
+        });
+
+        // 4. Central Tick Loop & Clean Server Shutdown
+        ServerTickEvents.END_SERVER_TICK.register(ARCADE::tickServer);
+        ServerLifecycleEvents.SERVER_STOPPING.register(ARCADE::shutdownAll);
+
+        // 4. Connection Events -> Give Nether Star + Sync Right-Side HUD + Clean Leave
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                server.execute(() -> ARCADE.onPlayerConnect(handler.player, server)));
+
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            ARCADE.onPlayerDisconnect(handler.player, server);
+            server.execute(() -> ARCADE.syncHudToAll(server));
+        });
+
+        // 5. Villager Shop & NPC Interception
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+            if (level.isClientSide() || !(player instanceof ServerPlayer sp) || hand != InteractionHand.MAIN_HAND) {
+                return InteractionResult.PASS;
+            }
+            return ARCADE.onUseEntity(sp, entity);
+        });
+
+        // 6. Protect Villagers, Holograms & Block Ghost Attacks
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+            if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
+                return InteractionResult.PASS;
+            }
+            return ARCADE.onAttackEntity(sp, entity);
+        });
+
+        // 7. Block Placement Protection, Fireball Block-Click Intercept, Dungeon Doors & TNT Auto-Ignite
+        UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
+            if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
+                return InteractionResult.PASS;
+            }
+            return ARCADE.onUseBlock(sp, hand, hitResult);
+        });
+
+        // 8. Nether Star Selector, Lobby Start Star, and Bed Wars Fireballs
+        UseItemCallback.EVENT.register((player, level, hand) -> {
+            if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
+                return InteractionResult.PASS;
+            }
+            return ARCADE.onUseItem(sp, hand);
+        });
+
+        // 9. Bed Destruction & Arena Protection
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> {
+            if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
+                return true;
+            }
+            return ARCADE.onBeforeBlockBreak(sp, pos);
+        });
+
+        // 10. Combat, Friendly Fire & Post-Armor Lethal Death Interception
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (!(entity instanceof ServerPlayer sp)) {
+                return true;
+            }
+            return ARCADE.onAllowDamage(sp, source, amount);
+        });
+
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damageAmount) -> {
+            if (!(entity instanceof ServerPlayer sp)) {
+                return true;
+            }
+            return ARCADE.onAllowDeath(sp, source, damageAmount);
+        });
+
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            if (newPlayer.level().getServer() != null) {
+                ARCADE.onAfterRespawn(oldPlayer, newPlayer, alive, newPlayer.level().getServer());
+            }
+        });
+
+        // 11. PvE Mob & Boss Kills (Dungeon of the Arbalist)
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity.level().getServer() != null) {
+                ARCADE.onLivingDeath(entity, source, entity.level().getServer());
+            }
+        });
+    }
+}

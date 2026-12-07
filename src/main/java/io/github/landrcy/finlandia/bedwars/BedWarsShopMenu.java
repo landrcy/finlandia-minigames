@@ -1,0 +1,432 @@
+package io.github.landrcy.finlandia.bedwars;
+
+import io.github.landrcy.finlandia.core.SoundHelper;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Unit;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.Enchantments;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Custom 54-slot Hypixel-style Item Shop GUI opened when right-clicking the Item Shop Villager.
+ * <p>
+ * Features 8 category tabs along row 0, a lime active-tab indicator along row 1, hover prices in
+ * Iron/Gold/Emeralds, and click-to-buy without ever opening the vanilla villager trade screen.
+ */
+public final class BedWarsShopMenu extends ChestMenu {
+
+    private static final int[] ITEM_SLOTS = {
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34,
+            37, 38, 39, 40, 41, 42, 43
+    };
+
+    private final SimpleContainer container;
+    private final ServerPlayer viewer;
+    private final BedWarsSession session;
+    private final BedWarsPlayerState playerState;
+    private final BedWarsTeamState teamState;
+
+    private BedWarsShopCatalog.ShopTab activeTab = BedWarsShopCatalog.ShopTab.QUICK_BUY;
+    private final Map<Integer, BedWarsShopCatalog.ShopOffer> slotOffers = new HashMap<>();
+
+    private BedWarsShopMenu(
+            int containerId,
+            Inventory playerInventory,
+            SimpleContainer container,
+            ServerPlayer viewer,
+            BedWarsSession session,
+            BedWarsPlayerState playerState,
+            BedWarsTeamState teamState
+    ) {
+        super(MenuType.GENERIC_9x6, containerId, playerInventory, container, 6);
+        this.container = container;
+        this.viewer = viewer;
+        this.session = session;
+        this.playerState = playerState;
+        this.teamState = teamState;
+        populate();
+    }
+
+    public static void open(
+            ServerPlayer player,
+            BedWarsSession session,
+            BedWarsPlayerState playerState,
+            BedWarsTeamState teamState
+    ) {
+        player.openMenu(new SimpleMenuProvider(
+                (syncId, inv, p) -> new BedWarsShopMenu(syncId, inv, new SimpleContainer(54), player, session, playerState, teamState),
+                Component.literal("Item Shop").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.BOLD)
+        ));
+    }
+
+    private void populate() {
+        container.clearContent();
+        slotOffers.clear();
+
+        // Row 0: Category tabs (slots 0..7)
+        BedWarsShopCatalog.ShopTab[] tabs = BedWarsShopCatalog.ShopTab.values();
+        for (int i = 0; i < tabs.length; i++) {
+            BedWarsShopCatalog.ShopTab tab = tabs[i];
+            boolean selected = tab == activeTab;
+            ItemStack icon = new ItemStack(tab.getIcon());
+            icon.set(DataComponents.CUSTOM_NAME, Component.literal(tab.getTitle())
+                    .withStyle(style -> style.withItalic(false)
+                            .withColor(selected ? ChatFormatting.GREEN : ChatFormatting.AQUA)
+                            .withBold(selected)));
+            icon.set(DataComponents.LORE, new ItemLore(List.of(
+                    Component.literal(selected ? "Currently viewing" : "Click to view!")
+                            .withStyle(style -> style.withItalic(false)
+                                    .withColor(selected ? ChatFormatting.GREEN : ChatFormatting.YELLOW))
+            )));
+            container.setItem(i, icon);
+
+            // Row 1 divider directly beneath each tab
+            ItemStack pane = new ItemStack(selected ? Items.STAINED_GLASS_PANE.lime() : Items.STAINED_GLASS_PANE.gray());
+            pane.set(DataComponents.CUSTOM_NAME, Component.literal(selected ? "▼ " + tab.getTitle() : " ")
+                    .withStyle(style -> style.withItalic(false).withColor(ChatFormatting.GREEN)));
+            container.setItem(9 + i, pane);
+        }
+
+        // Fill remaining slot 8 and 17 divider
+        ItemStack spacer = new ItemStack(Items.STAINED_GLASS_PANE.gray());
+        spacer.set(DataComponents.CUSTOM_NAME, Component.literal(" ").withStyle(s -> s.withItalic(false)));
+        container.setItem(8, spacer.copy());
+        container.setItem(17, spacer.copy());
+
+        // Populate current tab items
+        List<BedWarsShopCatalog.ShopOffer> offers = BedWarsShopCatalog.getOffersForTab(activeTab);
+        for (int i = 0; i < offers.size() && i < ITEM_SLOTS.length; i++) {
+            int slot = ITEM_SLOTS[i];
+            BedWarsShopCatalog.ShopOffer offer = offers.get(i);
+            slotOffers.put(slot, offer);
+            container.setItem(slot, buildDisplayIcon(offer));
+        }
+
+        broadcastChanges();
+    }
+
+    private ItemStack buildDisplayIcon(BedWarsShopCatalog.ShopOffer offer) {
+        Item displayItem = offer.icon();
+        String title = offer.name();
+        BedWarsShopCatalog.Currency currency = offer.currency();
+        int cost = offer.cost();
+        int count = offer.amount();
+        boolean alreadyOwned = false;
+        boolean maxed = false;
+
+        BedWarsTeamColor team = playerState.getTeam();
+        switch (offer.special()) {
+            case TEAM_WOOL -> displayItem = team.getWoolBlock().asItem();
+            case TEAM_TERRACOTTA -> displayItem = team.getTerracottaBlock().asItem();
+            case TEAM_GLASS -> displayItem = team.getGlassBlock().asItem();
+            case ARMOR_CHAIN -> alreadyOwned = playerState.getArmorTier() >= BedWarsPlayerState.ARMOR_CHAINMAIL;
+            case ARMOR_IRON -> alreadyOwned = playerState.getArmorTier() >= BedWarsPlayerState.ARMOR_IRON;
+            case ARMOR_DIAMOND -> alreadyOwned = playerState.getArmorTier() >= BedWarsPlayerState.ARMOR_DIAMOND;
+            case PERMANENT_SHEARS -> alreadyOwned = playerState.hasPermanentShears();
+            case UPGRADE_PICKAXE -> {
+                Optional<BedWarsShopCatalog.ToolTierSpec> next = BedWarsShopCatalog.nextPickaxeSpec(playerState.getPickaxeTier());
+                if (next.isPresent()) {
+                    displayItem = next.get().item();
+                    title = next.get().name();
+                    currency = next.get().currency();
+                    cost = next.get().cost();
+                } else {
+                    displayItem = Items.DIAMOND_PICKAXE;
+                    title = "Diamond Pickaxe (MAX)";
+                    maxed = true;
+                }
+            }
+            case UPGRADE_AXE -> {
+                Optional<BedWarsShopCatalog.ToolTierSpec> next = BedWarsShopCatalog.nextAxeSpec(playerState.getAxeTier());
+                if (next.isPresent()) {
+                    displayItem = next.get().item();
+                    title = next.get().name();
+                    currency = next.get().currency();
+                    cost = next.get().cost();
+                } else {
+                    displayItem = Items.DIAMOND_AXE;
+                    title = "Diamond Axe (MAX)";
+                    maxed = true;
+                }
+            }
+            default -> {}
+        }
+
+        ItemStack stack = switch (offer.special()) {
+            case POTION_SPEED, POTION_JUMP, POTION_INVIS -> BedWarsShopCatalog.createPotionStack(offer.special());
+            default -> new ItemStack(displayItem, Math.max(1, count));
+        };
+
+        boolean canAfford = !alreadyOwned && !maxed && currency.countIn(viewer) >= cost;
+        ChatFormatting nameColor = (alreadyOwned || maxed)
+                ? ChatFormatting.GREEN
+                : (canAfford ? ChatFormatting.GREEN : ChatFormatting.RED);
+
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(title)
+                .withStyle(style -> style.withItalic(false).withColor(nameColor)));
+
+        List<Component> lore = new ArrayList<>();
+        if (!maxed) {
+            lore.add(BedWarsShopCatalog.formatCostLine(currency, cost)
+                    .copy().withStyle(style -> style.withItalic(false)));
+        }
+        lore.add(Component.empty());
+        lore.add(Component.literal(offer.description())
+                .withStyle(style -> style.withItalic(false).withColor(ChatFormatting.GRAY)));
+        lore.add(Component.empty());
+
+        if (maxed) {
+            lore.add(Component.literal("MAX TIER UNLOCKED").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)));
+        } else if (alreadyOwned) {
+            lore.add(Component.literal("UNLOCKED").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)));
+        } else if (canAfford) {
+            lore.add(Component.literal("Click to purchase!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)));
+        } else {
+            int have = currency.countIn(viewer);
+            lore.add(Component.literal("You don't have enough " + currency.getDisplayName() + "! (" + have + "/" + cost + ")")
+                    .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED)));
+        }
+
+        stack.set(DataComponents.LORE, new ItemLore(lore));
+        return stack;
+    }
+
+    @Override
+    public void clicked(int slotId, int buttonNum, ContainerInput input, Player player) {
+        if (slotId < 0) {
+            return;
+        }
+        if (slotId < 54) {
+            // Top tab bar (0..7)
+            if (slotId < BedWarsShopCatalog.ShopTab.values().length) {
+                activeTab = BedWarsShopCatalog.ShopTab.values()[slotId];
+                SoundHelper.play(viewer, SoundEvents.UI_BUTTON_CLICK, 0.7f, 1.0f);
+                populate();
+                return;
+            }
+            BedWarsShopCatalog.ShopOffer offer = slotOffers.get(slotId);
+            if (offer != null) {
+                attemptPurchase(offer);
+                populate();
+            }
+            return;
+        }
+        // Prevent shift-clicking player items into the shop chest
+        if (input == ContainerInput.QUICK_MOVE || input == ContainerInput.SWAP) {
+            broadcastChanges();
+            return;
+        }
+        super.clicked(slotId, buttonNum, input, player);
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int slot) {
+        return ItemStack.EMPTY;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return session.isActive()
+                && session.isParticipant(player.getUUID())
+                && !session.isGhost(player.getUUID());
+    }
+
+    private void attemptPurchase(BedWarsShopCatalog.ShopOffer offer) {
+        BedWarsTeamColor team = playerState.getTeam();
+
+        // Handle permanent/tiered special purchases first
+        switch (offer.special()) {
+            case ARMOR_CHAIN -> {
+                purchaseArmorTier(BedWarsPlayerState.ARMOR_CHAINMAIL, offer.name(), offer.currency(), offer.cost());
+                return;
+            }
+            case ARMOR_IRON -> {
+                purchaseArmorTier(BedWarsPlayerState.ARMOR_IRON, offer.name(), offer.currency(), offer.cost());
+                return;
+            }
+            case ARMOR_DIAMOND -> {
+                purchaseArmorTier(BedWarsPlayerState.ARMOR_DIAMOND, offer.name(), offer.currency(), offer.cost());
+                return;
+            }
+            case PERMANENT_SHEARS -> {
+                if (playerState.hasPermanentShears()) {
+                    failPurchase("You already unlocked Permanent Shears!");
+                    return;
+                }
+                if (!offer.currency().consume(viewer, offer.cost())) {
+                    failNotEnough(offer.currency(), offer.cost());
+                    return;
+                }
+                playerState.setPermanentShears(true);
+                ItemStack shears = new ItemStack(Items.SHEARS);
+                shears.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+                giveOrDrop(shears);
+                succeedPurchase(offer.name());
+                return;
+            }
+            case UPGRADE_PICKAXE -> {
+                Optional<BedWarsShopCatalog.ToolTierSpec> nextOpt = BedWarsShopCatalog.nextPickaxeSpec(playerState.getPickaxeTier());
+                if (nextOpt.isEmpty()) {
+                    failPurchase("Your pickaxe is already at max tier!");
+                    return;
+                }
+                BedWarsShopCatalog.ToolTierSpec spec = nextOpt.get();
+                if (!spec.currency().consume(viewer, spec.cost())) {
+                    failNotEnough(spec.currency(), spec.cost());
+                    return;
+                }
+                playerState.setPickaxeTier(playerState.getPickaxeTier() + 1);
+                session.syncPlayerTools(viewer, playerState);
+                succeedPurchase(spec.name());
+                return;
+            }
+            case UPGRADE_AXE -> {
+                Optional<BedWarsShopCatalog.ToolTierSpec> nextOpt = BedWarsShopCatalog.nextAxeSpec(playerState.getAxeTier());
+                if (nextOpt.isEmpty()) {
+                    failPurchase("Your axe is already at max tier!");
+                    return;
+                }
+                BedWarsShopCatalog.ToolTierSpec spec = nextOpt.get();
+                if (!spec.currency().consume(viewer, spec.cost())) {
+                    failNotEnough(spec.currency(), spec.cost());
+                    return;
+                }
+                playerState.setAxeTier(playerState.getAxeTier() + 1);
+                session.syncPlayerTools(viewer, playerState);
+                succeedPurchase(spec.name());
+                return;
+            }
+            default -> {}
+        }
+
+        // Standard consumable / weapon / block purchases
+        if (!offer.currency().consume(viewer, offer.cost())) {
+            failNotEnough(offer.currency(), offer.cost());
+            return;
+        }
+
+        ItemStack purchased = switch (offer.special()) {
+            case TEAM_WOOL -> new ItemStack(team.getWoolBlock().asItem(), offer.amount());
+            case TEAM_TERRACOTTA -> new ItemStack(team.getTerracottaBlock().asItem(), offer.amount());
+            case TEAM_GLASS -> new ItemStack(team.getGlassBlock().asItem(), offer.amount());
+            case SWORD -> {
+                removeWoodenSword();
+                ItemStack sword = new ItemStack(offer.icon(), 1);
+                sword.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+                if (teamState.getSharpnessLevel() > 0) {
+                    BedWarsShopCatalog.tryEnchant(viewer, sword, Enchantments.SHARPNESS, teamState.getSharpnessLevel());
+                }
+                yield sword;
+            }
+            case KNOCKBACK_STICK -> {
+                ItemStack stick = new ItemStack(Items.STICK, 1);
+                stick.set(DataComponents.CUSTOM_NAME, Component.literal("Knockback Stick")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)));
+                BedWarsShopCatalog.tryEnchant(viewer, stick, Enchantments.KNOCKBACK, 1);
+                yield stick;
+            }
+            case BOW_POWER -> {
+                ItemStack bow = new ItemStack(Items.BOW, 1);
+                bow.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+                BedWarsShopCatalog.tryEnchant(viewer, bow, Enchantments.POWER, 1);
+                yield bow;
+            }
+            case BOW_PUNCH -> {
+                ItemStack bow = new ItemStack(Items.BOW, 1);
+                bow.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+                BedWarsShopCatalog.tryEnchant(viewer, bow, Enchantments.POWER, 1);
+                BedWarsShopCatalog.tryEnchant(viewer, bow, Enchantments.PUNCH, 1);
+                yield bow;
+            }
+            case POTION_SPEED, POTION_JUMP, POTION_INVIS -> {
+                ItemStack pot = BedWarsShopCatalog.createPotionStack(offer.special());
+                pot.set(DataComponents.CUSTOM_NAME, Component.literal(offer.name())
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)));
+                yield pot;
+            }
+            case FIREBALL -> {
+                ItemStack fb = new ItemStack(Items.FIRE_CHARGE, 1);
+                fb.set(DataComponents.CUSTOM_NAME, Component.literal("Fireball")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)));
+                yield fb;
+            }
+            default -> {
+                ItemStack item = new ItemStack(offer.icon(), offer.amount());
+                if (item.is(Items.BOW)) {
+                    item.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+                }
+                yield item;
+            }
+        };
+
+        giveOrDrop(purchased);
+        succeedPurchase(offer.name());
+    }
+
+    private void purchaseArmorTier(int targetTier, String name, BedWarsShopCatalog.Currency currency, int cost) {
+        if (playerState.getArmorTier() >= targetTier) {
+            failPurchase("You already have this armor tier or better!");
+            return;
+        }
+        if (!currency.consume(viewer, cost)) {
+            failNotEnough(currency, cost);
+            return;
+        }
+        playerState.setArmorTier(targetTier);
+        session.equipTeamArmor(viewer, playerState, teamState);
+        succeedPurchase(name);
+    }
+
+    private void removeWoodenSword() {
+        Inventory inv = viewer.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (inv.getItem(i).is(Items.WOODEN_SWORD)) {
+                inv.setItem(i, ItemStack.EMPTY);
+            }
+        }
+    }
+
+    private void giveOrDrop(ItemStack stack) {
+        if (!viewer.getInventory().add(stack)) {
+            viewer.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(
+                    viewer.level(), viewer.getX(), viewer.getY() + 0.5, viewer.getZ(), stack));
+        }
+    }
+
+    private void succeedPurchase(String itemName) {
+        SoundHelper.play(viewer, SoundEvents.NOTE_BLOCK_PLING, 0.9f, 2.0f);
+        viewer.sendSystemMessage(Component.literal("You purchased ")
+                .withStyle(ChatFormatting.GREEN)
+                .append(Component.literal(itemName).withStyle(ChatFormatting.GOLD)));
+    }
+
+    private void failNotEnough(BedWarsShopCatalog.Currency currency, int cost) {
+        int needed = Math.max(1, cost - currency.countIn(viewer));
+        failPurchase("You don't have enough " + currency.getDisplayName() + "! Need " + needed + " more!");
+    }
+
+    private void failPurchase(String reason) {
+        SoundHelper.play(viewer, SoundEvents.VILLAGER_NO, 0.9f, 1.0f);
+        viewer.sendSystemMessage(Component.literal(reason).withStyle(ChatFormatting.RED));
+    }
+}

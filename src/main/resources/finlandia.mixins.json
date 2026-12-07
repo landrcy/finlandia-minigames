@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "io.github.landrcy.finlandia.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "AdvancementSuppressMixin",
+    "BedWarsGhostPickupMixin",
+    "BedWarsNoCraftingMixin",
+    "MinecraftServerCreateLevelsMixin",
+    "ProtectedDropMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

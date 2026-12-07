@@ -1,0 +1,187 @@
+package io.github.landrcy.finlandia.bedwars;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Test;
+
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class BedWarsArenaProtectionTest {
+
+    private static BedWarsArena sampleArena(BedWarsMapSize size) {
+        BlockPos center = new BlockPos(0, 120, 0);
+        int dist = size.getIslandDistance();
+        int dd = size.getDiamondDistance();
+        int halfW = size.getTeamHalfWidth();
+        int halfL = size.getTeamHalfLength();
+        int villagerR = halfW - 2;
+        int bedFootF = halfL - 4;
+        int bedHeadF = halfL - 3;
+        int spawnF = -halfL + 5;
+        int forgeF = -halfL + 2;
+
+        // Red island sits at (0, 120, -dist), forward = SOUTH (+Z), right = WEST (-X)
+        BlockPos redCenter = new BlockPos(0, 120, -dist);
+        Map<BedWarsTeamColor, BedWarsArena.TeamBase> bases = new EnumMap<>(BedWarsTeamColor.class);
+        bases.put(BedWarsTeamColor.RED, new BedWarsArena.TeamBase(
+                BedWarsTeamColor.RED,
+                redCenter,
+                new Vec3(0.5, 121.0, -dist + spawnF + 0.5),
+                0.0f,
+                new Vec3(0.5, 121.15, -dist + forgeF + 0.5),
+                new BlockPos(0, 121, -dist + bedFootF),
+                new BlockPos(0, 121, -dist + bedHeadF),
+                Direction.SOUTH,
+                new Vec3(villagerR + 0.5, 121.0, -dist - 1 + 0.5),
+                90.0f,
+                new Vec3(-villagerR + 0.5, 121.0, -dist - 1 + 0.5),
+                -90.0f
+        ));
+        return new BedWarsArena(
+                "stone_arena_" + size.getId(),
+                null,
+                size,
+                center,
+                new Vec3(0.5, 120 + size.getLobbyOffsetY() + 1.0, 0.5),
+                bases,
+                List.of(new BlockPos(dd, 120, -dd)),
+                List.of(new BlockPos(0, 120, -Math.max(6, (size.getMidRadius() * 5) / 9)))
+        );
+    }
+
+    @Test
+    void deniesBlockPlacementInSpawnZoneAndNearVillagersAndGenerators() {
+        BedWarsArena arena = sampleArena(BedWarsMapSize.MEDIUM);
+        BedWarsArena.TeamBase red = arena.getBase(BedWarsTeamColor.RED);
+
+        assertTrue(arena.getPlacementDenialReason(BlockPos.containing(red.spawnPos())).isPresent(),
+                "Spawn zone should block placement");
+        assertTrue(arena.getPlacementDenialReason(BlockPos.containing(red.itemShopPos())).isPresent(),
+                "Near Item Shop villager should block placement");
+        assertTrue(arena.getPlacementDenialReason(BlockPos.containing(red.upgradeShopPos())).isPresent(),
+                "Near Upgrade Shop villager should block placement");
+        assertTrue(arena.getPlacementDenialReason(arena.getDiamondGenerators().get(0).above()).isPresent(),
+                "Near Diamond Generator should block placement");
+        assertTrue(arena.getPlacementDenialReason(arena.getEmeraldGenerators().get(0).above()).isPresent(),
+                "Near Emerald Generator should block placement");
+    }
+
+    @Test
+    void allowsBlockPlacementOnBridgesAndBedDefenses() {
+        BedWarsArena arena = sampleArena(BedWarsMapSize.MEDIUM);
+        BedWarsArena.TeamBase red = arena.getBase(BedWarsTeamColor.RED);
+
+        // Bridging between Red island and Mid
+        assertTrue(arena.getPlacementDenialReason(new BlockPos(0, 120, -35)).isEmpty());
+        // Placing wool defense right beside/above the Red bed (away from spawn & villagers)
+        assertTrue(arena.getPlacementDenialReason(red.bedHeadPos().above()).isEmpty());
+    }
+
+    @Test
+    void identifiesBedOwnerOnBothFootAndHead() {
+        BedWarsArena arena = sampleArena(BedWarsMapSize.MEDIUM);
+        BedWarsArena.TeamBase red = arena.getBase(BedWarsTeamColor.RED);
+        assertEquals(BedWarsTeamColor.RED, arena.getBedOwnerAt(red.bedFootPos()).orElseThrow());
+        assertEquals(BedWarsTeamColor.RED, arena.getBedOwnerAt(red.bedHeadPos()).orElseThrow());
+        assertTrue(arena.getBedOwnerAt(new BlockPos(0, 121, -35)).isEmpty());
+    }
+
+    @Test
+    void surroundsAllThreeMapSizesWithNothingBlockBorderAndStrictInteriorContainment() {
+        for (BedWarsMapSize size : BedWarsMapSize.values()) {
+            BedWarsArena arena = sampleArena(size);
+
+            // All 6 faces of the Nothing Block shell are detected and deny block placement
+            BlockPos[] borderSamples = {
+                    new BlockPos(arena.getBorderMinX(), 120, 0),
+                    new BlockPos(arena.getBorderMaxX(), 120, 0),
+                    new BlockPos(0, arena.getBorderMinY(), 0),
+                    new BlockPos(0, arena.getBorderMaxY(), 0),
+                    new BlockPos(0, 120, arena.getBorderMinZ()),
+                    new BlockPos(0, 120, arena.getBorderMaxZ())
+            };
+            for (BlockPos borderPos : borderSamples) {
+                assertTrue(arena.isOnNothingBorder(borderPos), size + ": Expected border shell at " + borderPos);
+                assertFalse(arena.isInsideNothingBorder(borderPos), size + ": Border shell is not strictly inside at " + borderPos);
+                assertTrue(arena.getPlacementDenialReason(borderPos).isPresent(), size + ": Must deny building on Nothing Block border");
+            }
+
+            // Mid, outer team island back wall, diamond outer corner, and waiting lobby ceiling strictly inside border
+            int teamBackZ = -(size.getIslandDistance() + size.getTeamHalfLength());
+            int diamondOuter = size.getDiamondDistance() + size.getDiamondRadius();
+            assertTrue(arena.isInsideNothingBorder(new BlockPos(0, 120, 0)), size + ": Mid must be inside border");
+            assertTrue(arena.isInsideNothingBorder(new BlockPos(0, 125, teamBackZ)), size + ": Team back wall must be inside border");
+            assertTrue(arena.isInsideNothingBorder(new BlockPos(diamondOuter, 120, -diamondOuter)), size + ": Diamond island must be inside border");
+            assertTrue(arena.isInsideNothingBorder(new BlockPos(0, 120 + size.getLobbyOffsetY() + 4, 0)), size + ": Lobby ceiling must be inside border");
+
+            // No overlap between Team Island, Mid Island, and Diamond Islands
+            assertTrue(size.getBridgeGapToMid() >= 30, size + ": Expected generous bridge gap to Mid");
+            assertTrue(size.getDiamondDistance() - size.getDiamondRadius() > size.getTeamHalfWidth() + 15,
+                    size + ": Diamond island must stay well clear of Team island");
+
+            // Outside the Nothing Block box is also denied
+            BlockPos outside = new BlockPos(arena.getBorderMaxX() + 1, 120, 0);
+            assertFalse(arena.isOnNothingBorder(outside));
+            assertFalse(arena.isInsideNothingBorder(outside));
+            assertTrue(arena.getPlacementDenialReason(outside).isPresent());
+        }
+    }
+
+    @Test
+    void mapSizesScaleStrictlyFromSmallToMediumToLarge() {
+        assertTrue(BedWarsMapSize.SMALL.getIslandDistance() < BedWarsMapSize.MEDIUM.getIslandDistance());
+        assertTrue(BedWarsMapSize.MEDIUM.getIslandDistance() < BedWarsMapSize.LARGE.getIslandDistance());
+
+        assertTrue(BedWarsMapSize.SMALL.getTeamHalfWidth() < BedWarsMapSize.MEDIUM.getTeamHalfWidth());
+        assertTrue(BedWarsMapSize.MEDIUM.getTeamHalfWidth() < BedWarsMapSize.LARGE.getTeamHalfWidth());
+
+        assertTrue(BedWarsMapSize.SMALL.getMidRadius() < BedWarsMapSize.MEDIUM.getMidRadius());
+        assertTrue(BedWarsMapSize.MEDIUM.getMidRadius() < BedWarsMapSize.LARGE.getMidRadius());
+
+        assertTrue(BedWarsMapSize.SMALL.getDiamondRadius() < BedWarsMapSize.MEDIUM.getDiamondRadius());
+        assertTrue(BedWarsMapSize.MEDIUM.getDiamondRadius() < BedWarsMapSize.LARGE.getDiamondRadius());
+
+        assertTrue(BedWarsMapSize.SMALL.getBorderRadius() < BedWarsMapSize.MEDIUM.getBorderRadius());
+        assertTrue(BedWarsMapSize.MEDIUM.getBorderRadius() < BedWarsMapSize.LARGE.getBorderRadius());
+
+        assertEquals(BedWarsMapSize.SMALL, BedWarsMapSize.fromName("small").orElseThrow());
+        assertEquals(BedWarsMapSize.MEDIUM, BedWarsMapSize.fromName("medium").orElseThrow());
+        assertEquals(BedWarsMapSize.LARGE, BedWarsMapSize.fromName("large").orElseThrow());
+        assertTrue(BedWarsMapSize.fromName("unknown").isEmpty());
+    }
+
+    @Test
+    void readyUpRequiresTwoThirdsOfPlayersRoundedUp() {
+        int[][] expected = {
+                {1, 1},
+                {2, 2},
+                {3, 2},
+                {4, 3},
+                {5, 4},
+                {6, 4},
+                {7, 5},
+                {8, 6},
+                {9, 6},
+                {10, 7},
+                {11, 8},
+                {12, 8},
+                {13, 9},
+                {14, 10},
+                {15, 10},
+                {16, 11}
+        };
+        for (int[] pair : expected) {
+            int players = pair[0];
+            int required = pair[1];
+            assertEquals(required, BedWarsSession.requiredReadyCount(players),
+                    "ceil(2/3 * " + players + ") should be " + required);
+        }
+    }
+}

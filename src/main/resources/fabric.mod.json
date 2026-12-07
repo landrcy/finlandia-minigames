@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "finlandia",
+  "version": "${version}",
+  "name": "Finlandia Minigames",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v4.0.0 (MC 26.3) — Grand Floating-Islands Sky Hub (12 islands + Survival portal), Void Bed Wars, and 10 authentic imported maps: Makers Wars II, Dungeon of the Arbalist, Island Fall, Pillars of Fortune, Lucky Block Pillars (native ? Lucky Block), Ultimate Spleef, Elytra Race, Mob Hide & Seek, Prop Hunt & Murder Mystery (Backstabbed!).",
+  "authors": [
+    "landrcy"
+  ],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "io.github.landrcy.finlandia.FinlandiaMod"
+    ],
+    "client": [
+      "io.github.landrcy.finlandia.client.FinlandiaClientMod"
+    ]
+  },
+  "mixins": [
+    "finlandia.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

@@ -1,0 +1,325 @@
+package io.github.landrcy.finlandia.bedwars;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Hypixel BedWars Item Shop catalog (Iron, Gold, Emeralds) and Diamond Upgrade definitions.
+ */
+public final class BedWarsShopCatalog {
+
+    private BedWarsShopCatalog() {}
+
+    public enum Currency {
+        IRON("Iron", Items.IRON_INGOT, ChatFormatting.WHITE),
+        GOLD("Gold", Items.GOLD_INGOT, ChatFormatting.GOLD),
+        DIAMOND("Diamonds", Items.DIAMOND, ChatFormatting.AQUA),
+        EMERALD("Emeralds", Items.EMERALD, ChatFormatting.DARK_GREEN);
+
+        private final String displayName;
+        private final Item item;
+        private final ChatFormatting color;
+
+        Currency(String displayName, Item item, ChatFormatting color) {
+            this.displayName = displayName;
+            this.item = item;
+            this.color = color;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public Item getItem() {
+            return item;
+        }
+
+        public ChatFormatting getColor() {
+            return color;
+        }
+
+        public int countIn(ServerPlayer player) {
+            Inventory inv = player.getInventory();
+            int total = 0;
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack stack = inv.getItem(i);
+                if (stack.is(item)) {
+                    total += stack.getCount();
+                }
+            }
+            return total;
+        }
+
+        public boolean consume(ServerPlayer player, int amount) {
+            if (countIn(player) < amount) {
+                return false;
+            }
+            Inventory inv = player.getInventory();
+            int remaining = amount;
+            for (int i = 0; i < inv.getContainerSize() && remaining > 0; i++) {
+                ItemStack stack = inv.getItem(i);
+                if (stack.is(item)) {
+                    int take = Math.min(remaining, stack.getCount());
+                    stack.shrink(take);
+                    remaining -= take;
+                }
+            }
+            return true;
+        }
+    }
+
+    public enum ShopTab {
+        QUICK_BUY("Quick Buy", Items.NETHER_STAR),
+        BLOCKS("Blocks", Items.TERRACOTTA),
+        MELEE("Melee", Items.GOLDEN_SWORD),
+        ARMOR("Armor", Items.CHAINMAIL_BOOTS),
+        TOOLS("Tools", Items.STONE_PICKAXE),
+        RANGED("Ranged", Items.BOW),
+        POTIONS("Potions", Items.BREWING_STAND),
+        UTILITY("Utility", Items.TNT);
+
+        private final String title;
+        private final Item icon;
+
+        ShopTab(String title, Item icon) {
+            this.title = title;
+            this.icon = icon;
+        }
+
+        public String getTitle() {
+            return title;
+        }
+
+        public Item getIcon() {
+            return icon;
+        }
+    }
+
+    public enum SpecialKind {
+        NONE,
+        TEAM_WOOL,
+        TEAM_TERRACOTTA,
+        TEAM_GLASS,
+        SWORD,
+        KNOCKBACK_STICK,
+        ARMOR_CHAIN,
+        ARMOR_IRON,
+        ARMOR_DIAMOND,
+        PERMANENT_SHEARS,
+        UPGRADE_PICKAXE,
+        UPGRADE_AXE,
+        BOW_POWER,
+        BOW_PUNCH,
+        POTION_SPEED,
+        POTION_JUMP,
+        POTION_INVIS,
+        FIREBALL
+    }
+
+    public record ShopOffer(
+            String id,
+            String name,
+            String description,
+            Item icon,
+            int amount,
+            Currency currency,
+            int cost,
+            SpecialKind special
+    ) {}
+
+    // --- Item Shop Offers (Hypixel BedWars Standard Pricing) ---
+
+    public static final ShopOffer WOOL = new ShopOffer(
+            "wool", "Wool", "Great for bridging across islands. Matches your team color.",
+            Items.WOOL.white(), 16, Currency.IRON, 4, SpecialKind.TEAM_WOOL);
+    public static final ShopOffer TERRACOTTA = new ShopOffer(
+            "terracotta", "Hardened Clay", "Basic block to defend your bed.",
+            Items.TERRACOTTA, 16, Currency.IRON, 12, SpecialKind.TEAM_TERRACOTTA);
+    public static final ShopOffer BLAST_GLASS = new ShopOffer(
+            "blast_glass", "Blast-Proof Glass", "Immune to TNT and Fireball explosions.",
+            Items.GLASS, 4, Currency.IRON, 12, SpecialKind.TEAM_GLASS);
+    public static final ShopOffer END_STONE = new ShopOffer(
+            "end_stone", "End Stone", "Solid block to defend your bed.",
+            Items.END_STONE, 12, Currency.IRON, 24, SpecialKind.NONE);
+    public static final ShopOffer OAK_PLANKS = new ShopOffer(
+            "oak_planks", "Oak Wood Planks", "Good defense against pickaxes.",
+            Items.OAK_PLANKS, 16, Currency.GOLD, 4, SpecialKind.NONE);
+    public static final ShopOffer LADDER = new ShopOffer(
+            "ladder", "Ladder", "Useful to save cats stuck in trees and clutch falls.",
+            Items.LADDER, 8, Currency.IRON, 4, SpecialKind.NONE);
+    public static final ShopOffer OBSIDIAN = new ShopOffer(
+            "obsidian", "Obsidian", "Extreme protection for your bed.",
+            Items.OBSIDIAN, 4, Currency.EMERALD, 4, SpecialKind.NONE);
+
+    public static final ShopOffer STONE_SWORD = new ShopOffer(
+            "stone_sword", "Stone Sword", "Replaces your wooden sword.",
+            Items.STONE_SWORD, 1, Currency.IRON, 10, SpecialKind.SWORD);
+    public static final ShopOffer IRON_SWORD = new ShopOffer(
+            "iron_sword", "Iron Sword", "Strong melee blade.",
+            Items.IRON_SWORD, 1, Currency.GOLD, 7, SpecialKind.SWORD);
+    public static final ShopOffer DIAMOND_SWORD = new ShopOffer(
+            "diamond_sword", "Diamond Sword", "Top-tier melee damage.",
+            Items.DIAMOND_SWORD, 1, Currency.EMERALD, 4, SpecialKind.SWORD);
+    public static final ShopOffer KB_STICK = new ShopOffer(
+            "kb_stick", "Stick (Knockback I)", "Send enemies flying into the void!",
+            Items.STICK, 1, Currency.GOLD, 5, SpecialKind.KNOCKBACK_STICK);
+
+    public static final ShopOffer CHAIN_ARMOR = new ShopOffer(
+            "chain_armor", "Permanent Chainmail Armor", "Chainmail leggings & boots that persist on respawn.",
+            Items.CHAINMAIL_BOOTS, 1, Currency.IRON, 30, SpecialKind.ARMOR_CHAIN);
+    public static final ShopOffer IRON_ARMOR = new ShopOffer(
+            "iron_armor", "Permanent Iron Armor", "Iron leggings & boots that persist on respawn.",
+            Items.IRON_BOOTS, 1, Currency.GOLD, 12, SpecialKind.ARMOR_IRON);
+    public static final ShopOffer DIAMOND_ARMOR = new ShopOffer(
+            "diamond_armor", "Permanent Diamond Armor", "Diamond leggings & boots that persist on respawn.",
+            Items.DIAMOND_BOOTS, 1, Currency.EMERALD, 6, SpecialKind.ARMOR_DIAMOND);
+
+    public static final ShopOffer SHEARS = new ShopOffer(
+            "shears", "Permanent Shears", "Instantly slice through wool. Never lost on death.",
+            Items.SHEARS, 1, Currency.IRON, 20, SpecialKind.PERMANENT_SHEARS);
+    public static final ShopOffer PICKAXE = new ShopOffer(
+            "pickaxe", "Upgradeable Pickaxe", "Upgrades Wood -> Iron -> Gold -> Diamond (downgrades 1 tier on death).",
+            Items.WOODEN_PICKAXE, 1, Currency.IRON, 10, SpecialKind.UPGRADE_PICKAXE);
+    public static final ShopOffer AXE = new ShopOffer(
+            "axe", "Upgradeable Axe", "Upgrades Wood -> Stone -> Iron -> Diamond (downgrades 1 tier on death).",
+            Items.WOODEN_AXE, 1, Currency.IRON, 10, SpecialKind.UPGRADE_AXE);
+
+    public static final ShopOffer BOW = new ShopOffer(
+            "bow", "Bow", "Classic ranged bow.",
+            Items.BOW, 1, Currency.GOLD, 12, SpecialKind.NONE);
+    public static final ShopOffer BOW_POWER = new ShopOffer(
+            "bow_power", "Bow (Power I)", "Higher arrow damage.",
+            Items.BOW, 1, Currency.GOLD, 20, SpecialKind.BOW_POWER);
+    public static final ShopOffer BOW_PUNCH = new ShopOffer(
+            "bow_punch", "Bow (Power I, Punch I)", "Heavy ranged knockback.",
+            Items.BOW, 1, Currency.EMERALD, 6, SpecialKind.BOW_PUNCH);
+    public static final ShopOffer ARROWS = new ShopOffer(
+            "arrows", "Arrow", "Ammo for your bow.",
+            Items.ARROW, 6, Currency.GOLD, 2, SpecialKind.NONE);
+
+    public static final ShopOffer SPEED_POT = new ShopOffer(
+            "speed_pot", "Speed II Potion (45s)", "Sprint faster across bridges and PvP.",
+            Items.POTION, 1, Currency.EMERALD, 1, SpecialKind.POTION_SPEED);
+    public static final ShopOffer JUMP_POT = new ShopOffer(
+            "jump_pot", "Jump V Potion (45s)", "Leap over bed defenses with ease.",
+            Items.POTION, 1, Currency.EMERALD, 1, SpecialKind.POTION_JUMP);
+    public static final ShopOffer INVIS_POT = new ShopOffer(
+            "invis_pot", "Invisibility Potion (30s)", "Sneak up on enemy beds unseen.",
+            Items.POTION, 1, Currency.EMERALD, 2, SpecialKind.POTION_INVIS);
+
+    public static final ShopOffer GOLDEN_APPLE = new ShopOffer(
+            "golden_apple", "Golden Apple", "Well-rounded healing in PvP.",
+            Items.GOLDEN_APPLE, 1, Currency.GOLD, 3, SpecialKind.NONE);
+    public static final ShopOffer FIREBALL = new ShopOffer(
+            "fireball", "Fireball", "Right-click to launch! Great for knocking enemies off bridges.",
+            Items.FIRE_CHARGE, 1, Currency.IRON, 40, SpecialKind.FIREBALL);
+    public static final ShopOffer TNT = new ShopOffer(
+            "tnt", "TNT", "Instantly ignites on placement to blast bed defenses!",
+            Items.TNT, 1, Currency.GOLD, 4, SpecialKind.NONE);
+    public static final ShopOffer ENDER_PEARL = new ShopOffer(
+            "ender_pearl", "Ender Pearl", "The fastest way to invade enemy bases.",
+            Items.ENDER_PEARL, 1, Currency.EMERALD, 4, SpecialKind.NONE);
+    public static final ShopOffer WATER_BUCKET = new ShopOffer(
+            "water_bucket", "Water Bucket", "Break falls or slow down enemies.",
+            Items.WATER_BUCKET, 1, Currency.GOLD, 3, SpecialKind.NONE);
+
+    public static List<ShopOffer> getOffersForTab(ShopTab tab) {
+        return switch (tab) {
+            case QUICK_BUY -> List.of(
+                    WOOL, OAK_PLANKS, END_STONE,
+                    STONE_SWORD, IRON_SWORD, KB_STICK,
+                    CHAIN_ARMOR, IRON_ARMOR,
+                    SHEARS, PICKAXE, AXE,
+                    GOLDEN_APPLE, FIREBALL, TNT
+            );
+            case BLOCKS -> List.of(WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN);
+            case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK);
+            case ARMOR -> List.of(CHAIN_ARMOR, IRON_ARMOR, DIAMOND_ARMOR);
+            case TOOLS -> List.of(SHEARS, PICKAXE, AXE);
+            case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
+            case POTIONS -> List.of(SPEED_POT, JUMP_POT, INVIS_POT);
+            case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, WATER_BUCKET);
+        };
+    }
+
+    // --- Dynamic Tier Helpers for Pickaxe & Axe ---
+
+    public record ToolTierSpec(String name, Item item, Currency currency, int cost, int efficiencyLevel) {}
+
+    public static Optional<ToolTierSpec> nextPickaxeSpec(int currentTier) {
+        return switch (currentTier) {
+            case 0 -> Optional.of(new ToolTierSpec("Wooden Pickaxe (Eff I)", Items.WOODEN_PICKAXE, Currency.IRON, 10, 1));
+            case 1 -> Optional.of(new ToolTierSpec("Iron Pickaxe (Eff II)", Items.IRON_PICKAXE, Currency.IRON, 10, 2));
+            case 2 -> Optional.of(new ToolTierSpec("Golden Pickaxe (Eff III)", Items.GOLDEN_PICKAXE, Currency.GOLD, 3, 3));
+            case 3 -> Optional.of(new ToolTierSpec("Diamond Pickaxe (Eff III)", Items.DIAMOND_PICKAXE, Currency.GOLD, 6, 3));
+            default -> Optional.empty();
+        };
+    }
+
+    public static Optional<ToolTierSpec> nextAxeSpec(int currentTier) {
+        return switch (currentTier) {
+            case 0 -> Optional.of(new ToolTierSpec("Wooden Axe (Eff I)", Items.WOODEN_AXE, Currency.IRON, 10, 1));
+            case 1 -> Optional.of(new ToolTierSpec("Stone Axe (Eff I)", Items.STONE_AXE, Currency.IRON, 10, 1));
+            case 2 -> Optional.of(new ToolTierSpec("Iron Axe (Eff II)", Items.IRON_AXE, Currency.GOLD, 3, 2));
+            case 3 -> Optional.of(new ToolTierSpec("Diamond Axe (Eff III)", Items.DIAMOND_AXE, Currency.GOLD, 6, 3));
+            default -> Optional.empty();
+        };
+    }
+
+    public static ItemStack createPotionStack(SpecialKind kind) {
+        ItemStack stack = new ItemStack(Items.POTION, 1);
+        PotionContents contents = switch (kind) {
+            case POTION_SPEED -> new PotionContents(
+                    Optional.empty(),
+                    Optional.of(0x7CAFC6),
+                    List.of(new MobEffectInstance(MobEffects.SPEED, 45 * 20, 1)),
+                    Optional.empty()
+            );
+            case POTION_JUMP -> new PotionContents(
+                    Optional.empty(),
+                    Optional.of(0x22FF4C),
+                    List.of(new MobEffectInstance(MobEffects.JUMP_BOOST, 45 * 20, 4)),
+                    Optional.empty()
+            );
+            case POTION_INVIS -> new PotionContents(
+                    Optional.empty(),
+                    Optional.of(0xF6F6F6),
+                    List.of(new MobEffectInstance(MobEffects.INVISIBILITY, 30 * 20, 0)),
+                    Optional.empty()
+            );
+            default -> PotionContents.EMPTY;
+        };
+        stack.set(net.minecraft.core.component.DataComponents.POTION_CONTENTS, contents);
+        return stack;
+    }
+
+    public static void tryEnchant(ServerPlayer player, ItemStack stack, net.minecraft.resources.ResourceKey<Enchantment> key, int level) {
+        if (level <= 0) {
+            return;
+        }
+        Optional<Holder.Reference<Enchantment>> holder = player.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT)
+                .get(key);
+        holder.ifPresent(h -> stack.enchant(h, level));
+    }
+
+    public static Component formatCostLine(Currency currency, int cost) {
+        return Component.literal("Cost: ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(cost + " " + currency.getDisplayName()).withStyle(currency.getColor()));
+    }
+}
