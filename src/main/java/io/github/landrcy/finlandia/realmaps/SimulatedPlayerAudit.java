@@ -174,16 +174,10 @@ public final class SimulatedPlayerAudit {
     private enum Stage {
         IDLE,
         CONNECT_HUB,
-        ARBALIST_JOIN,
-        ARBALIST_TREASURE,
         MAKERS_WARS_JOIN,
-        ISLAND_FALL_JOIN,
         PILLARS_JOIN,
         PILLARS_SOLO_START,
         PILLARS_BRIDGE_EGG,
-        SPLEEF_JOIN,
-        ELYTRA_JOIN,
-        ELYTRA_FIREWORK,
         BEDWARS_JOIN,
         SURVIVAL_JOIN,
         RETURN_HUB,
@@ -196,7 +190,6 @@ public final class SimulatedPlayerAudit {
     private ServerPlayer simPlayer;
     private CapturingConnection conn;
     private EmbeddedChannel channel;
-    private FireworkRocketEntity testFirework;
 
     public boolean isRunning() {
         return stage != Stage.IDLE && stage != Stage.DONE;
@@ -223,13 +216,20 @@ public final class SimulatedPlayerAudit {
             );
             ClientInformation info = ClientInformation.createDefault();
             this.simPlayer = new ServerPlayer(server, server.overworld(), profile, info);
+            // Simulate a legacy save corrupted by Ultimate Spleef's block_break_speed = 999999!
+            var bbsAttr = this.simPlayer.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
+            if (bbsAttr != null) {
+                bbsAttr.setBaseValue(999999.0);
+            }
+            // Also force a thunderstorm right before connect to verify no-weather auto-clearing!
+            server.setWeatherParameters(0, 6000, true, true);
             CommonListenerCookie cookie = new CommonListenerCookie(profile, 0, info, false);
-            // placeNewPlayer triggers Fabric's ServerPlayConnectionEvents.JOIN -> server.execute(onPlayerConnect)
+            // placeNewPlayer triggers Fabric's ServerPlayConnectionEvents.JOIN -> scheduleNextTick(onPlayerConnect)
             server.getPlayerList().placeNewPlayer(conn, simPlayer, cookie);
 
             this.stage = Stage.CONNECT_HUB;
             this.stageTicks = 0;
-            FinlandiaMod.LOGGER.info("[VERIFY-SIM] Connected simulated ServerPlayer '{}' for full 7-game + Hub + Survival audit.",
+            FinlandiaMod.LOGGER.info("[VERIFY-SIM] Connected simulated ServerPlayer '{}' for full 3-game + Vault + Hub + Survival audit.",
                     simPlayer.getPlainTextName());
         } catch (Throwable t) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Could not spawn simulated ServerPlayer: {}",
@@ -333,12 +333,21 @@ public final class SimulatedPlayerAudit {
             case CONNECT_HUB -> {
                 ServerLevel vl = FinlandiaWorlds.getVoidLevel(server);
                 ChunkPos hubChunk = chunkOf(FinlandiaWorlds.HUB_CENTER);
-                if (stageTicks >= 10 && (conn.receivedChunks.contains(hubChunk) || stageTicks >= 40)) {
+                if (stageTicks >= 12 && (conn.receivedChunks.contains(hubChunk) || stageTicks >= 40)) {
                     boolean hasSpeed = simPlayer.hasEffect(MobEffects.SPEED)
                             && simPlayer.getEffect(MobEffects.SPEED).getAmplifier() >= 1;
                     boolean hasJump = simPlayer.hasEffect(MobEffects.JUMP_BOOST)
                             && simPlayer.getEffect(MobEffects.JUMP_BOOST).getAmplifier() >= 1;
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, encodeErrs={}",
+                    // Verify poisoned Spleef block_break_speed=999999 was automatically cured to 1.0!
+                    double bbs = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
+                    boolean bbsCured = Math.abs(bbs - 1.0) < 0.01;
+                    // Verify forced thunderstorm was automatically cleared & rain/thunder are false everywhere!
+                    boolean clearWeather = !vl.isRaining() && !vl.isThundering()
+                            && !server.overworld().isRaining() && !server.overworld().isThundering();
+                    // Verify Vaulted Arbalist slot 31 refuses warp cleanly!
+                    boolean arbalistBlocked = !FinlandiaMod.getArcadeManager().joinGame(simPlayer, "arbalist", server);
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistVaulted={}, encodeErrs={}",
                             simPlayer.level().dimension().identifier(),
                             String.format("%.1f", simPlayer.getX()),
                             String.format("%.1f", simPlayer.getY()),
@@ -347,40 +356,17 @@ public final class SimulatedPlayerAudit {
                             conn.receivedChunks.contains(hubChunk),
                             hasSpeed,
                             hasJump,
+                            String.format("%.2f", bbs),
+                            bbsCured,
+                            clearWeather,
+                            arbalistBlocked,
                             conn.encodeErrors);
-                    if (simPlayer.level() != vl || !hasSpeed || !hasJump || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed (dim={}, speedII={}, jumpBoostII={}, chunk={}, encodeErrs={})!",
-                                simPlayer.level().dimension().identifier(), hasSpeed, hasJump, conn.receivedChunks.contains(hubChunk), conn.encodeErrors);
+                    if (simPlayer.level() != vl || !hasSpeed || !hasJump || !bbsCured || !clearWeather
+                            || !arbalistBlocked || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
                     }
-                    clickMenuSlot(server, "arbalist", 14);
-                    transition(Stage.ARBALIST_JOIN);
-                }
-            }
-            case ARBALIST_JOIN -> {
-                ServerLevel arb = server.getLevel(FinlandiaWorlds.ARBALIST_DIMENSION);
-                ChunkPos sp = chunkOf(BlockPos.containing(RealMapSpec.ARBALIST.spawnPos()));
-                if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
-                    checkChunkDelivery("Dungeon of the Arbalist", arb, sp);
-                    // Verify Hub Speed/Jump buffs cleared cleanly
-                    if (simPlayer.hasEffect(MobEffects.SPEED) || simPlayer.hasEffect(MobEffects.JUMP_BOOST)) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Speed/Jump leaked into Arbalist!");
-                        failedChecks++;
-                    }
-                    if (server.getWorldData().getDifficulty() == Difficulty.PEACEFUL) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Server difficulty is PEACEFUL in Arbalist!");
-                        failedChecks++;
-                    }
-                    // Test Arbalist enemy_drops/default loot roll + treasure pickup!
-                    runArbalistTreasureTestStart(server, arb);
-                    transition(Stage.ARBALIST_TREASURE);
-                }
-            }
-            case ARBALIST_TREASURE -> {
-                if (stageTicks == 15) {
-                    ServerLevel arb = server.getLevel(FinlandiaWorlds.ARBALIST_DIMENSION);
-                    verifyArbalistTreasureResult(server, arb);
-                    clickMenuSlot(server, "makerswars", 12);
+                    clickMenuSlot(server, "makerswars", 13);
                     transition(Stage.MAKERS_WARS_JOIN);
                 }
             }
@@ -389,16 +375,15 @@ public final class SimulatedPlayerAudit {
                 ChunkPos sp = chunkOf(BlockPos.containing(RealMapSpec.MAKERS_WARS.spawnPos()));
                 if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
                     checkChunkDelivery("Makers Wars II", mw, sp);
-                    clickMenuSlot(server, "islandfall", 16);
-                    transition(Stage.ISLAND_FALL_JOIN);
-                }
-            }
-            case ISLAND_FALL_JOIN -> {
-                ServerLevel isl = server.getLevel(FinlandiaWorlds.ISLAND_FALL_DIMENSION);
-                ChunkPos sp = chunkOf(BlockPos.containing(simPlayer.position()));
-                if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
-                    checkChunkDelivery("Island Fall", isl, sp);
-                    clickMenuSlot(server, "pillars", 29);
+                    if (simPlayer.hasEffect(MobEffects.SPEED) || simPlayer.hasEffect(MobEffects.JUMP_BOOST)) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Speed/Jump leaked into Makers Wars II!");
+                        failedChecks++;
+                    }
+                    if (mw.isRaining() || mw.isThundering()) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Weather active in Makers Wars II!");
+                        failedChecks++;
+                    }
+                    clickMenuSlot(server, "pillars", 15);
                     transition(Stage.PILLARS_JOIN);
                 }
             }
@@ -503,8 +488,8 @@ public final class SimulatedPlayerAudit {
                     FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars Solo Mode failed to enter ACTIVE state (state={})!",
                             pillars.getState());
                     failedChecks++;
-                    clickMenuSlot(server, "spleef", 31);
-                    transition(Stage.SPLEEF_JOIN);
+                    clickMenuSlot(server, "bedwars", 11);
+                    transition(Stage.BEDWARS_JOIN);
                 }
             }
             case PILLARS_BRIDGE_EGG -> {
@@ -529,57 +514,7 @@ public final class SimulatedPlayerAudit {
                                 woolBuilt, stillActiveSolo);
                         failedChecks++;
                     }
-                    clickMenuSlot(server, "spleef", 31);
-                    transition(Stage.SPLEEF_JOIN);
-                }
-            }
-            case SPLEEF_JOIN -> {
-                ServerLevel spl = server.getLevel(FinlandiaWorlds.SPLEEF_DIMENSION);
-                ChunkPos sp = chunkOf(BlockPos.containing(RealMapSpec.SPLEEF.spawnPos()));
-                if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
-                    checkChunkDelivery("Ultimate Spleef", spl, sp);
-                    clickMenuSlot(server, "elytrarace", 33);
-                    transition(Stage.ELYTRA_JOIN);
-                }
-            }
-            case ELYTRA_JOIN -> {
-                ServerLevel er = server.getLevel(FinlandiaWorlds.ELYTRA_RACE_DIMENSION);
-                ChunkPos sp = chunkOf(BlockPos.containing(RealMapSpec.ELYTRA_RACE.spawnPos()));
-                if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
-                    checkChunkDelivery("Elytra Race", er, sp);
-                    // Verify Elytra was auto-equipped by (-207, 1, -294)
-                    ItemStack chest = simPlayer.getItemBySlot(EquipmentSlot.CHEST);
-                    boolean hasElytra = chest.is(Items.ELYTRA);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Elytra Race chest slot={}, unbreakable={}",
-                            chest.getItem(), chest.has(DataComponents.UNBREAKABLE));
-                    if (!hasElytra) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Elytra Race did not equip Elytra!");
-                        failedChecks++;
-                    }
-                    // Simulate gliding on the race track & boosting with a firework rocket!
-                    simPlayer.addTag("inGame");
-                    simPlayer.teleportTo(er, -233.5, 25.0, -305.5, Set.of(), 180.0f, 0.0f, true);
-                    ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
-                    rocket.set(DataComponents.FIREWORKS, new Fireworks(1, List.of()));
-                    this.testFirework = new FireworkRocketEntity(er, rocket, simPlayer);
-                    er.addFreshEntity(this.testFirework);
-                    transition(Stage.ELYTRA_FIREWORK);
-                }
-            }
-            case ELYTRA_FIREWORK -> {
-                if (stageTicks >= 12) {
-                    boolean alive = testFirework != null && testFirework.isAlive() && !testFirework.isRemoved();
-                    int tc = testFirework != null ? testFirework.tickCount : -1;
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Elytra Race Firework after 12 ticks: alive={}, tickCount={}",
-                            alive, tc);
-                    if (!alive || tc < 10) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Elytra Race firework rocket failed! alive={}, tickCount={}",
-                                alive, tc);
-                        failedChecks++;
-                    }
-                    if (testFirework != null) testFirework.discard();
-                    simPlayer.removeTag("inGame");
-                    clickMenuSlot(server, "bedwars", 10);
+                    clickMenuSlot(server, "bedwars", 11);
                     transition(Stage.BEDWARS_JOIN);
                 }
             }
@@ -760,8 +695,17 @@ public final class SimulatedPlayerAudit {
                 ChunkPos sp = chunkOf(BlockPos.containing(simPlayer.position()));
                 if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
                     checkChunkDelivery("Survival Overworld", ow, sp);
+                    double bbs = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
                     if (simPlayer.hasEffect(MobEffects.SPEED) || simPlayer.hasEffect(MobEffects.JUMP_BOOST)) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Speed/Jump leaked into Survival!");
+                        failedChecks++;
+                    }
+                    if (Math.abs(bbs - 1.0) >= 0.01) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Leaked block_break_speed={} in Survival!", bbs);
+                        failedChecks++;
+                    }
+                    if (ow.isRaining() || ow.isThundering()) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Weather active in Survival Overworld!");
                         failedChecks++;
                     }
                     clickMenuSlot(server, "hub", 49);
@@ -787,7 +731,7 @@ public final class SimulatedPlayerAudit {
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 7-game + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 3-game + Vault + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }

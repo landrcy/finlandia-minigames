@@ -63,12 +63,15 @@ public final class FinlandiaWorlds {
 
     /**
      * Locks the server permanently to sunny midday (6000 ticks) with daylight progression paused
-     * so it is never nighttime in the Sky Hub, Bed Wars, Pillars of Fortune, or any minigame/world.
+     * AND disables all rain/thunder weather across every dimension so every game is always bright daytime &amp; clear.
      */
     public static void enforcePermanentDaytime(MinecraftServer server) {
         GameRules rules = server.getGameRules();
         if (Boolean.TRUE.equals(rules.get(GameRules.ADVANCE_TIME))) {
             rules.set(GameRules.ADVANCE_TIME, false, server);
+        }
+        if (Boolean.TRUE.equals(rules.get(GameRules.ADVANCE_WEATHER))) {
+            rules.set(GameRules.ADVANCE_WEATHER, false, server);
         }
         server.registryAccess()
                 .lookup(Registries.WORLD_CLOCK)
@@ -84,5 +87,18 @@ public final class FinlandiaWorlds {
                         clocks.setPaused(overworldClock, true);
                     }
                 });
+
+        boolean anyWeather = false;
+        for (ServerLevel level : server.getAllLevels()) {
+            var wd = level.getWeatherData();
+            if (level.isRaining() || level.isThundering() || wd.isRaining() || wd.isThundering()) {
+                anyWeather = true;
+                level.setRainLevel(0.0f);
+                level.setThunderLevel(0.0f);
+            }
+        }
+        if (anyWeather) {
+            server.setWeatherParameters(1_000_000, 0, false, false);
+        }
     }
 }

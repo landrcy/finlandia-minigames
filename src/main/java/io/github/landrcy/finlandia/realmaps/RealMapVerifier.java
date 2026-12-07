@@ -202,79 +202,49 @@ public final class RealMapVerifier {
                     spec.displayName(), mapChecked, mapFailed);
         }
 
-        // 4. Verify Arbalist clickable lobby signs & RNG chest immediately, then arm real-time 26.3 generation test!
-        totalFailed += verifyArbalistLobbyAndArmLiveGen(server);
-
-        // 5. LIVE REAL HYPIXEL BED WARS MAPS VERIFICATION (Dreamgrove, Eastwood, Aquarium)!
+        // 4. LIVE REAL HYPIXEL BED WARS MAPS VERIFICATION (Dreamgrove, Eastwood, Aquarium)!
         totalFailed += verifyBedWarsRealMaps(server);
 
-        // 6. Verify custom map artworks (Arbalist 0..55 + Island Fall 1000..1305)
-        Path mapsDir = storageSource.getLevelDirectory().path().resolve("data/minecraft/maps");
-        int totalMapFiles = 0;
-        if (Files.isDirectory(mapsDir)) {
-            try (Stream<Path> s = Files.list(mapsDir)) {
-                totalMapFiles = (int) s.filter(p -> p.getFileName().toString().endsWith(".dat")).count();
-            } catch (Exception ignored) {}
-        }
-        int[] sampleMapIds = {0, 34, 1000, 1001, 1305};
-        int mapsLoaded = 0;
-        for (int mapId : sampleMapIds) {
-            MapItemSavedData data = server.overworld().getMapData(new MapId(mapId));
-            int nonZeroPixels = 0;
-            if (data != null && data.colors != null) {
-                for (byte c : data.colors) {
-                    if (c != 0) nonZeroPixels++;
-                }
-            }
-            if (data == null || nonZeroPixels == 0) {
-                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] MapId {} failed to load or is blank!", mapId);
-                totalFailed++;
-            } else {
-                mapsLoaded++;
-            }
-        }
-        FinlandiaMod.LOGGER.info("[VERIFY] Custom map artworks: {} total .dat files installed, {}/{} base samples non-blank.",
-                totalMapFiles, mapsLoaded, sampleMapIds.length);
-
-        // 7. Verify Monumental 8-Island Grand Sky Hub + Underground Beacon + Clean Sky!
+        // 5. Verify 4-Island Grand Sky Hub + Underground Beacon + Clean Sky!
         int hubPortals = HubBuilder.getPortals().size();
         ServerLevel hubLvl = FinlandiaWorlds.getVoidLevel(server);
         BlockPos hc = FinlandiaWorlds.HUB_CENTER;
         boolean beaconOk = hubLvl.getBlockState(hc.offset(0, -2, 0)).is(Blocks.BEACON)
                 && hubLvl.getBlockState(hc.offset(0, -3, 0)).is(Blocks.EMERALD_BLOCK)
+                && hubLvl.getBlockState(hc.offset(0, -4, 0)).is(Blocks.NETHERITE_BLOCK)
                 && hubLvl.getBlockState(hc).is(Blocks.STAINED_GLASS.lightBlue())
                 && hubLvl.getBlockState(hc.offset(0, 1, 0)).isAir();
         AABB hubMobBox = new AABB(hc.getX() - 125, hc.getY() - 30, hc.getZ() - 125,
                 hc.getX() + 125, hc.getY() + 160, hc.getZ() + 125);
         long strayHubMobs = hubLvl.getEntities((net.minecraft.world.entity.Entity) null, hubMobBox,
                 e -> e instanceof net.minecraft.world.entity.Mob && !e.entityTags().contains("finlandia_hub_entity")).size();
-        if (hubPortals != 8 || !beaconOk || strayHubMobs > 0) {
+        if (hubPortals != 4 || !beaconOk || strayHubMobs > 0) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Grand Sky Hub check failed: portals={}, undergroundBeacon={}, strayMobs={}!",
                     hubPortals, beaconOk, strayHubMobs);
             totalFailed++;
         } else {
-            FinlandiaMod.LOGGER.info("[VERIFY] Grand Sky Hub v{} verified: {} mega islands (r={}), central plaza (r={}), underground beacon flush, 0 stray sky mobs.",
+            FinlandiaMod.LOGGER.info("[VERIFY] Grand Sky Hub v{} verified: {} cardinal mega islands (r={}), central plaza (r={}), underground beacon flush, 0 stray sky mobs.",
                     FinlandiaMod.getModVersion(), hubPortals, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS);
         }
 
-        // 8. Verify cosmetic achievements stripped (zero display UI tabs/toasts on minigame achievements)
-        long visibleMinigameAdvs = server.getAdvancements().getAllAdvancements().stream()
-                .filter(h -> {
-                    String ns = h.id().getNamespace();
-                    return ns.equals("advancements") || ns.equals("journal")
-                            || ns.equals("ultimate_spleef") || ns.equals("usdp")
-                            || (ns.equals("minecraft") && h.id().getPath().startsWith("completionist/"));
-                })
-                .filter(h -> h.value().display().isPresent())
-                .count();
-        if (visibleMinigameAdvs > 0) {
-            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Found {} minigame advancements with display toasts still enabled!", visibleMinigameAdvs);
+        // 6. Verify Always Day + No Weather across all levels
+        boolean advTime = Boolean.TRUE.equals(server.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.ADVANCE_TIME));
+        boolean advWeather = Boolean.TRUE.equals(server.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.ADVANCE_WEATHER));
+        boolean anyRainOrThunder = false;
+        for (ServerLevel lvl : server.getAllLevels()) {
+            if (lvl.isRaining() || lvl.isThundering() || lvl.getWeatherData().isRaining() || lvl.getWeatherData().isThundering()) {
+                anyRainOrThunder = true;
+            }
+        }
+        if (advTime || advWeather || anyRainOrThunder) {
+            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Always-day/no-weather check failed: advTime={}, advWeather={}, rainOrThunder={}",
+                    advTime, advWeather, anyRainOrThunder);
             totalFailed++;
         } else {
-            FinlandiaMod.LOGGER.info("[VERIFY] Cosmetic minigame achievement popups verified: 0 visible toasts/tabs.");
+            FinlandiaMod.LOGGER.info("[VERIFY] Permanent Daytime & No Weather verified: advance_time=false, advance_weather=false, rain/thunder=false.");
         }
 
-        // 9. Verify NothingBlock skylight transmission + global COMMAND_BLOCKS_WORK gamerule
+        // 7. Verify NothingBlock skylight transmission + global COMMAND_BLOCKS_WORK gamerule
         var nothingState = FinlandiaBlocks.NOTHING_BLOCK.defaultBlockState();
         if (!nothingState.propagatesSkylightDown() || nothingState.getLightDampening() != 0) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] NothingBlock blocks skylight!");
@@ -291,9 +261,13 @@ public final class RealMapVerifier {
 
         pendingTotalChecked = totalChecked;
         pendingTotalFailed = totalFailed;
-        if (!arbalistLiveRunning) {
-            FinlandiaMod.LOGGER.info("========== FINLANDIA v5.0.0 REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
-                    pendingTotalChecked, pendingTotalFailed);
+
+        // 8. Start the live simulated ServerPlayer audit across Hub + all 3 active minigames + Vaulted Arbalist + Survival!
+        SIM_AUDIT.start(server);
+        if (!SIM_AUDIT.isRunning()) {
+            pendingTotalFailed += SIM_AUDIT.getFailedChecks();
+            FinlandiaMod.LOGGER.info("========== FINLANDIA v{} REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
+                    FinlandiaMod.getModVersion(), pendingTotalChecked, pendingTotalFailed);
         }
     }
 
@@ -382,8 +356,8 @@ public final class RealMapVerifier {
             SIM_AUDIT.tick(server);
             if (!SIM_AUDIT.isRunning()) {
                 pendingTotalFailed += SIM_AUDIT.getFailedChecks();
-                FinlandiaMod.LOGGER.info("========== FINLANDIA v5.0.2 REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
-                        pendingTotalChecked, pendingTotalFailed);
+                FinlandiaMod.LOGGER.info("========== FINLANDIA v{} REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
+                        FinlandiaMod.getModVersion(), pendingTotalChecked, pendingTotalFailed);
             }
             return;
         }

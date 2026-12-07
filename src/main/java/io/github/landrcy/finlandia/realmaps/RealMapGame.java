@@ -111,6 +111,7 @@ public final class RealMapGame implements FinlandiaGame {
         // Clear player cleanly and tag them for this map's dimension-scoped datapack & command blocks
         player.getInventory().clearContent();
         player.removeAllEffects();
+        PlayerStateStore.resetPlayerAttributes(player);
         player.setHealth(player.getMaxHealth());
         player.getFoodData().setFoodLevel(20);
         player.setExperienceLevels(0);
@@ -243,14 +244,7 @@ public final class RealMapGame implements FinlandiaGame {
         player.setGlowingTag(false);
         player.setInvisible(false);
         server.getCustomBossEvents().getEvents().forEach(bossbar -> bossbar.removePlayer(player));
-        resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 20.0);
-        resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, 0.1);
-        resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.GRAVITY, 0.08);
-        resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH, 0.42);
-        resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, 1.0);
-        resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE, 3.0);
-        resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE, 0.0);
-        resetAttribute(player, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED, 4.0);
+        PlayerStateStore.resetPlayerAttributes(player);
         if (restorePosition) {
             sharedStates.restore(player, server);
         } else {
@@ -259,18 +253,6 @@ public final class RealMapGame implements FinlandiaGame {
         if (!silent) {
             player.sendSystemMessage(Component.literal("Left " + spec.displayName() + ".")
                     .withStyle(ChatFormatting.YELLOW));
-        }
-    }
-
-    private static void resetAttribute(
-            ServerPlayer player,
-            net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr,
-            double defaultValue
-    ) {
-        var inst = player.getAttribute(attr);
-        if (inst != null) {
-            inst.removeModifiers();
-            inst.setBaseValue(defaultValue);
         }
     }
 

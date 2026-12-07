@@ -12,20 +12,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ArcadeRegistrationTest {
 
     @Test
-    void registersBedWarsAndSixAuthenticRealImportedMaps() {
+    void registersThreeActiveMinigamesAndExcludesRemovedAndVaultedGames() {
         FinlandiaArcadeManager arcade = new FinlandiaArcadeManager();
         Set<String> ids = arcade.getGameIds();
 
-        assertEquals(7, ids.size());
+        assertEquals(3, ids.size());
         assertTrue(ids.contains("bedwars"));
         assertTrue(ids.contains("makerswars"));
-        assertTrue(ids.contains("arbalist"));
-        assertTrue(ids.contains("islandfall"));
         assertTrue(ids.contains("pillars"));
-        assertTrue(ids.contains("spleef"));
-        assertTrue(ids.contains("elytrarace"));
 
-        // Removed games must not be registered
+        // Removed & vaulted games must not be registered in active rotation
+        assertFalse(ids.contains("arbalist")); // Vaulted!
+        assertFalse(ids.contains("islandfall"));
+        assertFalse(ids.contains("spleef"));
+        assertFalse(ids.contains("elytrarace"));
         assertFalse(ids.contains("beaconators"));
         assertFalse(ids.contains("luckypillars"));
         assertFalse(ids.contains("mobhide"));
@@ -33,27 +33,23 @@ class ArcadeRegistrationTest {
         assertFalse(ids.contains("murdermystery"));
 
         // Friendly aliases
-        assertEquals("islandfall", arcade.getGame("tntfall").orElseThrow().id());
+        assertEquals("bedwars", arcade.getGame("bw").orElseThrow().id());
+        assertEquals("makerswars", arcade.getGame("mw").orElseThrow().id());
         assertEquals("pillars", arcade.getGame("pof").orElseThrow().id());
-        assertEquals("spleef", arcade.getGame("ultimatespleef").orElseThrow().id());
-        assertEquals("elytrarace", arcade.getGame("elytra").orElseThrow().id());
     }
 
     @Test
-    void allRealMapSpecsHaveDistinctDimensionsAndTagsAndMegaHubHasEightIslands() {
-        assertEquals(5, RealMapSpec.ALL.size());
-        long distinctDims = RealMapSpec.ALL.stream().map(s -> s.dimension().identifier()).distinct().count();
-        long distinctTags = RealMapSpec.ALL.stream().map(RealMapSpec::playerTag).distinct().count();
-        assertEquals(5, distinctDims);
-        assertEquals(5, distinctTags);
+    void activeRealMapSpecsAreValidAndHubHasFourCardinalMegaIslands() {
+        assertEquals(1, RealMapSpec.ALL.size());
+        assertEquals("makerswars", RealMapSpec.ALL.get(0).id());
+        // Arbalist spec remains preserved for future unvaulting
+        assertEquals("arbalist", RealMapSpec.ARBALIST.id());
 
         for (RealMapSpec spec : RealMapSpec.ALL) {
             assertTrue(spec.minForcedChunkX() <= spec.maxForcedChunkX(), spec.id() + " invalid forced chunk X range");
             assertTrue(spec.minForcedChunkZ() <= spec.maxForcedChunkZ(), spec.id() + " invalid forced chunk Z range");
         }
-        assertTrue(RealMapSpec.ARBALIST.hasMapsData());
-        assertTrue(RealMapSpec.ISLAND_FALL.hasMapsData());
-        assertEquals(8, HubBuilder.getIslandCount());
+        assertEquals(4, HubBuilder.getIslandCount());
         assertTrue(HubBuilder.MAIN_RADIUS >= 24, "Main Sky Hub island should be spacious (r >= 24)");
         assertTrue(HubBuilder.SATELLITE_RADIUS >= 16, "Game islands should be much bigger (r >= 16)");
     }

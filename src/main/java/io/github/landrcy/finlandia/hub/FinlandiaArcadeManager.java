@@ -64,11 +64,7 @@ public final class FinlandiaArcadeManager {
     public FinlandiaArcadeManager() {
         registerGame(new BedWarsArcadeAdapter(bedWarsManager));
         registerGame(new RealMapGame(RealMapSpec.MAKERS_WARS, sharedStates));
-        registerGame(new RealMapGame(RealMapSpec.ARBALIST, sharedStates));
-        registerGame(new RealMapGame(RealMapSpec.ISLAND_FALL, sharedStates));
         registerGame(pillarsGame);
-        registerGame(new RealMapGame(RealMapSpec.SPLEEF, sharedStates));
-        registerGame(new RealMapGame(RealMapSpec.ELYTRA_RACE, sharedStates));
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -108,10 +104,9 @@ public final class FinlandiaArcadeManager {
         }
         String key = id.trim().toLowerCase(Locale.ROOT);
         key = switch (key) {
-            case "tntfall" -> "islandfall";
+            case "bw", "bed_wars" -> "bedwars";
+            case "mw", "makers_wars" -> "makerswars";
             case "pof", "pillarsoffortune", "pillars_of_fortune" -> "pillars";
-            case "ultimatespleef" -> "spleef";
-            case "elytra", "elytra_race" -> "elytrarace";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));
@@ -124,6 +119,8 @@ public final class FinlandiaArcadeManager {
     // --- Grand Sky Hub, Survival Overworld & Joining ---
 
     public void onPlayerConnect(ServerPlayer player, MinecraftServer server) {
+        // Heal any leaked attributes (e.g. legacy Spleef block_break_speed=999999) immediately on connect!
+        PlayerStateStore.resetPlayerAttributes(player);
         // Save regular Survival world snapshot before auto-spawning on the Grand Sky Hub!
         if (isInRegularVanillaDimension(player)) {
             survivalStates.captureOrUpdate(player);
@@ -170,6 +167,7 @@ public final class FinlandiaArcadeManager {
         }
 
         player.removeAllEffects();
+        PlayerStateStore.resetPlayerAttributes(player);
         player.getInventory().clearContent();
         player.setGameMode(GameType.ADVENTURE);
         player.setHealth(player.getMaxHealth());
@@ -185,7 +183,7 @@ public final class FinlandiaArcadeManager {
         SoundHelper.sendTitle(
                 player,
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.literal("7 Minigames + Survival • Walk a Sky-Bridge or use ★ Star!").withStyle(ChatFormatting.AQUA),
+                Component.literal("3 Minigames + Survival • Walk a Sky-Bridge or use ★ Star!").withStyle(ChatFormatting.AQUA),
                 5, 45, 10
         );
         SoundHelper.play(player, SoundEvents.ENDERMAN_TELEPORT, 0.8f, 1.2f);
@@ -213,11 +211,19 @@ public final class FinlandiaArcadeManager {
         } else {
             ServerLevel overworld = server.overworld();
             BlockPos spawn = overworld.getRespawnData().pos();
+            int scx = spawn.getX() >> 4;
+            int scz = spawn.getZ() >> 4;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    overworld.getChunk(scx + dx, scz + dz, ChunkStatus.FULL, true);
+                }
+            }
             int safeY = Math.max(overworld.getMinY() + 1,
                     overworld.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                             spawn.getX(), spawn.getZ()));
             player.getInventory().clearContent();
             player.removeAllEffects();
+            PlayerStateStore.resetPlayerAttributes(player);
             player.setGameMode(GameType.SURVIVAL);
             player.setHealth(player.getMaxHealth());
             player.getFoodData().setFoodLevel(20);
@@ -243,6 +249,14 @@ public final class FinlandiaArcadeManager {
             sendToSurvival(player, server);
             return true;
         }
+        if (gameId != null && gameId.trim().equalsIgnoreCase("arbalist")) {
+            SoundHelper.play(player, SoundEvents.VILLAGER_NO, 0.9f, 1.0f);
+            player.sendSystemMessage(Component.literal("🔒 Dungeon of the Arbalist ")
+                    .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD)
+                    .append(Component.literal("is currently Vaulted and will return in a future update!")
+                            .withStyle(ChatFormatting.GRAY)));
+            return false;
+        }
         Optional<FinlandiaGame> targetOpt = getGame(gameId);
         if (targetOpt.isEmpty()) {
             player.sendSystemMessage(Component.literal("Unknown minigame: " + gameId).withStyle(ChatFormatting.RED));
@@ -253,8 +267,9 @@ public final class FinlandiaArcadeManager {
         }
         // Exit any prior game cleanly WITHOUT a redundant intermediate teleport to Hub!
         leaveCurrentGameForWarp(player, server);
-        // Clear Hub Speed/Jump buffs cleanly before entering the minigame
+        // Clear Hub Speed/Jump buffs & any leaked attributes cleanly before entering the minigame
         player.removeAllEffects();
+        PlayerStateStore.resetPlayerAttributes(player);
 
         portalCooldownUntil.put(player.getUUID(), serverTick + PORTAL_COOLDOWN_TICKS);
         FinlandiaGame target = targetOpt.get();
@@ -324,7 +339,7 @@ public final class FinlandiaArcadeManager {
 
     public void tickServer(MinecraftServer server) {
         serverTick++;
-        if (serverTick % 20L == 0L) {
+        if (serverTick % 10L == 0L) {
             FinlandiaWorlds.enforcePermanentDaytime(server);
         }
         for (FinlandiaGame game : games.values()) {

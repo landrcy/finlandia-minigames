@@ -110,6 +110,7 @@ public final class PlayerSnapshot {
 
     public void restoreStateOnly(ServerPlayer player) {
         player.removeAllEffects();
+        PlayerStateStore.resetPlayerAttributes(player);
         Inventory inv = player.getInventory();
         inv.clearContent();
         int size = Math.min(inv.getContainerSize(), inventoryItems.size());
@@ -140,6 +141,13 @@ public final class PlayerSnapshot {
         ServerLevel targetLevel = server.getLevel(dimension);
         if (targetLevel == null) {
             targetLevel = server.overworld();
+        }
+        int cx = net.minecraft.core.BlockPos.containing(x, y, z).getX() >> 4;
+        int cz = net.minecraft.core.BlockPos.containing(x, y, z).getZ() >> 4;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                targetLevel.getChunk(cx + dx, cz + dz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, true);
+            }
         }
         player.teleportTo(targetLevel, x, y, z, Set.of(), yRot, xRot, true);
         player.containerMenu.broadcastChanges();

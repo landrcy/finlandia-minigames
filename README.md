@@ -1,11 +1,22 @@
-# • finlandia • Minigames Mod (`v5.0.9`)
+# • finlandia • Minigames Mod (`v5.0.10`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Permanent Daytime (Never Night)**, a **Monumental 8-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 8 huge radius-17 themed game islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + **★ Special Shop** + **Base Speed I / Base Haste I** upgrades + overhauled Fireballs), a **Custom Native Java Pillars of Fortune** (8 Bedrock Pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & 8-Player), a **Deeply Polished & Live-Verified Dungeon of the Arbalist**, and **4 more full community-created Minecraft minigame maps** ported & pre-verified on **Minecraft 26.3**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Always Day & No Weather across all games**, a **4-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 4 cardinal radius-17 themed game islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + **★ Special Shop** + **Base Speed I / Base Haste I** upgrades + oxidizing **Decay Grates** + overhauled Fireballs), **Makers Wars II**, a **Custom Native Java Pillars of Fortune** (8 Bedrock Pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & 8-Player), and **Dungeon of the Arbalist** safely preserved in the **Finlandia Vault**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.8` → **`5.0.9`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.9` → **`5.0.10`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.0.10`
+- **Always Day & No Weather Across All Games**:
+  - Locked `GameRules.ADVANCE_TIME = false` and `GameRules.ADVANCE_WEATHER = false`, pinned `WorldClocks.OVERWORLD` to sunny midday (`6000` ticks, paused & enforced every 10 ticks), cleared rain & thunder across every dimension (`server.setWeatherParameters`), and disabled Makers Wars II's `time set midnight` meteorite hazard switch.
+- **Fixed Instabreak Bug Permanently (Including Existing Saves!)**:
+  - Diagnosed the root cause: Ultimate Spleef's `attribute @s block_break_speed base set 999999` leaked out of Spleef because `block_break_speed` was never reset on leave.
+  - Added [`PlayerStateStore.resetPlayerAttributes`](src/main/java/io/github/landrcy/finlandia/core/PlayerStateStore.java) resetting all 16 vanilla player attributes (`block_break_speed = 1.0`, `mining_efficiency = 0.0`, `attack_speed = 4.0`, `entity_interaction_range = 3.0`, etc.) on login, Hub warp, Survival warp, and every game join/leave — immediately healing existing saves on join!
+- **Streamlined Roster (3 Active Minigames + Vaulted Arbalist + Auto-Upgrading 4-Island Hub)**:
+  - **Removed**: **Elytra Race**, **Island Fall**, and **Ultimate Spleef** (slimming the mod JAR dramatically and eliminating stray datapacks!).
+  - **Vaulted**: **Dungeon of the Arbalist** — removed from active rotation & Hub islands while preserving all MC 26.3 assets safely in the Vault (`🔒 Dungeon of the Arbalist (VAULTED)` badge in `/menu`).
+  - **Auto-Upgrading 4-Cardinal Sky Hub**: Rebuilt around **Bed Wars** (North), **Makers Wars II** (East), **Pillars of Fortune** (South), and **Survival Overworld** (West), with automatic cleanup of legacy diagonal islands on existing worlds!
 
 ## What's New in `v5.0.9`
 - **Permanent Daytime (Never Night Time)**: Locked `GameRules.ADVANCE_TIME = false` and pinned the MC 26.3 `WorldClocks.OVERWORLD` clock to sunny midday (`6000` ticks, paused & continuously enforced) so it is never night in the Hub, Bed Wars, or any minigame (even overriding map datapack `time set midnight`/`18000` commands!).
@@ -89,26 +100,23 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Pe
   - Removed Lucky Block Pillars, Murder Mystery, Mob Hide & Seek, and Prop Hunt (slimming the mod JAR dramatically!).
   - Stripped cosmetic achievement popups/tabs across all remaining maps while preserving invisible gameplay-trigger advancements (`mw:*`, `jkpof:*`, `game:hit`, etc.).
 
-## All 7 Included Minigames
-1. **Bed Wars** (`finlandia:void_arena` — Real Hypixel Maps: **Dreamgrove**, **Eastwood**, **Aquarium**, 2/3 Ready-Up, **`Nothing Block`** skylight border, Adventure Ghost Mode, dual Villager Shops with **★ Special Shop** featuring **Wind Charges**, **Lunge Spear**, **Mace (1 Durability)**, **Trident (Loyalty I)** & **Lightning Arrows** + overhauled Fireballs)
-2. **Makers Wars II** (`finlandia:makers_wars` — *Official MineMakers Team `v2.4.0`*, native MC 26.3)
-3. **Dungeon of the Arbalist** (`finlandia:arbalist` — *Official Command Realm `v1.1.4`*, deeply polished for MC 26.3)
-4. **Island Fall** (`finlandia:island_fall` — *Official Minermen Team Realms Map*, ported `1.16.4 → 26.3`)
-5. **Pillars of Fortune** (`finlandia:pillars_of_fortune` — *Custom Native Java*, 8 Bedrock pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & up to 8 players)
-6. **Ultimate Spleef** (`finlandia:spleef` — *Official Ultimate Spleef `v1.5.1`*, native MC 26.3 Realms)
-7. **Elytra Race** (`finlandia:elytra_race` — *Official ►Elytra Racing!◄ `v1.5`*, ported `1.16.5 → 26.3`)
+## Active Minigames (3 Active + 1 Vaulted)
+1. **Bed Wars** (`finlandia:void_arena` — Real Hypixel Maps: **Dreamgrove**, **Eastwood**, **Aquarium**, 2/3 Ready-Up, **`Nothing Block`** skylight border, Adventure Ghost Mode, dual Villager Shops with **★ Special Shop** featuring **Wind Charges**, **Lunge Spear**, **Blaze Rod (Fire Aspect III)**, **Mace (1 Durability)**, **Trident (Loyalty I)**, **Lightning Arrows**, **Strength III Potion (10s)** & **Decay Grates** + **Base Speed I / Base Haste I** upgrades + overhauled Fireballs)
+2. **Makers Wars II** (`finlandia:makers_wars` — *Official MineMakers Team `v2.4.0`*, native MC 26.3, always daytime)
+3. **Pillars of Fortune** (`finlandia:pillars_of_fortune` — *Custom Native Java*, 8 Bedrock pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & up to 8 players)
+- **Vaulted**: **Dungeon of the Arbalist** (safely preserved in the Finlandia Vault for a future unvaulting!)
 
 ## Installation (Server + Client)
 1. Install **Fabric Loader `0.20.1+`** + **Fabric API `0.169.0+26.3`** for **Minecraft 26.3** (Java 25).
-2. Drop `finlandia-minigames-5.0.9-mc26.3-fabric.jar` into `mods/` on both server and client.
-3. **Recommended**: Create a **fresh world** for `v5.0.9` (existing worlds also auto-upgrade cleanly!).
+2. Drop `finlandia-minigames-5.0.10-mc26.3-fabric.jar` into `mods/` on both server and client.
+3. Works on both **fresh worlds** and **existing worlds** (automatically upgrades the Sky Hub to 4 cardinal islands and immediately cures any legacy Spleef instabreak `block_break_speed`!).
 
 ## Commands
 - `/hub` or `/lobby` — Warp to the Grand Floating-Islands Sky Hub from anywhere
 - `/survival` — Warp to (or return to) the regular Survival Overworld with full inventory snapshot preservation
-- `/menu` or right-click **`★ Game Selector`** — Open the 54-slot 7-game selector GUI
-- `/play <game>` — Warp directly into any game (`bedwars`, `makerswars`, `arbalist`, `islandfall`, `pillars`, `spleef`, `elytrarace`)
+- `/menu` or right-click **`★ Game Selector`** — Open the 54-slot Game Selector GUI
+- `/play <game>` — Warp directly into any game (`bedwars`, `makerswars`, `pillars`)
 - `/ready` (or `/bw ready`) — Toggle Ready-Up in Bed Wars or Pillars of Fortune lobby (2/3 rounded up; Solo supported in Pillars!)
 - `/bw size <small|medium|large|dreamgrove|eastwood|aquarium>` — Switch between the 3 real Hypixel Bed Wars maps
 - `/leave` or `/exit` — Cleanly exit your current game/map and restore your state
-- `/finlandia` — Show server status & version (`5.0.9`)
+- `/finlandia` — Show server status & version (`5.0.10`)

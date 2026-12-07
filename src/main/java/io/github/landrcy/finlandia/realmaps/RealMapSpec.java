@@ -70,16 +70,19 @@ public record RealMapSpec(
             0, 0, 0, 0
     );
 
+    /**
+     * Vaulted in v5.0.10: full MC 26.3 ported world &amp; datapacks are preserved in
+     * {@code realms-imports/vault/arbalist/} so it can be unvaulted anytime.
+     */
     public static final RealMapSpec ARBALIST = new RealMapSpec(
             "arbalist",
             "arbalist",
             "Dungeon of the Arbalist",
             "Command Realm v1.1.4",
-            "Real Command Realm roguelite crossbow dungeon!",
+            "Vaulted — Roguelite crossbow dungeon (returning in a future update).",
             List.of(
                     "Official Command Realm map (v1.1.4, polished for 26.3)",
-                    "Procedural dungeon rooms, shops & boss fights",
-                    "Custom crossbows, upgrades, journal & cosmetics"
+                    "Currently Vaulted in the Finlandia Vault"
             ),
             () -> Items.CROSSBOW,
             FinlandiaWorlds.ARBALIST_DIMENSION,
@@ -96,89 +99,11 @@ public record RealMapSpec(
             0, 0, 0, 0
     );
 
-    public static final RealMapSpec ISLAND_FALL = new RealMapSpec(
-            "islandfall",
-            "island_fall",
-            "Island Fall",
-            "The Minermen (Realms)",
-            "Real Minecraft Realms sky-island survival battle!",
-            List.of(
-                    "Official Minermen Team Realms map",
-                    "Custom loot chests, explosive & lightning arrows",
-                    "Multiple sky maps, elytra toggle & shrinking border"
-            ),
-            () -> Items.TNT,
-            FinlandiaWorlds.ISLAND_FALL_DIMENSION,
-            "finlandia_island_fall",
-            new Vec3(8.5, 4.0, 8.5),
-            0.0f,
-            0.0f,
-            GameType.ADVENTURE,
-            null,
-            Identifier.fromNamespaceAndPath("island_fall", "tick"),
-            Identifier.fromNamespaceAndPath("island_fall", "intro"),
-            true,
-            false,
-            -2, -2, 2, 2
-    );
-
-    public static final RealMapSpec SPLEEF = new RealMapSpec(
-            "spleef",
-            "spleef",
-            "Ultimate Spleef",
-            "_TheSwagUnicorn_ v1.5.1",
-            "Realms-accepted 16-stage Spleef with 10 kits & power-ups!",
-            List.of(
-                    "Official Ultimate Spleef v1.5.1 (native MC 26.3)",
-                    "16 arenas, 10 unique kits, multi-layer snow floors",
-                    "Dig enemies into the void & master custom kits!"
-            ),
-            () -> Items.DIAMOND_SHOVEL,
-            FinlandiaWorlds.SPLEEF_DIMENSION,
-            "finlandia_spleef",
-            new Vec3(9.0, 41.0, 6.0),
-            180.0f,
-            0.0f,
-            GameType.ADVENTURE,
-            null,
-            Identifier.fromNamespaceAndPath("usdp", "tick"),
-            null,
-            false,
-            false,
-            -1, -1, 1, 1
-    );
-
-    public static final RealMapSpec ELYTRA_RACE = new RealMapSpec(
-            "elytrarace",
-            "elytra_race",
-            "Elytra Race",
-            "kingzonas v1.5",
-            "3-lap aerial Elytra ring race with boost & item rings!",
-            List.of(
-                    "Official ►Elytra Racing!◄ v1.5 (ported to MC 26.3)",
-                    "Fly through checkpoint rings, grab Rockets & Sky Mines",
-                    "Custom particle trails, hats & live 3-lap race timer"
-            ),
-            () -> Items.ELYTRA,
-            FinlandiaWorlds.ELYTRA_RACE_DIMENSION,
-            "finlandia_elytra_race",
-            new Vec3(-215.5, 19.0, -251.5),
-            0.0f,
-            0.0f,
-            GameType.ADVENTURE,
-            null,
-            null,
-            null,
-            false,
-            false,
-            -16, -21, -13, -16
-    );
-
+    /**
+     * Active mounted real maps (Makers Wars II). Dungeon of the Arbalist is vaulted;
+     * Island Fall, Ultimate Spleef, and Elytra Race have been removed.
+     */
     public static final List<RealMapSpec> ALL = List.of(
-            MAKERS_WARS,
-            ARBALIST,
-            ISLAND_FALL,
-            SPLEEF,
-            ELYTRA_RACE
+            MAKERS_WARS
     );
 }

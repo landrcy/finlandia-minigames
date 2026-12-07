@@ -82,21 +82,9 @@ public final class HubBuilder {
             new IslandTheme("makerswars", "Makers Wars II", "MineMakers v2.4.0 • 9 Arenas", ChatFormatting.GOLD,
                     () -> Blocks.POLISHED_ANDESITE, () -> Blocks.STONE_BRICKS, () -> Blocks.GOLD_BLOCK,
                     () -> Blocks.DEEPSLATE_BRICKS, () -> ParticleTypes.LAVA),
-            new IslandTheme("arbalist", "Dungeon of the Arbalist", "Command Realm v1.1.4 • Roguelite Dungeon", ChatFormatting.DARK_GREEN,
-                    () -> Blocks.MOSSY_STONE_BRICKS, () -> Blocks.STONE_BRICKS, () -> Blocks.MOSSY_COBBLESTONE,
-                    () -> Blocks.CRACKED_STONE_BRICKS, () -> ParticleTypes.ENCHANT),
-            new IslandTheme("islandfall", "Island Fall", "Official Realms Sky-Island Battle", ChatFormatting.YELLOW,
-                    () -> Blocks.GRASS_BLOCK, () -> Blocks.MOSS_BLOCK, () -> Blocks.COBBLESTONE,
-                    () -> Blocks.CONCRETE.red(), () -> ParticleTypes.SMOKE),
             new IslandTheme("pillars", "Pillars of Fortune", "8 Bedrock Pillars • Random Item / 10-15s • Solo+", ChatFormatting.LIGHT_PURPLE,
                     () -> Blocks.SMOOTH_STONE, () -> Blocks.POLISHED_DEEPSLATE, () -> Blocks.OBSIDIAN,
                     () -> Blocks.BEDROCK, () -> ParticleTypes.PORTAL),
-            new IslandTheme("spleef", "Ultimate Spleef", "_TheSwagUnicorn_ v1.5.1 • 16 Stages", ChatFormatting.AQUA,
-                    () -> Blocks.SNOW_BLOCK, () -> Blocks.POWDER_SNOW, () -> Blocks.PACKED_ICE,
-                    () -> Blocks.BLUE_ICE, () -> ParticleTypes.SNOWFLAKE),
-            new IslandTheme("elytrarace", "Elytra Race", "kingzonas v1.5 • 3-Lap Ring Course", ChatFormatting.WHITE,
-                    () -> Blocks.QUARTZ_BLOCK, () -> Blocks.SMOOTH_QUARTZ, () -> Blocks.CONCRETE.white(),
-                    () -> Blocks.GOLD_BLOCK, () -> ParticleTypes.CLOUD),
             new IslandTheme(TARGET_SURVIVAL, "Survival Overworld", "Warp to Regular Survival World", ChatFormatting.GREEN,
                     () -> Blocks.GRASS_BLOCK, () -> Blocks.MOSS_BLOCK, () -> Blocks.OAK_LOG,
                     () -> Blocks.MOSSY_COBBLESTONE, () -> ParticleTypes.END_ROD)
@@ -117,12 +105,12 @@ public final class HubBuilder {
 
     public static void ensureHubBuilt(ServerLevel voidLevel) {
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        // v5.0.1 underground beacon + version marker: BEACON at y-2, GOLD_BLOCK at y-4, AIR at y+1.
-        // Any older v4 (DIAMOND_BLOCK at y-1) or v5.0.0 (BEACON at y, glass at y+1) hub upgrades cleanly!
-        boolean hasUndergroundBeacon = voidLevel.getBlockState(c.offset(0, -2, 0)).is(Blocks.BEACON)
-                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.GOLD_BLOCK)
+        // v5.0.10 underground beacon + 4-island hub marker: BEACON at y-2, NETHERITE_BLOCK at y-4, AIR at y+1.
+        // Any older v4 or v5.0.0..v5.0.9 (GOLD_BLOCK at y-4) hub auto-clears old diagonal islands & rebuilds cleanly!
+        boolean hasCurrentHub = voidLevel.getBlockState(c.offset(0, -2, 0)).is(Blocks.BEACON)
+                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.NETHERITE_BLOCK)
                 && voidLevel.getBlockState(c.offset(0, 1, 0)).isAir();
-        if (hubBuilt && !cachedPortals.isEmpty() && hasUndergroundBeacon) {
+        if (hubBuilt && !cachedPortals.isEmpty() && hasCurrentHub) {
             return;
         }
         hubBuilt = true;
@@ -132,8 +120,9 @@ public final class HubBuilder {
         int cz = c.getZ();
 
         boolean isOverworldFallback = voidLevel.dimension().equals(Level.OVERWORLD);
-        boolean isLegacyUpgrade = !hasUndergroundBeacon
-                && (voidLevel.getBlockState(c.offset(0, -1, 0)).is(Blocks.DIAMOND_BLOCK)
+        boolean isLegacyUpgrade = !hasCurrentHub
+                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.GOLD_BLOCK)
+                || voidLevel.getBlockState(c.offset(0, -1, 0)).is(Blocks.DIAMOND_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -1, 0)).is(Blocks.EMERALD_BLOCK)
                 || voidLevel.getBlockState(c).is(Blocks.BEACON));
 
@@ -148,7 +137,7 @@ public final class HubBuilder {
         }
 
         // 0b. Fast chunk-section full-sky clear (skips empty void sections in O(1)!):
-        // wipes ALL floating tree leaves, dirt peaks, or old v4/v5 debris all the way up to Y+160!
+        // wipes ALL floating tree leaves, dirt peaks, or old 8-island debris cleanly!
         int minClearY = (isOverworldFallback || isLegacyUpgrade) ? (cy - 18) : (cy + 1);
         int maxClearY = Math.min(voidLevel.getMaxY(), cy + 160);
         clearSkyCylinderFast(voidLevel, cx, cz, SKY_CLEAR_RADIUS, minClearY, maxClearY);
@@ -156,12 +145,12 @@ public final class HubBuilder {
         // 1. Build Grand Central Sky Island (radius 26) with underground beacon
         buildCentralIsland(voidLevel, cx, cy, cz);
 
-        // 2. Build 8 Massive Connected Floating Islands + Wide Arched Sky-Bridges + Portals + NPCs + Landmarks
+        // 2. Build 4 Massive Cardinal Floating Islands + Wide Arched Sky-Bridges + Portals + NPCs + Landmarks
         List<IslandPortal> builtPortals = new ArrayList<>();
         int count = ISLAND_THEMES.size();
         for (int i = 0; i < count; i++) {
             IslandTheme theme = ISLAND_THEMES.get(i);
-            // Angle 0 = North (-Z), moving clockwise every 45 degrees
+            // Angle 0 = North (-Z), moving clockwise every 90 degrees (N, E, S, W)
             double angleRad = Math.toRadians(i * (360.0 / count));
             double dirX = Math.sin(angleRad);
             double dirZ = -Math.cos(angleRad);
@@ -216,7 +205,7 @@ public final class HubBuilder {
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                         .append(Component.literal(" v" + FinlandiaMod.getModVersion()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("7 Authentic Minigames + Survival Overworld").withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal("3 Authentic Minigames + Survival Overworld").withStyle(ChatFormatting.WHITE))
                         .append(Component.literal("\n"))
                         .append(Component.literal("Cross any Grand Sky-Bridge or Right-Click ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal("★ Game Selector").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
@@ -349,7 +338,7 @@ public final class HubBuilder {
 
         // Sleek UNDERGROUND emerald beacon monument — buried below the plaza floor so ONLY
         // the flush glowing cyan glass tile & beacon beam rise seamlessly out of the center!
-        set(level, new BlockPos(cx, cy - 4, cz), Blocks.GOLD_BLOCK); // v5.0.1 hub marker
+        set(level, new BlockPos(cx, cy - 4, cz), Blocks.NETHERITE_BLOCK); // v5.0.10 4-island hub marker
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 boolean isCenter = (dx == 0 && dz == 0);
