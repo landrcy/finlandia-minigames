@@ -867,9 +867,10 @@ public final class BedWarsSession {
             }
         }
 
-        // 4. Tick players: hunger lock, ghost maintenance, spawn protect, void check, respawn timer
+        // 4. Tick players: hunger/saturation lock, ghost maintenance, spawn protect, void check, respawn timer
         for (ServerPlayer player : getOnlineParticipants()) {
             player.getFoodData().setFoodLevel(20);
+            player.getFoodData().setSaturation(20.0f);
             BedWarsPlayerState pState = playerGameStates.get(player.getUUID());
             if (pState == null) {
                 continue;

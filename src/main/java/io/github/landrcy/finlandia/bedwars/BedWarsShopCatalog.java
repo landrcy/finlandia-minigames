@@ -91,7 +91,8 @@ public final class BedWarsShopCatalog {
         TOOLS("Tools", Items.STONE_PICKAXE),
         RANGED("Ranged", Items.BOW),
         POTIONS("Potions", Items.BREWING_STAND),
-        UTILITY("Utility", Items.TNT);
+        UTILITY("Utility", Items.TNT),
+        SPECIAL("Special", Items.WIND_CHARGE);
 
         private final String title;
         private final Item icon;
@@ -128,7 +129,8 @@ public final class BedWarsShopCatalog {
         POTION_SPEED,
         POTION_JUMP,
         POTION_INVIS,
-        FIREBALL
+        FIREBALL,
+        LUNGE_SPEAR
     }
 
     public record ShopOffer(
@@ -228,9 +230,6 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer FIREBALL = new ShopOffer(
             "fireball", "Fireball", "Right-click to launch! Deals knockback & damage to everyone; breaks wool/wood.",
             Items.FIRE_CHARGE, 1, Currency.IRON, 40, SpecialKind.FIREBALL);
-    public static final ShopOffer WIND_CHARGE = new ShopOffer(
-            "wind_charge", "Wind Charge", "Blast yourself into the sky or launch enemies off bridges!",
-            Items.WIND_CHARGE, 16, Currency.GOLD, 6, SpecialKind.NONE);
     public static final ShopOffer TNT = new ShopOffer(
             "tnt", "TNT", "Instantly ignites on placement to blast bed defenses!",
             Items.TNT, 1, Currency.GOLD, 4, SpecialKind.NONE);
@@ -241,6 +240,15 @@ public final class BedWarsShopCatalog {
             "water_bucket", "Water Bucket", "Break falls or slow down enemies.",
             Items.WATER_BUCKET, 1, Currency.GOLD, 3, SpecialKind.NONE);
 
+    // --- Finlandia Special Shop Offers (Custom Non-Hypixel Items) ---
+
+    public static final ShopOffer WIND_CHARGE = new ShopOffer(
+            "wind_charge", "Wind Charge", "Blast yourself into the sky or launch enemies off bridges!",
+            Items.WIND_CHARGE, 16, Currency.GOLD, 6, SpecialKind.NONE);
+    public static final ShopOffer LUNGE_SPEAR = new ShopOffer(
+            "lunge_spear", "Lunge Spear (Lunge III, Sharp III)", "Wooden Spear with 3 Lunges (3 max durability) and ZERO hunger cost!",
+            Items.WOODEN_SPEAR, 1, Currency.GOLD, 5, SpecialKind.LUNGE_SPEAR);
+
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
         return switch (tab) {
             case QUICK_BUY -> List.of(
@@ -248,7 +256,8 @@ public final class BedWarsShopCatalog {
                     STONE_SWORD, IRON_SWORD, KB_STICK,
                     CHAIN_ARMOR, IRON_ARMOR,
                     SHEARS, PICKAXE, AXE,
-                    GOLDEN_APPLE, FIREBALL, WIND_CHARGE, TNT
+                    GOLDEN_APPLE, FIREBALL, TNT,
+                    WIND_CHARGE, LUNGE_SPEAR
             );
             case BLOCKS -> List.of(WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN);
             case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK);
@@ -256,7 +265,8 @@ public final class BedWarsShopCatalog {
             case TOOLS -> List.of(SHEARS, PICKAXE, AXE);
             case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
             case POTIONS -> List.of(SPEED_POT, JUMP_POT, INVIS_POT);
-            case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, WIND_CHARGE, TNT, ENDER_PEARL, WATER_BUCKET);
+            case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, WATER_BUCKET);
+            case SPECIAL -> List.of(WIND_CHARGE, LUNGE_SPEAR);
         };
     }
 
@@ -309,6 +319,30 @@ public final class BedWarsShopCatalog {
         };
         stack.set(net.minecraft.core.component.DataComponents.POTION_CONTENTS, contents);
         return stack;
+    }
+
+    /**
+     * Creates the custom Bed Wars Lunge Spear: Wooden Spear with Lunge III, Sharpness III,
+     * and a strict max durability of 3 (3 lunges total) with zero hunger cost in Bed Wars.
+     */
+    public static ItemStack createLungeSpear(ServerPlayer player) {
+        ItemStack spear = new ItemStack(Items.WOODEN_SPEAR, 1);
+        spear.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                Component.literal("Lunge Spear").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+        spear.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, 3);
+        spear.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
+        tryEnchant(player, spear, Enchantments.LUNGE, 3);
+        tryEnchant(player, spear, Enchantments.SHARPNESS, 3);
+        spear.set(net.minecraft.core.component.DataComponents.LORE,
+                new net.minecraft.world.item.component.ItemLore(List.of(
+                        Component.literal("Wooden Spear • Lunge III • Sharpness III")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                        Component.literal("Max Durability: 3 (3 Lunges)")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                        Component.literal("Uses NO hunger in Bed Wars!")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))
+                )));
+        return spear;
     }
 
     public static void tryEnchant(ServerPlayer player, ItemStack stack, net.minecraft.resources.ResourceKey<Enchantment> key, int level) {

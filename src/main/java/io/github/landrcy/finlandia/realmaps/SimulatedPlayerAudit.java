@@ -584,23 +584,43 @@ public final class SimulatedPlayerAudit {
                 ChunkPos sp = chunkOf(BlockPos.containing(simPlayer.position()));
                 if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
                     checkChunkDelivery("Bed Wars", vl, sp);
-                    // Verify Bed Wars lobby, Ready toggle, Wind Charge offer (6 Gold for 16), & Fireball block rules
+                    // Verify Bed Wars lobby, Ready toggle, ★ Special Shop (Wind Charge 6G/16 + Lunge Spear 5G), zero hunger exhaustion, & Fireball block rules
                     boolean nearBw = Math.abs(simPlayer.getX() - FinlandiaWorlds.BEDWARS_CENTER.getX()) < 150;
                     boolean toggled = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
+                    var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
                     boolean windChargeOk = BedWarsShopCatalog.WIND_CHARGE.amount() == 16
                             && BedWarsShopCatalog.WIND_CHARGE.cost() == 6
                             && BedWarsShopCatalog.WIND_CHARGE.currency() == BedWarsShopCatalog.Currency.GOLD
-                            && BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY).contains(BedWarsShopCatalog.WIND_CHARGE)
+                            && specialOffers.contains(BedWarsShopCatalog.WIND_CHARGE)
                             && BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY).contains(BedWarsShopCatalog.WIND_CHARGE);
+
+                    ItemStack spear = BedWarsShopCatalog.createLungeSpear(simPlayer);
+                    var enchReg = server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                    int lungeLvl = spear.getEnchantments().getLevel(enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.LUNGE));
+                    int sharpLvl = spear.getEnchantments().getLevel(enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS));
+                    int maxDur = spear.getMaxDamage();
+                    boolean spearOk = spear.is(Items.WOODEN_SPEAR) && maxDur == 3 && lungeLvl == 3 && sharpLvl == 3
+                            && !spear.has(DataComponents.UNBREAKABLE)
+                            && BedWarsShopCatalog.LUNGE_SPEAR.cost() == 5
+                            && BedWarsShopCatalog.LUNGE_SPEAR.currency() == BedWarsShopCatalog.Currency.GOLD
+                            && specialOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR);
+
+                    // Verify Lunge III's 12.0 exhaustion causes ZERO hunger/saturation drain in Bed Wars!
+                    simPlayer.getFoodData().setFoodLevel(20);
+                    simPlayer.getFoodData().setSaturation(20.0f);
+                    simPlayer.causeFoodExhaustion(12.0f);
+                    boolean zeroHungerOk = simPlayer.getFoodData().getFoodLevel() == 20
+                            && simPlayer.getFoodData().getSaturationLevel() >= 19.9f;
+
                     boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
                             && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.END_STONE.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.TERRACOTTA.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars checks: nearArena={}, readyToggled={}, windCharge16for6Gold={}, fireballRulesOk={}",
-                            nearBw, toggled, windChargeOk, bwFbRulesOk);
-                    if (!nearBw || !toggled || !windChargeOk || !bwFbRulesOk) {
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars checks: nearArena={}, readyToggled={}, specialWindCharge={}, lungeSpear(dur={},lunge={},sharp={})={}, zeroHunger={}, fireballRulesOk={}",
+                            nearBw, toggled, windChargeOk, maxDur, lungeLvl, sharpLvl, spearOk, zeroHungerOk, bwFbRulesOk);
+                    if (!nearBw || !toggled || !windChargeOk || !spearOk || !zeroHungerOk || !bwFbRulesOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars checks failed!");
                         failedChecks++;
                     }

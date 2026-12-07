@@ -83,35 +83,46 @@ public final class BedWarsShopMenu extends ChestMenu {
         container.clearContent();
         slotOffers.clear();
 
-        // Row 0: Category tabs (slots 0..7)
+        // Row 0: Category tabs (slots 0..8, including ★ Special in slot 8!)
         BedWarsShopCatalog.ShopTab[] tabs = BedWarsShopCatalog.ShopTab.values();
-        for (int i = 0; i < tabs.length; i++) {
+        for (int i = 0; i < tabs.length && i < 9; i++) {
             BedWarsShopCatalog.ShopTab tab = tabs[i];
             boolean selected = tab == activeTab;
+            boolean isSpecial = tab == BedWarsShopCatalog.ShopTab.SPECIAL;
             ItemStack icon = new ItemStack(tab.getIcon());
-            icon.set(DataComponents.CUSTOM_NAME, Component.literal(tab.getTitle())
+            if (isSpecial) {
+                icon.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+            }
+            ChatFormatting tabColor = selected
+                    ? ChatFormatting.GREEN
+                    : (isSpecial ? ChatFormatting.GOLD : ChatFormatting.AQUA);
+            icon.set(DataComponents.CUSTOM_NAME, Component.literal(isSpecial ? "★ " + tab.getTitle() : tab.getTitle())
                     .withStyle(style -> style.withItalic(false)
-                            .withColor(selected ? ChatFormatting.GREEN : ChatFormatting.AQUA)
-                            .withBold(selected)));
-            icon.set(DataComponents.LORE, new ItemLore(List.of(
-                    Component.literal(selected ? "Currently viewing" : "Click to view!")
-                            .withStyle(style -> style.withItalic(false)
-                                    .withColor(selected ? ChatFormatting.GREEN : ChatFormatting.YELLOW))
-            )));
+                            .withColor(tabColor)
+                            .withBold(selected || isSpecial)));
+            icon.set(DataComponents.LORE, new ItemLore(isSpecial
+                    ? List.of(
+                            Component.literal("Custom Finlandia items not in Hypixel!")
+                                    .withStyle(style -> style.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE)),
+                            Component.literal(selected ? "Currently viewing" : "Click to view!")
+                                    .withStyle(style -> style.withItalic(false)
+                                            .withColor(selected ? ChatFormatting.GREEN : ChatFormatting.YELLOW))
+                    )
+                    : List.of(
+                            Component.literal(selected ? "Currently viewing" : "Click to view!")
+                                    .withStyle(style -> style.withItalic(false)
+                                            .withColor(selected ? ChatFormatting.GREEN : ChatFormatting.YELLOW))
+                    )));
             container.setItem(i, icon);
 
             // Row 1 divider directly beneath each tab
-            ItemStack pane = new ItemStack(selected ? Items.STAINED_GLASS_PANE.lime() : Items.STAINED_GLASS_PANE.gray());
+            ItemStack pane = new ItemStack(selected
+                    ? Items.STAINED_GLASS_PANE.lime()
+                    : (isSpecial ? Items.STAINED_GLASS_PANE.purple() : Items.STAINED_GLASS_PANE.gray()));
             pane.set(DataComponents.CUSTOM_NAME, Component.literal(selected ? "▼ " + tab.getTitle() : " ")
                     .withStyle(style -> style.withItalic(false).withColor(ChatFormatting.GREEN)));
             container.setItem(9 + i, pane);
         }
-
-        // Fill remaining slot 8 and 17 divider
-        ItemStack spacer = new ItemStack(Items.STAINED_GLASS_PANE.gray());
-        spacer.set(DataComponents.CUSTOM_NAME, Component.literal(" ").withStyle(s -> s.withItalic(false)));
-        container.setItem(8, spacer.copy());
-        container.setItem(17, spacer.copy());
 
         // Populate current tab items
         List<BedWarsShopCatalog.ShopOffer> offers = BedWarsShopCatalog.getOffersForTab(activeTab);
@@ -174,6 +185,12 @@ public final class BedWarsShopMenu extends ChestMenu {
 
         ItemStack stack = switch (offer.special()) {
             case POTION_SPEED, POTION_JUMP, POTION_INVIS -> BedWarsShopCatalog.createPotionStack(offer.special());
+            case LUNGE_SPEAR -> {
+                ItemStack preview = new ItemStack(displayItem, 1);
+                preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                preview.set(DataComponents.MAX_DAMAGE, 3);
+                yield preview;
+            }
             default -> new ItemStack(displayItem, Math.max(1, count));
         };
 
@@ -370,6 +387,7 @@ public final class BedWarsShopMenu extends ChestMenu {
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)));
                 yield fb;
             }
+            case LUNGE_SPEAR -> BedWarsShopCatalog.createLungeSpear(viewer);
             default -> {
                 ItemStack item = new ItemStack(offer.icon(), offer.amount());
                 if (item.is(Items.BOW)) {

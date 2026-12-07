@@ -117,14 +117,33 @@ class PillarsOfFortuneTest {
     }
 
     @Test
-    void bedWarsShopIncludesWindChargesSixGoldForSixteen() {
+    void bedWarsSpecialShopHasCustomNonHypixelItemsWindChargeAndLungeSpear() {
+        assertEquals(9, BedWarsShopCatalog.ShopTab.values().length);
+        var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
+        assertEquals(2, specialOffers.size());
+
+        // Wind Charge: 16 for 6 Gold
         assertEquals(Items.WIND_CHARGE, BedWarsShopCatalog.WIND_CHARGE.icon());
         assertEquals(16, BedWarsShopCatalog.WIND_CHARGE.amount());
         assertEquals(6, BedWarsShopCatalog.WIND_CHARGE.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.WIND_CHARGE.currency());
-        assertTrue(BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY)
-                .contains(BedWarsShopCatalog.WIND_CHARGE));
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.WIND_CHARGE));
         assertTrue(BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY)
                 .contains(BedWarsShopCatalog.WIND_CHARGE));
+
+        // Lunge Spear: Wooden Spear, 5 Gold, Lunge III + Sharpness III, 3 max durability
+        assertEquals(Items.WOODEN_SPEAR, BedWarsShopCatalog.LUNGE_SPEAR.icon());
+        assertEquals(1, BedWarsShopCatalog.LUNGE_SPEAR.amount());
+        assertEquals(5, BedWarsShopCatalog.LUNGE_SPEAR.cost());
+        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.LUNGE_SPEAR.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.LUNGE_SPEAR, BedWarsShopCatalog.LUNGE_SPEAR.special());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR));
+        assertTrue(BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY)
+                .contains(BedWarsShopCatalog.LUNGE_SPEAR));
+
+        // Classic Utility tab stays pure Hypixel (no custom Special items)
+        var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
+        assertFalse(utilityOffers.contains(BedWarsShopCatalog.WIND_CHARGE));
+        assertFalse(utilityOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR));
     }
 }
