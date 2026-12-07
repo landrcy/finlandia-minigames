@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
@@ -46,7 +47,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -60,12 +60,13 @@ import java.util.UUID;
  * <ul>
  *   <li>Up to 8 players on floating Starter Sky Islands (3 chests each = 24 starter chests)
  *       surrounding a Grand Mid Citadel (8 main chests)</li>
- *   <li>5 Chest Rarity Tiers (Common, Uncommon, Rare, Epic, Legendary) with exact Starter
- *       (80/10/5/4/1%) and Main (0/50/25/18/7%) odds, custom chest titles &amp; floating holograms</li>
- *   <li>Every chest guarantees building blocks; Legendary chests grant enchanted Netherite gear
- *       and sometimes Fireworks (Elytra/Crossbow) and/or a Mace</li>
- *   <li>Automatic 45-second chest restock (with live BossBar countdown) that respawns broken
- *       chests and re-rolls fresh tiered loot</li>
+ *   <li>Every chest locks 1 invisible quality tier at match start (never shown to players in
+ *       chest titles, holograms, chat, or HUD) and keeps that exact same tier on every restock</li>
+ *   <li>Opening (or breaking) a chest starts a floating countdown timer above THAT chest:
+ *       <b>1:00</b> on the first open, then <b>+10 seconds</b> longer on every subsequent restock
+ *       (1:00 &rarr; 1:10 &rarr; 1:20 &rarr; 1:30 &hellip; unlimited restocks) with quiet local restocking</li>
+ *   <li>Every chest guarantees building blocks, includes Swords, Spears, Armor, Pearls, Wind Charges,
+ *       and top-tier chests grant enchanted Netherite gear (including Netherite Spears), Fireworks &amp; Maces</li>
  * </ul>
  */
 public final class SkyWarsGame implements FinlandiaGame {
@@ -92,10 +93,24 @@ public final class SkyWarsGame implements FinlandiaGame {
         }
     }
 
+    private static final class ChestState {
+        final SkyWarsArenaBuilder.ChestAnchor anchor;
+        final SkyWarsChestTier lockedTier;
+        int restockCount = 0;
+        int ticksRemaining = 0;
+        int lastDisplayedSecond = -1;
+        UUID timerHoloUuid = null;
+
+        ChestState(SkyWarsArenaBuilder.ChestAnchor anchor, SkyWarsChestTier lockedTier) {
+            this.anchor = anchor;
+            this.lockedTier = lockedTier;
+        }
+    }
+
     public static final int MAX_PLAYERS = SkyWarsArenaBuilder.MAX_PLAYERS;
-    public static final int REFILL_INTERVAL_SECONDS = 45;
-    public static final int REFILL_INTERVAL_TICKS = REFILL_INTERVAL_SECONDS * 20;
-    public static final String CHEST_HOLOGRAM_TAG = "finlandia_sw_holo";
+    public static final int INITIAL_RESTOCK_SECONDS = 60;
+    public static final int RESTOCK_INCREMENT_SECONDS = 10;
+    public static final String CHEST_TIMER_HOLO_TAG = "finlandia_sw_timer_holo";
 
     private static final int CAGE_COUNTDOWN_TICKS = 3 * 20;
     private static final int DROP_FALL_GRACE_TICKS = 4 * 20;
@@ -108,8 +123,7 @@ public final class SkyWarsGame implements FinlandiaGame {
     private final Set<UUID> readyPlayers = new LinkedHashSet<>();
     private final Map<UUID, SkyPlayer> activePlayers = new LinkedHashMap<>();
     private final Set<UUID> spectatorGhosts = new HashSet<>();
-    private final Map<BlockPos, SkyWarsChestTier> currentChestTiers = new LinkedHashMap<>();
-    private final Map<BlockPos, UUID> chestHologramIds = new HashMap<>();
+    private final Map<BlockPos, ChestState> chestStates = new LinkedHashMap<>();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
@@ -125,8 +139,6 @@ public final class SkyWarsGame implements FinlandiaGame {
     private int countdownSeconds = 5;
     private int cageCountdownTicks = 0;
     private int dropGraceTicks = 0;
-    private int ticksUntilNextRefill = REFILL_INTERVAL_TICKS;
-    private int refillCount = 0;
     private int elapsedMatchSeconds = 0;
     private int endingSecondsRemaining = 0;
     private int initialPlayerCount = 0;
@@ -143,6 +155,14 @@ public final class SkyWarsGame implements FinlandiaGame {
         return (2 * totalPlayers + 2) / 3;
     }
 
+    /**
+     * Per-chest restock timer duration in seconds:
+     * 0 restocks -> 60s (1:00), 1 restock -> 70s (1:10), 2 restocks -> 80s (1:20), etc. (no max cap).
+     */
+    public static int restockDurationSeconds(int completedRestocks) {
+        return INITIAL_RESTOCK_SECONDS + Math.max(0, completedRestocks) * RESTOCK_INCREMENT_SECONDS;
+    }
+
     public State getState() {
         return state;
     }
@@ -151,16 +171,32 @@ public final class SkyWarsGame implements FinlandiaGame {
         return soloMode;
     }
 
-    public int getTicksUntilNextRefill() {
-        return ticksUntilNextRefill;
+    public Map<BlockPos, SkyWarsChestTier> getLockedChestTiers() {
+        Map<BlockPos, SkyWarsChestTier> copy = new LinkedHashMap<>(chestStates.size());
+        for (Map.Entry<BlockPos, ChestState> e : chestStates.entrySet()) {
+            copy.put(e.getKey(), e.getValue().lockedTier);
+        }
+        return Collections.unmodifiableMap(copy);
     }
 
-    public int getRefillCount() {
-        return refillCount;
+    public int getChestRestockCount(BlockPos pos) {
+        ChestState cs = chestStates.get(pos);
+        return cs != null ? cs.restockCount : 0;
     }
 
-    public Map<BlockPos, SkyWarsChestTier> getCurrentChestTiers() {
-        return Collections.unmodifiableMap(currentChestTiers);
+    public int getChestTimerTicksRemaining(BlockPos pos) {
+        ChestState cs = chestStates.get(pos);
+        return cs != null ? cs.ticksRemaining : 0;
+    }
+
+    /** Fast-forwards a running per-chest timer to 1 tick remaining so tests can verify the real tick-loop restock. */
+    public boolean fastForwardChestTimerForTest(BlockPos pos) {
+        ChestState cs = chestStates.get(pos);
+        if (cs == null || cs.ticksRemaining <= 0) {
+            return false;
+        }
+        cs.ticksRemaining = 1;
+        return true;
     }
 
     public boolean isGhost(UUID uuid) {
@@ -169,19 +205,6 @@ public final class SkyWarsGame implements FinlandiaGame {
         }
         SkyPlayer sp = activePlayers.get(uuid);
         return sp != null && sp.eliminated;
-    }
-
-    /**
-     * Triggers an immediate full chest restock (respawns broken chests, re-rolls rarities &amp; loot,
-     * refreshes floating holograms, resets 45s timer). Used by the 45s loop and live audit harness.
-     */
-    public void triggerChestRefillNow(ServerLevel level, MinecraftServer server) {
-        if (level == null) {
-            return;
-        }
-        refillAllChests(level, server, true);
-        ticksUntilNextRefill = REFILL_INTERVAL_TICKS;
-        updateBossBar(server);
     }
 
     @Override
@@ -196,16 +219,16 @@ public final class SkyWarsGame implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "5 Chest Rarities • 45s Restocks • Enchanted Netherite, Fireworks & Maces!";
+        return "8 Floating Sky Islands + Grand Mid Citadel • Loot & Fight!";
     }
 
     @Override
     public List<String> menuLore() {
         return List.of(
                 "8 Starter Sky Islands (3 chests each) + Grand Mid Citadel (8 chests)",
-                "Starter: 80% Common • 10% Uncommon • 5% Rare • 4% Epic • 1% Legendary",
-                "Main Mid: 0% Common • 50% Uncommon • 25% Rare • 18% Epic • 7% Legendary",
-                "Every chest has blocks • Restocks every 45s • Solo or up to 8 players!"
+                "Every chest has blocks — Mid Island packs the strongest gear!",
+                "Opened chests show a 1:00 timer & restock (+10s each time)",
+                "Swords, Spears, Pearls, Wind Charges, Fireworks & Maces • Solo or 8 Players!"
         );
     }
 
@@ -226,7 +249,7 @@ public final class SkyWarsGame implements FinlandiaGame {
             case STARTING -> "Starting (" + countdownSeconds + "s)";
             case CAGE_COUNTDOWN -> "Dropping Cages...";
             case ACTIVE -> soloMode
-                    ? "Solo (Refill " + ((ticksUntilNextRefill + 19) / 20) + "s)"
+                    ? "Solo (" + formatClock(elapsedMatchSeconds) + ")"
                     : "In Game (" + countAlivePlayers() + " alive)";
             case ENDING -> "Resetting...";
         };
@@ -467,7 +490,7 @@ public final class SkyWarsGame implements FinlandiaGame {
 
     @Override
     public void openLobbyConfig(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("SkyWars: 5 Chest Rarities • Starter (80/10/5/4/1%) • Mid (0/50/25/18/7%) • 45s Chest Restock!")
+        player.sendSystemMessage(Component.literal("SkyWars: 8 Starter Islands + Grand Mid Citadel • Opened chests restock on a 1:00 timer (+10s each restock)!")
                 .withStyle(ChatFormatting.AQUA));
     }
 
@@ -488,19 +511,17 @@ public final class SkyWarsGame implements FinlandiaGame {
         readyPlayers.clear();
         activePlayers.clear();
         spectatorGhosts.clear();
-        currentChestTiers.clear();
-        chestHologramIds.clear();
         if (level != null && arenaBuilt) {
+            clearAllTimerHolograms(level);
             SkyWarsArenaBuilder.resetArena(level);
         }
+        chestStates.clear();
         state = State.WAITING;
         soloMode = false;
-        refillCount = 0;
         elapsedMatchSeconds = 0;
-        ticksUntilNextRefill = REFILL_INTERVAL_TICKS;
     }
 
-    // --- Match Lifecycle & Chest Population / 45s Restock ---
+    // --- Match Lifecycle & Per-Chest Locked Tiers / Open-Triggered Restock Timers ---
 
     private void beginCageCountdown(MinecraftServer server) {
         ServerLevel level = getLevel(server);
@@ -513,7 +534,7 @@ public final class SkyWarsGame implements FinlandiaGame {
             return;
         }
 
-        // Rebuild pristine archipelago, open sky above Mid, and populate all 32 tiered chests!
+        // Rebuild pristine archipelago, open sky above Mid, and lock each chest's single invisible tier!
         SkyWarsArenaBuilder.resetArena(level);
         SkyWarsArenaBuilder.clearWaitingLobby(level);
         activePlayers.clear();
@@ -523,15 +544,12 @@ public final class SkyWarsGame implements FinlandiaGame {
         int count = Math.min(online.size(), MAX_PLAYERS);
         soloMode = (count == 1);
         initialPlayerCount = count;
-        refillCount = 0;
         elapsedMatchSeconds = 0;
-        ticksUntilNextRefill = REFILL_INTERVAL_TICKS;
         cageCountdownTicks = CAGE_COUNTDOWN_TICKS;
         dropGraceTicks = 0;
         state = State.CAGE_COUNTDOWN;
 
-        // Roll & fill all 24 Starter + 8 Main chests right away so players see rarity holograms from their cages!
-        refillAllChests(level, server, false);
+        initializeAllChests(level, server);
 
         for (int i = 0; i < count; i++) {
             ServerPlayer sp = online.get(i);
@@ -578,7 +596,6 @@ public final class SkyWarsGame implements FinlandiaGame {
 
         state = State.ACTIVE;
         dropGraceTicks = DROP_FALL_GRACE_TICKS;
-        ticksUntilNextRefill = REFILL_INTERVAL_TICKS;
         elapsedMatchSeconds = 0;
 
         for (ServerPlayer sp : getAliveOnlinePlayers(server)) {
@@ -586,8 +603,7 @@ public final class SkyWarsGame implements FinlandiaGame {
             SoundHelper.sendTitle(
                     sp,
                     Component.literal("FIGHT!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
-                    Component.literal("Chests restock every 45s • Bridge to Mid for Legendary loot!")
-                            .withStyle(ChatFormatting.GOLD),
+                    Component.literal("Loot your island chests & bridge to Mid!").withStyle(ChatFormatting.GOLD),
                     0, 40, 10
             );
             SoundHelper.play(sp, SoundEvents.PLAYER_LEVELUP, 1.0f, 1.2f);
@@ -595,103 +611,140 @@ public final class SkyWarsGame implements FinlandiaGame {
 
         broadcast(server, Component.literal("========================================").withStyle(ChatFormatting.AQUA));
         broadcast(server, Component.literal("  SKYWARS" + (soloMode ? " (SOLO MODE)" : "")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        broadcast(server, Component.literal("  Starter Chests: 80% Common • 10% Uncommon • 5% Rare • 4% Epic • 1% Legendary").withStyle(ChatFormatting.GRAY));
-        broadcast(server, Component.literal("  Mid Chests: 50% Uncommon • 25% Rare • 18% Epic • 7% Legendary!").withStyle(ChatFormatting.YELLOW));
-        broadcast(server, Component.literal("  All chests contain blocks & restock every 45 seconds!").withStyle(ChatFormatting.GREEN));
+        broadcast(server, Component.literal("  Loot your 3 island chests and bridge to Mid for stronger gear!").withStyle(ChatFormatting.YELLOW));
+        broadcast(server, Component.literal("  Opened chests restock after 1:00 (+10s each restock)!").withStyle(ChatFormatting.GREEN));
         broadcast(server, Component.literal("========================================").withStyle(ChatFormatting.AQUA));
         updateBossBar(server);
     }
 
-    private void refillAllChests(ServerLevel level, MinecraftServer server, boolean isRefillAnnouncement) {
-        clearChestHolograms(level);
-        currentChestTiers.clear();
+    /**
+     * Rolls and LOCKS 1 invisible quality tier per chest at match start, fills every chest cleanly
+     * with a plain vanilla title ("Chest"), and spawns ZERO holograms until a player opens a chest!
+     */
+    private void initializeAllChests(ServerLevel level, MinecraftServer server) {
+        clearAllTimerHolograms(level);
+        chestStates.clear();
         SkyWarsArenaBuilder.placeAllChestBlocks(level);
 
         RandomSource rng = level.getRandom();
         var registries = server != null ? server.registryAccess() : level.registryAccess();
 
-        int legendaryCount = 0;
-        int epicCount = 0;
-
         for (SkyWarsArenaBuilder.ChestAnchor anchor : SkyWarsArenaBuilder.getAllChestAnchors()) {
-            SkyWarsChestTier tier = SkyWarsChestTier.roll(rng, anchor.isMainChest());
-            currentChestTiers.put(anchor.pos(), tier);
-            if (tier == SkyWarsChestTier.LEGENDARY) {
-                legendaryCount++;
-            } else if (tier == SkyWarsChestTier.EPIC) {
-                epicCount++;
-            }
-
+            SkyWarsChestTier lockedTier = SkyWarsChestTier.roll(rng, anchor.isMainChest());
+            chestStates.put(anchor.pos(), new ChestState(anchor, lockedTier));
             if (level.getBlockEntity(anchor.pos()) instanceof ChestBlockEntity chestBe) {
-                SkyWarsLootTable.fillChest(chestBe, tier, rng, registries);
-            }
-            spawnChestHologram(level, anchor, tier);
-        }
-
-        if (isRefillAnnouncement) {
-            refillCount++;
-            Component msg = Component.literal("★ CHEST RESTOCK #" + refillCount + "! ")
-                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                    .append(Component.literal("All 32 chests refreshed & re-rolled! ").withStyle(ChatFormatting.YELLOW))
-                    .append(Component.literal("(" + legendaryCount + " Legendary, " + epicCount + " Epic)")
-                            .withStyle(ChatFormatting.AQUA));
-            broadcast(server, msg);
-            for (ServerPlayer sp : getOnlineParticipants(server)) {
-                SoundHelper.sendTitle(
-                        sp,
-                        Component.literal("CHESTS RESTOCKED!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                        Component.literal(legendaryCount > 0
-                                ? legendaryCount + " Legendary Chest" + (legendaryCount == 1 ? "" : "s") + " spawned!"
-                                : "Fresh tiered loot across all islands!").withStyle(ChatFormatting.AQUA),
-                        5, 35, 10
-                );
-                SoundHelper.play(sp, SoundEvents.CHEST_OPEN, 0.9f, 1.15f);
+                SkyWarsLootTable.fillChest(chestBe, lockedTier, rng, registries);
             }
         }
     }
 
-    private void clearChestHolograms(ServerLevel level) {
-        for (UUID holoId : chestHologramIds.values()) {
-            Entity e = level.getEntity(holoId);
+    /**
+     * Starts a chest's individual countdown hologram the first time it is opened (or broken)
+     * since it was last stocked. Duration = 60s + 10s * restockCount (unlimited restocks).
+     */
+    private void triggerChestTimerIfIdle(ServerLevel level, BlockPos pos) {
+        ChestState cs = chestStates.get(pos);
+        if (cs == null || cs.ticksRemaining > 0) {
+            return;
+        }
+        int durationSecs = restockDurationSeconds(cs.restockCount);
+        cs.ticksRemaining = durationSecs * 20;
+        cs.lastDisplayedSecond = durationSecs;
+        spawnOrUpdateTimerHologram(level, cs, durationSecs);
+    }
+
+    private void tickChestTimers(ServerLevel level, MinecraftServer server) {
+        if (chestStates.isEmpty()) {
+            return;
+        }
+        var registries = server != null ? server.registryAccess() : level.registryAccess();
+        RandomSource rng = level.getRandom();
+
+        for (ChestState cs : chestStates.values()) {
+            if (cs.ticksRemaining <= 0) {
+                continue;
+            }
+            cs.ticksRemaining--;
+            if (cs.ticksRemaining <= 0) {
+                // Timer hit 0: quietly restock THIS chest with its SAME locked invisible tier!
+                cs.restockCount++;
+                cs.lastDisplayedSecond = -1;
+                removeTimerHologram(level, cs);
+
+                SkyWarsArenaBuilder.ensureChestPlaced(level, cs.anchor);
+                if (level.getBlockEntity(cs.anchor.pos()) instanceof ChestBlockEntity chestBe) {
+                    SkyWarsLootTable.fillChest(chestBe, cs.lockedTier, rng, registries);
+                }
+
+                BlockPos p = cs.anchor.pos();
+                level.playSound(null, p, SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS, 0.55f, 1.35f);
+                level.sendParticles(ParticleTypes.CLOUD,
+                        p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5,
+                        6, 0.25, 0.2, 0.25, 0.02);
+            } else {
+                int secs = (cs.ticksRemaining + 19) / 20;
+                if (secs != cs.lastDisplayedSecond) {
+                    cs.lastDisplayedSecond = secs;
+                    spawnOrUpdateTimerHologram(level, cs, secs);
+                }
+            }
+        }
+    }
+
+    private void spawnOrUpdateTimerHologram(ServerLevel level, ChestState cs, int secondsLeft) {
+        Component text = formatTimerHologram(secondsLeft);
+        if (cs.timerHoloUuid != null) {
+            Entity existing = level.getEntity(cs.timerHoloUuid);
+            if (existing instanceof Display.TextDisplay td && !td.isRemoved()) {
+                td.setText(text);
+                return;
+            }
+        }
+        Display.TextDisplay holo = EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.COMMAND);
+        if (holo == null) {
+            return;
+        }
+        BlockPos pos = cs.anchor.pos();
+        holo.setPos(pos.getX() + 0.5, pos.getY() + 1.35, pos.getZ() + 0.5);
+        holo.setBillboardConstraints(Display.BillboardConstraints.CENTER);
+        holo.setNoGravity(true);
+        holo.setPermanentlyInvulnerable(true);
+        holo.addTag(CHEST_TIMER_HOLO_TAG);
+        holo.setText(text);
+        level.addFreshEntity(holo);
+        cs.timerHoloUuid = holo.getUUID();
+    }
+
+    private static Component formatTimerHologram(int secondsLeft) {
+        ChatFormatting color = secondsLeft <= 5
+                ? ChatFormatting.GREEN
+                : (secondsLeft <= 15 ? ChatFormatting.YELLOW : ChatFormatting.AQUA);
+        return Component.literal("⏱ " + formatClock(secondsLeft))
+                .withStyle(s -> s.withItalic(false).withColor(color).withBold(true));
+    }
+
+    private static void removeTimerHologram(ServerLevel level, ChestState cs) {
+        if (cs.timerHoloUuid != null) {
+            Entity e = level.getEntity(cs.timerHoloUuid);
             if (e != null) {
                 e.discard();
             }
+            cs.timerHoloUuid = null;
         }
-        chestHologramIds.clear();
+    }
+
+    private void clearAllTimerHolograms(ServerLevel level) {
+        for (ChestState cs : chestStates.values()) {
+            removeTimerHologram(level, cs);
+        }
         AABB box = new AABB(-SkyWarsArenaBuilder.ARENA_HORIZONTAL_LIMIT - 8,
                 SkyWarsArenaBuilder.VOID_Y,
                 -SkyWarsArenaBuilder.ARENA_HORIZONTAL_LIMIT - 8,
                 SkyWarsArenaBuilder.ARENA_HORIZONTAL_LIMIT + 8,
                 SkyWarsArenaBuilder.LOBBY_Y + 4,
                 SkyWarsArenaBuilder.ARENA_HORIZONTAL_LIMIT + 8);
-        for (Entity e : level.getEntities((Entity) null, box, ent -> ent.entityTags().contains(CHEST_HOLOGRAM_TAG))) {
+        for (Entity e : level.getEntities((Entity) null, box, ent -> ent.entityTags().contains(CHEST_TIMER_HOLO_TAG))) {
             e.discard();
-        }
-    }
-
-    private void spawnChestHologram(ServerLevel level, SkyWarsArenaBuilder.ChestAnchor anchor, SkyWarsChestTier tier) {
-        Display.TextDisplay holo = EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.COMMAND);
-        if (holo == null) {
-            return;
-        }
-        BlockPos pos = anchor.pos();
-        holo.setPos(pos.getX() + 0.5, pos.getY() + 1.38, pos.getZ() + 0.5);
-        holo.setBillboardConstraints(Display.BillboardConstraints.CENTER);
-        holo.setNoGravity(true);
-        holo.setPermanentlyInvulnerable(true);
-        holo.addTag(CHEST_HOLOGRAM_TAG);
-        holo.setText(tier.createHologramText(anchor.isMainChest()));
-        level.addFreshEntity(holo);
-        chestHologramIds.put(pos, holo.getUUID());
-    }
-
-    private void removeChestHologramAt(ServerLevel level, BlockPos pos) {
-        UUID id = chestHologramIds.remove(pos);
-        if (id != null) {
-            Entity e = level.getEntity(id);
-            if (e != null) {
-                e.discard();
-            }
         }
     }
 
@@ -799,18 +852,11 @@ public final class SkyWarsGame implements FinlandiaGame {
         }
         if (isSecond) {
             elapsedMatchSeconds++;
-            emitHighTierChestParticles(level);
-        }
-
-        // 1. 45-second chest restock countdown & BossBar
-        ticksUntilNextRefill--;
-        if (ticksUntilNextRefill <= 0) {
-            refillAllChests(level, server, true);
-            ticksUntilNextRefill = REFILL_INTERVAL_TICKS;
-        }
-        if (tickCount % 2L == 0L) {
             updateBossBar(server);
         }
+
+        // 1. Per-chest countdown timers (started individually when opened, +10s per restock, unlimited!)
+        tickChestTimers(level, server);
 
         // 2. Void elimination & ghost maintenance
         for (ServerPlayer player : List.copyOf(getOnlineParticipants(server))) {
@@ -822,28 +868,6 @@ public final class SkyWarsGame implements FinlandiaGame {
                 SkyPlayer sp = activePlayers.get(player.getUUID());
                 ServerPlayer killer = resolveRecentAttacker(sp, server);
                 eliminatePlayer(player, killer, true, server, level);
-            }
-        }
-    }
-
-    private void emitHighTierChestParticles(ServerLevel level) {
-        for (Map.Entry<BlockPos, SkyWarsChestTier> entry : currentChestTiers.entrySet()) {
-            SkyWarsChestTier tier = entry.getValue();
-            if (tier != SkyWarsChestTier.LEGENDARY && tier != SkyWarsChestTier.EPIC) {
-                continue;
-            }
-            BlockPos pos = entry.getKey();
-            if (!level.getBlockState(pos).is(Blocks.CHEST)) {
-                continue;
-            }
-            if (tier == SkyWarsChestTier.LEGENDARY) {
-                level.sendParticles(ParticleTypes.END_ROD,
-                        pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
-                        4, 0.35, 0.35, 0.35, 0.02);
-            } else {
-                level.sendParticles(ParticleTypes.WITCH,
-                        pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5,
-                        3, 0.3, 0.25, 0.3, 0.01);
             }
         }
     }
@@ -872,20 +896,14 @@ public final class SkyWarsGame implements FinlandiaGame {
                 bossBar.setProgress(Math.clamp(cageCountdownTicks / (float) CAGE_COUNTDOWN_TICKS, 0.0f, 1.0f));
             }
             case ACTIVE -> {
-                int secs = Math.max(0, (ticksUntilNextRefill + 19) / 20);
-                float progress = Math.clamp(ticksUntilNextRefill / (float) REFILL_INTERVAL_TICKS, 0.0f, 1.0f);
-                String rightSide = soloMode
-                        ? "Solo Mode • Restocks: " + refillCount
-                        : "Alive: " + countAlivePlayers() + "/" + Math.max(1, initialPlayerCount) + " • Restocks: " + refillCount;
-                bossBar.setName(Component.literal("✦ Chest Restock: ")
-                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                        .append(Component.literal(secs + "s").withStyle(secs <= 5 ? ChatFormatting.YELLOW : ChatFormatting.AQUA, ChatFormatting.BOLD))
-                        .append(Component.literal(" ✦  |  ").withStyle(ChatFormatting.DARK_GRAY))
-                        .append(Component.literal(rightSide).withStyle(ChatFormatting.WHITE)));
-                bossBar.setColor(ticksUntilNextRefill >= REFILL_INTERVAL_TICKS - 40
-                        ? BossEvent.BossBarColor.GREEN
-                        : (secs <= 5 ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.BLUE));
-                bossBar.setProgress(progress);
+                String info = soloMode
+                        ? "Solo Mode • " + formatClock(elapsedMatchSeconds)
+                        : "Alive: " + countAlivePlayers() + "/" + Math.max(1, initialPlayerCount) + " • " + formatClock(elapsedMatchSeconds);
+                bossBar.setName(Component.literal("✦ SkyWars • ")
+                        .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                        .append(Component.literal(info).withStyle(ChatFormatting.WHITE)));
+                bossBar.setColor(BossEvent.BossBarColor.BLUE);
+                bossBar.setProgress(1.0f);
             }
             case ENDING -> {
                 bossBar.setName(Component.literal("✦ SkyWars Complete! Resetting arena in " + Math.max(1, endingSecondsRemaining) + "s ✦")
@@ -916,7 +934,6 @@ public final class SkyWarsGame implements FinlandiaGame {
         sp.eliminated = true;
         spectatorGhosts.add(victim.getUUID());
 
-        // Drop non-void PvP victim's loot so the killer can claim their gear!
         if (!voidDeath) {
             dropInventoryOnDeath(victim, level);
         }
@@ -943,7 +960,7 @@ public final class SkyWarsGame implements FinlandiaGame {
                 victim,
                 Component.literal(soloMode ? "RUN ENDED!" : "ELIMINATED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
                 Component.literal(soloMode
-                        ? "Survived " + formatClock(elapsedMatchSeconds) + " • " + refillCount + " restock(s)!"
+                        ? "Survived " + formatClock(elapsedMatchSeconds) + "!"
                         : "You are now spectating (Ghost Mode).").withStyle(ChatFormatting.YELLOW),
                 5, 55, 10
         );
@@ -983,8 +1000,7 @@ public final class SkyWarsGame implements FinlandiaGame {
                 broadcast(server, Component.literal("Solo SkyWars Run Complete! Survived ")
                         .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                         .append(Component.literal(formatClock(elapsedMatchSeconds)).withStyle(ChatFormatting.AQUA))
-                        .append(Component.literal(" (" + refillCount + " chest restock(s)). Returning to lobby...")
-                                .withStyle(ChatFormatting.GRAY)));
+                        .append(Component.literal(". Returning to lobby...").withStyle(ChatFormatting.GRAY)));
             }
             return;
         }
@@ -1026,20 +1042,17 @@ public final class SkyWarsGame implements FinlandiaGame {
     private void resetToWaiting(MinecraftServer server, boolean returnPlayersToLobby) {
         ServerLevel level = getLevel(server);
         if (level != null) {
-            clearChestHolograms(level);
+            clearAllTimerHolograms(level);
             SkyWarsArenaBuilder.resetArena(level);
         }
-        currentChestTiers.clear();
-        chestHologramIds.clear();
+        chestStates.clear();
         activePlayers.clear();
         spectatorGhosts.clear();
         readyPlayers.clear();
         state = State.WAITING;
         soloMode = false;
         elapsedMatchSeconds = 0;
-        refillCount = 0;
         dropGraceTicks = 0;
-        ticksUntilNextRefill = REFILL_INTERVAL_TICKS;
 
         if (returnPlayersToLobby && level != null && server != null) {
             for (ServerPlayer player : getOnlineParticipants(server)) {
@@ -1098,15 +1111,20 @@ public final class SkyWarsGame implements FinlandiaGame {
         if (state != State.ACTIVE || isGhost(player.getUUID())) {
             return InteractionResult.FAIL;
         }
+        BlockPos clicked = hit.getBlockPos();
+        BlockState clickedState = player.level().getBlockState(clicked);
         ItemStack held = player.getItemInHand(hand);
+
+        // Opening a SkyWars chest starts THAT chest's 1:00 (+10s per restock) floating timer!
+        if (clickedState.is(Blocks.CHEST) && (!player.isShiftKeyDown() || held.isEmpty())) {
+            triggerChestTimerIfIdle(player.level(), clicked);
+            return InteractionResult.PASS;
+        }
+
         boolean placingBlock = held.getItem() instanceof BlockItem;
         boolean placingLiquid = held.is(Items.WATER_BUCKET) || held.is(Items.LAVA_BUCKET) || held.is(Items.POWDER_SNOW_BUCKET);
         if (placingBlock || placingLiquid) {
-            BlockPos clicked = hit.getBlockPos();
-            BlockState clickedState = player.level().getBlockState(clicked);
-            // Allow interacting with chests, enchanting table, anvil without bounds checks blocking right-click
-            if (!player.isShiftKeyDown() && (clickedState.is(Blocks.CHEST)
-                    || clickedState.is(Blocks.ENCHANTING_TABLE)
+            if (!player.isShiftKeyDown() && (clickedState.is(Blocks.ENCHANTING_TABLE)
                     || clickedState.is(Blocks.ANVIL)
                     || clickedState.is(Blocks.CRAFTING_TABLE))) {
                 return InteractionResult.PASS;
@@ -1126,8 +1144,9 @@ public final class SkyWarsGame implements FinlandiaGame {
         if (state != State.ACTIVE || isGhost(player.getUUID())) {
             return false;
         }
-        if (currentChestTiers.containsKey(pos)) {
-            removeChestHologramAt(player.level(), pos);
+        // Breaking an unopened chest also starts its restock timer so it respawns cleanly!
+        if (chestStates.containsKey(pos)) {
+            triggerChestTimerIfIdle(player.level(), pos);
         }
         return true;
     }
@@ -1211,8 +1230,6 @@ public final class SkyWarsGame implements FinlandiaGame {
             case ACTIVE -> (soloMode ? "Solo • " : "") + formatClock(elapsedMatchSeconds);
             case ENDING -> "Ended (" + Math.max(1, endingSecondsRemaining) + "s)";
         };
-        int nextSecs = Math.max(0, (ticksUntilNextRefill + 19) / 20);
-        String nextEvent = state == State.ACTIVE ? "Chest Restock in " + nextSecs + "s" : "";
 
         List<String> extra;
         if (state == State.WAITING || state == State.STARTING) {
@@ -1220,16 +1237,16 @@ public final class SkyWarsGame implements FinlandiaGame {
             boolean r = readyPlayers.contains(viewer.getUUID());
             extra = List.of(
                     r ? "§a✔ Ready: §f" + readyPlayers.size() + "/" + req : "§e★ Ready: §f" + readyPlayers.size() + "/" + req + " §7(/ready)",
-                    "§7Chests: §f3/Starter §8• §b8 Mid §7(45s)",
-                    "§6Legendary: §dNetherite, Fireworks & Mace!"
+                    "§7Islands: §f8 Starter §8• §b1 Mid",
+                    "§7Chests: §e1:00 restock §8(+10s/use)"
             );
         } else {
             SkyPlayer mine = activePlayers.get(viewer.getUUID());
             int myKills = mine != null ? mine.kills : 0;
             extra = List.of(
                     soloMode ? "§bMode: §fSolo SkyWars" : "§aAlive: §f" + countAlivePlayers() + "/" + Math.max(1, initialPlayerCount) + " §7| §eKills: §f" + myKills,
-                    "§6Restocks: §f" + refillCount + " §7(every 45s)",
-                    "§7Tiers: §7Com §aUnc §bRare §dEpic §6Leg"
+                    "§7Chests: §f3/Starter §8• §b8 Mid",
+                    "§7Open chest → §e1:00+ §7restock"
             );
         }
 
@@ -1239,7 +1256,7 @@ public final class SkyWarsGame implements FinlandiaGame {
                 totalOnline,
                 "SKYWARS",
                 phase,
-                nextEvent,
+                "",
                 0, 0, 0, 0,
                 List.of(),
                 extra

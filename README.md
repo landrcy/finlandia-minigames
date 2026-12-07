@@ -1,11 +1,18 @@
-# • finlandia • Minigames Mod (`v5.1.1`)
+# • finlandia • Minigames Mod (`v5.1.2`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Brand-New Custom Native Java SkyWars** (5 chest rarity tiers with exact Starter `80/10/5/4/1%` & Mid `0/50/25/18/7%` odds, 3 chests per starter island + 8 Mid Citadel chests, guaranteed blocks in every chest, automatic **45-second chest restock** with BossBar & floating rarity holograms, and **Legendary** chests packed with enchanted Netherite gear plus sometimes **Fireworks** or a **Mace**!), **Always Day & No Weather across all games**, a **5-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 5 pentagonal radius-17 themed islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + **★ Special Shop** + **Base Speed I / Base Haste I** upgrades + oxidizing **Decay Grates** + overhauled Fireballs), **Makers Wars II**, **Custom Native Java Pillars of Fortune**, and **Dungeon of the Arbalist** safely preserved in the **Finlandia Vault**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Custom Native Java SkyWars** (8 Starter Sky Islands with 3 chests each + Grand Mid Citadel with 8 chests, invisible per-chest locked loot tiers, per-chest **1:00** open-triggered countdown holograms increasing by **+10s** each restock with unlimited restocks, Swords, all 7 MC 26.3 **Spears**, Fireworks & Maces!), **Always Day & No Weather across all games**, a **5-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 5 pentagonal radius-17 themed islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + **★ Special Shop** + **Base Speed I / Base Haste I** upgrades + oxidizing **Decay Grates** + overhauled Fireballs), **Makers Wars II**, **Custom Native Java Pillars of Fortune**, and **Dungeon of the Arbalist** safely preserved in the **Finlandia Vault**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.1.0` → **`5.1.1`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.1.1` → **`5.1.2`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame (`5.0.10` → `5.1.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.1.2`
+- **SkyWars Overhaul — Invisible Locked Chest Tiers, Per-Chest Open Timers & All 7 Spears**:
+  - **100% Invisible Chest Tiers (Zero Labels Anywhere)**: Removed all rarity text from floating holograms, chest GUI titles (plain vanilla `"Chest"`), item names, chat banners, Hub portal holograms, and HUD — you discover each chest's quality naturally when you open it!
+  - **1 Locked Tier Per Chest**: Each chest rolls its hidden loot tier once when the match begins (Starter: 80/10/5/4/1%; Mid: 0/50/25/18/7%) and stays that exact tier on every restock all match.
+  - **Per-Chest 1:00 Open-Triggered Countdown Timer (`+10s` Each Restock, Unlimited)**: Opening (or breaking) a chest starts a floating timer hologram right over THAT chest counting down from **`1:00`**. When it hits `0`, that chest quietly restocks (and respawns if broken) with a subtle puff of cloud particles — **no big "CHESTS RESTOCKED!" title or chat spam!** Every subsequent restock on that chest takes **+10 seconds** longer (`1:00` → `1:10` → `1:20` → `1:30` … with no max cap).
+  - **All 7 Minecraft 26.3 Spears Added to SkyWars Loot**: Wooden, Stone, Golden, Copper, Iron, Diamond, and enchanted **Netherite Spears** (with Sharpness, Lunge, and Fire Aspect scaling) now spawn naturally alongside swords, axes, armor, blocks, Wind Charges, Fireworks, and Maces!
 
 ## What's New in `v5.1.1`
 - **Fixed Instant-Unready Bug When Right-Clicking `★ Ready Up` (All Lobbies — SkyWars, Pillars of Fortune, Bed Wars)**:
@@ -122,12 +129,12 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Br
 1. **Bed Wars** (`finlandia:void_arena` — Real Hypixel Maps: **Dreamgrove**, **Eastwood**, **Aquarium**, 2/3 Ready-Up, **`Nothing Block`** skylight border, Adventure Ghost Mode, dual Villager Shops with **★ Special Shop** featuring **Wind Charges**, **Lunge Spear**, **Blaze Rod (Fire Aspect III)**, **Mace (1 Durability)**, **Trident (Loyalty I)**, **Lightning Arrows**, **Strength III Potion (10s)** & **Decay Grates** + **Base Speed I / Base Haste I** upgrades + overhauled Fireballs)
 2. **Makers Wars II** (`finlandia:makers_wars` — *Official MineMakers Team `v2.4.0`*, native MC 26.3, always daytime)
 3. **Pillars of Fortune** (`finlandia:pillars_of_fortune` — *Custom Native Java*, 8 Bedrock pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & up to 8 players)
-4. **SkyWars** (`finlandia:skywars` — *Custom Native Java*, 8 starter sky islands with 3 chests each + Grand Mid Citadel with 8 chests, 5 chest rarities with exact Starter `80/10/5/4/1%` & Mid `0/50/25/18/7%` odds, guaranteed blocks in every chest, automatic **45s chest restock**, Legendary enchanted Netherite, Fireworks & Maces, Solo & up to 8 players)
+4. **SkyWars** (`finlandia:skywars` — *Custom Native Java*, 8 starter sky islands with 3 chests each + Grand Mid Citadel with 8 chests, invisible per-chest locked loot tiers, per-chest **1:00** open-triggered countdown holograms increasing by **+10s** each restock with unlimited restocks, guaranteed blocks, Swords, all 7 MC 26.3 **Spears**, Fireworks & Maces, Solo & up to 8 players)
 - **Vaulted**: **Dungeon of the Arbalist** (safely preserved in the Finlandia Vault for a future unvaulting!)
 
 ## Installation (Server + Client)
 1. Install **Fabric Loader `0.20.1+`** + **Fabric API `0.169.0+26.3`** for **Minecraft 26.3** (Java 25).
-2. Drop `finlandia-minigames-5.1.1-mc26.3-fabric.jar` into `mods/` on both server and client.
+2. Drop `finlandia-minigames-5.1.2-mc26.3-fabric.jar` into `mods/` on both server and client.
 3. Works on both **fresh worlds** and **existing worlds** (automatically upgrades the Sky Hub to 5 pentagonal islands including SkyWars and cures any legacy instabreak `block_break_speed`!).
 
 ## Commands
@@ -138,4 +145,4 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Br
 - `/ready` (or `/bw ready`) — Toggle Ready-Up in Bed Wars, Pillars of Fortune, or SkyWars lobby (2/3 rounded up; Solo supported in Pillars & SkyWars!)
 - `/bw size <small|medium|large|dreamgrove|eastwood|aquarium>` — Switch between the 3 real Hypixel Bed Wars maps
 - `/leave` or `/exit` — Cleanly exit your current game/map and restore your state
-- `/finlandia` — Show server status & version (`5.1.1`)
+- `/finlandia` — Show server status & version (`5.1.2`)

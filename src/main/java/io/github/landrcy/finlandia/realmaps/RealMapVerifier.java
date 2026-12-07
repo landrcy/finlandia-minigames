@@ -211,7 +211,7 @@ public final class RealMapVerifier {
         BlockPos hc = FinlandiaWorlds.HUB_CENTER;
         boolean beaconOk = hubLvl.getBlockState(hc.offset(0, -2, 0)).is(Blocks.BEACON)
                 && hubLvl.getBlockState(hc.offset(0, -3, 0)).is(Blocks.EMERALD_BLOCK)
-                && hubLvl.getBlockState(hc.offset(0, -4, 0)).is(Blocks.AMETHYST_BLOCK)
+                && hubLvl.getBlockState(hc.offset(0, -4, 0)).is(Blocks.LAPIS_BLOCK)
                 && hubLvl.getBlockState(hc).is(Blocks.STAINED_GLASS.lightBlue())
                 && hubLvl.getBlockState(hc.offset(0, 1, 0)).isAir();
         AABB hubMobBox = new AABB(hc.getX() - 125, hc.getY() - 30, hc.getZ() - 125,

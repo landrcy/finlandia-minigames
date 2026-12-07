@@ -112,9 +112,15 @@ class SkyWarsTest {
     }
 
     @Test
-    void refillIntervalIs45SecondsAndReadyMathSupportsSoloAndEightPlayers() {
-        assertEquals(45, SkyWarsGame.REFILL_INTERVAL_SECONDS);
-        assertEquals(900, SkyWarsGame.REFILL_INTERVAL_TICKS);
+    void perChestRestockStartsAt60sAndIncreasesBy10sWithNoMaxCap() {
+        assertEquals(60, SkyWarsGame.INITIAL_RESTOCK_SECONDS);
+        assertEquals(10, SkyWarsGame.RESTOCK_INCREMENT_SECONDS);
+
+        assertEquals(60, SkyWarsGame.restockDurationSeconds(0));  // 1:00
+        assertEquals(70, SkyWarsGame.restockDurationSeconds(1));  // 1:10
+        assertEquals(80, SkyWarsGame.restockDurationSeconds(2));  // 1:20
+        assertEquals(90, SkyWarsGame.restockDurationSeconds(3));  // 1:30 (no cap!)
+        assertEquals(160, SkyWarsGame.restockDurationSeconds(10)); // 2:40
 
         assertEquals(1, SkyWarsGame.requiredReadyCount(1)); // Solo ready!
         assertEquals(2, SkyWarsGame.requiredReadyCount(2));

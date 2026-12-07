@@ -211,6 +211,20 @@ public final class SkyWarsArenaBuilder {
         }
     }
 
+    /**
+     * Ensures a single chest anchor has a valid {@link Blocks#CHEST} block and clear headroom above it
+     * (without replacing the block unnecessarily if the chest is already intact).
+     */
+    public static void ensureChestPlaced(ServerLevel level, ChestAnchor anchor) {
+        if (!level.getBlockState(anchor.pos()).is(Blocks.CHEST)) {
+            BlockState chestState = Blocks.CHEST.defaultBlockState()
+                    .setValue(ChestBlock.FACING, anchor.facing());
+            level.setBlock(anchor.pos(), chestState, Block.UPDATE_ALL);
+        }
+        level.setBlock(anchor.pos().above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(anchor.pos().above(2), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+    }
+
     private static void buildStarterIsland(ServerLevel level, int index) {
         int ix = STARTER_ISLAND_COORDS[index][0];
         int iz = STARTER_ISLAND_COORDS[index][1];

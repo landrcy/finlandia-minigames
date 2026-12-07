@@ -4,8 +4,6 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -31,15 +29,17 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Generates tiered SkyWars chest loot across all 5 rarity levels
+ * Generates SkyWars chest loot across the 5 hidden quality tiers
  * ({@link SkyWarsChestTier#COMMON} through {@link SkyWarsChestTier#LEGENDARY}).
  *
  * <p>Guarantees:
  * <ul>
- *   <li>EVERY chest (every rarity, Starter and Main) ALWAYS includes building blocks!</li>
- *   <li>Higher rarity scales armor, weapons, tools, healing, and utility dramatically upward.</li>
- *   <li>{@link SkyWarsChestTier#LEGENDARY} always includes enchanted Netherite gear and
- *       sometimes includes Firework Rockets (with Elytra/Crossbow) and/or a Mace!</li>
+ *   <li>Chest GUI titles stay plain vanilla ("Chest") — tier is 100% invisible to players!</li>
+ *   <li>EVERY chest always includes building blocks.</li>
+ *   <li>All 7 Minecraft 26.3 Spears (Wooden, Stone, Golden, Copper, Iron, Diamond, Netherite)
+ *       can spawn naturally across the loot tiers with appropriate enchantments (Sharpness / Lunge).</li>
+ *   <li>Top-tier chests always include enchanted Netherite gear (weapons/spears + armor) and
+ *       sometimes include Fireworks (Elytra Boost / Crossbow Star rockets) and/or a Mace!</li>
  * </ul>
  */
 public final class SkyWarsLootTable {
@@ -53,10 +53,6 @@ public final class SkyWarsLootTable {
             HolderLookup.Provider registries
     ) {
         chest.clearContent();
-        chest.applyComponents(
-                DataComponentMap.builder().set(DataComponents.CUSTOM_NAME, tier.createChestTitle()).build(),
-                DataComponentPatch.EMPTY
-        );
         List<ItemStack> items = generateLoot(tier, rng, registries);
         scatterIntoContainer(chest, items, rng);
         chest.setChanged();
@@ -86,14 +82,26 @@ public final class SkyWarsLootTable {
         return false;
     }
 
+    public static boolean isSpear(ItemStack stack) {
+        return stack.is(Items.WOODEN_SPEAR)
+                || stack.is(Items.STONE_SPEAR)
+                || stack.is(Items.GOLDEN_SPEAR)
+                || stack.is(Items.COPPER_SPEAR)
+                || stack.is(Items.IRON_SPEAR)
+                || stack.is(Items.DIAMOND_SPEAR)
+                || stack.is(Items.NETHERITE_SPEAR);
+    }
+
     private static List<ItemStack> generateCommon(RandomSource rng) {
         List<ItemStack> loot = new ArrayList<>();
         // Guaranteed building blocks (16..24)
         Item block = pick(rng, Items.OAK_PLANKS, Items.COBBLESTONE, Items.SPRUCE_PLANKS, Items.STONE);
         loot.add(new ItemStack(block, 16 + rng.nextInt(9)));
 
-        // Basic melee weapon or tool
-        loot.add(new ItemStack(pick(rng, Items.WOODEN_SWORD, Items.STONE_SWORD, Items.STONE_AXE)));
+        // Basic melee weapon (swords, axes, and spears!)
+        loot.add(new ItemStack(pick(rng,
+                Items.WOODEN_SWORD, Items.STONE_SWORD, Items.STONE_AXE,
+                Items.WOODEN_SPEAR, Items.STONE_SPEAR, Items.GOLDEN_SPEAR)));
         if (rng.nextInt(100) < 60) {
             loot.add(new ItemStack(pick(rng, Items.STONE_PICKAXE, Items.WOODEN_PICKAXE)));
         }
@@ -119,10 +127,16 @@ public final class SkyWarsLootTable {
         Item block = pick(rng, Items.STONE_BRICKS, Items.OAK_PLANKS, Items.WOOL.white(), Items.COBBLESTONE);
         loot.add(new ItemStack(block, 24 + rng.nextInt(9)));
 
-        // Iron weapon (occasionally Sharpness I)
-        ItemStack weapon = new ItemStack(pick(rng, Items.IRON_SWORD, Items.IRON_AXE, Items.STONE_SWORD));
-        if (weapon.is(Items.IRON_SWORD) && rng.nextInt(100) < 35) {
+        // Iron / Copper weapon (swords, axes, spears — occasionally enchanted!)
+        ItemStack weapon = new ItemStack(pick(rng,
+                Items.IRON_SWORD, Items.IRON_AXE, Items.STONE_SWORD,
+                Items.COPPER_SPEAR, Items.IRON_SPEAR));
+        if ((weapon.is(Items.IRON_SWORD) || weapon.is(Items.IRON_SPEAR) || weapon.is(Items.COPPER_SPEAR))
+                && rng.nextInt(100) < 35) {
             enchant(weapon, registries, Enchantments.SHARPNESS, 1);
+        }
+        if ((weapon.is(Items.IRON_SPEAR) || weapon.is(Items.COPPER_SPEAR)) && rng.nextInt(100) < 40) {
+            enchant(weapon, registries, Enchantments.LUNGE, 1);
         }
         loot.add(weapon);
 
@@ -165,16 +179,29 @@ public final class SkyWarsLootTable {
         Item block = pick(rng, Items.STONE_BRICKS, Items.END_STONE, Items.OAK_PLANKS);
         loot.add(new ItemStack(block, 28 + rng.nextInt(13)));
 
-        // Strong weapon: enchanted Iron or clean Diamond
+        // Strong weapon: enchanted Iron or clean/Sharp I Diamond (Sword or Spear!)
         ItemStack weapon;
-        if (rng.nextInt(100) < 55) {
+        int wRoll = rng.nextInt(100);
+        if (wRoll < 35) {
             weapon = new ItemStack(Items.DIAMOND_SWORD);
             if (rng.nextInt(100) < 35) {
                 enchant(weapon, registries, Enchantments.SHARPNESS, 1);
             }
-        } else {
+        } else if (wRoll < 65) {
+            weapon = new ItemStack(Items.DIAMOND_SPEAR);
+            if (rng.nextInt(100) < 40) {
+                enchant(weapon, registries, Enchantments.SHARPNESS, 1);
+            }
+            if (rng.nextInt(100) < 50) {
+                enchant(weapon, registries, Enchantments.LUNGE, 1);
+            }
+        } else if (wRoll < 85) {
             weapon = new ItemStack(Items.IRON_SWORD);
             enchant(weapon, registries, Enchantments.SHARPNESS, 1 + rng.nextInt(2));
+        } else {
+            weapon = new ItemStack(Items.IRON_SPEAR);
+            enchant(weapon, registries, Enchantments.SHARPNESS, 1 + rng.nextInt(2));
+            enchant(weapon, registries, Enchantments.LUNGE, 1);
         }
         loot.add(weapon);
 
@@ -210,7 +237,7 @@ public final class SkyWarsLootTable {
             loot.add(new ItemStack(Items.WIND_CHARGE, 4 + rng.nextInt(4)));
         }
         if (rng.nextInt(100) < 45) {
-            loot.add(createSplashOrDrinkPotion(MobEffects.SPEED, 30 * 20, 1, 0x7CAFC6, "Speed II Potion (30s)"));
+            loot.add(createPotion(MobEffects.SPEED, 30 * 20, 1, 0x7CAFC6, "Speed II Potion (30s)"));
         } else {
             loot.add(new ItemStack(pick(rng, Items.WATER_BUCKET, Items.LAVA_BUCKET)));
         }
@@ -223,10 +250,19 @@ public final class SkyWarsLootTable {
         loot.add(new ItemStack(pick(rng, Items.STONE_BRICKS, Items.END_STONE, Items.POLISHED_BLACKSTONE_BRICKS),
                 32 + rng.nextInt(17)));
 
-        // High-tier enchanted Diamond weapon
-        ItemStack weapon = new ItemStack(rng.nextInt(100) < 75 ? Items.DIAMOND_SWORD : Items.DIAMOND_AXE);
+        // High-tier enchanted Diamond weapon (Sword, Spear, or Axe!)
+        int wRoll = rng.nextInt(100);
+        ItemStack weapon;
+        if (wRoll < 45) {
+            weapon = new ItemStack(Items.DIAMOND_SWORD);
+        } else if (wRoll < 80) {
+            weapon = new ItemStack(Items.DIAMOND_SPEAR);
+            enchant(weapon, registries, Enchantments.LUNGE, 1 + rng.nextInt(2));
+        } else {
+            weapon = new ItemStack(Items.DIAMOND_AXE);
+        }
         enchant(weapon, registries, Enchantments.SHARPNESS, 2 + rng.nextInt(2));
-        if (weapon.is(Items.DIAMOND_SWORD) && rng.nextInt(100) < 45) {
+        if ((weapon.is(Items.DIAMOND_SWORD) || weapon.is(Items.DIAMOND_SPEAR)) && rng.nextInt(100) < 45) {
             enchant(weapon, registries, Enchantments.FIRE_ASPECT, 1);
         }
         if (rng.nextInt(100) < 30) {
@@ -255,7 +291,7 @@ public final class SkyWarsLootTable {
             loot.add(bow);
             loot.add(new ItemStack(Items.ARROW, 16));
         } else {
-            loot.add(createSplashOrDrinkPotion(MobEffects.REGENERATION, 15 * 20, 1, 0xFF55AA, "Regeneration II Potion (15s)"));
+            loot.add(createPotion(MobEffects.REGENERATION, 15 * 20, 1, 0xFF55AA, "Regeneration II Potion (15s)"));
         }
         loot.add(new ItemStack(Items.GOLDEN_CARROT, 8));
         return loot;
@@ -268,15 +304,24 @@ public final class SkyWarsLootTable {
                 36 + rng.nextInt(13)));
         loot.add(new ItemStack(Items.OBSIDIAN, 6 + rng.nextInt(5)));
 
-        // GUARANTEED Enchanted Netherite Weapon!
-        ItemStack nethWeapon = new ItemStack(rng.nextInt(100) < 75 ? Items.NETHERITE_SWORD : Items.NETHERITE_AXE);
-        enchant(nethWeapon, registries, Enchantments.SHARPNESS, 3 + rng.nextInt(2));
-        enchant(nethWeapon, registries, Enchantments.UNBREAKING, 3);
-        if (nethWeapon.is(Items.NETHERITE_SWORD)) {
+        // GUARANTEED Enchanted Netherite Weapon (Sword, Spear, or Axe!)
+        int nwRoll = rng.nextInt(100);
+        ItemStack nethWeapon;
+        if (nwRoll < 45) {
+            nethWeapon = new ItemStack(Items.NETHERITE_SWORD);
             enchant(nethWeapon, registries, Enchantments.FIRE_ASPECT, 1 + rng.nextInt(2));
+        } else if (nwRoll < 80) {
+            nethWeapon = new ItemStack(Items.NETHERITE_SPEAR);
+            enchant(nethWeapon, registries, Enchantments.LUNGE, 2 + rng.nextInt(2));
+            if (rng.nextInt(100) < 50) {
+                enchant(nethWeapon, registries, Enchantments.FIRE_ASPECT, 1);
+            }
         } else {
+            nethWeapon = new ItemStack(Items.NETHERITE_AXE);
             enchant(nethWeapon, registries, Enchantments.EFFICIENCY, 4);
         }
+        enchant(nethWeapon, registries, Enchantments.SHARPNESS, 3 + rng.nextInt(2));
+        enchant(nethWeapon, registries, Enchantments.UNBREAKING, 3);
         loot.add(nethWeapon);
 
         // GUARANTEED 1..2 Enchanted Netherite Armor Pieces!
@@ -293,12 +338,10 @@ public final class SkyWarsLootTable {
             loot.add(armor);
         }
 
-        // SOMETIMES a Mace (45% chance) — enchanted with Density / Wind Burst + Wind Charges!
+        // SOMETIMES a Mace (45% chance) — plain vanilla enchanted Mace (no rarity text!)
         boolean rolledMace = rng.nextInt(100) < 45;
         if (rolledMace) {
             ItemStack mace = new ItemStack(Items.MACE);
-            mace.set(DataComponents.CUSTOM_NAME, Component.literal("★ Skybreaker Mace ★")
-                    .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
             enchant(mace, registries, Enchantments.DENSITY, 2 + rng.nextInt(2));
             if (rng.nextInt(100) < 55) {
                 enchant(mace, registries, Enchantments.WIND_BURST, 1);
@@ -323,7 +366,7 @@ public final class SkyWarsLootTable {
             }
         }
 
-        // Always include top-tier healing, pearls, and Wind Charges
+        // Top-tier healing, pearls, and Wind Charges
         if (rng.nextInt(100) < 25) {
             loot.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
         } else {
@@ -333,7 +376,6 @@ public final class SkyWarsLootTable {
         loot.add(new ItemStack(Items.WIND_CHARGE, 8 + rng.nextInt(5)));
 
         if (!rolledMace && !rolledFireworks) {
-            // Extra Power III Flame Bow if neither mace nor fireworks rolled
             ItemStack bow = new ItemStack(Items.BOW);
             enchant(bow, registries, Enchantments.POWER, 3);
             enchant(bow, registries, Enchantments.FLAME, 1);
@@ -346,8 +388,8 @@ public final class SkyWarsLootTable {
     private static ItemStack createBoostFireworks(int count) {
         ItemStack rockets = new ItemStack(Items.FIREWORK_ROCKET, count);
         rockets.set(DataComponents.FIREWORKS, new Fireworks(2, List.of()));
-        rockets.set(DataComponents.CUSTOM_NAME, Component.literal("★ Legendary Boost Fireworks ★")
-                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+        rockets.set(DataComponents.CUSTOM_NAME, Component.literal("Boost Fireworks")
+                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)));
         return rockets;
     }
 
@@ -361,12 +403,12 @@ public final class SkyWarsLootTable {
                 true
         );
         rockets.set(DataComponents.FIREWORKS, new Fireworks(1 + rng.nextInt(2), List.of(star)));
-        rockets.set(DataComponents.CUSTOM_NAME, Component.literal("★ Legendary Star Fireworks ★")
-                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+        rockets.set(DataComponents.CUSTOM_NAME, Component.literal("Star Fireworks")
+                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)));
         return rockets;
     }
 
-    private static ItemStack createSplashOrDrinkPotion(
+    private static ItemStack createPotion(
             Holder<net.minecraft.world.effect.MobEffect> effect,
             int durationTicks,
             int amplifier,
@@ -405,7 +447,6 @@ public final class SkyWarsLootTable {
         for (int i = 0; i < size; i++) {
             slots.add(i);
         }
-        // Fisher-Yates shuffle using Minecraft's RandomSource
         for (int i = size - 1; i > 0; i--) {
             int j = rng.nextInt(i + 1);
             Collections.swap(slots, i, j);

@@ -574,14 +574,18 @@ public final class SimulatedPlayerAudit {
                     boolean solo = skyWars.isSoloMode();
                     int populatedChests = 0;
                     int chestsWithBlocks = 0;
+                    int plainVanillaTitles = 0;
                     int mainCommonViolations = 0;
-                    var tiers = skyWars.getCurrentChestTiers();
+                    var tiers = skyWars.getLockedChestTiers();
                     for (var anchor : SkyWarsArenaBuilder.getAllChestAnchors()) {
                         SkyWarsChestTier tier = tiers.get(anchor.pos());
                         if (anchor.isMainChest() && tier == SkyWarsChestTier.COMMON) {
                             mainCommonViolations++;
                         }
                         if (sw.getBlockEntity(anchor.pos()) instanceof ChestBlockEntity cbe) {
+                            if (cbe.getCustomName() == null) {
+                                plainVanillaTitles++;
+                            }
                             boolean nonEmpty = false;
                             for (int i = 0; i < cbe.getContainerSize(); i++) {
                                 if (!cbe.getItem(i).isEmpty()) {
@@ -594,16 +598,31 @@ public final class SimulatedPlayerAudit {
                         }
                     }
                     AABB holoBox = new AABB(-64, 50, -64, 64, 150, 64);
-                    int chestHolos = sw.getEntities((net.minecraft.world.entity.Entity) null, holoBox,
-                            e -> e.entityTags().contains(SkyWarsGame.CHEST_HOLOGRAM_TAG)).size();
+                    // Invisible tiers: ZERO holograms should exist before any chest is opened!
+                    int holosBeforeOpen = sw.getEntities((net.minecraft.world.entity.Entity) null, holoBox,
+                            e -> e.entityTags().contains(SkyWarsGame.CHEST_TIMER_HOLO_TAG)).size();
 
-                    // Roll 60 live Legendary chests to verify 100% blocks + 100% enchanted Netherite + Fireworks & Mace!
+                    // Roll 60 live top-tier chests + all-tier samples to verify blocks, enchanted Netherite,
+                    // Spears spawning, Mace, Fireworks, and ZERO "legendary"/"rarity" text on any item!
                     int legSamples = 60;
                     int legWithBlocks = 0;
                     int legWithEnchantedNetherite = 0;
                     int legWithMace = 0;
                     int legWithFireworks = 0;
+                    int spearsRolled = 0;
+                    int leakedRarityNameItems = 0;
                     var rng = sw.getRandom();
+                    for (SkyWarsChestTier t : SkyWarsChestTier.values()) {
+                        for (int s = 0; s < 20; s++) {
+                            for (ItemStack st : SkyWarsLootTable.generateLoot(t, rng, server.registryAccess())) {
+                                if (SkyWarsLootTable.isSpear(st)) spearsRolled++;
+                                String itemNameLower = st.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
+                                if (itemNameLower.contains("legendary") || itemNameLower.contains("rarity")) {
+                                    leakedRarityNameItems++;
+                                }
+                            }
+                        }
+                    }
                     for (int s = 0; s < legSamples; s++) {
                         List<ItemStack> legLoot = SkyWarsLootTable.generateLoot(
                                 SkyWarsChestTier.LEGENDARY, rng, server.registryAccess());
@@ -613,7 +632,9 @@ public final class SimulatedPlayerAudit {
                         boolean hasFireworks = false;
                         for (ItemStack st : legLoot) {
                             if (st.getItem() instanceof BlockItem) hasBlock = true;
+                            if (SkyWarsLootTable.isSpear(st)) spearsRolled++;
                             if ((st.is(Items.NETHERITE_SWORD) || st.is(Items.NETHERITE_AXE)
+                                    || st.is(Items.NETHERITE_SPEAR)
                                     || st.is(Items.NETHERITE_HELMET) || st.is(Items.NETHERITE_CHESTPLATE)
                                     || st.is(Items.NETHERITE_LEGGINGS) || st.is(Items.NETHERITE_BOOTS))
                                     && !st.getEnchantments().isEmpty()) {
@@ -621,6 +642,10 @@ public final class SimulatedPlayerAudit {
                             }
                             if (st.is(Items.MACE)) hasMace = true;
                             if (st.is(Items.FIREWORK_ROCKET) && st.has(DataComponents.FIREWORKS)) hasFireworks = true;
+                            String itemNameLower = st.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
+                            if (itemNameLower.contains("legendary") || itemNameLower.contains("rarity")) {
+                                leakedRarityNameItems++;
+                            }
                         }
                         if (hasBlock) legWithBlocks++;
                         if (hasEnchNeth) legWithEnchantedNetherite++;
@@ -628,25 +653,63 @@ public final class SimulatedPlayerAudit {
                         if (hasFireworks) legWithFireworks++;
                     }
 
-                    // Test 45s chest restock: break a starter chest, trigger restock, verify respawn + fresh blocks + timer reset!
-                    BlockPos brokenChestPos = SkyWarsArenaBuilder.getStarterChestAnchors().get(0).pos();
-                    sw.setBlock(brokenChestPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                    skyWars.triggerChestRefillNow(sw, server);
-                    boolean chestRespawned = sw.getBlockState(brokenChestPos).is(Blocks.CHEST)
-                            && sw.getBlockEntity(brokenChestPos) instanceof ChestBlockEntity cbe
+                    // Test per-chest open-triggered timer: 1:00 -> restock (same locked tier!) -> 1:10 -> 1:20 -> 1:30 (no cap!)
+                    BlockPos testChestPos = SkyWarsArenaBuilder.getStarterChestAnchors().get(0).pos();
+                    SkyWarsChestTier lockedTierBefore = tiers.get(testChestPos);
+                    var chestHit = new net.minecraft.world.phys.BlockHitResult(
+                            Vec3.atCenterOf(testChestPos), net.minecraft.core.Direction.UP, testChestPos, false);
+
+                    // 1st open -> 60s (1200 ticks) & exactly 1 floating timer hologram above that chest
+                    simPlayer.setShiftKeyDown(false);
+                    skyWars.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, chestHit);
+                    int timer1Ticks = skyWars.getChestTimerTicksRemaining(testChestPos);
+                    int holosAfterOpen1 = sw.getEntities((net.minecraft.world.entity.Entity) null, holoBox,
+                            e -> e.entityTags().contains(SkyWarsGame.CHEST_TIMER_HOLO_TAG)).size();
+
+                    // Break chest, fast-forward timer to 1 tick, tick once -> quiet respawn & restock (same locked tier!)
+                    sw.setBlock(testChestPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    skyWars.fastForwardChestTimerForTest(testChestPos);
+                    skyWars.tick(server);
+                    boolean chestRespawned = sw.getBlockState(testChestPos).is(Blocks.CHEST)
+                            && sw.getBlockEntity(testChestPos) instanceof ChestBlockEntity cbe
+                            && cbe.getCustomName() == null
                             && SkyWarsLootTable.containsBuildingBlocks(cbe);
-                    boolean refillStateOk = skyWars.getRefillCount() == 1
-                            && skyWars.getTicksUntilNextRefill() == SkyWarsGame.REFILL_INTERVAL_TICKS;
+                    int holosAfterRestock1 = sw.getEntities((net.minecraft.world.entity.Entity) null, holoBox,
+                            e -> e.entityTags().contains(SkyWarsGame.CHEST_TIMER_HOLO_TAG)).size();
+                    boolean tierStayedLocked = skyWars.getLockedChestTiers().get(testChestPos) == lockedTierBefore;
+
+                    // 2nd open -> 70s (1400 ticks), 3rd open -> 80s (1600 ticks), 4th open -> 90s (1800 ticks, no max!)
+                    skyWars.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, chestHit);
+                    int timer2Ticks = skyWars.getChestTimerTicksRemaining(testChestPos);
+                    skyWars.fastForwardChestTimerForTest(testChestPos);
+                    skyWars.tick(server);
+
+                    skyWars.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, chestHit);
+                    int timer3Ticks = skyWars.getChestTimerTicksRemaining(testChestPos);
+                    skyWars.fastForwardChestTimerForTest(testChestPos);
+                    skyWars.tick(server);
+
+                    skyWars.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, chestHit);
+                    int timer4Ticks = skyWars.getChestTimerTicksRemaining(testChestPos);
+                    boolean dynamicTimersOk = timer1Ticks == 1200 && timer2Ticks == 1400
+                            && timer3Ticks == 1600 && timer4Ticks == 1800
+                            && skyWars.getChestRestockCount(testChestPos) == 3;
 
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] SkyWars LIVE => solo={}, chestsFilled={}/32, chestsWithBlocks={}/32, mainCommonViolations={}, holos={}/32, leg(blocks={}/{}, enchNeth={}/{}, mace={}, fireworks={}), restockRespawn={}, refillTimerOk={} (count={}, ticks={})",
-                            solo, populatedChests, chestsWithBlocks, mainCommonViolations, chestHolos,
+                            "[VERIFY-SIM] SkyWars LIVE => solo={}, filled={}/32, blocks={}/32, plainTitles={}/32, mainCommon={}, holos(before={},afterOpen={},afterRestock={}), spears={}, leakedRarityNames={}, topTier(blocks={}/{}, enchNeth={}/{}, mace={}, fw={}), respawn={}, tierLocked={}, timers=({}/{}/{}/{}) ok={}",
+                            solo, populatedChests, chestsWithBlocks, plainVanillaTitles, mainCommonViolations,
+                            holosBeforeOpen, holosAfterOpen1, holosAfterRestock1,
+                            spearsRolled, leakedRarityNameItems,
                             legWithBlocks, legSamples, legWithEnchantedNetherite, legSamples, legWithMace, legWithFireworks,
-                            chestRespawned, refillStateOk, skyWars.getRefillCount(), skyWars.getTicksUntilNextRefill());
+                            chestRespawned, tierStayedLocked,
+                            timer1Ticks / 20, timer2Ticks / 20, timer3Ticks / 20, timer4Ticks / 20, dynamicTimersOk);
 
-                    if (!solo || populatedChests != 32 || chestsWithBlocks != 32 || mainCommonViolations != 0
-                            || chestHolos != 32 || legWithBlocks != legSamples || legWithEnchantedNetherite != legSamples
-                            || legWithMace < 1 || legWithFireworks < 1 || !chestRespawned || !refillStateOk) {
+                    if (!solo || populatedChests != 32 || chestsWithBlocks != 32 || plainVanillaTitles != 32
+                            || mainCommonViolations != 0 || holosBeforeOpen != 0 || holosAfterOpen1 != 1
+                            || holosAfterRestock1 != 0 || spearsRolled < 10 || leakedRarityNameItems != 0
+                            || legWithBlocks != legSamples || legWithEnchantedNetherite != legSamples
+                            || legWithMace < 1 || legWithFireworks < 1 || !chestRespawned
+                            || !tierStayedLocked || !dynamicTimersOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars LIVE verification failed!");
                         failedChecks++;
                     }
