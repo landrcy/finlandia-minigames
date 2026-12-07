@@ -612,15 +612,61 @@ public final class SimulatedPlayerAudit {
                     boolean zeroHungerOk = simPlayer.getFoodData().getFoodLevel() == 20
                             && simPlayer.getFoodData().getSaturationLevel() >= 19.9f;
 
+                    // Verify Mace (1 Emerald, 1 durability)
+                    ItemStack mace = BedWarsShopCatalog.createMace();
+                    boolean maceOk = mace.is(Items.MACE)
+                            && mace.getMaxDamage() == 1
+                            && mace.getDamageValue() == 0
+                            && !mace.has(DataComponents.UNBREAKABLE)
+                            && BedWarsShopCatalog.MACE.cost() == 1
+                            && BedWarsShopCatalog.MACE.currency() == BedWarsShopCatalog.Currency.EMERALD
+                            && specialOffers.contains(BedWarsShopCatalog.MACE);
+
+                    // Verify Trident (3 Emeralds, Loyalty I)
+                    ItemStack trident = BedWarsShopCatalog.createLoyaltyTrident(simPlayer);
+                    int loyaltyLvl = trident.getEnchantments().getLevel(
+                            enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.LOYALTY));
+                    boolean tridentOk = trident.is(Items.TRIDENT)
+                            && loyaltyLvl == 1
+                            && trident.has(DataComponents.UNBREAKABLE)
+                            && BedWarsShopCatalog.TRIDENT.cost() == 3
+                            && BedWarsShopCatalog.TRIDENT.currency() == BedWarsShopCatalog.Currency.EMERALD
+                            && specialOffers.contains(BedWarsShopCatalog.TRIDENT);
+
+                    // Verify Lightning Arrow (3 Spectral Arrows for 1 Emerald) + live lightning strike on block hit!
+                    ItemStack lightningArrows = BedWarsShopCatalog.createLightningArrows(3);
+                    boolean lightningItemOk = lightningArrows.is(Items.SPECTRAL_ARROW)
+                            && lightningArrows.getCount() == 3
+                            && "Lightning Arrow".equals(lightningArrows.getHoverName().getString())
+                            && BedWarsShopCatalog.isLightningArrow(lightningArrows)
+                            && BedWarsShopCatalog.LIGHTNING_ARROW.amount() == 3
+                            && BedWarsShopCatalog.LIGHTNING_ARROW.cost() == 1
+                            && BedWarsShopCatalog.LIGHTNING_ARROW.currency() == BedWarsShopCatalog.Currency.EMERALD
+                            && specialOffers.contains(BedWarsShopCatalog.LIGHTNING_ARROW);
+
+                    AABB boltBox = simPlayer.getBoundingBox().inflate(8.0);
+                    int boltsBefore = vl.getEntities(EntityTypes.LIGHTNING_BOLT, boltBox, e -> true).size();
+                    var testArrow = new net.minecraft.world.entity.projectile.arrow.SpectralArrow(
+                            vl, simPlayer, lightningArrows.copyWithCount(1), new ItemStack(Items.BOW));
+                    testArrow.setPos(simPlayer.getX(), simPlayer.getY() + 0.5, simPlayer.getZ());
+                    testArrow.setDeltaMovement(0.0, -1.5, 0.0);
+                    vl.addFreshEntity(testArrow);
+                    testArrow.tick();
+                    int boltsAfter = vl.getEntities(EntityTypes.LIGHTNING_BOLT, boltBox, e -> true).size();
+                    boolean lightningStrikeOk = boltsAfter > boltsBefore && testArrow.isRemoved();
+
                     boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
                             && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.END_STONE.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.TERRACOTTA.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars checks: nearArena={}, readyToggled={}, specialWindCharge={}, lungeSpear(dur={},lunge={},sharp={})={}, zeroHunger={}, fireballRulesOk={}",
-                            nearBw, toggled, windChargeOk, maxDur, lungeLvl, sharpLvl, spearOk, zeroHungerOk, bwFbRulesOk);
-                    if (!nearBw || !toggled || !windChargeOk || !spearOk || !zeroHungerOk || !bwFbRulesOk) {
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars checks: nearArena={}, readyToggled={}, specialWindCharge={}, lungeSpear(dur={},lunge={},sharp={})={}, zeroHunger={}, mace(dur={})={}, trident(loyalty={})={}, lightningArrow(item={},strike={})={}, fireballRulesOk={}",
+                            nearBw, toggled, windChargeOk, maxDur, lungeLvl, sharpLvl, spearOk, zeroHungerOk,
+                            mace.getMaxDamage(), maceOk, loyaltyLvl, tridentOk,
+                            lightningItemOk, lightningStrikeOk, (lightningItemOk && lightningStrikeOk), bwFbRulesOk);
+                    if (!nearBw || !toggled || !windChargeOk || !spearOk || !zeroHungerOk
+                            || !maceOk || !tridentOk || !lightningItemOk || !lightningStrikeOk || !bwFbRulesOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars checks failed!");
                         failedChecks++;
                     }

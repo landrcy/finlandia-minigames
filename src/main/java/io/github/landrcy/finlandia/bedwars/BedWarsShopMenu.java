@@ -191,6 +191,21 @@ public final class BedWarsShopMenu extends ChestMenu {
                 preview.set(DataComponents.MAX_DAMAGE, 3);
                 yield preview;
             }
+            case MACE -> {
+                ItemStack preview = new ItemStack(displayItem, 1);
+                preview.set(DataComponents.MAX_DAMAGE, 1);
+                yield preview;
+            }
+            case TRIDENT_LOYALTY -> {
+                ItemStack preview = new ItemStack(displayItem, 1);
+                preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                yield preview;
+            }
+            case LIGHTNING_ARROW -> {
+                ItemStack preview = new ItemStack(displayItem, Math.max(1, count));
+                preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                yield preview;
+            }
             default -> new ItemStack(displayItem, Math.max(1, count));
         };
 
@@ -388,6 +403,9 @@ public final class BedWarsShopMenu extends ChestMenu {
                 yield fb;
             }
             case LUNGE_SPEAR -> BedWarsShopCatalog.createLungeSpear(viewer);
+            case MACE -> BedWarsShopCatalog.createMace();
+            case TRIDENT_LOYALTY -> BedWarsShopCatalog.createLoyaltyTrident(viewer);
+            case LIGHTNING_ARROW -> BedWarsShopCatalog.createLightningArrows(offer.amount());
             default -> {
                 ItemStack item = new ItemStack(offer.icon(), offer.amount());
                 if (item.is(Items.BOW)) {

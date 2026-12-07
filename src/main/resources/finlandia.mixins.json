@@ -6,6 +6,7 @@
     "AdvancementSuppressMixin",
     "ArbalistNoVanillaMobLootMixin",
     "BedWarsGhostPickupMixin",
+    "BedWarsLightningArrowMixin",
     "BedWarsNoCraftingMixin",
     "BedWarsNoHungerMixin",
     "MinecraftServerCreateLevelsMixin",

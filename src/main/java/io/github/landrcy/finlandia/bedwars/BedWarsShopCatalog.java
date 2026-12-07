@@ -2,9 +2,12 @@ package io.github.landrcy.finlandia.bedwars;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Unit;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Inventory;
@@ -12,6 +15,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 
@@ -130,7 +135,10 @@ public final class BedWarsShopCatalog {
         POTION_JUMP,
         POTION_INVIS,
         FIREBALL,
-        LUNGE_SPEAR
+        LUNGE_SPEAR,
+        MACE,
+        TRIDENT_LOYALTY,
+        LIGHTNING_ARROW
     }
 
     public record ShopOffer(
@@ -248,6 +256,15 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer LUNGE_SPEAR = new ShopOffer(
             "lunge_spear", "Lunge Spear (Lunge III, Sharp III)", "Wooden Spear with 3 Lunges (3 max durability) and ZERO hunger cost!",
             Items.WOODEN_SPEAR, 1, Currency.GOLD, 5, SpecialKind.LUNGE_SPEAR);
+    public static final ShopOffer MACE = new ShopOffer(
+            "mace", "Mace (1 Durability)", "Devastating 1-hit aerial smash weapon! Breaks after 1 use.",
+            Items.MACE, 1, Currency.EMERALD, 1, SpecialKind.MACE);
+    public static final ShopOffer TRIDENT = new ShopOffer(
+            "trident", "Trident (Loyalty I)", "Throw it at enemies and watch it fly right back to your hand!",
+            Items.TRIDENT, 1, Currency.EMERALD, 3, SpecialKind.TRIDENT_LOYALTY);
+    public static final ShopOffer LIGHTNING_ARROW = new ShopOffer(
+            "lightning_arrow", "Lightning Arrow", "Spectral Arrow that calls down a lightning strike wherever it lands!",
+            Items.SPECTRAL_ARROW, 3, Currency.EMERALD, 1, SpecialKind.LIGHTNING_ARROW);
 
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
         return switch (tab) {
@@ -257,7 +274,7 @@ public final class BedWarsShopCatalog {
                     CHAIN_ARMOR, IRON_ARMOR,
                     SHEARS, PICKAXE, AXE,
                     GOLDEN_APPLE, FIREBALL, TNT,
-                    WIND_CHARGE, LUNGE_SPEAR
+                    WIND_CHARGE, LUNGE_SPEAR, MACE, TRIDENT, LIGHTNING_ARROW
             );
             case BLOCKS -> List.of(WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN);
             case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK);
@@ -266,7 +283,7 @@ public final class BedWarsShopCatalog {
             case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
             case POTIONS -> List.of(SPEED_POT, JUMP_POT, INVIS_POT);
             case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, WATER_BUCKET);
-            case SPECIAL -> List.of(WIND_CHARGE, LUNGE_SPEAR);
+            case SPECIAL -> List.of(WIND_CHARGE, LUNGE_SPEAR, MACE, TRIDENT, LIGHTNING_ARROW);
         };
     }
 
@@ -321,20 +338,23 @@ public final class BedWarsShopCatalog {
         return stack;
     }
 
+    public static final String BW_ITEM_TAG = "finlandia_bw_item";
+    public static final String ID_LIGHTNING_ARROW = "lightning_arrow";
+
     /**
      * Creates the custom Bed Wars Lunge Spear: Wooden Spear with Lunge III, Sharpness III,
      * and a strict max durability of 3 (3 lunges total) with zero hunger cost in Bed Wars.
      */
     public static ItemStack createLungeSpear(ServerPlayer player) {
         ItemStack spear = new ItemStack(Items.WOODEN_SPEAR, 1);
-        spear.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+        spear.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Lunge Spear").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
-        spear.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, 3);
-        spear.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
+        spear.set(DataComponents.MAX_DAMAGE, 3);
+        spear.set(DataComponents.DAMAGE, 0);
         tryEnchant(player, spear, Enchantments.LUNGE, 3);
         tryEnchant(player, spear, Enchantments.SHARPNESS, 3);
-        spear.set(net.minecraft.core.component.DataComponents.LORE,
-                new net.minecraft.world.item.component.ItemLore(List.of(
+        spear.set(DataComponents.LORE,
+                new ItemLore(List.of(
                         Component.literal("Wooden Spear • Lunge III • Sharpness III")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
                         Component.literal("Max Durability: 3 (3 Lunges)")
@@ -343,6 +363,70 @@ public final class BedWarsShopCatalog {
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))
                 )));
         return spear;
+    }
+
+    /**
+     * Creates the custom Bed Wars Mace: strict max durability of 1 (breaks cleanly after 1 smash hit!).
+     */
+    public static ItemStack createMace() {
+        ItemStack mace = new ItemStack(Items.MACE, 1);
+        mace.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Mace").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+        mace.set(DataComponents.MAX_DAMAGE, 1);
+        mace.set(DataComponents.DAMAGE, 0);
+        mace.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("1-Use Aerial Smash Weapon")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                Component.literal("Max Durability: 1 (Breaks after 1 hit!)")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+        )));
+        return mace;
+    }
+
+    /**
+     * Creates the custom Bed Wars Trident: unbreakable Trident enchanted with Loyalty I.
+     */
+    public static ItemStack createLoyaltyTrident(ServerPlayer player) {
+        ItemStack trident = new ItemStack(Items.TRIDENT, 1);
+        trident.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Trident").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+        trident.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        tryEnchant(player, trident, Enchantments.LOYALTY, 1);
+        trident.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Loyalty I • Returns to your hand!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+        )));
+        return trident;
+    }
+
+    /**
+     * Creates a stack of Bed Wars Lightning Arrows (Spectral Arrows named {@code Lightning Arrow}
+     * tagged so {@code BedWarsLightningArrowMixin} strikes lightning wherever they land).
+     */
+    public static ItemStack createLightningArrows(int amount) {
+        ItemStack arrows = new ItemStack(Items.SPECTRAL_ARROW, Math.max(1, amount));
+        arrows.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Lightning Arrow").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)));
+        arrows.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        arrows.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Spectral Arrow • Strikes lightning wherever it lands!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_LIGHTNING_ARROW);
+        CustomData.set(DataComponents.CUSTOM_DATA, arrows, tag);
+        return arrows;
+    }
+
+    public static boolean isLightningArrow(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null || data.isEmpty()) {
+            return false;
+        }
+        return ID_LIGHTNING_ARROW.equals(data.copyTag().getStringOr(BW_ITEM_TAG, ""));
     }
 
     public static void tryEnchant(ServerPlayer player, ItemStack stack, net.minecraft.resources.ResourceKey<Enchantment> key, int level) {

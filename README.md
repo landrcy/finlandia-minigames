@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.0.6`)
+# • finlandia • Minigames Mod (`v5.0.7`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **Monumental 8-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 8 huge radius-17 themed game islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + **★ Special Shop** with Wind Charges & Lunge Spear + overhauled Fireballs), a **Custom Native Java Pillars of Fortune** (8 Bedrock Pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & 8-Player), a **Deeply Polished & Live-Verified Dungeon of the Arbalist**, and **4 more full community-created Minecraft minigame maps** ported & pre-verified on **Minecraft 26.3**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **Monumental 8-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 8 huge radius-17 themed game islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + **★ Special Shop** with Wind Charges, Lunge Spear, Mace, Loyalty Trident & Lightning Arrows + overhauled Fireballs), a **Custom Native Java Pillars of Fortune** (8 Bedrock Pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & 8-Player), a **Deeply Polished & Live-Verified Dungeon of the Arbalist**, and **4 more full community-created Minecraft minigame maps** ported & pre-verified on **Minecraft 26.3**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.5` → **`5.0.6`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.6` → **`5.0.7`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.0.7`
+- **3 New Bed Wars `★ Special` Shop Items** (also featured in **Quick Buy**):
+  - **Mace** — **`1 Emerald`** for a **1-Durability Mace** (`MAX_DAMAGE = 1`, breaks cleanly after 1 devastating aerial smash hit!).
+  - **Trident (Loyalty I)** — **`3 Emeralds`** for an unbreakable **Loyalty I Trident** that flies straight back to your hand after throwing!
+  - **Lightning Arrow** — **`3` Spectral Arrows for `1 Emerald`**, named **`Lightning Arrow`**; calls down a fire-safe, shop-villager-safe **Lightning Bolt** wherever it lands (on block OR entity hit, powered by `BedWarsLightningArrowMixin`), dealing lightning damage with full Bed Wars team protection & combat credit!
 
 ## What's New in `v5.0.6`
 - **New Bed Wars `★ Special` Shop Tab (Slot 8 — Custom Non-Hypixel Items)**:
@@ -67,7 +73,7 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **
   - Stripped cosmetic achievement popups/tabs across all remaining maps while preserving invisible gameplay-trigger advancements (`mw:*`, `jkpof:*`, `game:hit`, etc.).
 
 ## All 7 Included Minigames
-1. **Bed Wars** (`finlandia:void_arena` — Real Hypixel Maps: **Dreamgrove**, **Eastwood**, **Aquarium**, 2/3 Ready-Up, **`Nothing Block`** skylight border, Adventure Ghost Mode, dual Villager Shops with **★ Special Shop** featuring **Wind Charges 6 Gold for 16** & **Lunge Spear 5 Gold** + overhauled Fireballs)
+1. **Bed Wars** (`finlandia:void_arena` — Real Hypixel Maps: **Dreamgrove**, **Eastwood**, **Aquarium**, 2/3 Ready-Up, **`Nothing Block`** skylight border, Adventure Ghost Mode, dual Villager Shops with **★ Special Shop** featuring **Wind Charges**, **Lunge Spear**, **Mace (1 Durability)**, **Trident (Loyalty I)** & **Lightning Arrows** + overhauled Fireballs)
 2. **Makers Wars II** (`finlandia:makers_wars` — *Official MineMakers Team `v2.4.0`*, native MC 26.3)
 3. **Dungeon of the Arbalist** (`finlandia:arbalist` — *Official Command Realm `v1.1.4`*, deeply polished for MC 26.3)
 4. **Island Fall** (`finlandia:island_fall` — *Official Minermen Team Realms Map*, ported `1.16.4 → 26.3`)
@@ -77,8 +83,8 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **
 
 ## Installation (Server + Client)
 1. Install **Fabric Loader `0.20.1+`** + **Fabric API `0.169.0+26.3`** for **Minecraft 26.3** (Java 25).
-2. Drop `finlandia-minigames-5.0.6-mc26.3-fabric.jar` into `mods/` on both server and client.
-3. **Recommended**: Create a **fresh world** for `v5.0.6` (existing worlds also auto-upgrade cleanly!).
+2. Drop `finlandia-minigames-5.0.7-mc26.3-fabric.jar` into `mods/` on both server and client.
+3. **Recommended**: Create a **fresh world** for `v5.0.7` (existing worlds also auto-upgrade cleanly!).
 
 ## Commands
 - `/hub` or `/lobby` — Warp to the Grand Floating-Islands Sky Hub from anywhere
@@ -88,4 +94,4 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **
 - `/ready` (or `/bw ready`) — Toggle Ready-Up in Bed Wars or Pillars of Fortune lobby (2/3 rounded up; Solo supported in Pillars!)
 - `/bw size <small|medium|large|dreamgrove|eastwood|aquarium>` — Switch between the 3 real Hypixel Bed Wars maps
 - `/leave` or `/exit` — Cleanly exit your current game/map and restore your state
-- `/finlandia` — Show server status & version (`5.0.6`)
+- `/finlandia` — Show server status & version (`5.0.7`)

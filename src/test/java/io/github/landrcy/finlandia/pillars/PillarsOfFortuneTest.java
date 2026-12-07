@@ -117,33 +117,62 @@ class PillarsOfFortuneTest {
     }
 
     @Test
-    void bedWarsSpecialShopHasCustomNonHypixelItemsWindChargeAndLungeSpear() {
+    void bedWarsSpecialShopHasAllFiveCustomNonHypixelItems() {
         assertEquals(9, BedWarsShopCatalog.ShopTab.values().length);
         var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
-        assertEquals(2, specialOffers.size());
+        var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
+        assertEquals(5, specialOffers.size());
 
-        // Wind Charge: 16 for 6 Gold
+        // 1. Wind Charge: 16 for 6 Gold
         assertEquals(Items.WIND_CHARGE, BedWarsShopCatalog.WIND_CHARGE.icon());
         assertEquals(16, BedWarsShopCatalog.WIND_CHARGE.amount());
         assertEquals(6, BedWarsShopCatalog.WIND_CHARGE.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.WIND_CHARGE.currency());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.WIND_CHARGE));
-        assertTrue(BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY)
-                .contains(BedWarsShopCatalog.WIND_CHARGE));
+        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.WIND_CHARGE));
 
-        // Lunge Spear: Wooden Spear, 5 Gold, Lunge III + Sharpness III, 3 max durability
+        // 2. Lunge Spear: Wooden Spear, 5 Gold, Lunge III + Sharpness III, 3 max durability
         assertEquals(Items.WOODEN_SPEAR, BedWarsShopCatalog.LUNGE_SPEAR.icon());
         assertEquals(1, BedWarsShopCatalog.LUNGE_SPEAR.amount());
         assertEquals(5, BedWarsShopCatalog.LUNGE_SPEAR.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.LUNGE_SPEAR.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.LUNGE_SPEAR, BedWarsShopCatalog.LUNGE_SPEAR.special());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR));
-        assertTrue(BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY)
-                .contains(BedWarsShopCatalog.LUNGE_SPEAR));
+        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR));
+
+        // 3. Mace: 1 Emerald, 1 max durability
+        assertEquals(Items.MACE, BedWarsShopCatalog.MACE.icon());
+        assertEquals(1, BedWarsShopCatalog.MACE.amount());
+        assertEquals(1, BedWarsShopCatalog.MACE.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.MACE.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.MACE, BedWarsShopCatalog.MACE.special());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.MACE));
+        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.MACE));
+
+        // 4. Trident (Loyalty I): 3 Emeralds
+        assertEquals(Items.TRIDENT, BedWarsShopCatalog.TRIDENT.icon());
+        assertEquals(1, BedWarsShopCatalog.TRIDENT.amount());
+        assertEquals(3, BedWarsShopCatalog.TRIDENT.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.TRIDENT.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.TRIDENT_LOYALTY, BedWarsShopCatalog.TRIDENT.special());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.TRIDENT));
+        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.TRIDENT));
+
+        // 5. Lightning Arrow (Spectral Arrow): 3 for 1 Emerald
+        assertEquals(Items.SPECTRAL_ARROW, BedWarsShopCatalog.LIGHTNING_ARROW.icon());
+        assertEquals(3, BedWarsShopCatalog.LIGHTNING_ARROW.amount());
+        assertEquals(1, BedWarsShopCatalog.LIGHTNING_ARROW.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.LIGHTNING_ARROW.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.LIGHTNING_ARROW, BedWarsShopCatalog.LIGHTNING_ARROW.special());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.LIGHTNING_ARROW));
+        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.LIGHTNING_ARROW));
 
         // Classic Utility tab stays pure Hypixel (no custom Special items)
         var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
         assertFalse(utilityOffers.contains(BedWarsShopCatalog.WIND_CHARGE));
         assertFalse(utilityOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR));
+        assertFalse(utilityOffers.contains(BedWarsShopCatalog.MACE));
+        assertFalse(utilityOffers.contains(BedWarsShopCatalog.TRIDENT));
+        assertFalse(utilityOffers.contains(BedWarsShopCatalog.LIGHTNING_ARROW));
     }
 }
