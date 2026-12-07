@@ -51,6 +51,7 @@ import java.util.UUID;
 public final class FinlandiaArcadeManager {
 
     private static final long PORTAL_COOLDOWN_TICKS = 50L;
+    private static final long HUB_ITEM_COOLDOWN_TICKS = 10L;
     private static final int HUB_BUFF_DURATION_TICKS = 80;
 
     private final PlayerStateStore sharedStates = new PlayerStateStore();
@@ -61,6 +62,7 @@ public final class FinlandiaArcadeManager {
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
+    private final Map<UUID, Long> hubItemCooldownUntil = new java.util.HashMap<>();
     private long serverTick = 0L;
 
     public FinlandiaArcadeManager() {
@@ -306,6 +308,7 @@ public final class FinlandiaArcadeManager {
             survivalStates.restore(player, server);
         }
         portalCooldownUntil.remove(player.getUUID());
+        hubItemCooldownUntil.remove(player.getUUID());
     }
 
     private void leaveCurrentGameForWarp(ServerPlayer player, MinecraftServer server) {
@@ -445,6 +448,12 @@ public final class FinlandiaArcadeManager {
         MinecraftServer server = player.level().getServer();
 
         if (!hubItem.isEmpty()) {
+            long readyAt = hubItemCooldownUntil.getOrDefault(player.getUUID(), 0L);
+            if (serverTick < readyAt) {
+                return InteractionResult.SUCCESS;
+            }
+            hubItemCooldownUntil.put(player.getUUID(), serverTick + HUB_ITEM_COOLDOWN_TICKS);
+
             switch (hubItem) {
                 case HubItems.ID_GAME_MENU -> {
                     GameSelectorMenu.open(player, this);
@@ -593,6 +602,7 @@ public final class FinlandiaArcadeManager {
         }
         playerGames.clear();
         portalCooldownUntil.clear();
+        hubItemCooldownUntil.clear();
         HubBuilder.markNeedsRebuild();
     }
 

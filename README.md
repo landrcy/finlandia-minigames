@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.1.0`)
+# • finlandia • Minigames Mod (`v5.1.1`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Brand-New Custom Native Java SkyWars** (5 chest rarity tiers with exact Starter `80/10/5/4/1%` & Mid `0/50/25/18/7%` odds, 3 chests per starter island + 8 Mid Citadel chests, guaranteed blocks in every chest, automatic **45-second chest restock** with BossBar & floating rarity holograms, and **Legendary** chests packed with enchanted Netherite gear plus sometimes **Fireworks** or a **Mace**!), **Always Day & No Weather across all games**, a **5-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 5 pentagonal radius-17 themed islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + **★ Special Shop** + **Base Speed I / Base Haste I** upgrades + oxidizing **Decay Grates** + overhauled Fireballs), **Makers Wars II**, **Custom Native Java Pillars of Fortune**, and **Dungeon of the Arbalist** safely preserved in the **Finlandia Vault**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.9` → `5.0.10`).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame (`5.0.10` → **`5.1.0`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.1.0` → **`5.1.1`**).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame (`5.0.10` → `5.1.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.1.1`
+- **Fixed Instant-Unready Bug When Right-Clicking `★ Ready Up` (All Lobbies — SkyWars, Pillars of Fortune, Bed Wars)**:
+  - Root cause: right-clicking `★ Ready Up` while pointing at any block (like the lobby glass floor or walls) fired `UseBlockCallback` (`ServerboundUseItemOnPacket`) and then immediately fired `UseItemCallback` (`ServerboundUseItemPacket`) on the exact same click — toggling Ready ON and then instantly back OFF!
+  - Added a 10-tick (`500ms`) server-side click debounce in [`FinlandiaArcadeManager.onUseItem`](src/main/java/io/github/landrcy/finlandia/hub/FinlandiaArcadeManager.java) shared across all hub/lobby items (`★ Ready Up`, `Choose Team`, `Map Selector`, `★ Game Selector`, `Return to Hub`) plus a 6-tick Bridge Egg debounce in [`PillarsOfFortuneGame`](src/main/java/io/github/landrcy/finlandia/pillars/PillarsOfFortuneGame.java).
+  - Updated the `★ Game Selector` Nether Star tooltip lore to reflect the 4 active games + Survival Overworld.
 
 ## What's New in `v5.1.0`
 - **Brand-New Custom Native Java *SkyWars* (`finlandia:skywars`)**:
@@ -121,7 +127,7 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Br
 
 ## Installation (Server + Client)
 1. Install **Fabric Loader `0.20.1+`** + **Fabric API `0.169.0+26.3`** for **Minecraft 26.3** (Java 25).
-2. Drop `finlandia-minigames-5.1.0-mc26.3-fabric.jar` into `mods/` on both server and client.
+2. Drop `finlandia-minigames-5.1.1-mc26.3-fabric.jar` into `mods/` on both server and client.
 3. Works on both **fresh worlds** and **existing worlds** (automatically upgrades the Sky Hub to 5 pentagonal islands including SkyWars and cures any legacy instabreak `block_break_speed`!).
 
 ## Commands
@@ -132,4 +138,4 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Br
 - `/ready` (or `/bw ready`) — Toggle Ready-Up in Bed Wars, Pillars of Fortune, or SkyWars lobby (2/3 rounded up; Solo supported in Pillars & SkyWars!)
 - `/bw size <small|medium|large|dreamgrove|eastwood|aquarium>` — Switch between the 3 real Hypixel Bed Wars maps
 - `/leave` or `/exit` — Cleanly exit your current game/map and restore your state
-- `/finlandia` — Show server status & version (`5.1.0`)
+- `/finlandia` — Show server status & version (`5.1.1`)

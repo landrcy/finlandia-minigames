@@ -544,11 +544,24 @@ public final class SimulatedPlayerAudit {
                         }
                     }
                     boolean bossBarSent = conn.bossBarPackets > 0;
-                    boolean readyOk = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] SkyWars lobby: starterChests={}/24, mainChests={}/8, bossBarPackets={}, soloReady={}",
-                            starterChestsPresent, mainChestsPresent, conn.bossBarPackets, readyOk);
-                    if (starterChestsPresent != 24 || mainChestsPresent != 8 || !bossBarSent || !readyOk) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars lobby checks failed!");
+                    // Regression test for v5.1.1: simulate right-clicking ★ Ready Up while aiming at the lobby floor,
+                    // which fires UseBlockCallback IMMEDIATELY followed by UseItemCallback in the same tick!
+                    simPlayer.getInventory().setSelectedSlot(0);
+                    var floorHit = new net.minecraft.world.phys.BlockHitResult(
+                            Vec3.atCenterOf(BlockPos.containing(simPlayer.position()).below()),
+                            net.minecraft.core.Direction.UP,
+                            BlockPos.containing(simPlayer.position()).below(),
+                            false
+                    );
+                    var arcadeMgr = FinlandiaMod.getArcadeManager();
+                    arcadeMgr.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, floorHit);
+                    arcadeMgr.onUseItem(simPlayer, InteractionHand.MAIN_HAND);
+                    boolean stayedReadyAfterDoubleFire = arcadeMgr.getSkyWarsGame().getState() == SkyWarsGame.State.STARTING;
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] SkyWars lobby: starterChests={}/24, mainChests={}/8, bossBarPackets={}, doubleFireStayedReady={}",
+                            starterChestsPresent, mainChestsPresent, conn.bossBarPackets, stayedReadyAfterDoubleFire);
+                    if (starterChestsPresent != 24 || mainChestsPresent != 8 || !bossBarSent || !stayedReadyAfterDoubleFire) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars lobby checks failed (doubleFireStayedReady={})!",
+                                stayedReadyAfterDoubleFire);
                         failedChecks++;
                     }
                     transition(Stage.SKYWARS_SOLO_ACTIVE);

@@ -35,9 +35,9 @@ public final class HubItems {
                 Component.literal("★ Game Selector").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true))
                         .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
                 List.of(
-                        Component.literal("7 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                        Component.literal("4 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
                         Component.literal("Bed Wars (Real Hypixel Maps), Makers Wars II,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                        Component.literal("Arbalist, Island Fall, Pillars, Spleef & Elytra Race!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                        Component.literal("Pillars of Fortune & SkyWars!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 )
         );
     }

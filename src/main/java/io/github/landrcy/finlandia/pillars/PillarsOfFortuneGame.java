@@ -115,6 +115,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
     private static final int ENDING_SECONDS_SOLO = 4;
     private static final long COMBAT_CREDIT_WINDOW_TICKS = 10 * 20L;
     private static final long FIREBALL_COOLDOWN_TICKS = 8L;
+    private static final long BRIDGE_EGG_COOLDOWN_TICKS = 6L;
     private static final int BRIDGE_EGG_MAX_TICKS = 36;
 
     private final PlayerStateStore sharedStates;
@@ -123,6 +124,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
     private final Map<UUID, PillarPlayer> activePlayers = new LinkedHashMap<>();
     private final Set<UUID> spectatorGhosts = new HashSet<>();
     private final Map<UUID, Long> lastFireballTick = new HashMap<>();
+    private final Map<UUID, Long> lastBridgeEggTick = new HashMap<>();
     private final List<TrackedBridgeEgg> trackedBridgeEggs = new ArrayList<>();
     private final Set<BlockPos> placedBlocks = new HashSet<>();
 
@@ -368,6 +370,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         readyPlayers.remove(id);
         spectatorGhosts.remove(id);
         lastFireballTick.remove(id);
+        lastBridgeEggTick.remove(id);
         bossBar.removePlayer(player);
 
         PillarPlayer pp = activePlayers.remove(id);
@@ -1000,6 +1003,12 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
     }
 
     private InteractionResult launchBridgeEgg(ServerPlayer player, InteractionHand hand) {
+        long last = lastBridgeEggTick.getOrDefault(player.getUUID(), -100L);
+        if (tickCount - last < BRIDGE_EGG_COOLDOWN_TICKS) {
+            return InteractionResult.SUCCESS;
+        }
+        lastBridgeEggTick.put(player.getUUID(), tickCount);
+
         ItemStack stack = player.getItemInHand(hand);
         ServerLevel level = player.level();
         if (!player.isCreative()) {
