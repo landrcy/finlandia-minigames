@@ -234,6 +234,7 @@ public final class RealMapInstaller {
         if (server.getWorldData().getDifficulty() == Difficulty.PEACEFUL) {
             server.setDifficulty(Difficulty.NORMAL, true);
         }
+        io.github.landrcy.finlandia.core.FinlandiaWorlds.enforcePermanentDaytime(server);
     }
 
     private static void seedScoreboardFromJson(RealMapSpec spec, Path jsonPath, ServerScoreboard scoreboard) {

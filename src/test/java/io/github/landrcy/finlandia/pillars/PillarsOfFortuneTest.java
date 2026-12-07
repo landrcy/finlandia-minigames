@@ -117,19 +117,18 @@ class PillarsOfFortuneTest {
     }
 
     @Test
-    void bedWarsSpecialShopHasAllFiveCustomNonHypixelItems() {
+    void bedWarsSpecialShopHasAllEightCustomNonHypixelItemsOnlyInSpecialTab() {
         assertEquals(9, BedWarsShopCatalog.ShopTab.values().length);
         var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
         var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
-        assertEquals(5, specialOffers.size());
+        var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
+        assertEquals(8, specialOffers.size());
 
         // 1. Wind Charge: 16 for 6 Gold
         assertEquals(Items.WIND_CHARGE, BedWarsShopCatalog.WIND_CHARGE.icon());
         assertEquals(16, BedWarsShopCatalog.WIND_CHARGE.amount());
         assertEquals(6, BedWarsShopCatalog.WIND_CHARGE.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.WIND_CHARGE.currency());
-        assertTrue(specialOffers.contains(BedWarsShopCatalog.WIND_CHARGE));
-        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.WIND_CHARGE));
 
         // 2. Lunge Spear: Wooden Spear, 10 Gold, Lunge III + Sharpness III, 3 max durability
         assertEquals(Items.WOODEN_SPEAR, BedWarsShopCatalog.LUNGE_SPEAR.icon());
@@ -137,42 +136,71 @@ class PillarsOfFortuneTest {
         assertEquals(10, BedWarsShopCatalog.LUNGE_SPEAR.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.LUNGE_SPEAR.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.LUNGE_SPEAR, BedWarsShopCatalog.LUNGE_SPEAR.special());
-        assertTrue(specialOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR));
-        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR));
 
-        // 3. Mace: 1 Emerald, 1 max durability
+        // 3. Blaze Rod (Fire Aspect III): 8 Gold
+        assertEquals(Items.BLAZE_ROD, BedWarsShopCatalog.BLAZE_ROD.icon());
+        assertEquals(1, BedWarsShopCatalog.BLAZE_ROD.amount());
+        assertEquals(8, BedWarsShopCatalog.BLAZE_ROD.cost());
+        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.BLAZE_ROD.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.FIRE_BLAZE_ROD, BedWarsShopCatalog.BLAZE_ROD.special());
+
+        // 4. Mace: 1 Emerald, 1 max durability
         assertEquals(Items.MACE, BedWarsShopCatalog.MACE.icon());
         assertEquals(1, BedWarsShopCatalog.MACE.amount());
         assertEquals(1, BedWarsShopCatalog.MACE.cost());
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.MACE.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.MACE, BedWarsShopCatalog.MACE.special());
-        assertTrue(specialOffers.contains(BedWarsShopCatalog.MACE));
-        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.MACE));
 
-        // 4. Trident (Loyalty I): 6 Emeralds
+        // 5. Trident (Loyalty I): 6 Emeralds
         assertEquals(Items.TRIDENT, BedWarsShopCatalog.TRIDENT.icon());
         assertEquals(1, BedWarsShopCatalog.TRIDENT.amount());
         assertEquals(6, BedWarsShopCatalog.TRIDENT.cost());
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.TRIDENT.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.TRIDENT_LOYALTY, BedWarsShopCatalog.TRIDENT.special());
-        assertTrue(specialOffers.contains(BedWarsShopCatalog.TRIDENT));
-        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.TRIDENT));
 
-        // 5. Lightning Arrow (Spectral Arrow): 3 for 1 Emerald
+        // 6. Lightning Arrow (Spectral Arrow): 3 for 1 Emerald
         assertEquals(Items.SPECTRAL_ARROW, BedWarsShopCatalog.LIGHTNING_ARROW.icon());
         assertEquals(3, BedWarsShopCatalog.LIGHTNING_ARROW.amount());
         assertEquals(1, BedWarsShopCatalog.LIGHTNING_ARROW.cost());
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.LIGHTNING_ARROW.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.LIGHTNING_ARROW, BedWarsShopCatalog.LIGHTNING_ARROW.special());
-        assertTrue(specialOffers.contains(BedWarsShopCatalog.LIGHTNING_ARROW));
-        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.LIGHTNING_ARROW));
 
-        // Classic Utility tab stays pure Hypixel (no custom Special items)
-        var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
-        assertFalse(utilityOffers.contains(BedWarsShopCatalog.WIND_CHARGE));
-        assertFalse(utilityOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR));
-        assertFalse(utilityOffers.contains(BedWarsShopCatalog.MACE));
-        assertFalse(utilityOffers.contains(BedWarsShopCatalog.TRIDENT));
-        assertFalse(utilityOffers.contains(BedWarsShopCatalog.LIGHTNING_ARROW));
+        // 7. Strength III Potion (10s): 1 Emerald
+        assertEquals(Items.POTION, BedWarsShopCatalog.STRENGTH_POT.icon());
+        assertEquals(1, BedWarsShopCatalog.STRENGTH_POT.amount());
+        assertEquals(1, BedWarsShopCatalog.STRENGTH_POT.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.STRENGTH_POT.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.POTION_STRENGTH, BedWarsShopCatalog.STRENGTH_POT.special());
+
+        // 8. Decay Grate (Copper Grate): 8 for 2 Gold, NOT named Copper Grate
+        assertEquals(Items.COPPER_GRATE.weathering().unaffected(), BedWarsShopCatalog.DECAY_GRATE.icon());
+        assertEquals(8, BedWarsShopCatalog.DECAY_GRATE.amount());
+        assertEquals(2, BedWarsShopCatalog.DECAY_GRATE.cost());
+        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.DECAY_GRATE.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.DECAY_GRATE, BedWarsShopCatalog.DECAY_GRATE.special());
+        assertFalse(BedWarsShopCatalog.DECAY_GRATE.name().toLowerCase().contains("copper"));
+
+        // ALL 8 custom items live ONLY in ★ Special — NEVER on Quick Buy (main screen) or classic Utility!
+        for (BedWarsShopCatalog.ShopOffer custom : specialOffers) {
+            assertFalse(quickBuyOffers.contains(custom), "Custom item should not appear on Quick Buy: " + custom.id());
+            assertFalse(utilityOffers.contains(custom), "Custom item should not appear in Utility: " + custom.id());
+        }
+
+        // Base Upgrades: Base Speed I (6 Diamonds) & Base Haste I (5 Diamonds)
+        assertEquals(6, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST);
+        assertEquals(5, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST);
+
+        // Decay Grate oxidation (every 5s = 100t) & 5s breaking crack timeline (300..399t -> vanish 400t)
+        var cg = Blocks.COPPER_GRATE.weathering();
+        assertEquals(cg.unaffected(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(0));
+        assertEquals(cg.unaffected(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(99));
+        assertEquals(cg.exposed(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(100));
+        assertEquals(cg.weathered(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(200));
+        assertEquals(cg.oxidized(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(300));
+        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(299));
+        assertEquals(0, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(300));
+        assertEquals(5, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(350));
+        assertEquals(9, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(399));
+        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(400));
     }
 }

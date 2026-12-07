@@ -184,11 +184,16 @@ public final class BedWarsShopMenu extends ChestMenu {
         }
 
         ItemStack stack = switch (offer.special()) {
-            case POTION_SPEED, POTION_JUMP, POTION_INVIS -> BedWarsShopCatalog.createPotionStack(offer.special());
+            case POTION_SPEED, POTION_JUMP, POTION_INVIS, POTION_STRENGTH -> BedWarsShopCatalog.createPotionStack(offer.special());
             case LUNGE_SPEAR -> {
                 ItemStack preview = new ItemStack(displayItem, 1);
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
                 preview.set(DataComponents.MAX_DAMAGE, 3);
+                yield preview;
+            }
+            case FIRE_BLAZE_ROD -> {
+                ItemStack preview = new ItemStack(displayItem, 1);
+                preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
                 yield preview;
             }
             case MACE -> {
@@ -390,10 +395,13 @@ public final class BedWarsShopMenu extends ChestMenu {
                 BedWarsShopCatalog.tryEnchant(viewer, bow, Enchantments.PUNCH, 1);
                 yield bow;
             }
-            case POTION_SPEED, POTION_JUMP, POTION_INVIS -> {
+            case POTION_SPEED, POTION_JUMP, POTION_INVIS, POTION_STRENGTH -> {
                 ItemStack pot = BedWarsShopCatalog.createPotionStack(offer.special());
                 pot.set(DataComponents.CUSTOM_NAME, Component.literal(offer.name())
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)));
+                        .withStyle(s -> s.withItalic(false).withColor(
+                                offer.special() == BedWarsShopCatalog.SpecialKind.POTION_STRENGTH
+                                        ? ChatFormatting.RED
+                                        : ChatFormatting.AQUA)));
                 yield pot;
             }
             case FIREBALL -> {
@@ -403,9 +411,11 @@ public final class BedWarsShopMenu extends ChestMenu {
                 yield fb;
             }
             case LUNGE_SPEAR -> BedWarsShopCatalog.createLungeSpear(viewer);
+            case FIRE_BLAZE_ROD -> BedWarsShopCatalog.createFireBlazeRod(viewer);
             case MACE -> BedWarsShopCatalog.createMace();
             case TRIDENT_LOYALTY -> BedWarsShopCatalog.createLoyaltyTrident(viewer);
             case LIGHTNING_ARROW -> BedWarsShopCatalog.createLightningArrows(offer.amount());
+            case DECAY_GRATE -> BedWarsShopCatalog.createDecayGrates(offer.amount());
             default -> {
                 ItemStack item = new ItemStack(offer.icon(), offer.amount());
                 if (item.is(Items.BOW)) {

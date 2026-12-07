@@ -7,7 +7,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.clock.ServerClockManager;
+import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.gamerules.GameRules;
 
 /**
  * Resolves all 7 dedicated isolated Finlandia dimensions for v5.0.0:
@@ -16,7 +19,7 @@ import net.minecraft.world.level.Level;
  *   <li>{@code finlandia:makers_wars} — Makers Wars II (MineMakers v2.4.0)</li>
  *   <li>{@code finlandia:arbalist} — Dungeon of the Arbalist (Command Realm v1.1.4, fully polished for MC 26.3)</li>
  *   <li>{@code finlandia:island_fall} — Island Fall (The Minermen Realms map)</li>
- *   <li>{@code finlandia:pillars_of_fortune} — JK's Pillars of Fortune (JK137 v1.4.1, native 26.3)</li>
+ *   <li>{@code finlandia:pillars_of_fortune} — Custom Native Java Pillars of Fortune</li>
  *   <li>{@code finlandia:spleef} — Ultimate Spleef (TheSwagUnicorn v1.5.1, native 26.3 Realms)</li>
  *   <li>{@code finlandia:elytra_race} — Elytra Racing! (kingzonas v1.5)</li>
  * </ul>
@@ -33,6 +36,7 @@ public final class FinlandiaWorlds {
 
     public static final BlockPos HUB_CENTER = new BlockPos(0, 100, 0);
     public static final BlockPos BEDWARS_CENTER = new BlockPos(1000, 100, 0);
+    public static final long PERMANENT_DAY_TICKS = 6000L; // Bright sunny noon
 
     private FinlandiaWorlds() {}
 
@@ -55,5 +59,30 @@ public final class FinlandiaWorlds {
 
     public static boolean isVoidDimensionActive(MinecraftServer server) {
         return server.getLevel(VOID_DIMENSION) != null;
+    }
+
+    /**
+     * Locks the server permanently to sunny midday (6000 ticks) with daylight progression paused
+     * so it is never nighttime in the Sky Hub, Bed Wars, Pillars of Fortune, or any minigame/world.
+     */
+    public static void enforcePermanentDaytime(MinecraftServer server) {
+        GameRules rules = server.getGameRules();
+        if (Boolean.TRUE.equals(rules.get(GameRules.ADVANCE_TIME))) {
+            rules.set(GameRules.ADVANCE_TIME, false, server);
+        }
+        server.registryAccess()
+                .lookup(Registries.WORLD_CLOCK)
+                .flatMap(reg -> reg.get(WorldClocks.OVERWORLD))
+                .ifPresent(overworldClock -> {
+                    ServerClockManager clocks = server.clockManager();
+                    var inst = clocks.getInstance(overworldClock);
+                    long dayTick = Math.floorMod(inst.totalTicks(), 24000L);
+                    if (dayTick < 1000L || dayTick > 11000L) {
+                        clocks.setTotalTicks(overworldClock, PERMANENT_DAY_TICKS);
+                    }
+                    if (!inst.isPaused()) {
+                        clocks.setPaused(overworldClock, true);
+                    }
+                });
     }
 }

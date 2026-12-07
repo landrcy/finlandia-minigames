@@ -105,6 +105,7 @@ public final class BedWarsSession {
     private final List<BedWarsGenerator.ForgeGenerator> forgeGenerators = new ArrayList<>();
     private final List<BedWarsGenerator.TieredGenerator> tieredGenerators = new ArrayList<>();
     private final List<TrackedTnt> trackedTnts = new ArrayList<>();
+    private final DecayGrateTracker decayGrates = new DecayGrateTracker();
 
     private long tickCount = 0L;
     private int countdownSeconds = COUNTDOWN_SECONDS;
@@ -616,6 +617,7 @@ public final class BedWarsSession {
         tieredGenerators.clear();
         forgeGenerators.clear();
         trackedTnts.clear();
+        decayGrates.clearAll(level);
 
         // Sweep any stray dropped resources or BedWars-tagged entities inside the Nothing Block shell
         BlockPos c = arena.getCenter();
@@ -746,8 +748,16 @@ public final class BedWarsSession {
     }
 
     private static void applyHasteEffect(ServerPlayer player, BedWarsTeamState tState) {
-        if (tState.getHasteLevel() > 0) {
-            player.addEffect(new MobEffectInstance(MobEffects.HASTE, 20 * 10, tState.getHasteLevel() - 1, true, false));
+        applyHasteEffect(player, tState, false);
+    }
+
+    private static void applyHasteEffect(ServerPlayer player, BedWarsTeamState tState, boolean inBase) {
+        int globalLevel = tState.getHasteLevel();
+        int baseLevel = (inBase && tState.hasBaseHaste()) ? 1 : 0;
+        int effectiveLevel = Math.max(globalLevel, baseLevel);
+        if (effectiveLevel > 0) {
+            int duration = globalLevel >= effectiveLevel ? 20 * 10 : 60;
+            player.addEffect(new MobEffectInstance(MobEffects.HASTE, duration, effectiveLevel - 1, true, false));
         }
     }
 
@@ -867,6 +877,9 @@ public final class BedWarsSession {
             }
         }
 
+        // 3b. Tick Decay Grates (5s oxidation steps -> 5s player-style breaking cracks -> vanish)
+        decayGrates.tick(level, arena, tickCount);
+
         // 4. Tick players: hunger/saturation lock, ghost maintenance, spawn protect, void check, respawn timer
         for (ServerPlayer player : getOnlineParticipants()) {
             player.getFoodData().setFoodLevel(20);
@@ -921,7 +934,7 @@ public final class BedWarsSession {
             }
         }
 
-        // 5. Base Heal Pool, Haste refresh, and Traps check every 10 ticks
+        // 5. Base Heal Pool, Base Speed I, Base Haste I, global Haste refresh, and Traps check every 10 ticks
         if (tickCount % 10L == 0L) {
             tickBaseEffectsAndTraps();
         }
@@ -945,15 +958,24 @@ public final class BedWarsSession {
             BedWarsArena.TeamBase base = arena.getBase(color);
             Vec3 basePos = base.spawnPos();
 
-            // Refresh Haste & Heal Pool for teammates
+            // Refresh global Haste & Base Auras (Heal Pool, Base Speed I, Base Haste I) for teammates
             for (ServerPlayer mate : getOnlineTeamMembers(color)) {
                 BedWarsPlayerState ps = playerGameStates.get(mate.getUUID());
                 if (ps == null || ps.isPermanentlyEliminated() || ps.isRespawning()) {
                     continue;
                 }
-                applyHasteEffect(mate, tState);
-                if (tState.hasHealPool() && mate.position().distanceToSqr(basePos) <= healRadiusSq) {
-                    mate.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0, true, false));
+                boolean inBase = mate.position().distanceToSqr(basePos) <= healRadiusSq;
+                applyHasteEffect(mate, tState, inBase);
+                if (inBase) {
+                    if (tState.hasHealPool()) {
+                        mate.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0, true, false));
+                    }
+                    if (tState.hasBaseSpeed()) {
+                        MobEffectInstance existingSpeed = mate.getEffect(MobEffects.SPEED);
+                        if (existingSpeed == null || existingSpeed.getAmplifier() <= 0) {
+                            mate.addEffect(new MobEffectInstance(MobEffects.SPEED, 60, 0, true, false));
+                        }
+                    }
                 }
             }
 
@@ -1203,6 +1225,10 @@ public final class BedWarsSession {
         // Only mark replaceable positions so clicking non-replaceable map blocks never makes them breakable!
         if (player.level().getBlockState(placePos).canBeReplaced()) {
             arena.markPlayerPlaced(placePos);
+            if (BedWarsShopCatalog.isDecayGrate(held)
+                    || held.is(Items.COPPER_GRATE.weathering().unaffected())) {
+                decayGrates.trackPlacement(getLevel(), placePos, tickCount);
+            }
         }
         return InteractionResult.PASS;
     }
@@ -1319,6 +1345,15 @@ public final class BedWarsSession {
 
         if (!arena.isPlayerPlaced(pos)) {
             player.sendSystemMessage(Component.literal("You can only break blocks placed by a player!").withStyle(ChatFormatting.RED));
+            return false;
+        }
+
+        ServerLevel level = getLevel();
+        if (decayGrates.untrack(level, pos)) {
+            BlockState oldState = level.getBlockState(pos);
+            level.levelEvent(null, 2001, pos, Block.getId(oldState));
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            arena.unmarkPlayerPlaced(pos);
             return false;
         }
 
@@ -1728,6 +1763,7 @@ public final class BedWarsSession {
 
     public void resetNow() {
         ServerLevel level = getLevel();
+        decayGrates.clearAll(level);
         despawnManagedEntities(level);
         BedWarsMapBuilder.resetArenaBlocks(level, arena);
 

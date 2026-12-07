@@ -324,6 +324,9 @@ public final class FinlandiaArcadeManager {
 
     public void tickServer(MinecraftServer server) {
         serverTick++;
+        if (serverTick % 20L == 0L) {
+            FinlandiaWorlds.enforcePermanentDaytime(server);
+        }
         for (FinlandiaGame game : games.values()) {
             game.tick(server);
         }

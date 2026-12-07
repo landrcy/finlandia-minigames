@@ -84,6 +84,7 @@ public final class SimulatedPlayerAudit {
         int chunkCenterCount = 0;
         int bossBarPackets = 0;
         int motionPackets = 0;
+        int blockDestructionPackets = 0;
         int encodeErrors = 0;
         int lastTeleportId = -1;
         boolean sawBatchFinish = false;
@@ -101,6 +102,7 @@ public final class SimulatedPlayerAudit {
             chunkCenterCount = 0;
             bossBarPackets = 0;
             motionPackets = 0;
+            blockDestructionPackets = 0;
             encodeErrors = 0;
             lastTeleportId = -1;
             sawBatchFinish = false;
@@ -152,6 +154,8 @@ public final class SimulatedPlayerAudit {
                 bossBarPackets++;
             } else if (packet instanceof ClientboundSetEntityMotionPacket) {
                 motionPackets++;
+            } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket) {
+                blockDestructionPackets++;
             }
             encodeSingle(packet);
             if (listener != null) {
@@ -584,15 +588,28 @@ public final class SimulatedPlayerAudit {
                 ChunkPos sp = chunkOf(BlockPos.containing(simPlayer.position()));
                 if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
                     checkChunkDelivery("Bed Wars", vl, sp);
-                    // Verify Bed Wars lobby, Ready toggle, ★ Special Shop (Wind Charge 6G/16 + Lunge Spear 5G), zero hunger exhaustion, & Fireball block rules
+
+                    // 1. Verify Permanent Daytime (ADVANCE_TIME == false & Overworld clock paused at sunny daytime!)
+                    boolean advanceTimeOff = !Boolean.TRUE.equals(server.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.ADVANCE_TIME));
+                    var owClockHolder = server.registryAccess()
+                            .lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_CLOCK)
+                            .getOrThrow(net.minecraft.world.clock.WorldClocks.OVERWORLD);
+                    var owClockInst = server.clockManager().getInstance(owClockHolder);
+                    long dayTick = Math.floorMod(owClockInst.totalTicks(), 24000L);
+                    boolean permanentDayOk = advanceTimeOff && owClockInst.isPaused() && dayTick >= 1000L && dayTick <= 11000L;
+
+                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 8 custom items ONLY in Special, NOT Quick Buy!)
                     boolean nearBw = Math.abs(simPlayer.getX() - FinlandiaWorlds.BEDWARS_CENTER.getX()) < 150;
                     boolean toggled = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
                     var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
+                    var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
+                    boolean specialOnlyOk = specialOffers.size() == 8
+                            && specialOffers.stream().noneMatch(quickBuyOffers::contains);
+
                     boolean windChargeOk = BedWarsShopCatalog.WIND_CHARGE.amount() == 16
                             && BedWarsShopCatalog.WIND_CHARGE.cost() == 6
                             && BedWarsShopCatalog.WIND_CHARGE.currency() == BedWarsShopCatalog.Currency.GOLD
-                            && specialOffers.contains(BedWarsShopCatalog.WIND_CHARGE)
-                            && BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY).contains(BedWarsShopCatalog.WIND_CHARGE);
+                            && specialOffers.contains(BedWarsShopCatalog.WIND_CHARGE);
 
                     ItemStack spear = BedWarsShopCatalog.createLungeSpear(simPlayer);
                     var enchReg = server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
@@ -604,6 +621,14 @@ public final class SimulatedPlayerAudit {
                             && BedWarsShopCatalog.LUNGE_SPEAR.cost() == 10
                             && BedWarsShopCatalog.LUNGE_SPEAR.currency() == BedWarsShopCatalog.Currency.GOLD
                             && specialOffers.contains(BedWarsShopCatalog.LUNGE_SPEAR);
+
+                    // Verify Blaze Rod (Fire Aspect III)
+                    ItemStack blazeRod = BedWarsShopCatalog.createFireBlazeRod(simPlayer);
+                    int fireAspectLvl = blazeRod.getEnchantments().getLevel(
+                            enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT));
+                    boolean blazeRodOk = blazeRod.is(Items.BLAZE_ROD)
+                            && fireAspectLvl == 3
+                            && specialOffers.contains(BedWarsShopCatalog.BLAZE_ROD);
 
                     // Verify Lunge III's 12.0 exhaustion causes ZERO hunger/saturation drain in Bed Wars!
                     simPlayer.getFoodData().setFoodLevel(20);
@@ -655,19 +680,75 @@ public final class SimulatedPlayerAudit {
                     int boltsAfter = vl.getEntities(EntityTypes.LIGHTNING_BOLT, boltBox, e -> true).size();
                     boolean lightningStrikeOk = boltsAfter > boltsBefore && testArrow.isRemoved();
 
+                    // Verify Strength III Potion (10s = 200t, amp 2) for 1 Emerald
+                    ItemStack strengthPot = BedWarsShopCatalog.createPotionStack(BedWarsShopCatalog.SpecialKind.POTION_STRENGTH);
+                    var potContents = strengthPot.get(DataComponents.POTION_CONTENTS);
+                    boolean strengthPotOk = potContents != null
+                            && potContents.customEffects().size() == 1
+                            && potContents.customEffects().get(0).getEffect().equals(MobEffects.STRENGTH)
+                            && potContents.customEffects().get(0).getAmplifier() == 2
+                            && potContents.customEffects().get(0).getDuration() == 200
+                            && BedWarsShopCatalog.STRENGTH_POT.cost() == 1
+                            && BedWarsShopCatalog.STRENGTH_POT.currency() == BedWarsShopCatalog.Currency.EMERALD;
+
+                    // Verify Base Speed I (6 Diamonds) & Base Haste I (5 Diamonds) team upgrades
+                    var testTeam = new io.github.landrcy.finlandia.bedwars.BedWarsTeamState(
+                            io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.RED);
+                    testTeam.setBaseSpeed(true);
+                    testTeam.setBaseHaste(true);
+                    boolean baseUpgradesOk = testTeam.hasBaseSpeed() && testTeam.hasBaseHaste()
+                            && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST == 6
+                            && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST == 5;
+
+                    // Verify Decay Grate (8 for 2 Gold, NOT named Copper Grate) + LIVE 20s oxidation -> cracking -> vanish!
+                    ItemStack decayGrates = BedWarsShopCatalog.createDecayGrates(8);
+                    boolean decayItemOk = decayGrates.getCount() == 8
+                            && "Decay Grate".equals(decayGrates.getHoverName().getString())
+                            && BedWarsShopCatalog.isDecayGrate(decayGrates)
+                            && BedWarsShopCatalog.DECAY_GRATE.amount() == 8
+                            && BedWarsShopCatalog.DECAY_GRATE.cost() == 2
+                            && BedWarsShopCatalog.DECAY_GRATE.currency() == BedWarsShopCatalog.Currency.GOLD;
+
+                    BlockPos gratePos = BlockPos.containing(simPlayer.position()).offset(2, 1, 0);
+                    var cg = Blocks.COPPER_GRATE.weathering();
+                    var tracker = new io.github.landrcy.finlandia.bedwars.DecayGrateTracker();
+                    int crackPktsBefore = conn.blockDestructionPackets;
+                    vl.setBlock(gratePos, cg.unaffected().defaultBlockState(), Block.UPDATE_ALL);
+                    tracker.trackPlacement(vl, gratePos, 0L);
+                    tracker.tick(vl, null, 1L);
+                    boolean dg0 = vl.getBlockState(gratePos).is(cg.unaffected());
+                    tracker.tick(vl, null, 100L);
+                    boolean dg5s = vl.getBlockState(gratePos).is(cg.exposed());
+                    tracker.tick(vl, null, 200L);
+                    boolean dg10s = vl.getBlockState(gratePos).is(cg.weathered());
+                    tracker.tick(vl, null, 300L);
+                    boolean dg15s = vl.getBlockState(gratePos).is(cg.oxidized());
+                    tracker.tick(vl, null, 350L);
+                    tracker.tick(vl, null, 390L);
+                    tracker.tick(vl, null, 400L);
+                    boolean dg20sVanished = vl.getBlockState(gratePos).isAir() && tracker.size() == 0;
+                    int crackPktsDelta = conn.blockDestructionPackets - crackPktsBefore;
+                    boolean decayLiveOk = dg0 && dg5s && dg10s && dg15s && dg20sVanished && crackPktsDelta >= 3;
+
                     boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
                             && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.END_STONE.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.TERRACOTTA.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                             && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars checks: nearArena={}, readyToggled={}, specialWindCharge={}, lungeSpear(dur={},lunge={},sharp={})={}, zeroHunger={}, mace(dur={})={}, trident(loyalty={})={}, lightningArrow(item={},strike={})={}, fireballRulesOk={}",
-                            nearBw, toggled, windChargeOk, maxDur, lungeLvl, sharpLvl, spearOk, zeroHungerOk,
-                            mace.getMaxDamage(), maceOk, loyaltyLvl, tridentOk,
-                            lightningItemOk, lightningStrikeOk, (lightningItemOk && lightningStrikeOk), bwFbRulesOk);
-                    if (!nearBw || !toggled || !windChargeOk || !spearOk || !zeroHungerOk
-                            || !maceOk || !tridentOk || !lightningItemOk || !lightningStrikeOk || !bwFbRulesOk) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars checks failed!");
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] Bed Wars v5.0.9 checks: permDay(tick={})={}, specialOnly(8)={}, nearArena={}, readyToggled={}, windCharge={}, lungeSpear={}, blazeRod(fa={})={}, zeroHunger={}, mace={}, trident={}, lightning(strike={})={}, strIII10s={}, baseUpgrades={}, decayGrate(item={},live={},crackPkts=+{})={}, fbRules={}",
+                            dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, windChargeOk, spearOk,
+                            fireAspectLvl, blazeRodOk, zeroHungerOk, maceOk, tridentOk,
+                            lightningStrikeOk, (lightningItemOk && lightningStrikeOk),
+                            strengthPotOk, baseUpgradesOk,
+                            decayItemOk, decayLiveOk, crackPktsDelta, (decayItemOk && decayLiveOk),
+                            bwFbRulesOk);
+                    if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !windChargeOk || !spearOk
+                            || !blazeRodOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
+                            || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
+                            || !decayLiveOk || !bwFbRulesOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.0.9 checks failed!");
                         failedChecks++;
                     }
                     clickMenuSlot(server, "survival", 47);

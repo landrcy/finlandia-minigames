@@ -55,11 +55,16 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
         HASTE,
         FORGE,
         HEAL_POOL,
+        BASE_SPEED,
+        BASE_HASTE,
         TRAP_BLINDNESS,
         TRAP_COUNTER,
         TRAP_ALARM,
         TRAP_FATIGUE
     }
+
+    public static final int BASE_SPEED_COST = 6;
+    public static final int BASE_HASTE_COST = 5;
 
     private static final int[] PROTECTION_COSTS = {2, 4, 8, 16};
     private static final int[] HASTE_COSTS = {2, 4};
@@ -142,12 +147,20 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
         if (activeTab == UpgradeTab.ALL || activeTab == UpgradeTab.BASE) {
             int forgeSlot = activeTab == UpgradeTab.ALL ? 23 : 19;
             int healSlot = activeTab == UpgradeTab.ALL ? 24 : 20;
+            int speedSlot = activeTab == UpgradeTab.ALL ? 25 : 21;
+            int hasteSlot = activeTab == UpgradeTab.ALL ? 33 : 22;
             placeUpgrade(forgeSlot, ActionKind.FORGE, Items.FURNACE, "Iron Forge",
                     "Upgrade Iron/Gold speed on your island (+Emeralds at Tier 3)!",
                     teamState.getForgeLevel(), 4, FORGE_COSTS);
             placeUpgrade(healSlot, ActionKind.HEAL_POOL, Items.BEACON, "Heal Pool",
                     "Creates a Regeneration I field around your team base!",
                     teamState.hasHealPool() ? 1 : 0, 1, new int[]{1});
+            placeUpgrade(speedSlot, ActionKind.BASE_SPEED, Items.SUGAR, "Base Speed I",
+                    "Grants permanent Speed I while defending your team base!",
+                    teamState.hasBaseSpeed() ? 1 : 0, 1, new int[]{BASE_SPEED_COST});
+            placeUpgrade(hasteSlot, ActionKind.BASE_HASTE, Items.DIAMOND_PICKAXE, "Base Haste I",
+                    "Grants permanent Haste I while at your team base!",
+                    teamState.hasBaseHaste() ? 1 : 0, 1, new int[]{BASE_HASTE_COST});
 
             // Traps row
             placeTrapOffer(28, ActionKind.TRAP_BLINDNESS, Items.TRIPWIRE_HOOK, BedWarsTeamState.TrapType.ITS_A_TRAP);
@@ -361,6 +374,28 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
                 }
                 teamState.setHealPool(true);
                 announceUpgrade("Heal Pool");
+            }
+            case BASE_SPEED -> {
+                if (teamState.hasBaseSpeed()) {
+                    fail("Your base already has Base Speed I!");
+                    return;
+                }
+                if (!consumeDiamonds(BASE_SPEED_COST)) {
+                    return;
+                }
+                teamState.setBaseSpeed(true);
+                announceUpgrade("Base Speed I");
+            }
+            case BASE_HASTE -> {
+                if (teamState.hasBaseHaste()) {
+                    fail("Your base already has Base Haste I!");
+                    return;
+                }
+                if (!consumeDiamonds(BASE_HASTE_COST)) {
+                    return;
+                }
+                teamState.setBaseHaste(true);
+                announceUpgrade("Base Haste I");
             }
             case TRAP_BLINDNESS -> buyTrap(BedWarsTeamState.TrapType.ITS_A_TRAP);
             case TRAP_COUNTER -> buyTrap(BedWarsTeamState.TrapType.COUNTER_OFFENSIVE);

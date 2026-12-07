@@ -50,6 +50,8 @@ public final class BedWarsTeamState {
     // Diamond Base Upgrades
     private int forgeLevel = 0;       // 0..4
     private boolean healPool = false;
+    private boolean baseSpeed = false;
+    private boolean baseHaste = false;
     private final Deque<TrapType> traps = new ArrayDeque<>();
     private int trapCooldownTicks = 0;
 
@@ -127,6 +129,22 @@ public final class BedWarsTeamState {
 
     public void setHealPool(boolean healPool) {
         this.healPool = healPool;
+    }
+
+    public boolean hasBaseSpeed() {
+        return baseSpeed;
+    }
+
+    public void setBaseSpeed(boolean baseSpeed) {
+        this.baseSpeed = baseSpeed;
+    }
+
+    public boolean hasBaseHaste() {
+        return baseHaste;
+    }
+
+    public void setBaseHaste(boolean baseHaste) {
+        this.baseHaste = baseHaste;
     }
 
     public Deque<TrapType> getTraps() {

@@ -134,11 +134,14 @@ public final class BedWarsShopCatalog {
         POTION_SPEED,
         POTION_JUMP,
         POTION_INVIS,
+        POTION_STRENGTH,
         FIREBALL,
         LUNGE_SPEAR,
+        FIRE_BLAZE_ROD,
         MACE,
         TRIDENT_LOYALTY,
-        LIGHTNING_ARROW
+        LIGHTNING_ARROW,
+        DECAY_GRATE
     }
 
     public record ShopOffer(
@@ -248,7 +251,7 @@ public final class BedWarsShopCatalog {
             "water_bucket", "Water Bucket", "Break falls or slow down enemies.",
             Items.WATER_BUCKET, 1, Currency.GOLD, 3, SpecialKind.NONE);
 
-    // --- Finlandia Special Shop Offers (Custom Non-Hypixel Items) ---
+    // --- Finlandia Special Shop Offers (Custom Non-Hypixel Items — ONLY in ★ Special Tab!) ---
 
     public static final ShopOffer WIND_CHARGE = new ShopOffer(
             "wind_charge", "Wind Charge", "Blast yourself into the sky or launch enemies off bridges!",
@@ -256,6 +259,9 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer LUNGE_SPEAR = new ShopOffer(
             "lunge_spear", "Lunge Spear (Lunge III, Sharp III)", "Wooden Spear with 3 Lunges (3 max durability) and ZERO hunger cost!",
             Items.WOODEN_SPEAR, 1, Currency.GOLD, 10, SpecialKind.LUNGE_SPEAR);
+    public static final ShopOffer BLAZE_ROD = new ShopOffer(
+            "blaze_rod", "Blaze Rod (Fire Aspect III)", "Scorching melee rod enchanted with Fire Aspect III!",
+            Items.BLAZE_ROD, 1, Currency.GOLD, 8, SpecialKind.FIRE_BLAZE_ROD);
     public static final ShopOffer MACE = new ShopOffer(
             "mace", "Mace (1 Durability)", "Devastating 1-hit aerial smash weapon! Breaks after 1 use.",
             Items.MACE, 1, Currency.EMERALD, 1, SpecialKind.MACE);
@@ -265,6 +271,12 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer LIGHTNING_ARROW = new ShopOffer(
             "lightning_arrow", "Lightning Arrow", "Spectral Arrow that calls down a lightning strike wherever it lands!",
             Items.SPECTRAL_ARROW, 3, Currency.EMERALD, 1, SpecialKind.LIGHTNING_ARROW);
+    public static final ShopOffer STRENGTH_POT = new ShopOffer(
+            "strength_pot", "Strength III Potion (10s)", "Massive burst melee damage (Strength III) for 10 seconds!",
+            Items.POTION, 1, Currency.EMERALD, 1, SpecialKind.POTION_STRENGTH);
+    public static final ShopOffer DECAY_GRATE = new ShopOffer(
+            "decay_grate", "Decay Grate", "Oxidizes every 5s, then cracks like a player mining it over 5s before vanishing!",
+            Items.COPPER_GRATE.weathering().unaffected(), 8, Currency.GOLD, 2, SpecialKind.DECAY_GRATE);
 
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
         return switch (tab) {
@@ -273,8 +285,7 @@ public final class BedWarsShopCatalog {
                     STONE_SWORD, IRON_SWORD, KB_STICK,
                     CHAIN_ARMOR, IRON_ARMOR,
                     SHEARS, PICKAXE, AXE,
-                    GOLDEN_APPLE, FIREBALL, TNT,
-                    WIND_CHARGE, LUNGE_SPEAR, MACE, TRIDENT, LIGHTNING_ARROW
+                    GOLDEN_APPLE, FIREBALL, TNT
             );
             case BLOCKS -> List.of(WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN);
             case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK);
@@ -283,7 +294,10 @@ public final class BedWarsShopCatalog {
             case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
             case POTIONS -> List.of(SPEED_POT, JUMP_POT, INVIS_POT);
             case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, WATER_BUCKET);
-            case SPECIAL -> List.of(WIND_CHARGE, LUNGE_SPEAR, MACE, TRIDENT, LIGHTNING_ARROW);
+            case SPECIAL -> List.of(
+                    WIND_CHARGE, LUNGE_SPEAR, BLAZE_ROD, MACE,
+                    TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE
+            );
         };
     }
 
@@ -332,14 +346,21 @@ public final class BedWarsShopCatalog {
                     List.of(new MobEffectInstance(MobEffects.INVISIBILITY, 30 * 20, 0)),
                     Optional.empty()
             );
+            case POTION_STRENGTH -> new PotionContents(
+                    Optional.empty(),
+                    Optional.of(0xCC1122),
+                    List.of(new MobEffectInstance(MobEffects.STRENGTH, 10 * 20, 2)),
+                    Optional.empty()
+            );
             default -> PotionContents.EMPTY;
         };
-        stack.set(net.minecraft.core.component.DataComponents.POTION_CONTENTS, contents);
+        stack.set(DataComponents.POTION_CONTENTS, contents);
         return stack;
     }
 
     public static final String BW_ITEM_TAG = "finlandia_bw_item";
     public static final String ID_LIGHTNING_ARROW = "lightning_arrow";
+    public static final String ID_DECAY_GRATE = "decay_grate";
 
     /**
      * Creates the custom Bed Wars Lunge Spear: Wooden Spear with Lunge III, Sharpness III,
@@ -363,6 +384,21 @@ public final class BedWarsShopCatalog {
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))
                 )));
         return spear;
+    }
+
+    /**
+     * Creates the custom Bed Wars Blaze Rod enchanted with Fire Aspect III.
+     */
+    public static ItemStack createFireBlazeRod(ServerPlayer player) {
+        ItemStack rod = new ItemStack(Items.BLAZE_ROD, 1);
+        rod.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Blaze Rod").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+        tryEnchant(player, rod, Enchantments.FIRE_ASPECT, 3);
+        rod.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Fire Aspect III • Sets enemies ablaze!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+        )));
+        return rod;
     }
 
     /**
@@ -418,15 +454,43 @@ public final class BedWarsShopCatalog {
         return arrows;
     }
 
+    /**
+     * Creates a stack of Bed Wars Decay Grates (copper grates named {@code Decay Grate} that oxidize
+     * every 5 seconds and then crack and vanish over 5 seconds).
+     */
+    public static ItemStack createDecayGrates(int amount) {
+        ItemStack grates = new ItemStack(Items.COPPER_GRATE.weathering().unaffected(), Math.max(1, amount));
+        grates.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Decay Grate").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+        grates.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Temporary grate • Oxidizes every 5s")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Then cracks & vanishes over 5s!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_DECAY_GRATE);
+        CustomData.set(DataComponents.CUSTOM_DATA, grates, tag);
+        return grates;
+    }
+
     public static boolean isLightningArrow(ItemStack stack) {
+        return ID_LIGHTNING_ARROW.equals(getCustomTag(stack));
+    }
+
+    public static boolean isDecayGrate(ItemStack stack) {
+        return ID_DECAY_GRATE.equals(getCustomTag(stack));
+    }
+
+    private static String getCustomTag(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
-            return false;
+            return "";
         }
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null || data.isEmpty()) {
-            return false;
+            return "";
         }
-        return ID_LIGHTNING_ARROW.equals(data.copyTag().getStringOr(BW_ITEM_TAG, ""));
+        return data.copyTag().getStringOr(BW_ITEM_TAG, "");
     }
 
     public static void tryEnchant(ServerPlayer player, ItemStack stack, net.minecraft.resources.ResourceKey<Enchantment> key, int level) {
