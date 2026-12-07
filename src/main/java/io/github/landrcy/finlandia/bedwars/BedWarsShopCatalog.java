@@ -226,8 +226,11 @@ public final class BedWarsShopCatalog {
             "golden_apple", "Golden Apple", "Well-rounded healing in PvP.",
             Items.GOLDEN_APPLE, 1, Currency.GOLD, 3, SpecialKind.NONE);
     public static final ShopOffer FIREBALL = new ShopOffer(
-            "fireball", "Fireball", "Right-click to launch! Great for knocking enemies off bridges.",
+            "fireball", "Fireball", "Right-click to launch! Deals knockback & damage to everyone; breaks wool/wood.",
             Items.FIRE_CHARGE, 1, Currency.IRON, 40, SpecialKind.FIREBALL);
+    public static final ShopOffer WIND_CHARGE = new ShopOffer(
+            "wind_charge", "Wind Charge", "Blast yourself into the sky or launch enemies off bridges!",
+            Items.WIND_CHARGE, 16, Currency.GOLD, 6, SpecialKind.NONE);
     public static final ShopOffer TNT = new ShopOffer(
             "tnt", "TNT", "Instantly ignites on placement to blast bed defenses!",
             Items.TNT, 1, Currency.GOLD, 4, SpecialKind.NONE);
@@ -245,7 +248,7 @@ public final class BedWarsShopCatalog {
                     STONE_SWORD, IRON_SWORD, KB_STICK,
                     CHAIN_ARMOR, IRON_ARMOR,
                     SHEARS, PICKAXE, AXE,
-                    GOLDEN_APPLE, FIREBALL, TNT
+                    GOLDEN_APPLE, FIREBALL, WIND_CHARGE, TNT
             );
             case BLOCKS -> List.of(WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN);
             case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK);
@@ -253,7 +256,7 @@ public final class BedWarsShopCatalog {
             case TOOLS -> List.of(SHEARS, PICKAXE, AXE);
             case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
             case POTIONS -> List.of(SPEED_POT, JUMP_POT, INVIS_POT);
-            case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, WATER_BUCKET);
+            case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, WIND_CHARGE, TNT, ENDER_PEARL, WATER_BUCKET);
         };
     }
 

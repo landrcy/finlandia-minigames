@@ -2,9 +2,14 @@ package io.github.landrcy.finlandia.realmaps;
 
 import com.mojang.authlib.GameProfile;
 import io.github.landrcy.finlandia.FinlandiaMod;
+import io.github.landrcy.finlandia.bedwars.BedWarsShopCatalog;
 import io.github.landrcy.finlandia.core.FinlandiaWorlds;
+import io.github.landrcy.finlandia.core.FireballRules;
 import io.github.landrcy.finlandia.hub.FinlandiaArcadeManager;
 import io.github.landrcy.finlandia.hub.GameSelectorMenu;
+import io.github.landrcy.finlandia.pillars.PillarsArenaBuilder;
+import io.github.landrcy.finlandia.pillars.PillarsLootPool;
+import io.github.landrcy.finlandia.pillars.PillarsOfFortuneGame;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -17,6 +22,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundChunkBatchFinishedPacket;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
@@ -24,6 +30,7 @@ import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundChunkBatchReceivedPacket;
@@ -34,6 +41,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -46,7 +54,10 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ScoreHolder;
 
@@ -71,6 +82,8 @@ public final class SimulatedPlayerAudit {
         int respawnCount = 0;
         int loadStartCount = 0;
         int chunkCenterCount = 0;
+        int bossBarPackets = 0;
+        int motionPackets = 0;
         int encodeErrors = 0;
         int lastTeleportId = -1;
         boolean sawBatchFinish = false;
@@ -86,6 +99,8 @@ public final class SimulatedPlayerAudit {
             respawnCount = 0;
             loadStartCount = 0;
             chunkCenterCount = 0;
+            bossBarPackets = 0;
+            motionPackets = 0;
             encodeErrors = 0;
             lastTeleportId = -1;
             sawBatchFinish = false;
@@ -133,6 +148,10 @@ public final class SimulatedPlayerAudit {
                 lastTeleportId = posPkt.id();
             } else if (packet instanceof ClientboundChunkBatchFinishedPacket) {
                 sawBatchFinish = true;
+            } else if (packet instanceof ClientboundBossEventPacket) {
+                bossBarPackets++;
+            } else if (packet instanceof ClientboundSetEntityMotionPacket) {
+                motionPackets++;
             }
             encodeSingle(packet);
             if (listener != null) {
@@ -156,6 +175,8 @@ public final class SimulatedPlayerAudit {
         MAKERS_WARS_JOIN,
         ISLAND_FALL_JOIN,
         PILLARS_JOIN,
+        PILLARS_SOLO_START,
+        PILLARS_BRIDGE_EGG,
         SPLEEF_JOIN,
         ELYTRA_JOIN,
         ELYTRA_FIREWORK,
@@ -379,11 +400,129 @@ public final class SimulatedPlayerAudit {
             }
             case PILLARS_JOIN -> {
                 ServerLevel pof = server.getLevel(FinlandiaWorlds.PILLARS_OF_FORTUNE_DIMENSION);
-                ChunkPos sp = chunkOf(BlockPos.containing(RealMapSpec.PILLARS_OF_FORTUNE.spawnPos()));
+                ChunkPos sp = chunkOf(BlockPos.containing(PillarsArenaBuilder.LOBBY_SPAWN));
                 if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
                     checkChunkDelivery("Pillars of Fortune", pof, sp);
                     if (server.getWorldData().getDifficulty() == Difficulty.PEACEFUL) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars of Fortune switched global difficulty to PEACEFUL!");
+                        failedChecks++;
+                    }
+                    // Verify all 8 Bedrock pillars exist (Y=55..95) + BossBar received + full-game item pool
+                    int bedrockPillarsOk = 0;
+                    for (int[] c : PillarsArenaBuilder.PILLAR_COORDS) {
+                        if (pof.getBlockState(new BlockPos(c[0], PillarsArenaBuilder.PILLAR_TOP_Y, c[1])).is(Blocks.BEDROCK)
+                                && pof.getBlockState(new BlockPos(c[0], PillarsArenaBuilder.PILLAR_BOTTOM_Y, c[1])).is(Blocks.BEDROCK)) {
+                            bedrockPillarsOk++;
+                        }
+                    }
+                    int normalItems = PillarsLootPool.getNormalItemCount();
+                    boolean bossBarSent = conn.bossBarPackets > 0;
+                    boolean readyOk = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Pillars lobby: bedrockPillars={}/8, bossBarPackets={}, poolNormalItems={}, 3xWeights=({}/{}), soloReady={}",
+                            bedrockPillarsOk, conn.bossBarPackets, normalItems,
+                            PillarsLootPool.FIREBALL_WEIGHT, PillarsLootPool.BRIDGE_EGG_WEIGHT, readyOk);
+                    if (bedrockPillarsOk != 8 || !bossBarSent || normalItems < 1000 || !readyOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars lobby checks failed! pillars={}, bossBar={}, items={}, ready={}",
+                                bedrockPillarsOk, bossBarSent, normalItems, readyOk);
+                        failedChecks++;
+                    }
+                    transition(Stage.PILLARS_SOLO_START);
+                }
+            }
+            case PILLARS_SOLO_START -> {
+                ServerLevel pof = server.getLevel(FinlandiaWorlds.PILLARS_OF_FORTUNE_DIMENSION);
+                PillarsOfFortuneGame pillars = FinlandiaMod.getArcadeManager().getPillarsGame();
+                if (pillars.getState() == PillarsOfFortuneGame.State.ACTIVE && stageTicks >= 5) {
+                    boolean solo = pillars.isSoloMode();
+                    int drops = pillars.getItemsDistributed();
+                    int nextTicks = pillars.getTicksUntilNextItem();
+                    int invItems = 0;
+                    for (int i = 0; i < simPlayer.getInventory().getContainerSize(); i++) {
+                        if (!simPlayer.getInventory().getItem(i).isEmpty()) invItems++;
+                    }
+                    // Test Fireball selective block destruction + damage to everyone + synced knockback!
+                    BlockPos base = BlockPos.containing(simPlayer.position());
+                    BlockPos woolPos = base.offset(1, 0, 0);
+                    BlockPos plankPos = base.offset(1, 1, 0);
+                    BlockPos cobblePos = base.offset(-1, 0, 0);
+                    BlockPos endStonePos = base.offset(0, 0, 1);
+                    BlockPos terraPos = base.offset(0, 0, -1);
+                    BlockPos pillarTop = new BlockPos(base.getX(), PillarsArenaBuilder.PILLAR_TOP_Y, base.getZ());
+
+                    pof.setBlock(woolPos, Blocks.WOOL.red().defaultBlockState(), Block.UPDATE_ALL);
+                    pof.setBlock(plankPos, Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_ALL);
+                    pof.setBlock(cobblePos, Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_ALL);
+                    pof.setBlock(endStonePos, Blocks.END_STONE.defaultBlockState(), Block.UPDATE_ALL);
+                    pof.setBlock(terraPos, Blocks.TERRACOTTA.defaultBlockState(), Block.UPDATE_ALL);
+
+                    float hpBefore = simPlayer.getHealth();
+                    int motionBefore = conn.motionPackets;
+                    pillars.detonatePillarsFireball(pof, Vec3.atCenterOf(woolPos), simPlayer);
+
+                    boolean woolBroken = pof.getBlockState(woolPos).isAir();
+                    boolean plankBroken = pof.getBlockState(plankPos).isAir();
+                    boolean cobbleSafe = pof.getBlockState(cobblePos).is(Blocks.COBBLESTONE);
+                    boolean endStoneSafe = pof.getBlockState(endStonePos).is(Blocks.END_STONE);
+                    boolean terraSafe = pof.getBlockState(terraPos).is(Blocks.TERRACOTTA);
+                    boolean bedrockSafe = pof.getBlockState(pillarTop).is(Blocks.BEDROCK);
+                    boolean damagedSelf = simPlayer.getHealth() < hpBefore;
+                    double kbMag = simPlayer.getDeltaMovement().length();
+                    boolean kbSynced = conn.motionPackets > motionBefore && kbMag > 0.6;
+
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Pillars Solo+Fireball => solo={}, drops={}, nextItemTicks={}, invItems={}, woolBroken={}, plankBroken={}, hardSafe=({}/{}/{}/{}), selfDmg={}, kbMag={}, motionPkts=+{}",
+                            solo, drops, nextTicks, invItems, woolBroken, plankBroken,
+                            cobbleSafe, endStoneSafe, terraSafe, bedrockSafe, damagedSelf,
+                            String.format("%.2f", kbMag), (conn.motionPackets - motionBefore));
+
+                    if (!solo || drops < 1 || nextTicks < 400 || invItems < 1
+                            || !woolBroken || !plankBroken || !cobbleSafe || !endStoneSafe || !terraSafe || !bedrockSafe
+                            || !damagedSelf || !kbSynced) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars Solo / Fireball test failed!");
+                        failedChecks++;
+                    }
+
+                    // Clean test blocks & launch a Bridge Egg horizontally toward center!
+                    pof.setBlock(cobblePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    pof.setBlock(endStonePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    pof.setBlock(terraPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    simPlayer.setHealth(simPlayer.getMaxHealth());
+                    simPlayer.setDeltaMovement(Vec3.ZERO);
+                    Vec3 p0 = PillarsArenaBuilder.getPillarSpawnPos(0);
+                    simPlayer.teleportTo(pof, p0.x, p0.y, p0.z, Set.of(), 90.0f, 0.0f, true);
+                    simPlayer.setYRot(90.0f);
+                    simPlayer.setXRot(0.0f);
+                    simPlayer.getInventory().setItem(0, PillarsLootPool.createBridgeEggItem());
+                    simPlayer.getInventory().setSelectedSlot(0);
+                    pillars.onUseItem(simPlayer, InteractionHand.MAIN_HAND);
+                    transition(Stage.PILLARS_BRIDGE_EGG);
+                } else if (stageTicks > 220) {
+                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars Solo Mode failed to enter ACTIVE state (state={})!",
+                            pillars.getState());
+                    failedChecks++;
+                    clickMenuSlot(server, "spleef", 31);
+                    transition(Stage.SPLEEF_JOIN);
+                }
+            }
+            case PILLARS_BRIDGE_EGG -> {
+                ServerLevel pof = server.getLevel(FinlandiaWorlds.PILLARS_OF_FORTUNE_DIMENSION);
+                PillarsOfFortuneGame pillars = FinlandiaMod.getArcadeManager().getPillarsGame();
+                if (stageTicks >= 16) {
+                    int woolBuilt = 0;
+                    for (int x = -5; x <= 13; x++) {
+                        for (int y = 88; y <= 98; y++) {
+                            for (int z = -4; z <= 4; z++) {
+                                if (Blocks.WOOL.asList().contains(pof.getBlockState(new BlockPos(x, y, z)).getBlock())) {
+                                    woolBuilt++;
+                                }
+                            }
+                        }
+                    }
+                    boolean stillActiveSolo = pillars.getState() == PillarsOfFortuneGame.State.ACTIVE && pillars.isSoloMode();
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Pillars Bridge Egg => woolBlocksBuilt={}, stillActiveSolo={}",
+                            woolBuilt, stillActiveSolo);
+                    if (woolBuilt < 4 || !stillActiveSolo) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars Bridge Egg failed! woolBuilt={}, stillActiveSolo={}",
+                                woolBuilt, stillActiveSolo);
                         failedChecks++;
                     }
                     clickMenuSlot(server, "spleef", 31);
@@ -445,14 +584,24 @@ public final class SimulatedPlayerAudit {
                 ChunkPos sp = chunkOf(BlockPos.containing(simPlayer.position()));
                 if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
                     checkChunkDelivery("Bed Wars", vl, sp);
-                    // Verify player is at Bed Wars lobby (near BEDWARS_CENTER x~1000) & toggle ready works!
+                    // Verify Bed Wars lobby, Ready toggle, Wind Charge offer (6 Gold for 16), & Fireball block rules
                     boolean nearBw = Math.abs(simPlayer.getX() - FinlandiaWorlds.BEDWARS_CENTER.getX()) < 150;
-                    boolean toggled = FinlandiaMod.getArcadeManager().getBedWarsManager().toggleReady(simPlayer);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars lobby check: nearArena={}, readyToggled={}",
-                            nearBw, toggled);
-                    if (!nearBw || !toggled) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars lobby/ready failed: nearArena={}, readyToggled={}",
-                                nearBw, toggled);
+                    boolean toggled = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
+                    boolean windChargeOk = BedWarsShopCatalog.WIND_CHARGE.amount() == 16
+                            && BedWarsShopCatalog.WIND_CHARGE.cost() == 6
+                            && BedWarsShopCatalog.WIND_CHARGE.currency() == BedWarsShopCatalog.Currency.GOLD
+                            && BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY).contains(BedWarsShopCatalog.WIND_CHARGE)
+                            && BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY).contains(BedWarsShopCatalog.WIND_CHARGE);
+                    boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
+                            && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
+                            && !FireballRules.isFireballDestructible(Blocks.END_STONE.defaultBlockState(), true)
+                            && !FireballRules.isFireballDestructible(Blocks.TERRACOTTA.defaultBlockState(), true)
+                            && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
+                            && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars checks: nearArena={}, readyToggled={}, windCharge16for6Gold={}, fireballRulesOk={}",
+                            nearBw, toggled, windChargeOk, bwFbRulesOk);
+                    if (!nearBw || !toggled || !windChargeOk || !bwFbRulesOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars checks failed!");
                         failedChecks++;
                     }
                     clickMenuSlot(server, "survival", 47);

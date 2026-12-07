@@ -114,10 +114,10 @@ public final class FinlandiaCommands {
         dispatcher.register(Commands.literal("leave").executes(leaveCmd));
         dispatcher.register(Commands.literal("exit").executes(leaveCmd));
 
-        // /ready -> toggle Ready-Up state in the Bed Wars lobby (2/3 rounded up to start)
+        // /ready -> toggle Ready-Up state in Bed Wars or Pillars of Fortune lobby (2/3 rounded up; solo supported in Pillars!)
         dispatcher.register(Commands.literal("ready").executes(ctx -> {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
-            bedWars.toggleReady(player);
+            arcade.toggleReady(player, ctx.getSource().getServer());
             return Command.SINGLE_SUCCESS;
         }));
 

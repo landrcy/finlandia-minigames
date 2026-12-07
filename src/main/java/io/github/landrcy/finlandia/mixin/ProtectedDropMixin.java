@@ -32,9 +32,9 @@ public final class ProtectedDropMixin {
             blockDrop = true;
         }
 
-        // 2. BedWars ghosts and permanent starter tools cannot be dropped
+        // 2. BedWars / Pillars ghosts and permanent starter tools cannot be dropped
         BedWarsManager bw = FinlandiaMod.getArcadeManager().getBedWarsManager();
-        if (!blockDrop && bw.isGhost(self.getUUID())) {
+        if (!blockDrop && FinlandiaMod.getArcadeManager().isGhost(self.getUUID())) {
             blockDrop = true;
         }
         if (!blockDrop && bw.isInBedWars(self.getUUID()) && isProtectedBedWarsTool(selected)) {

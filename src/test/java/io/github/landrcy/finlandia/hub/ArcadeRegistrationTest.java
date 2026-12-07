@@ -41,11 +41,11 @@ class ArcadeRegistrationTest {
 
     @Test
     void allRealMapSpecsHaveDistinctDimensionsAndTagsAndMegaHubHasEightIslands() {
-        assertEquals(6, RealMapSpec.ALL.size());
+        assertEquals(5, RealMapSpec.ALL.size());
         long distinctDims = RealMapSpec.ALL.stream().map(s -> s.dimension().identifier()).distinct().count();
         long distinctTags = RealMapSpec.ALL.stream().map(RealMapSpec::playerTag).distinct().count();
-        assertEquals(6, distinctDims);
-        assertEquals(6, distinctTags);
+        assertEquals(5, distinctDims);
+        assertEquals(5, distinctTags);
 
         for (RealMapSpec spec : RealMapSpec.ALL) {
             assertTrue(spec.minForcedChunkX() <= spec.maxForcedChunkX(), spec.id() + " invalid forced chunk X range");

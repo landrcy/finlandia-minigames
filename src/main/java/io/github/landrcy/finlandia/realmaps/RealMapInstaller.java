@@ -41,7 +41,7 @@ import java.util.stream.Stream;
  */
 public final class RealMapInstaller {
 
-    private static final String MARKER_FILE = ".finlandia_realmap_v502_installed";
+    private static final String MARKER_FILE = ".finlandia_realmap_v503_installed";
     private static final String BUNDLE_ROOT = "finlandia-maps";
     private static volatile LevelStorageSource.LevelStorageAccess lastStorageSource;
 
@@ -110,7 +110,7 @@ public final class RealMapInstaller {
                 }
 
                 Files.createDirectories(dimPath);
-                Files.writeString(marker, "v5.0.2\n", StandardCharsets.UTF_8);
+                Files.writeString(marker, "v5.0.3\n", StandardCharsets.UTF_8);
                 FinlandiaMod.LOGGER.info("Installed authentic MC 26.3 map '{}' into {} ({} files).",
                         spec.displayName(), spec.dimension().identifier(), copied);
             } catch (IOException ex) {
@@ -123,7 +123,7 @@ public final class RealMapInstaller {
      * Called on {@code ServerLifecycleEvents.SERVER_STARTED}:
      * ensures command blocks work cleanly, force-loads each custom dimension's critical
      * machinery chunks AND 3x3 spawn chunks so warping never stalls on "Loading terrain...",
-     * seeds scoreboard objectives/teams/constants, and initializes Makers Wars II &amp; Pillars.
+     * builds the custom Pillars of Fortune 8-pillar void arena, seeds scoreboards, and initializes real maps.
      */
     public static void seedScoreboardsAndInit(MinecraftServer server) {
         // Ensure command blocks are active and quiet for real maps
@@ -144,6 +144,14 @@ public final class RealMapInstaller {
                     hubLevel.getChunk(hcx + dx, hcz + dz, ChunkStatus.FULL, true);
                 }
             }
+        }
+
+        // Pre-build & force-load custom 8-pillar Pillars of Fortune void arena + Sky Lobby!
+        ServerLevel pillarsLevel = server.getLevel(io.github.landrcy.finlandia.core.FinlandiaWorlds.PILLARS_OF_FORTUNE_DIMENSION);
+        if (pillarsLevel != null) {
+            io.github.landrcy.finlandia.pillars.PillarsArenaBuilder.ensureLobbyAndPillarsBuilt(pillarsLevel);
+            FinlandiaMod.LOGGER.info("Pre-built & force-loaded custom 8-pillar Pillars of Fortune arena in {}.",
+                    pillarsLevel.dimension().identifier());
         }
 
         // Force-load each real map's critical machinery chunks AND 3x3 spawn area (since custom dimensions have no vanilla spawn chunks!)

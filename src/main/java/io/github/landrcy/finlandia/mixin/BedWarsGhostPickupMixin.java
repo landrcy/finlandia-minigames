@@ -18,7 +18,7 @@ public final class BedWarsGhostPickupMixin {
     @Inject(method = "playerTouch", at = @At("HEAD"), cancellable = true)
     private void finlandia$blockGhostPickup(Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer sp
-                && FinlandiaMod.getArcadeManager().getBedWarsManager().isGhost(sp.getUUID())) {
+                && FinlandiaMod.getArcadeManager().isGhost(sp.getUUID())) {
             ci.cancel();
         }
     }

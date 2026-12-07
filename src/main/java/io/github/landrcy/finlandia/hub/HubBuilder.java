@@ -88,7 +88,7 @@ public final class HubBuilder {
             new IslandTheme("islandfall", "Island Fall", "Official Realms Sky-Island Battle", ChatFormatting.YELLOW,
                     () -> Blocks.GRASS_BLOCK, () -> Blocks.MOSS_BLOCK, () -> Blocks.COBBLESTONE,
                     () -> Blocks.CONCRETE.red(), () -> ParticleTypes.SMOKE),
-            new IslandTheme("pillars", "Pillars of Fortune", "JK137 v1.4.1 • Random Item Void Pillars", ChatFormatting.LIGHT_PURPLE,
+            new IslandTheme("pillars", "Pillars of Fortune", "8 Bedrock Pillars • Random Item / 30s • Solo+", ChatFormatting.LIGHT_PURPLE,
                     () -> Blocks.SMOOTH_STONE, () -> Blocks.POLISHED_DEEPSLATE, () -> Blocks.OBSIDIAN,
                     () -> Blocks.BEDROCK, () -> ParticleTypes.PORTAL),
             new IslandTheme("spleef", "Ultimate Spleef", "_TheSwagUnicorn_ v1.5.1 • 16 Stages", ChatFormatting.AQUA,

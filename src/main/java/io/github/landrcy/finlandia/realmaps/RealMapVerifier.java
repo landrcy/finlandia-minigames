@@ -99,7 +99,7 @@ public final class RealMapVerifier {
             }
             FinlandiaMod.LOGGER.info("[VERIFY] {} spawn {} has {} non-air blocks in 17x13x17 cube.",
                     spec.displayName(), sp, solidNearSpawn);
-            if (solidNearSpawn == 0 && !"pillars".equals(spec.id())) {
+            if (solidNearSpawn == 0) {
                 FinlandiaMod.LOGGER.error("[VERIFY-FAIL] {} spawn {} is completely empty air!", spec.id(), sp);
                 totalFailed++;
             }
@@ -121,10 +121,6 @@ public final class RealMapVerifier {
             // 3. Parse EVERY command block in this dimension's region/*.mca via real MC 26.3 Brigadier!
             Path regionDir = storageSource.getDimensionPath(spec.dimension()).resolve("region");
             if (!Files.isDirectory(regionDir)) {
-                if ("pillars".equals(spec.id())) {
-                    FinlandiaMod.LOGGER.info("[VERIFY] {} is pure-datapack procedural (0 bundled region files).", spec.displayName());
-                    continue;
-                }
                 FinlandiaMod.LOGGER.error("[VERIFY-FAIL] No region dir at {}", regionDir);
                 totalFailed++;
                 continue;

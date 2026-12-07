@@ -2,6 +2,7 @@ package io.github.landrcy.finlandia.bedwars;
 
 import io.github.landrcy.finlandia.FinlandiaMod;
 import io.github.landrcy.finlandia.block.FinlandiaBlocks;
+import io.github.landrcy.finlandia.core.FireballRules;
 import io.github.landrcy.finlandia.core.PlayerStateStore;
 import io.github.landrcy.finlandia.core.SoundHelper;
 import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
@@ -112,6 +113,7 @@ public final class BedWarsSession {
     private int diamondTier = 1;
     private int emeraldTier = 1;
     private boolean bedsAutoDestroyed = false;
+    private boolean applyingFireballBlastDamage = false;
 
     public BedWarsSession(MinecraftServer server, BedWarsArena arena, PlayerStateStore playerStates) {
         this.server = server;
@@ -861,7 +863,7 @@ public final class BedWarsSession {
                 tnt.discard();
                 tntIt.remove();
                 ServerPlayer placer = server.getPlayerList().getPlayer(tracked.placerUuid());
-                detonateBedWarsBlast(level, pos, placer, 3.8, 6.0, 1.15);
+                detonateBedWarsBlast(level, pos, placer, 3.8, 6.0, 1.25, false);
             }
         }
 
@@ -1240,6 +1242,14 @@ public final class BedWarsSession {
         Vec3 spawnPos = player.getEyePosition().add(look.scale(1.6));
         LargeFireball fireball = new LargeFireball(level, player, look.scale(1.25), 0) {
             @Override
+            public void tick() {
+                super.tick();
+                if (!this.level().isClientSide() && this.tickCount > 200) {
+                    this.discard();
+                }
+            }
+
+            @Override
             protected boolean canHitEntity(Entity target) {
                 if (target == player && this.tickCount <= 3) {
                     return false;
@@ -1264,7 +1274,7 @@ public final class BedWarsSession {
                     if (hitResult instanceof EntityHitResult ehr && ehr.getEntity() == player && this.tickCount <= 3) {
                         return;
                     }
-                    detonateBedWarsBlast((ServerLevel) this.level(), this.position(), player, 3.1, 4.5, 1.25);
+                    detonateBedWarsBlast((ServerLevel) this.level(), this.position(), player, 2.6, 5.5, 1.45, true);
                     this.discard();
                 }
             }
@@ -1339,7 +1349,7 @@ public final class BedWarsSession {
                 BedWarsPlayerState attackerState = playerGameStates.get(attacker.getUUID());
                 if (attackerState != null) {
                     if (attackerState.getTeam() == victimState.getTeam()) {
-                        return false; // No friendly fire
+                        return applyingFireballBlastDamage; // Fireballs deal damage to everyone; melee/arrows keep no friendly fire
                     }
                     victimState.recordDamageFrom(attacker.getUUID(), tickCount);
                 }
@@ -1620,8 +1630,13 @@ public final class BedWarsSession {
 
     /**
      * Controlled BedWars explosion used by Fireballs and TNT:
-     * destroys ONLY player-placed non-blastproof blocks (never map stone, Nothing Blocks, obsidian, or blast-proof glass!),
-     * never creates fire, and launches self/enemies with BedWars knockback (without griefing teammates).
+     * <ul>
+     *   <li><b>Fireballs</b> destroy ONLY player-placed soft blocks (wool, wood planks, ladders, etc. via
+     *       {@link FireballRules#isFireballDestructible}) — never End Stone, Terracotta, Blast-Proof Glass,
+     *       Obsidian, or map terrain — and deal explosion damage + strong synced knockback to <b>everyone</b>.</li>
+     *   <li><b>TNT</b> blasts player-placed blocks (including End Stone &amp; Terracotta) while sparing Obsidian,
+     *       Blast-Proof Glass, Nothing Blocks, and map terrain.</li>
+     * </ul>
      */
     private void detonateBedWarsBlast(
             ServerLevel level,
@@ -1629,10 +1644,11 @@ public final class BedWarsSession {
             ServerPlayer sourcePlayer,
             double radius,
             double maxDamage,
-            double knockbackStrength
+            double knockbackStrength,
+            boolean isFireball
     ) {
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, origin.x, origin.y, origin.z, 1, 0, 0, 0, 0);
-        SoundHelper.playAll(getOnlineParticipants(), SoundEvents.GENERIC_EXPLODE, 0.8f, 1.0f);
+        SoundHelper.playAll(getOnlineParticipants(), SoundEvents.GENERIC_EXPLODE, 0.85f, 1.0f);
 
         int r = (int) Math.ceil(radius);
         BlockPos centerBlock = BlockPos.containing(origin);
@@ -1647,7 +1663,11 @@ public final class BedWarsSession {
                         continue;
                     }
                     BlockState bs = level.getBlockState(bp);
-                    if (isBlastProof(bs.getBlock())) {
+                    if (isFireball) {
+                        if (!FireballRules.isFireballDestructible(bs, true)) {
+                            continue;
+                        }
+                    } else if (isBlastProof(bs.getBlock())) {
                         continue;
                     }
                     level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
@@ -1656,42 +1676,48 @@ public final class BedWarsSession {
             }
         }
 
-        // Knockback & moderate splash damage to self and enemies within radius (never grief teammates or ghosts)
+        // Fireballs deal damage & strong knockback to EVERYONE (self, teammates, and enemies); TNT skips teammates
         BedWarsPlayerState sourceState = sourcePlayer != null ? playerGameStates.get(sourcePlayer.getUUID()) : null;
-        double entityRadius = radius + 1.2;
+        double entityRadius = isFireball ? radius + 2.0 : radius + 1.4;
         for (ServerPlayer player : getOnlineParticipants()) {
             BedWarsPlayerState ps = playerGameStates.get(player.getUUID());
             if (ps == null || ps.isPermanentlyEliminated() || ps.isRespawning()) {
                 continue;
             }
             boolean isSelf = sourcePlayer != null && sourcePlayer.getUUID().equals(player.getUUID());
-            if (!isSelf && sourceState != null && sourceState.getTeam() == ps.getTeam()) {
+            boolean isTeammate = !isSelf && sourceState != null && sourceState.getTeam() == ps.getTeam();
+            if (!isFireball && isTeammate) {
                 continue;
             }
             double dist = player.position().distanceTo(origin);
             if (dist <= entityRadius) {
-                double falloff = 1.0 - (dist / entityRadius);
-                Vec3 dir = player.position().add(0, 0.6, 0).subtract(origin);
-                Vec3 push = dir.lengthSqr() > 0.001 ? dir.normalize() : new Vec3(0, 1, 0);
-                player.setDeltaMovement(player.getDeltaMovement().add(
-                        push.x * knockbackStrength * falloff,
-                        Math.max(0.45, push.y * knockbackStrength * falloff + 0.35),
-                        push.z * knockbackStrength * falloff
-                ));
-                player.needsSync = true;
-
-                // Self fireball jump does minimal damage; enemies take splash damage
-                float dmg = (float) Math.max(1.0, (isSelf ? maxDamage * 0.35 : maxDamage) * falloff);
-                DamageSource ds = sourcePlayer != null
+                double falloff = Math.max(0.0, 1.0 - (dist / entityRadius));
+                float dmg = (float) Math.max(1.5, maxDamage * (0.35 + 0.65 * falloff));
+                DamageSource ds = (!isSelf && !isTeammate && sourcePlayer != null)
                         ? level.damageSources().explosion(sourcePlayer, sourcePlayer)
-                        : level.damageSources().generic();
-                player.hurtServer(level, ds, dmg);
+                        : level.damageSources().explosion(null, null);
+
+                boolean prevFlag = applyingFireballBlastDamage;
+                if (isFireball) {
+                    applyingFireballBlastDamage = true;
+                }
+                try {
+                    player.hurtServer(level, ds, dmg);
+                } finally {
+                    applyingFireballBlastDamage = prevFlag;
+                }
+
+                // Apply synced Fireball/TNT knockback AFTER hurtServer so vanilla hit-knockback never halves it!
+                if (!ps.isPermanentlyEliminated() && !ps.isRespawning()) {
+                    FireballRules.applyFireballKnockback(player, origin, entityRadius, knockbackStrength, 0.95);
+                }
             }
         }
     }
 
     private static boolean isBlastProof(Block block) {
         return block == Blocks.OBSIDIAN
+                || block == Blocks.BEDROCK
                 || block == Blocks.GLASS
                 || block == FinlandiaBlocks.NOTHING_BLOCK
                 || Blocks.STAINED_GLASS.asList().contains(block);

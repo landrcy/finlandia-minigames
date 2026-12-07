@@ -122,32 +122,6 @@ public record RealMapSpec(
             -2, -2, 2, 2
     );
 
-    public static final RealMapSpec PILLARS_OF_FORTUNE = new RealMapSpec(
-            "pillars",
-            "pillars_of_fortune",
-            "Pillars of Fortune",
-            "JK137 v1.4.1 (MC 26.3)",
-            "Tall bedrock pillars over the void with random timed items!",
-            List.of(
-                    "Official JK's Pillars of Fortune (native MC 26.3)",
-                    "Random items every few seconds, crazy presets & events",
-                    "Last player standing on the void pillars wins"
-            ),
-            () -> Items.BEDROCK,
-            FinlandiaWorlds.PILLARS_OF_FORTUNE_DIMENSION,
-            "finlandia_pof",
-            new Vec3(0.5, 64.0, -100.5),
-            0.0f,
-            0.0f,
-            GameType.ADVENTURE,
-            Identifier.fromNamespaceAndPath("jkpof", "load"),
-            Identifier.fromNamespaceAndPath("jkpof", "finlandia_tick"),
-            null,
-            false,
-            false,
-            -2, -7, 1, -5
-    );
-
     public static final RealMapSpec SPLEEF = new RealMapSpec(
             "spleef",
             "spleef",
@@ -204,7 +178,6 @@ public record RealMapSpec(
             MAKERS_WARS,
             ARBALIST,
             ISLAND_FALL,
-            PILLARS_OF_FORTUNE,
             SPLEEF,
             ELYTRA_RACE
     );

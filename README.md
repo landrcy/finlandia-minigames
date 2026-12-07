@@ -1,11 +1,23 @@
-# • finlandia • Minigames Mod (`v5.0.2`)
+# • finlandia • Minigames Mod (`v5.0.3`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **Monumental 8-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 8 huge radius-17 themed game islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium**), a **Deeply Polished & Live-Verified Dungeon of the Arbalist**, and **6 full community-created Minecraft minigame maps** ported & pre-verified on **Minecraft 26.3** with zero achievement toast clutter!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **Monumental 8-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 8 huge radius-17 themed game islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + Wind Charges & overhauled Fireballs), a **Custom Native Java Pillars of Fortune** (8 Bedrock Pillars, 30s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & 8-Player), a **Deeply Polished & Live-Verified Dungeon of the Arbalist**, and **4 more full community-created Minecraft minigame maps** ported & pre-verified on **Minecraft 26.3**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.1` → **`5.0.2`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.2` → **`5.0.3`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.0.3`
+- **Brand-New Custom *Pillars of Fortune* (Native Java in `finlandia:pillars_of_fortune`)**:
+  - **8 Tall Indestructible Bedrock Pillars** (`Y=55..95`) arranged in a spacious radius-14 void octagon with an elevated glass Sky Viewing Lobby (`Y=145`) and 3-second color-matched drop cages — **up to 8 players, 1 player per pillar**.
+  - **Top BossBar + Random Item Every 30 Seconds**: Smooth `ServerBossEvent` bar counts down every 30s (plus 1 starter random item immediately on GO!) and rolls from **EVERY obtainable item in Minecraft 26.3** (`BuiltInRegistries.ITEM`, enriching potions, enchanted books & fireworks automatically!).
+  - **3× More Likely Fireballs & Bridge Eggs**: Custom throwable **`★ Fireball`** and **`★ Bridge Egg`** (lays a 2-wide team-colored wool bridge in mid-air behind the egg!) are weighted at **3×** normal item odds inside the full-game pool.
+  - **Last One Standing + Solo Mode**: Multiplayer eliminates fallen players into Adventure Ghost Mode until 1 survivor wins; Solo players can ready up (`★ Ready Up` or `/ready`) and play solo continuously until they fall or leave!
+- **Overhauled Fireball Physics (Both *Pillars of Fortune* & *Bed Wars*)**:
+  - **Strong Synced Knockback**: Applies launch velocity *after* damage via `syncVelocity = true` + direct `ClientboundSetEntityMotionPacket` so vanilla hit-knockback never halves fireball knockback or fireball-jumping.
+  - **Selective Soft-Block Destruction**: Fireballs only break soft/fragile blocks (wool, wood planks/logs, dirt, sand, leaves, ladders, cobwebs, etc., blast resistance ≤ 3.0) — never Bedrock, Obsidian, End Stone, Stone/Cobblestone, Terracotta/Hardened Clay, Blast-Proof Glass (in Bed Wars), Beds, or map terrain.
+  - **Universal Blast Damage**: Fireballs deal explosion damage + knockback to **everyone** in blast range (self, enemies, teammates, and mobs).
+- **Bed Wars Shop Addition**: Added **Wind Charge (`16` for `6 Gold`)** to both the **Quick Buy** and **Utility** tabs of the Item Shop!
 
 ## What's New in `v5.0.2`
 - **Fixed `"Stuck on Loading terrain..."` Across All Minigames & Hub Returns**:
@@ -41,25 +53,25 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring a **
   - Stripped cosmetic achievement popups/tabs across all remaining maps while preserving invisible gameplay-trigger advancements (`mw:*`, `jkpof:*`, `game:hit`, etc.).
 
 ## All 7 Included Minigames
-1. **Bed Wars** (`finlandia:void_arena` — Real Hypixel Maps: **Dreamgrove**, **Eastwood**, **Aquarium**, 2/3 Ready-Up, **`Nothing Block`** skylight border, Adventure Ghost Mode, dual Villager Shops)
+1. **Bed Wars** (`finlandia:void_arena` — Real Hypixel Maps: **Dreamgrove**, **Eastwood**, **Aquarium**, 2/3 Ready-Up, **`Nothing Block`** skylight border, Adventure Ghost Mode, dual Villager Shops with **Wind Charges 6 Gold for 16** & overhauled Fireballs)
 2. **Makers Wars II** (`finlandia:makers_wars` — *Official MineMakers Team `v2.4.0`*, native MC 26.3)
 3. **Dungeon of the Arbalist** (`finlandia:arbalist` — *Official Command Realm `v1.1.4`*, deeply polished for MC 26.3)
 4. **Island Fall** (`finlandia:island_fall` — *Official Minermen Team Realms Map*, ported `1.16.4 → 26.3`)
-5. **Pillars of Fortune** (`finlandia:pillars_of_fortune` — *JK's Pillars of Fortune `v1.4.1`*, native MC 26.3)
+5. **Pillars of Fortune** (`finlandia:pillars_of_fortune` — *Custom Native Java*, 8 Bedrock pillars, 30s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & up to 8 players)
 6. **Ultimate Spleef** (`finlandia:spleef` — *Official Ultimate Spleef `v1.5.1`*, native MC 26.3 Realms)
 7. **Elytra Race** (`finlandia:elytra_race` — *Official ►Elytra Racing!◄ `v1.5`*, ported `1.16.5 → 26.3`)
 
 ## Installation (Server + Client)
 1. Install **Fabric Loader `0.20.1+`** + **Fabric API `0.169.0+26.3`** for **Minecraft 26.3** (Java 25).
-2. Drop `finlandia-minigames-5.0.2-mc26.3-fabric.jar` into `mods/` on both server and client.
-3. **Recommended**: Create a **fresh world** for `v5.0.2` (existing worlds also auto-upgrade the Sky Hub and auto-refresh patched Elytra Race & Arbalist map files cleanly!).
+2. Drop `finlandia-minigames-5.0.3-mc26.3-fabric.jar` into `mods/` on both server and client.
+3. **Recommended**: Create a **fresh world** for `v5.0.3` (existing worlds also auto-build the custom 8-pillar Pillars of Fortune arena and refresh all fixes cleanly!).
 
 ## Commands
 - `/hub` or `/lobby` — Warp to the Grand Floating-Islands Sky Hub from anywhere
 - `/survival` — Warp to (or return to) the regular Survival Overworld with full inventory snapshot preservation
 - `/menu` or right-click **`★ Game Selector`** — Open the 54-slot 7-game selector GUI
 - `/play <game>` — Warp directly into any game (`bedwars`, `makerswars`, `arbalist`, `islandfall`, `pillars`, `spleef`, `elytrarace`)
-- `/ready` or `/bw ready` — Toggle Ready-Up in Bed Wars lobby (2/3 rounded up to start)
+- `/ready` (or `/bw ready`) — Toggle Ready-Up in Bed Wars or Pillars of Fortune lobby (2/3 rounded up; Solo supported in Pillars!)
 - `/bw size <small|medium|large|dreamgrove|eastwood|aquarium>` — Switch between the 3 real Hypixel Bed Wars maps
 - `/leave` or `/exit` — Cleanly exit your current game/map and restore your state
-- `/finlandia` — Show server status & version (`5.0.2`)
+- `/finlandia` — Show server status & version (`5.0.3`)

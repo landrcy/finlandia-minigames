@@ -8,6 +8,7 @@ import io.github.landrcy.finlandia.core.PlayerStateStore;
 import io.github.landrcy.finlandia.core.SoundHelper;
 import io.github.landrcy.finlandia.games.FinlandiaGame;
 import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
+import io.github.landrcy.finlandia.pillars.PillarsOfFortuneGame;
 import io.github.landrcy.finlandia.realmaps.RealMapGame;
 import io.github.landrcy.finlandia.realmaps.RealMapSpec;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -44,7 +45,7 @@ import java.util.UUID;
 /**
  * Master controller for the • finlandia • Grand Floating-Islands Sky Hub,
  * walk-in island portals, island Villager NPCs, Nether Star Game Selector,
- * Survival Overworld portal, Void Bed Wars, and all authentic imported minigame maps.
+ * Survival Overworld portal, Void Bed Wars, Custom Pillars of Fortune, and all authentic imported minigame maps.
  */
 public final class FinlandiaArcadeManager {
 
@@ -54,6 +55,7 @@ public final class FinlandiaArcadeManager {
     private final PlayerStateStore sharedStates = new PlayerStateStore();
     private final PlayerStateStore survivalStates = new PlayerStateStore();
     private final BedWarsManager bedWarsManager = new BedWarsManager();
+    private final PillarsOfFortuneGame pillarsGame = new PillarsOfFortuneGame(sharedStates);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -61,9 +63,12 @@ public final class FinlandiaArcadeManager {
 
     public FinlandiaArcadeManager() {
         registerGame(new BedWarsArcadeAdapter(bedWarsManager));
-        for (RealMapSpec spec : RealMapSpec.ALL) {
-            registerGame(new RealMapGame(spec, sharedStates));
-        }
+        registerGame(new RealMapGame(RealMapSpec.MAKERS_WARS, sharedStates));
+        registerGame(new RealMapGame(RealMapSpec.ARBALIST, sharedStates));
+        registerGame(new RealMapGame(RealMapSpec.ISLAND_FALL, sharedStates));
+        registerGame(pillarsGame);
+        registerGame(new RealMapGame(RealMapSpec.SPLEEF, sharedStates));
+        registerGame(new RealMapGame(RealMapSpec.ELYTRA_RACE, sharedStates));
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -72,6 +77,25 @@ public final class FinlandiaArcadeManager {
 
     public BedWarsManager getBedWarsManager() {
         return bedWarsManager;
+    }
+
+    public PillarsOfFortuneGame getPillarsGame() {
+        return pillarsGame;
+    }
+
+    public boolean isGhost(UUID playerId) {
+        return bedWarsManager.isGhost(playerId) || pillarsGame.isGhost(playerId);
+    }
+
+    public boolean toggleReady(ServerPlayer player, MinecraftServer server) {
+        if (pillarsGame.isParticipant(player.getUUID())) {
+            boolean ok = pillarsGame.toggleReady(player, server);
+            if (ok) {
+                syncHudToAll(server);
+            }
+            return ok;
+        }
+        return bedWarsManager.toggleReady(player);
     }
 
     public List<FinlandiaGame> getGames() {
