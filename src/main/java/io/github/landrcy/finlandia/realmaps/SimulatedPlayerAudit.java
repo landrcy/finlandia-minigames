@@ -739,12 +739,12 @@ public final class SimulatedPlayerAudit {
                     long dayTick = Math.floorMod(owClockInst.totalTicks(), 24000L);
                     boolean permanentDayOk = advanceTimeOff && owClockInst.isPaused() && dayTick >= 1000L && dayTick <= 11000L;
 
-                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 11 custom items ONLY in Special, NOT Quick Buy!)
+                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 12 custom items ONLY in Special, NOT Quick Buy!)
                     boolean nearBw = Math.abs(simPlayer.getX() - FinlandiaWorlds.BEDWARS_CENTER.getX()) < 150;
                     boolean toggled = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
                     var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
                     var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
-                    boolean specialOnlyOk = specialOffers.size() == 11
+                    boolean specialOnlyOk = specialOffers.size() == 12
                             && specialOffers.stream().noneMatch(quickBuyOffers::contains);
 
                     boolean windChargeOk = BedWarsShopCatalog.WIND_CHARGE.amount() == 16
@@ -920,7 +920,7 @@ public final class SimulatedPlayerAudit {
                     boolean decayLiveOk = dg0 && dg1s && dg2s && dg3s && dgPauseOk && dgVanished && crackPktsDelta >= 3;
 
                     // Verify Sonic Boom (Warden's Heart): 2 Emeralds, 1 use, 1s Slowness zoom charge, 20-block range,
-                    // EXACT 7 hearts (14.0 HP) piercing FULL Diamond Armor, massive knockback, strict 20-block range!
+                    // EXACT 7 hearts (14.0 HP) piercing FULL Diamond Armor, massive knockback, BLOCKED BY SOLID WALLS!
                     ItemStack sonicItem = BedWarsShopCatalog.createSonicBoom();
                     boolean sonicItemOk = sonicItem.getCount() == 1
                             && "Sonic Boom".equals(sonicItem.getHoverName().getString())
@@ -930,21 +930,37 @@ public final class SimulatedPlayerAudit {
                             && BedWarsShopCatalog.SONIC_BOOM.currency() == BedWarsShopCatalog.Currency.EMERALD
                             && specialOffers.contains(BedWarsShopCatalog.SONIC_BOOM);
 
-                    // Aim straight South (+Z: yaw=0, pitch=0) and place a FULL Diamond-armored target at 12 blocks + out-of-range target at 25 blocks
+                    // Aim straight South (+Z: yaw=0, pitch=0):
+                    // - Full Diamond-armored target at z+4 (UNOBSTRUCTED -> HIT for 14.0 HP!)
+                    // - 3x3 solid stone wall at z+7
+                    // - Wall-shielded target at z+10 (BEHIND WALL, within 20 blocks -> SAFE, 0 damage!)
+                    // - Out-of-range target at z+25 -> SAFE!
                     simPlayer.setYRot(0.0f);
                     simPlayer.setXRot(0.0f);
                     simPlayer.setYHeadRot(0.0f);
                     var nearTarget = EntityTypes.ZOMBIE.create(vl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                    var wallTarget = EntityTypes.ZOMBIE.create(vl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
                     var farTarget = EntityTypes.ZOMBIE.create(vl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
                     boolean sonicLiveOk = false;
                     float nearDmgDealt = 0.0f;
                     double nearKbMag = 0.0;
                     boolean sonicZoomOk = false;
                     boolean sonicZoomCleared = false;
+                    boolean sonicWallBlocked = false;
                     boolean sonicFarSafe = false;
-                    if (nearTarget != null && farTarget != null) {
+                    List<BlockPos> wallBlocks = new ArrayList<>();
+                    if (nearTarget != null && wallTarget != null && farTarget != null) {
+                        BlockPos basePos = BlockPos.containing(simPlayer.position());
+                        for (int wx = -1; wx <= 1; wx++) {
+                            for (int wy = 0; wy <= 2; wy++) {
+                                BlockPos wp = basePos.offset(wx, wy, 7);
+                                wallBlocks.add(wp);
+                                vl.setBlock(wp, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                            }
+                        }
+
                         nearTarget.setNoAi(true);
-                        nearTarget.setPos(simPlayer.getX(), simPlayer.getY(), simPlayer.getZ() + 12.0);
+                        nearTarget.setPos(simPlayer.getX(), simPlayer.getY(), simPlayer.getZ() + 4.0);
                         nearTarget.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
                         nearTarget.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
                         nearTarget.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
@@ -952,12 +968,18 @@ public final class SimulatedPlayerAudit {
                         nearTarget.setHealth(nearTarget.getMaxHealth());
                         vl.addFreshEntity(nearTarget);
 
+                        wallTarget.setNoAi(true);
+                        wallTarget.setPos(simPlayer.getX(), simPlayer.getY(), simPlayer.getZ() + 10.0);
+                        wallTarget.setHealth(wallTarget.getMaxHealth());
+                        vl.addFreshEntity(wallTarget);
+
                         farTarget.setNoAi(true);
                         farTarget.setPos(simPlayer.getX(), simPlayer.getY(), simPlayer.getZ() + 25.0);
                         farTarget.setHealth(farTarget.getMaxHealth());
                         vl.addFreshEntity(farTarget);
 
                         float nearHpBefore = nearTarget.getHealth();
+                        float wallHpBefore = wallTarget.getHealth();
                         float farHpBefore = farTarget.getHealth();
 
                         var sonicAbility = new io.github.landrcy.finlandia.bedwars.SonicBoomAbility();
@@ -972,46 +994,75 @@ public final class SimulatedPlayerAudit {
                         boolean midUnfired = sonicAbility.isCharging(simPlayer.getUUID())
                                 && Math.abs(nearTarget.getHealth() - nearHpBefore) < 0.01f;
 
-                        // At 1.0s (tick 120): Slowness clears and Warden Sonic Boom fires!
+                        // At 1.0s (tick 120): Slowness clears and Warden Sonic Boom fires (stopping at stone wall z+7)!
                         sonicAbility.tick(vl, null, 120L);
                         sonicZoomCleared = !sonicAbility.isCharging(simPlayer.getUUID())
                                 && !simPlayer.hasEffect(MobEffects.SLOWNESS);
                         nearDmgDealt = nearHpBefore - nearTarget.getHealth();
                         nearKbMag = nearTarget.getDeltaMovement().length();
+                        sonicWallBlocked = Math.abs(wallTarget.getHealth() - wallHpBefore) < 0.01f;
                         sonicFarSafe = Math.abs(farTarget.getHealth() - farHpBefore) < 0.01f;
 
                         sonicLiveOk = sonicZoomOk && midUnfired && sonicZoomCleared
                                 && Math.abs(nearDmgDealt - 14.0f) < 0.05f // EXACT 7 hearts piercing full Diamond Armor!
                                 && nearKbMag >= 2.8
+                                && sonicWallBlocked
                                 && sonicFarSafe;
 
-                        nearTarget.discard();
-                        farTarget.discard();
-                    }
+                        // Verify Slap Fish (3 Emeralds, 10 durability, Knockback V, Weapon(1) consumes 1 durability on slap!)
+                        ItemStack slapFish = BedWarsShopCatalog.createSlapFish(simPlayer);
+                        simPlayer.setItemInHand(InteractionHand.MAIN_HAND, slapFish);
+                        slapFish.postHurtEnemy(nearTarget, simPlayer);
+                        boolean slapDurLost = slapFish.getDamageValue() == 1;
+                        boolean slapFishOk = slapFish.is(Items.COD)
+                                && "Slap Fish".equals(slapFish.getHoverName().getString())
+                                && slapFish.getMaxStackSize() == 1
+                                && slapFish.getMaxDamage() == 10
+                                && slapFish.getEnchantments().getLevel(kbHolder) == 5
+                                && !slapFish.has(DataComponents.FOOD)
+                                && !slapFish.has(DataComponents.CONSUMABLE)
+                                && slapFish.has(DataComponents.WEAPON)
+                                && slapDurLost
+                                && BedWarsShopCatalog.SLAP_FISH.cost() == 3
+                                && BedWarsShopCatalog.SLAP_FISH.currency() == BedWarsShopCatalog.Currency.EMERALD
+                                && specialOffers.contains(BedWarsShopCatalog.SLAP_FISH);
+                        simPlayer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 
-                    boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
-                            && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
-                            && !FireballRules.isFireballDestructible(Blocks.END_STONE.defaultBlockState(), true)
-                            && !FireballRules.isFireballDestructible(Blocks.TERRACOTTA.defaultBlockState(), true)
-                            && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
-                            && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
-                    FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] Bed Wars v5.1.4 checks: permDay(tick={})={}, specialOnly(11)={}, nearArena={}, readyToggled={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks123={}, zeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, strIII10sGoldCork={}, baseUpgrades={}, decayGrate(item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},farSafe={},live={})={}, fbRules={}",
-                            dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, windChargeOk, spearOk,
-                            fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
-                            lightningStrikeOk, (lightningItemOk && lightningStrikeOk),
-                            strengthPotOk, baseUpgradesOk,
-                            decayItemOk, decayLiveOk, dgPauseOk, crackPktsDelta, (decayItemOk && decayLiveOk),
-                            sonicItemOk, sonicZoomOk, sonicZoomCleared,
-                            String.format(java.util.Locale.ROOT, "%.1f", nearDmgDealt),
-                            String.format(java.util.Locale.ROOT, "%.2f", nearKbMag),
-                            sonicFarSafe, sonicLiveOk, (sonicItemOk && sonicLiveOk),
-                            bwFbRulesOk);
-                    if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !windChargeOk || !spearOk
-                            || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
-                            || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
-                            || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !bwFbRulesOk) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.4 checks failed!");
+                        nearTarget.discard();
+                        wallTarget.discard();
+                        farTarget.discard();
+                        for (BlockPos wp : wallBlocks) {
+                            vl.setBlock(wp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                        }
+
+                        boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
+                                && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
+                                && !FireballRules.isFireballDestructible(Blocks.END_STONE.defaultBlockState(), true)
+                                && !FireballRules.isFireballDestructible(Blocks.TERRACOTTA.defaultBlockState(), true)
+                                && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
+                                && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
+                        FinlandiaMod.LOGGER.info(
+                                "[VERIFY-SIM] Bed Wars v5.1.6 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks123={}, zeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(wrap={})={}, baseUpgrades={}, decayGrate(item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb5,dur10,used1={})={}, fbRules={}",
+                                dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, windChargeOk, spearOk,
+                                fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
+                                lightningStrikeOk, (lightningItemOk && lightningStrikeOk),
+                                tooltipWrapOk, strengthPotOk, baseUpgradesOk,
+                                decayItemOk, decayLiveOk, dgPauseOk, crackPktsDelta, (decayItemOk && decayLiveOk),
+                                sonicItemOk, sonicZoomOk, sonicZoomCleared,
+                                String.format(java.util.Locale.ROOT, "%.1f", nearDmgDealt),
+                                String.format(java.util.Locale.ROOT, "%.2f", nearKbMag),
+                                sonicWallBlocked, sonicFarSafe, sonicLiveOk, (sonicItemOk && sonicLiveOk),
+                                slapDurLost, slapFishOk,
+                                bwFbRulesOk);
+                        if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !windChargeOk || !spearOk
+                                || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
+                                || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
+                                || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !bwFbRulesOk) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.6 checks failed!");
+                            failedChecks++;
+                        }
+                    } else {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Failed to spawn Sonic Boom/Slap Fish test targets!");
                         failedChecks++;
                     }
                     clickMenuSlot(server, "survival", 47);

@@ -215,6 +215,13 @@ public final class BedWarsShopMenu extends ChestMenu {
                 yield preview;
             }
             case SONIC_BOOM -> BedWarsShopCatalog.createSonicBoomPreview();
+            case SLAP_FISH -> {
+                ItemStack preview = new ItemStack(displayItem, 1);
+                preview.set(DataComponents.MAX_STACK_SIZE, 1);
+                preview.set(DataComponents.MAX_DAMAGE, 10);
+                preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                yield preview;
+            }
             default -> new ItemStack(displayItem, Math.max(1, count));
         };
 
@@ -422,6 +429,7 @@ public final class BedWarsShopMenu extends ChestMenu {
             case LIGHTNING_ARROW -> BedWarsShopCatalog.createLightningArrows(offer.amount());
             case DECAY_GRATE -> BedWarsShopCatalog.createDecayGrates(offer.amount());
             case SONIC_BOOM -> BedWarsShopCatalog.createSonicBoom();
+            case SLAP_FISH -> BedWarsShopCatalog.createSlapFish(viewer);
             default -> {
                 ItemStack item = new ItemStack(offer.icon(), offer.amount());
                 if (item.is(Items.BOW)) {

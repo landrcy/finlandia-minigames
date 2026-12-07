@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.1.5 (MC 26.3) — Multi-line wrapped Bed Wars shop tooltips, flush 25%-to-75% banded Knockback Sticks I-III, Berserk Potion (5s Strength III, 5s Regen, 5s Speed II + Instant Damage), Sonic Boom Warden's Heart ability, Custom SkyWars, Always Day & No Weather, 5-Island Grand Sky Hub, Real Hypixel Bed Wars Maps (2x borders, connected fences, corner cost badges, Fire Stick, fast Decay Grates), Makers Wars II, Pillars of Fortune, and Vaulted Arbalist.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.1.6 (MC 26.3) — Wall-blocked Sonic Boom (Warden's Heart), new Slap Fish (10 durability, Knockback V, 3 Emeralds), multi-line wrapped shop tooltips, flush 25%-to-75% banded Knockback Sticks I-III, Berserk Potion, Custom SkyWars, Always Day & No Weather, 5-Island Grand Sky Hub, Real Hypixel Bed Wars Maps (2x borders, connected fences, corner cost badges, Fire Stick, fast Decay Grates), Makers Wars II, Pillars of Fortune, and Vaulted Arbalist.",
   "authors": [
     "landrcy"
   ],

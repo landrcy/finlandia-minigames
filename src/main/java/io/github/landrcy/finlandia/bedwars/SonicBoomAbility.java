@@ -212,22 +212,40 @@ public final class SonicBoomAbility {
     }
 
     /**
-     * Fires the real Warden's Sonic Boom 20 blocks along {@code caster}'s current look vector,
-     * dealing 7 hearts ({@value #DAMAGE_HP} HP, piercing all armor &amp; enchantments) and massive
-     * knockback to every enemy AND teammate along the beam.
+     * Fires the real Warden's Sonic Boom up to 20 blocks along {@code caster}'s current look vector
+     * (stopping at solid walls), dealing 7 hearts ({@value #DAMAGE_HP} HP, piercing all armor &amp;
+     * enchantments) and massive knockback to every unobstructed enemy AND teammate along the beam.
      *
      * @return the list of living entities hit by this Sonic Boom.
      */
     public static List<LivingEntity> fireSonicBoom(ServerLevel level, ServerPlayer caster, BedWarsSession session) {
-        Vec3 origin = caster.getEyePosition().subtract(0.0, 0.25, 0.0);
+        Vec3 eyeOrigin = caster.getEyePosition();
+        Vec3 beamOrigin = eyeOrigin.subtract(0.0, 0.2, 0.0);
         Vec3 dir = caster.getLookAngle().normalize();
-        Vec3 end = origin.add(dir.scale(RANGE_BLOCKS));
+        Vec3 maxEnd = eyeOrigin.add(dir.scale(RANGE_BLOCKS));
 
-        // 1. Authentic Warden Sonic Boom particle rings every 1.0 block for the full 20-block beam
-        int steps = (int) Math.floor(RANGE_BLOCKS);
+        // Raycast against solid walls so Sonic Boom stops cleanly on impact instead of passing through walls!
+        var blockHit = level.clip(new net.minecraft.world.level.ClipContext(
+                eyeOrigin,
+                maxEnd,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                caster
+        ));
+        boolean hitWall = blockHit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
+        Vec3 end = hitWall ? blockHit.getLocation() : maxEnd;
+        double effectiveRange = eyeOrigin.distanceTo(end);
+
+        // 1. Authentic Warden Sonic Boom particle rings every 1.0 block up to the wall (or 20 blocks)
+        int steps = (int) Math.floor(effectiveRange);
         for (int d = 1; d <= steps; d++) {
-            Vec3 p = origin.add(dir.scale(d));
+            Vec3 p = beamOrigin.add(dir.scale(d));
             level.sendParticles(ParticleTypes.SONIC_BOOM, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
+        }
+        if (hitWall) {
+            Vec3 impact = end.subtract(dir.scale(0.15));
+            level.sendParticles(ParticleTypes.SONIC_BOOM, impact.x, impact.y, impact.z, 1, 0.0, 0.0, 0.0, 0.0);
+            level.sendParticles(ParticleTypes.SCULK_CHARGE_POP, impact.x, impact.y, impact.z, 8, 0.25, 0.25, 0.25, 0.05);
         }
 
         // 2. Real thunderous Warden Sonic Boom sound
@@ -242,8 +260,8 @@ public final class SonicBoomAbility {
                 1.0f
         );
 
-        // 3. Collect all valid targets intersecting the 20-block beam cylinder (passes through blocks!)
-        AABB queryBox = new AABB(origin, end).inflate(HIT_RADIUS + 1.0);
+        // 3. Collect all unobstructed valid targets intersecting the beam cylinder before the wall
+        AABB queryBox = new AABB(eyeOrigin, end).inflate(HIT_RADIUS + 1.0);
         List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, queryBox, entity -> {
             if (entity == caster || !entity.isAlive() || entity.isSpectator()) {
                 return false;
@@ -255,7 +273,11 @@ public final class SonicBoomAbility {
                 return false;
             }
             AABB expanded = entity.getBoundingBox().inflate(HIT_RADIUS);
-            return expanded.contains(origin) || expanded.clip(origin, end).isPresent();
+            if (!(expanded.contains(eyeOrigin) || expanded.clip(eyeOrigin, end).isPresent())) {
+                return false;
+            }
+            return hasUnobstructedLineOfSight(level, caster, eyeOrigin, entity.getBoundingBox().getCenter())
+                    || hasUnobstructedLineOfSight(level, caster, eyeOrigin, entity.getEyePosition());
         });
 
         List<LivingEntity> hitTargets = new ArrayList<>();
@@ -322,5 +344,21 @@ public final class SonicBoomAbility {
                             .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         }
         return hitTargets;
+    }
+
+    private static boolean hasUnobstructedLineOfSight(
+            ServerLevel level,
+            ServerPlayer caster,
+            Vec3 from,
+            Vec3 to
+    ) {
+        var hit = level.clip(new net.minecraft.world.level.ClipContext(
+                from,
+                to,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                caster
+        ));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
     }
 }

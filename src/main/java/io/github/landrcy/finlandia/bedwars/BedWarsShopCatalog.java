@@ -144,7 +144,8 @@ public final class BedWarsShopCatalog {
         TRIDENT_LOYALTY,
         LIGHTNING_ARROW,
         DECAY_GRATE,
-        SONIC_BOOM
+        SONIC_BOOM,
+        SLAP_FISH
     }
 
     public record ShopOffer(
@@ -287,8 +288,11 @@ public final class BedWarsShopCatalog {
             "decay_grate", "Decay Grate", "Oxidizes every 1s, pauses 1s, then cracks & vanishes 3x faster!",
             Items.COPPER_GRATE.weathering().unaffected(), 8, Currency.GOLD, 2, SpecialKind.DECAY_GRATE);
     public static final ShopOffer SONIC_BOOM = new ShopOffer(
-            "sonic_boom", "Sonic Boom", "1-use Warden's Heart! Zooms in 1s, then fires a 20-block Sonic Boom (7 hearts, pierces armor, huge KB — hits teammates too!).",
+            "sonic_boom", "Sonic Boom", "1-use Warden's Heart! Zooms in 1s, then blasts 20 blocks (7 hearts, pierces armor, huge KB, hits teammates — stops at walls!).",
             Items.ECHO_SHARD, 1, Currency.EMERALD, 2, SpecialKind.SONIC_BOOM);
+    public static final ShopOffer SLAP_FISH = new ShopOffer(
+            "slap_fish", "Slap Fish", "10-durability Knockback V fish! Sends enemies flying on every slap.",
+            Items.COD, 1, Currency.EMERALD, 3, SpecialKind.SLAP_FISH);
 
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
         return switch (tab) {
@@ -309,7 +313,7 @@ public final class BedWarsShopCatalog {
             case SPECIAL -> List.of(
                     WIND_CHARGE, LUNGE_SPEAR, BLAZE_ROD, MACE,
                     TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE,
-                    KB_STICK_2, KB_STICK_3, SONIC_BOOM
+                    KB_STICK_2, KB_STICK_3, SONIC_BOOM, SLAP_FISH
             );
         };
     }
@@ -580,6 +584,33 @@ public final class BedWarsShopCatalog {
         tag.putString(BW_ITEM_TAG, ID_SONIC_BOOM);
         CustomData.set(DataComponents.CUSTOM_DATA, heart, tag);
         return heart;
+    }
+
+    /**
+     * Creates the custom Bed Wars Slap Fish: a 10-durability un-eatable Cod enchanted with
+     * Knockback V and a {@link net.minecraft.world.item.component.Weapon} component so every
+     * melee slap consumes 1 durability and shatters cleanly on hit #10.
+     */
+    public static ItemStack createSlapFish(ServerPlayer player) {
+        ItemStack fish = new ItemStack(Items.COD, 1);
+        fish.remove(DataComponents.FOOD);
+        fish.remove(DataComponents.CONSUMABLE);
+        fish.set(DataComponents.MAX_STACK_SIZE, 1);
+        fish.set(DataComponents.MAX_DAMAGE, 10);
+        fish.set(DataComponents.DAMAGE, 0);
+        fish.set(DataComponents.WEAPON, new net.minecraft.world.item.component.Weapon(1));
+        fish.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Slap Fish").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+        tryEnchant(player, fish, Enchantments.KNOCKBACK, 5);
+        fish.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Knockback V • 10 Durability")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                Component.literal("Sends enemies flying on slap!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Breaks after 10 hits.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        return fish;
     }
 
     public static boolean isLightningArrow(ItemStack stack) {

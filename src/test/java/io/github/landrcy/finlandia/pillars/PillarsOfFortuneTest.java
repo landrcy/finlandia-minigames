@@ -123,7 +123,7 @@ class PillarsOfFortuneTest {
         var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
         var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
         var meleeOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.MELEE);
-        assertEquals(11, specialOffers.size());
+        assertEquals(12, specialOffers.size());
 
         // 1. Wind Charge: 16 for 6 Gold
         assertEquals(Items.WIND_CHARGE, BedWarsShopCatalog.WIND_CHARGE.icon());
@@ -214,6 +214,15 @@ class PillarsOfFortuneTest {
         assertEquals(14.0f, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.DAMAGE_HP);
         assertTrue(io.github.landrcy.finlandia.bedwars.SonicBoomAbility.KNOCKBACK_HORIZONTAL >= 2.8);
         assertTrue(io.github.landrcy.finlandia.bedwars.SonicBoomAbility.CHARGE_SLOWNESS_AMPLIFIER >= 4);
+
+        // 12. Slap Fish: 10 durability, Knockback V, 3 Emeralds
+        assertEquals("Slap Fish", BedWarsShopCatalog.SLAP_FISH.name());
+        assertEquals(Items.COD, BedWarsShopCatalog.SLAP_FISH.icon());
+        assertEquals(1, BedWarsShopCatalog.SLAP_FISH.amount());
+        assertEquals(3, BedWarsShopCatalog.SLAP_FISH.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.SLAP_FISH.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.SLAP_FISH, BedWarsShopCatalog.SLAP_FISH.special());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.SLAP_FISH));
 
         // Verify all custom v5.1.3+v5.1.4 textures & MC 26.3 item/model assets exist on the classpath
         String[] requiredAssets = {
