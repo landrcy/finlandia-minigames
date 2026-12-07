@@ -154,6 +154,14 @@ public final class RealMapInstaller {
                     pillarsLevel.dimension().identifier());
         }
 
+        // Pre-build & force-load custom 8-island SkyWars archipelago (24 starter + 8 mid chests) + Sky Lobby!
+        ServerLevel skyWarsLevel = server.getLevel(io.github.landrcy.finlandia.core.FinlandiaWorlds.SKYWARS_DIMENSION);
+        if (skyWarsLevel != null) {
+            io.github.landrcy.finlandia.skywars.SkyWarsArenaBuilder.ensureArenaAndLobbyBuilt(skyWarsLevel);
+            FinlandiaMod.LOGGER.info("Pre-built & force-loaded custom 8-island SkyWars archipelago in {}.",
+                    skyWarsLevel.dimension().identifier());
+        }
+
         // Force-load each real map's critical machinery chunks AND 3x3 spawn area (since custom dimensions have no vanilla spawn chunks!)
         for (RealMapSpec spec : RealMapSpec.ALL) {
             ServerLevel dimLevel = server.getLevel(spec.dimension());

@@ -85,9 +85,12 @@ public final class HubBuilder {
             new IslandTheme("pillars", "Pillars of Fortune", "8 Bedrock Pillars • Random Item / 10-15s • Solo+", ChatFormatting.LIGHT_PURPLE,
                     () -> Blocks.SMOOTH_STONE, () -> Blocks.POLISHED_DEEPSLATE, () -> Blocks.OBSIDIAN,
                     () -> Blocks.BEDROCK, () -> ParticleTypes.PORTAL),
+            new IslandTheme("skywars", "SkyWars", "5 Chest Rarities • 45s Restocks • Netherite & Maces!", ChatFormatting.AQUA,
+                    () -> Blocks.GRASS_BLOCK, () -> Blocks.SMOOTH_QUARTZ, () -> Blocks.DIAMOND_BLOCK,
+                    () -> Blocks.QUARTZ_BRICKS, () -> ParticleTypes.END_ROD),
             new IslandTheme(TARGET_SURVIVAL, "Survival Overworld", "Warp to Regular Survival World", ChatFormatting.GREEN,
                     () -> Blocks.GRASS_BLOCK, () -> Blocks.MOSS_BLOCK, () -> Blocks.OAK_LOG,
-                    () -> Blocks.MOSSY_COBBLESTONE, () -> ParticleTypes.END_ROD)
+                    () -> Blocks.MOSSY_COBBLESTONE, () -> ParticleTypes.HAPPY_VILLAGER)
     );
 
     private static boolean hubBuilt = false;
@@ -105,10 +108,10 @@ public final class HubBuilder {
 
     public static void ensureHubBuilt(ServerLevel voidLevel) {
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        // v5.0.10 underground beacon + 4-island hub marker: BEACON at y-2, NETHERITE_BLOCK at y-4, AIR at y+1.
-        // Any older v4 or v5.0.0..v5.0.9 (GOLD_BLOCK at y-4) hub auto-clears old diagonal islands & rebuilds cleanly!
+        // v5.1.0 underground beacon + 5-island hub marker: BEACON at y-2, AMETHYST_BLOCK at y-4, AIR at y+1.
+        // Any older v4, v5.0.0..v5.0.9 (GOLD_BLOCK), or v5.0.10 (NETHERITE_BLOCK) hub auto-clears & rebuilds cleanly!
         boolean hasCurrentHub = voidLevel.getBlockState(c.offset(0, -2, 0)).is(Blocks.BEACON)
-                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.NETHERITE_BLOCK)
+                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.AMETHYST_BLOCK)
                 && voidLevel.getBlockState(c.offset(0, 1, 0)).isAir();
         if (hubBuilt && !cachedPortals.isEmpty() && hasCurrentHub) {
             return;
@@ -121,7 +124,8 @@ public final class HubBuilder {
 
         boolean isOverworldFallback = voidLevel.dimension().equals(Level.OVERWORLD);
         boolean isLegacyUpgrade = !hasCurrentHub
-                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.GOLD_BLOCK)
+                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.NETHERITE_BLOCK)
+                || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.GOLD_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -1, 0)).is(Blocks.DIAMOND_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -1, 0)).is(Blocks.EMERALD_BLOCK)
                 || voidLevel.getBlockState(c).is(Blocks.BEACON));
@@ -137,7 +141,7 @@ public final class HubBuilder {
         }
 
         // 0b. Fast chunk-section full-sky clear (skips empty void sections in O(1)!):
-        // wipes ALL floating tree leaves, dirt peaks, or old 8-island debris cleanly!
+        // wipes ALL floating tree leaves, dirt peaks, or old Hub layout debris cleanly!
         int minClearY = (isOverworldFallback || isLegacyUpgrade) ? (cy - 18) : (cy + 1);
         int maxClearY = Math.min(voidLevel.getMaxY(), cy + 160);
         clearSkyCylinderFast(voidLevel, cx, cz, SKY_CLEAR_RADIUS, minClearY, maxClearY);
@@ -145,12 +149,12 @@ public final class HubBuilder {
         // 1. Build Grand Central Sky Island (radius 26) with underground beacon
         buildCentralIsland(voidLevel, cx, cy, cz);
 
-        // 2. Build 4 Massive Cardinal Floating Islands + Wide Arched Sky-Bridges + Portals + NPCs + Landmarks
+        // 2. Build 5 Massive Pentagonal Floating Islands + Wide Arched Sky-Bridges + Portals + NPCs + Landmarks
         List<IslandPortal> builtPortals = new ArrayList<>();
         int count = ISLAND_THEMES.size();
         for (int i = 0; i < count; i++) {
             IslandTheme theme = ISLAND_THEMES.get(i);
-            // Angle 0 = North (-Z), moving clockwise every 90 degrees (N, E, S, W)
+            // Angle 0 = North (-Z), moving clockwise every 72 degrees across 5 islands
             double angleRad = Math.toRadians(i * (360.0 / count));
             double dirX = Math.sin(angleRad);
             double dirZ = -Math.cos(angleRad);
@@ -205,7 +209,7 @@ public final class HubBuilder {
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                         .append(Component.literal(" v" + FinlandiaMod.getModVersion()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("3 Authentic Minigames + Survival Overworld").withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal("4 Authentic Minigames + Survival Overworld").withStyle(ChatFormatting.WHITE))
                         .append(Component.literal("\n"))
                         .append(Component.literal("Cross any Grand Sky-Bridge or Right-Click ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal("★ Game Selector").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
@@ -338,7 +342,7 @@ public final class HubBuilder {
 
         // Sleek UNDERGROUND emerald beacon monument — buried below the plaza floor so ONLY
         // the flush glowing cyan glass tile & beacon beam rise seamlessly out of the center!
-        set(level, new BlockPos(cx, cy - 4, cz), Blocks.NETHERITE_BLOCK); // v5.0.10 4-island hub marker
+        set(level, new BlockPos(cx, cy - 4, cz), Blocks.AMETHYST_BLOCK); // v5.1.0 5-island hub marker
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 boolean isCenter = (dx == 0 && dz == 0);
@@ -350,7 +354,7 @@ public final class HubBuilder {
             }
         }
 
-        // 4 decorative tall custom trees + flower gardens placed nicely between the 8 radial avenues!
+        // 4 decorative tall custom trees + flower gardens placed nicely between the radial avenues!
         for (int i = 0; i < 4; i++) {
             double ang = Math.toRadians(i * 90.0 + 22.5);
             int tx = cx + (int) Math.round(Math.sin(ang) * 14.5);
@@ -392,7 +396,7 @@ public final class HubBuilder {
     private static boolean isOnHubPath(int dx, int dz) {
         double angle = Math.atan2(dx, -dz);
         if (angle < 0) angle += Math.PI * 2.0;
-        double step = Math.PI / 4.0; // 45 degrees per island (8 mega islands!)
+        double step = (Math.PI * 2.0) / ISLAND_THEMES.size();
         double nearest = Math.round(angle / step) * step;
         double distFromRay = Math.abs(Math.sin(angle - nearest)) * Math.sqrt(dx * dx + dz * dz);
         return distFromRay <= 2.35;
@@ -529,13 +533,14 @@ public final class HubBuilder {
             set(level, lp.above(3), Blocks.LANTERN);
         }
 
-        // Signature grand landmark builds unique to each of the 8 mega islands!
+        // Signature grand landmark builds unique to each mega island!
         switch (theme.targetId()) {
             case "bedwars" -> buildBedWarsLandmarks(level, leftWing, rightWing, backFocal);
             case "makerswars" -> buildMakersWarsLandmarks(level, leftWing, rightWing, backFocal);
             case "arbalist" -> buildArbalistLandmarks(level, leftWing, rightWing, backFocal);
             case "islandfall" -> buildIslandFallLandmarks(level, leftWing, rightWing, backFocal);
             case "pillars" -> buildPillarsLandmarks(level, leftWing, rightWing, backFocal);
+            case "skywars" -> buildSkyWarsLandmarks(level, leftWing, rightWing, backFocal);
             case "spleef" -> buildSpleefLandmarks(level, leftWing, rightWing, backFocal);
             case "elytrarace" -> buildElytraLandmarks(level, backFocal, leftWing, rightWing, perpX, perpZ);
             case TARGET_SURVIVAL -> buildSurvivalLandmarks(level, leftWing, rightWing, backFocal);
@@ -638,6 +643,30 @@ public final class HubBuilder {
             }
             set(level, new BlockPos(px, back.getY() + h + 1, pz), crowns[i]);
         }
+    }
+
+    private static void buildSkyWarsLandmarks(ServerLevel level, BlockPos left, BlockPos right, BlockPos back) {
+        // Twin sky-citadel watchtowers with gold & diamond beacons
+        buildMiniTower(level, left, Blocks.QUARTZ_PILLAR, Blocks.SMOOTH_QUARTZ, Blocks.DIAMOND_BLOCK, 7);
+        buildMiniTower(level, right, Blocks.QUARTZ_PILLAR, Blocks.SMOOTH_QUARTZ, Blocks.GOLD_BLOCK, 7);
+        // Hovering miniature SkyWars floating island crowned with a Legendary Chest shrine & oak tree!
+        for (int dy = 4; dy <= 7; dy++) {
+            int rad = dy == 7 ? 3 : (dy == 6 ? 2 : (dy == 5 ? 1 : 0));
+            for (int dx = -rad; dx <= rad; dx++) {
+                for (int dz = -rad; dz <= rad; dz++) {
+                    if (dx * dx + dz * dz > rad * rad + 1) continue;
+                    Block b = dy == 7 ? ((Math.abs(dx) <= 1 && Math.abs(dz) <= 1) ? Blocks.GOLD_BLOCK : Blocks.GRASS_BLOCK)
+                            : (dy == 6 ? Blocks.DIRT : Blocks.STONE);
+                    set(level, back.offset(dx, dy, dz), b);
+                }
+            }
+        }
+        set(level, back.above(8), Blocks.CHEST);
+        set(level, back.offset(-2, 8, 0), Blocks.CHEST);
+        set(level, back.offset(2, 8, 0), Blocks.CHEST);
+        set(level, back.above(9), Blocks.AIR);
+        set(level, back.offset(0, 8, 2), Blocks.ENCHANTING_TABLE);
+        set(level, back.offset(0, 1, 0), Blocks.SEA_LANTERN);
     }
 
     private static void buildSpleefLandmarks(ServerLevel level, BlockPos left, BlockPos right, BlockPos back) {

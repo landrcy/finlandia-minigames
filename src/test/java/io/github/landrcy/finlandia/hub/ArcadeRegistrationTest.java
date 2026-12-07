@@ -12,14 +12,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ArcadeRegistrationTest {
 
     @Test
-    void registersThreeActiveMinigamesAndExcludesRemovedAndVaultedGames() {
+    void registersFourActiveMinigamesAndExcludesRemovedAndVaultedGames() {
         FinlandiaArcadeManager arcade = new FinlandiaArcadeManager();
         Set<String> ids = arcade.getGameIds();
 
-        assertEquals(3, ids.size());
+        assertEquals(4, ids.size());
         assertTrue(ids.contains("bedwars"));
         assertTrue(ids.contains("makerswars"));
         assertTrue(ids.contains("pillars"));
+        assertTrue(ids.contains("skywars"));
 
         // Removed & vaulted games must not be registered in active rotation
         assertFalse(ids.contains("arbalist")); // Vaulted!
@@ -36,10 +37,12 @@ class ArcadeRegistrationTest {
         assertEquals("bedwars", arcade.getGame("bw").orElseThrow().id());
         assertEquals("makerswars", arcade.getGame("mw").orElseThrow().id());
         assertEquals("pillars", arcade.getGame("pof").orElseThrow().id());
+        assertEquals("skywars", arcade.getGame("sw").orElseThrow().id());
+        assertEquals("skywars", arcade.getGame("sky_wars").orElseThrow().id());
     }
 
     @Test
-    void activeRealMapSpecsAreValidAndHubHasFourCardinalMegaIslands() {
+    void activeRealMapSpecsAreValidAndHubHasFivePentagonalMegaIslands() {
         assertEquals(1, RealMapSpec.ALL.size());
         assertEquals("makerswars", RealMapSpec.ALL.get(0).id());
         // Arbalist spec remains preserved for future unvaulting
@@ -49,7 +52,7 @@ class ArcadeRegistrationTest {
             assertTrue(spec.minForcedChunkX() <= spec.maxForcedChunkX(), spec.id() + " invalid forced chunk X range");
             assertTrue(spec.minForcedChunkZ() <= spec.maxForcedChunkZ(), spec.id() + " invalid forced chunk Z range");
         }
-        assertEquals(4, HubBuilder.getIslandCount());
+        assertEquals(5, HubBuilder.getIslandCount());
         assertTrue(HubBuilder.MAIN_RADIUS >= 24, "Main Sky Hub island should be spacious (r >= 24)");
         assertTrue(HubBuilder.SATELLITE_RADIUS >= 16, "Game islands should be much bigger (r >= 16)");
     }

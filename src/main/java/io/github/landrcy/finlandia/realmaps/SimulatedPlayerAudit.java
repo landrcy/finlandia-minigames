@@ -10,6 +10,10 @@ import io.github.landrcy.finlandia.hub.GameSelectorMenu;
 import io.github.landrcy.finlandia.pillars.PillarsArenaBuilder;
 import io.github.landrcy.finlandia.pillars.PillarsLootPool;
 import io.github.landrcy.finlandia.pillars.PillarsOfFortuneGame;
+import io.github.landrcy.finlandia.skywars.SkyWarsArenaBuilder;
+import io.github.landrcy.finlandia.skywars.SkyWarsChestTier;
+import io.github.landrcy.finlandia.skywars.SkyWarsGame;
+import io.github.landrcy.finlandia.skywars.SkyWarsLootTable;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -48,6 +52,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -56,6 +61,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.Objective;
@@ -72,7 +78,7 @@ import java.util.UUID;
  * {@code -Dfinlandia.verifyCommands=true}). Connects a genuine {@link ServerPlayer} via
  * {@code PlayerList#placeNewPlayer} over an in-memory capturing {@link Connection},
  * encodes every sent clientbound packet using MC 26.3's real {@code GameProtocols} codec,
- * and drives the player through the Sky Hub and ALL 7 minigames + Survival Overworld.
+ * and drives the player through the Sky Hub and ALL 4 active minigames + Vault + Survival Overworld.
  */
 public final class SimulatedPlayerAudit {
 
@@ -178,6 +184,8 @@ public final class SimulatedPlayerAudit {
         PILLARS_JOIN,
         PILLARS_SOLO_START,
         PILLARS_BRIDGE_EGG,
+        SKYWARS_JOIN,
+        SKYWARS_SOLO_ACTIVE,
         BEDWARS_JOIN,
         SURVIVAL_JOIN,
         RETURN_HUB,
@@ -229,7 +237,7 @@ public final class SimulatedPlayerAudit {
 
             this.stage = Stage.CONNECT_HUB;
             this.stageTicks = 0;
-            FinlandiaMod.LOGGER.info("[VERIFY-SIM] Connected simulated ServerPlayer '{}' for full 3-game + Vault + Hub + Survival audit.",
+            FinlandiaMod.LOGGER.info("[VERIFY-SIM] Connected simulated ServerPlayer '{}' for full 4-game (incl. SkyWars) + Vault + Hub + Survival audit.",
                     simPlayer.getPlainTextName());
         } catch (Throwable t) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Could not spawn simulated ServerPlayer: {}",
@@ -366,7 +374,7 @@ public final class SimulatedPlayerAudit {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
                     }
-                    clickMenuSlot(server, "makerswars", 13);
+                    clickMenuSlot(server, "makerswars", 12);
                     transition(Stage.MAKERS_WARS_JOIN);
                 }
             }
@@ -383,7 +391,7 @@ public final class SimulatedPlayerAudit {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Weather active in Makers Wars II!");
                         failedChecks++;
                     }
-                    clickMenuSlot(server, "pillars", 15);
+                    clickMenuSlot(server, "pillars", 14);
                     transition(Stage.PILLARS_JOIN);
                 }
             }
@@ -488,8 +496,8 @@ public final class SimulatedPlayerAudit {
                     FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars Solo Mode failed to enter ACTIVE state (state={})!",
                             pillars.getState());
                     failedChecks++;
-                    clickMenuSlot(server, "bedwars", 11);
-                    transition(Stage.BEDWARS_JOIN);
+                    clickMenuSlot(server, "skywars", 16);
+                    transition(Stage.SKYWARS_JOIN);
                 }
             }
             case PILLARS_BRIDGE_EGG -> {
@@ -514,7 +522,129 @@ public final class SimulatedPlayerAudit {
                                 woolBuilt, stillActiveSolo);
                         failedChecks++;
                     }
-                    clickMenuSlot(server, "bedwars", 11);
+                    clickMenuSlot(server, "skywars", 16);
+                    transition(Stage.SKYWARS_JOIN);
+                }
+            }
+            case SKYWARS_JOIN -> {
+                ServerLevel sw = server.getLevel(FinlandiaWorlds.SKYWARS_DIMENSION);
+                ChunkPos sp = chunkOf(BlockPos.containing(SkyWarsArenaBuilder.LOBBY_SPAWN));
+                if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("SkyWars", sw, sp);
+                    int starterChestsPresent = 0;
+                    for (var anchor : SkyWarsArenaBuilder.getStarterChestAnchors()) {
+                        if (sw.getBlockState(anchor.pos()).is(Blocks.CHEST)) {
+                            starterChestsPresent++;
+                        }
+                    }
+                    int mainChestsPresent = 0;
+                    for (var anchor : SkyWarsArenaBuilder.getMainChestAnchors()) {
+                        if (sw.getBlockState(anchor.pos()).is(Blocks.CHEST)) {
+                            mainChestsPresent++;
+                        }
+                    }
+                    boolean bossBarSent = conn.bossBarPackets > 0;
+                    boolean readyOk = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] SkyWars lobby: starterChests={}/24, mainChests={}/8, bossBarPackets={}, soloReady={}",
+                            starterChestsPresent, mainChestsPresent, conn.bossBarPackets, readyOk);
+                    if (starterChestsPresent != 24 || mainChestsPresent != 8 || !bossBarSent || !readyOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars lobby checks failed!");
+                        failedChecks++;
+                    }
+                    transition(Stage.SKYWARS_SOLO_ACTIVE);
+                }
+            }
+            case SKYWARS_SOLO_ACTIVE -> {
+                ServerLevel sw = server.getLevel(FinlandiaWorlds.SKYWARS_DIMENSION);
+                SkyWarsGame skyWars = FinlandiaMod.getArcadeManager().getSkyWarsGame();
+                if (skyWars.getState() == SkyWarsGame.State.ACTIVE && stageTicks >= 5) {
+                    boolean solo = skyWars.isSoloMode();
+                    int populatedChests = 0;
+                    int chestsWithBlocks = 0;
+                    int mainCommonViolations = 0;
+                    var tiers = skyWars.getCurrentChestTiers();
+                    for (var anchor : SkyWarsArenaBuilder.getAllChestAnchors()) {
+                        SkyWarsChestTier tier = tiers.get(anchor.pos());
+                        if (anchor.isMainChest() && tier == SkyWarsChestTier.COMMON) {
+                            mainCommonViolations++;
+                        }
+                        if (sw.getBlockEntity(anchor.pos()) instanceof ChestBlockEntity cbe) {
+                            boolean nonEmpty = false;
+                            for (int i = 0; i < cbe.getContainerSize(); i++) {
+                                if (!cbe.getItem(i).isEmpty()) {
+                                    nonEmpty = true;
+                                    break;
+                                }
+                            }
+                            if (nonEmpty) populatedChests++;
+                            if (SkyWarsLootTable.containsBuildingBlocks(cbe)) chestsWithBlocks++;
+                        }
+                    }
+                    AABB holoBox = new AABB(-64, 50, -64, 64, 150, 64);
+                    int chestHolos = sw.getEntities((net.minecraft.world.entity.Entity) null, holoBox,
+                            e -> e.entityTags().contains(SkyWarsGame.CHEST_HOLOGRAM_TAG)).size();
+
+                    // Roll 60 live Legendary chests to verify 100% blocks + 100% enchanted Netherite + Fireworks & Mace!
+                    int legSamples = 60;
+                    int legWithBlocks = 0;
+                    int legWithEnchantedNetherite = 0;
+                    int legWithMace = 0;
+                    int legWithFireworks = 0;
+                    var rng = sw.getRandom();
+                    for (int s = 0; s < legSamples; s++) {
+                        List<ItemStack> legLoot = SkyWarsLootTable.generateLoot(
+                                SkyWarsChestTier.LEGENDARY, rng, server.registryAccess());
+                        boolean hasBlock = false;
+                        boolean hasEnchNeth = false;
+                        boolean hasMace = false;
+                        boolean hasFireworks = false;
+                        for (ItemStack st : legLoot) {
+                            if (st.getItem() instanceof BlockItem) hasBlock = true;
+                            if ((st.is(Items.NETHERITE_SWORD) || st.is(Items.NETHERITE_AXE)
+                                    || st.is(Items.NETHERITE_HELMET) || st.is(Items.NETHERITE_CHESTPLATE)
+                                    || st.is(Items.NETHERITE_LEGGINGS) || st.is(Items.NETHERITE_BOOTS))
+                                    && !st.getEnchantments().isEmpty()) {
+                                hasEnchNeth = true;
+                            }
+                            if (st.is(Items.MACE)) hasMace = true;
+                            if (st.is(Items.FIREWORK_ROCKET) && st.has(DataComponents.FIREWORKS)) hasFireworks = true;
+                        }
+                        if (hasBlock) legWithBlocks++;
+                        if (hasEnchNeth) legWithEnchantedNetherite++;
+                        if (hasMace) legWithMace++;
+                        if (hasFireworks) legWithFireworks++;
+                    }
+
+                    // Test 45s chest restock: break a starter chest, trigger restock, verify respawn + fresh blocks + timer reset!
+                    BlockPos brokenChestPos = SkyWarsArenaBuilder.getStarterChestAnchors().get(0).pos();
+                    sw.setBlock(brokenChestPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    skyWars.triggerChestRefillNow(sw, server);
+                    boolean chestRespawned = sw.getBlockState(brokenChestPos).is(Blocks.CHEST)
+                            && sw.getBlockEntity(brokenChestPos) instanceof ChestBlockEntity cbe
+                            && SkyWarsLootTable.containsBuildingBlocks(cbe);
+                    boolean refillStateOk = skyWars.getRefillCount() == 1
+                            && skyWars.getTicksUntilNextRefill() == SkyWarsGame.REFILL_INTERVAL_TICKS;
+
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] SkyWars LIVE => solo={}, chestsFilled={}/32, chestsWithBlocks={}/32, mainCommonViolations={}, holos={}/32, leg(blocks={}/{}, enchNeth={}/{}, mace={}, fireworks={}), restockRespawn={}, refillTimerOk={} (count={}, ticks={})",
+                            solo, populatedChests, chestsWithBlocks, mainCommonViolations, chestHolos,
+                            legWithBlocks, legSamples, legWithEnchantedNetherite, legSamples, legWithMace, legWithFireworks,
+                            chestRespawned, refillStateOk, skyWars.getRefillCount(), skyWars.getTicksUntilNextRefill());
+
+                    if (!solo || populatedChests != 32 || chestsWithBlocks != 32 || mainCommonViolations != 0
+                            || chestHolos != 32 || legWithBlocks != legSamples || legWithEnchantedNetherite != legSamples
+                            || legWithMace < 1 || legWithFireworks < 1 || !chestRespawned || !refillStateOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars LIVE verification failed!");
+                        failedChecks++;
+                    }
+
+                    clickMenuSlot(server, "bedwars", 10);
+                    transition(Stage.BEDWARS_JOIN);
+                } else if (stageTicks > 220) {
+                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars Solo Mode failed to enter ACTIVE state (state={})!",
+                            skyWars.getState());
+                    failedChecks++;
+                    clickMenuSlot(server, "bedwars", 10);
                     transition(Stage.BEDWARS_JOIN);
                 }
             }
@@ -731,7 +861,7 @@ public final class SimulatedPlayerAudit {
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 3-game + Vault + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 4-game (incl. SkyWars) + Vault + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }

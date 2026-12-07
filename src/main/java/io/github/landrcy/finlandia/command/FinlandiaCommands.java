@@ -380,9 +380,9 @@ public final class FinlandiaCommands {
         source.sendSuccess(() -> Component.literal("  /survival").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Warp back to the regular Survival Overworld").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /menu (or /play <game>)").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Open the Game Selector menu (7 games)").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal(" - Open the Game Selector menu (4 games)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /ready (or /bw ready)").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Toggle Ready in Bed Wars lobby (2/3 rounded up to start)").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal(" - Toggle Ready in Bed Wars, Pillars of Fortune, or SkyWars lobby").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /bw map <dreamgrove|eastwood|aquarium>").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Pick Small (Dreamgrove), Medium (Eastwood), or Large (Aquarium)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /leave").withStyle(ChatFormatting.YELLOW)

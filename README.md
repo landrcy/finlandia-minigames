@@ -1,11 +1,23 @@
-# • finlandia • Minigames Mod (`v5.0.10`)
+# • finlandia • Minigames Mod (`v5.1.0`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Always Day & No Weather across all games**, a **4-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 4 cardinal radius-17 themed game islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + **★ Special Shop** + **Base Speed I / Base Haste I** upgrades + oxidizing **Decay Grates** + overhauled Fireballs), **Makers Wars II**, a **Custom Native Java Pillars of Fortune** (8 Bedrock Pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & 8-Player), and **Dungeon of the Arbalist** safely preserved in the **Finlandia Vault**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Brand-New Custom Native Java SkyWars** (5 chest rarity tiers with exact Starter `80/10/5/4/1%` & Mid `0/50/25/18/7%` odds, 3 chests per starter island + 8 Mid Citadel chests, guaranteed blocks in every chest, automatic **45-second chest restock** with BossBar & floating rarity holograms, and **Legendary** chests packed with enchanted Netherite gear plus sometimes **Fireworks** or a **Mace**!), **Always Day & No Weather across all games**, a **5-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 5 pentagonal radius-17 themed islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel 4-Team Bed Wars Maps** (**Dreamgrove**, **Eastwood**, and **Aquarium** + **★ Special Shop** + **Base Speed I / Base Haste I** upgrades + oxidizing **Decay Grates** + overhauled Fireballs), **Makers Wars II**, **Custom Native Java Pillars of Fortune**, and **Dungeon of the Arbalist** safely preserved in the **Finlandia Vault**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.9` → **`5.0.10`**).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.0.9` → `5.0.10`).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame (`5.0.10` → **`5.1.0`**).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.1.0`
+- **Brand-New Custom Native Java *SkyWars* (`finlandia:skywars`)**:
+  - **5 Chest Rarity Levels** (displayed both in the chest GUI title AND as glowing floating holograms above every chest, with sparkles on Epic & Legendary chests): **Common**, **Uncommon**, **Rare**, **Epic**, and **Legendary**.
+  - **Exact Tiered Drop Odds**:
+    - **Starter Island Chests (3 per island × 8 islands = 24 chests)**: **`80%`** Common, **`10%`** Uncommon, **`5%`** Rare, **`4%`** Epic, **`1%`** Legendary.
+    - **Main Mid Citadel Chests (8 chests — 4 inner pedestal + 4 outer battlement)**: **`0%`** Common, **`50%`** Uncommon, **`25%`** Rare, **`18%`** Epic, **`7%`** Legendary.
+  - **Guaranteed Blocks & Escalating Loot**: **Every single chest** (all rarities, Starter & Main) always contains building blocks (`16–48` blocks). Loot scales dramatically from leather/wood/stone (Common) → iron/chain (Uncommon) → diamond/pearls/wind charges/potions (Rare & Epic) → **Legendary** chests with guaranteed **enchanted Netherite weapons & armor**, plus sometimes **Fireworks** (Elytra + safe Boost Rockets OR Multishot Crossbow + Explosive Star Rockets) and/or an enchanted **Skybreaker Mace** (Density + Wind Burst)!
+  - **Automatic 45-Second Chest Restock**: Live top `ServerBossEvent` bar counts down every **45 seconds** (`900` ticks), automatically respawns any broken chests, re-rolls fresh rarities & tiered loot across all 32 chests, refreshes holograms, and announces how many Legendary & Epic chests spawned!
+  - **Solo & Up to 8 Players**: Ready up via `★ Ready Up` or `/ready` (Solo supported!), 3-second color-matched drop cages with fall-damage grace, PvP loot drops, void elimination into Adventure Ghost Mode, and Last One Standing victory!
+- **Auto-Upgrading 5-Island Grand Sky Hub & Updated `/menu`**:
+  - Added the dedicated **SkyWars** floating island (with twin quartz/diamond watchtowers and a hovering miniature Legendary Chest sky-island showcase) alongside **Bed Wars**, **Makers Wars II**, **Pillars of Fortune**, and **Survival Overworld**, automatically upgrading existing worlds cleanly!
 
 ## What's New in `v5.0.10`
 - **Always Day & No Weather Across All Games**:
@@ -100,23 +112,24 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Al
   - Removed Lucky Block Pillars, Murder Mystery, Mob Hide & Seek, and Prop Hunt (slimming the mod JAR dramatically!).
   - Stripped cosmetic achievement popups/tabs across all remaining maps while preserving invisible gameplay-trigger advancements (`mw:*`, `jkpof:*`, `game:hit`, etc.).
 
-## Active Minigames (3 Active + 1 Vaulted)
+## Active Minigames (4 Active + 1 Vaulted)
 1. **Bed Wars** (`finlandia:void_arena` — Real Hypixel Maps: **Dreamgrove**, **Eastwood**, **Aquarium**, 2/3 Ready-Up, **`Nothing Block`** skylight border, Adventure Ghost Mode, dual Villager Shops with **★ Special Shop** featuring **Wind Charges**, **Lunge Spear**, **Blaze Rod (Fire Aspect III)**, **Mace (1 Durability)**, **Trident (Loyalty I)**, **Lightning Arrows**, **Strength III Potion (10s)** & **Decay Grates** + **Base Speed I / Base Haste I** upgrades + overhauled Fireballs)
 2. **Makers Wars II** (`finlandia:makers_wars` — *Official MineMakers Team `v2.4.0`*, native MC 26.3, always daytime)
 3. **Pillars of Fortune** (`finlandia:pillars_of_fortune` — *Custom Native Java*, 8 Bedrock pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & up to 8 players)
+4. **SkyWars** (`finlandia:skywars` — *Custom Native Java*, 8 starter sky islands with 3 chests each + Grand Mid Citadel with 8 chests, 5 chest rarities with exact Starter `80/10/5/4/1%` & Mid `0/50/25/18/7%` odds, guaranteed blocks in every chest, automatic **45s chest restock**, Legendary enchanted Netherite, Fireworks & Maces, Solo & up to 8 players)
 - **Vaulted**: **Dungeon of the Arbalist** (safely preserved in the Finlandia Vault for a future unvaulting!)
 
 ## Installation (Server + Client)
 1. Install **Fabric Loader `0.20.1+`** + **Fabric API `0.169.0+26.3`** for **Minecraft 26.3** (Java 25).
-2. Drop `finlandia-minigames-5.0.10-mc26.3-fabric.jar` into `mods/` on both server and client.
-3. Works on both **fresh worlds** and **existing worlds** (automatically upgrades the Sky Hub to 4 cardinal islands and immediately cures any legacy Spleef instabreak `block_break_speed`!).
+2. Drop `finlandia-minigames-5.1.0-mc26.3-fabric.jar` into `mods/` on both server and client.
+3. Works on both **fresh worlds** and **existing worlds** (automatically upgrades the Sky Hub to 5 pentagonal islands including SkyWars and cures any legacy instabreak `block_break_speed`!).
 
 ## Commands
 - `/hub` or `/lobby` — Warp to the Grand Floating-Islands Sky Hub from anywhere
 - `/survival` — Warp to (or return to) the regular Survival Overworld with full inventory snapshot preservation
 - `/menu` or right-click **`★ Game Selector`** — Open the 54-slot Game Selector GUI
-- `/play <game>` — Warp directly into any game (`bedwars`, `makerswars`, `pillars`)
-- `/ready` (or `/bw ready`) — Toggle Ready-Up in Bed Wars or Pillars of Fortune lobby (2/3 rounded up; Solo supported in Pillars!)
+- `/play <game>` — Warp directly into any game (`bedwars`, `makerswars`, `pillars`, `skywars`)
+- `/ready` (or `/bw ready`) — Toggle Ready-Up in Bed Wars, Pillars of Fortune, or SkyWars lobby (2/3 rounded up; Solo supported in Pillars & SkyWars!)
 - `/bw size <small|medium|large|dreamgrove|eastwood|aquarium>` — Switch between the 3 real Hypixel Bed Wars maps
 - `/leave` or `/exit` — Cleanly exit your current game/map and restore your state
-- `/finlandia` — Show server status & version (`5.0.10`)
+- `/finlandia` — Show server status & version (`5.1.0`)

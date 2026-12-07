@@ -1,0 +1,126 @@
+package io.github.landrcy.finlandia.skywars;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
+import org.junit.jupiter.api.Test;
+
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class SkyWarsTest {
+
+    @Test
+    void chestTierWeightsMatchExactStarterAndMainProbabilities() {
+        assertEquals(5, SkyWarsChestTier.values().length);
+
+        // Starter: 80% Common, 10% Uncommon, 5% Rare, 4% Epic, 1% Legendary
+        assertEquals(80, SkyWarsChestTier.COMMON.getStarterWeight());
+        assertEquals(10, SkyWarsChestTier.UNCOMMON.getStarterWeight());
+        assertEquals(5, SkyWarsChestTier.RARE.getStarterWeight());
+        assertEquals(4, SkyWarsChestTier.EPIC.getStarterWeight());
+        assertEquals(1, SkyWarsChestTier.LEGENDARY.getStarterWeight());
+
+        // Main (Mid): 0% Common, 50% Uncommon, 25% Rare, 18% Epic, 7% Legendary
+        assertEquals(0, SkyWarsChestTier.COMMON.getMainWeight());
+        assertEquals(50, SkyWarsChestTier.UNCOMMON.getMainWeight());
+        assertEquals(25, SkyWarsChestTier.RARE.getMainWeight());
+        assertEquals(18, SkyWarsChestTier.EPIC.getMainWeight());
+        assertEquals(7, SkyWarsChestTier.LEGENDARY.getMainWeight());
+
+        int starterSum = 0;
+        int mainSum = 0;
+        for (SkyWarsChestTier tier : SkyWarsChestTier.values()) {
+            starterSum += tier.getStarterWeight();
+            mainSum += tier.getMainWeight();
+        }
+        assertEquals(100, starterSum);
+        assertEquals(100, mainSum);
+    }
+
+    @Test
+    void monteCarloRollsMatchStarterAndMainRarityDistributions() {
+        RandomSource rng = RandomSource.create(26032026L);
+        int samples = 20_000;
+
+        Map<SkyWarsChestTier, Integer> starterCounts = new EnumMap<>(SkyWarsChestTier.class);
+        Map<SkyWarsChestTier, Integer> mainCounts = new EnumMap<>(SkyWarsChestTier.class);
+        for (SkyWarsChestTier t : SkyWarsChestTier.values()) {
+            starterCounts.put(t, 0);
+            mainCounts.put(t, 0);
+        }
+
+        for (int i = 0; i < samples; i++) {
+            SkyWarsChestTier st = SkyWarsChestTier.roll(rng, false);
+            starterCounts.merge(st, 1, Integer::sum);
+
+            SkyWarsChestTier mt = SkyWarsChestTier.roll(rng, true);
+            mainCounts.merge(mt, 1, Integer::sum);
+        }
+
+        // Starter island empirical frequencies (within +/-1.2% tolerance for N=20,000)
+        assertEquals(0.80, starterCounts.get(SkyWarsChestTier.COMMON) / (double) samples, 0.012);
+        assertEquals(0.10, starterCounts.get(SkyWarsChestTier.UNCOMMON) / (double) samples, 0.012);
+        assertEquals(0.05, starterCounts.get(SkyWarsChestTier.RARE) / (double) samples, 0.012);
+        assertEquals(0.04, starterCounts.get(SkyWarsChestTier.EPIC) / (double) samples, 0.012);
+        assertEquals(0.01, starterCounts.get(SkyWarsChestTier.LEGENDARY) / (double) samples, 0.006);
+
+        // Main island empirical frequencies: STRICTLY ZERO Common chests!
+        assertEquals(0, mainCounts.get(SkyWarsChestTier.COMMON), "Main island chests must NEVER roll Common (0%)!");
+        assertEquals(0.50, mainCounts.get(SkyWarsChestTier.UNCOMMON) / (double) samples, 0.015);
+        assertEquals(0.25, mainCounts.get(SkyWarsChestTier.RARE) / (double) samples, 0.015);
+        assertEquals(0.18, mainCounts.get(SkyWarsChestTier.EPIC) / (double) samples, 0.015);
+        assertEquals(0.07, mainCounts.get(SkyWarsChestTier.LEGENDARY) / (double) samples, 0.010);
+    }
+
+    @Test
+    void arenaHasThreeChestsPerStarterIslandAndMoreOnMainIsland() {
+        List<SkyWarsArenaBuilder.ChestAnchor> starter = SkyWarsArenaBuilder.getStarterChestAnchors();
+        List<SkyWarsArenaBuilder.ChestAnchor> main = SkyWarsArenaBuilder.getMainChestAnchors();
+        List<SkyWarsArenaBuilder.ChestAnchor> all = SkyWarsArenaBuilder.getAllChestAnchors();
+
+        assertEquals(8, SkyWarsArenaBuilder.MAX_PLAYERS);
+        assertEquals(3, SkyWarsArenaBuilder.CHESTS_PER_STARTER_ISLAND);
+        assertEquals(24, starter.size());
+        assertEquals(8, main.size());
+        assertTrue(main.size() > SkyWarsArenaBuilder.CHESTS_PER_STARTER_ISLAND,
+                "Main island must have more chests than each starter island");
+        assertEquals(32, all.size());
+
+        // Verify EXACTLY 3 starter chests per starter island (0..7) and all 32 coordinates are distinct
+        Map<Integer, Integer> perIsland = new HashMap<>();
+        Set<BlockPos> uniquePos = new HashSet<>();
+        for (SkyWarsArenaBuilder.ChestAnchor anchor : all) {
+            assertTrue(uniquePos.add(anchor.pos()), "Duplicate chest anchor at " + anchor.pos());
+            assertTrue(SkyWarsArenaBuilder.isWithinBuildBounds(anchor.pos()), "Chest outside bounds: " + anchor.pos());
+            if (!anchor.isMainChest()) {
+                perIsland.merge(anchor.islandIndex(), 1, Integer::sum);
+            }
+        }
+        assertEquals(8, perIsland.size());
+        for (int i = 0; i < 8; i++) {
+            assertEquals(3, perIsland.get(i), "Starter island " + i + " must have exactly 3 chests");
+        }
+        assertFalse(SkyWarsArenaBuilder.isWithinBuildBounds(new BlockPos(0, SkyWarsArenaBuilder.VOID_Y - 1, 0)));
+    }
+
+    @Test
+    void refillIntervalIs45SecondsAndReadyMathSupportsSoloAndEightPlayers() {
+        assertEquals(45, SkyWarsGame.REFILL_INTERVAL_SECONDS);
+        assertEquals(900, SkyWarsGame.REFILL_INTERVAL_TICKS);
+
+        assertEquals(1, SkyWarsGame.requiredReadyCount(1)); // Solo ready!
+        assertEquals(2, SkyWarsGame.requiredReadyCount(2));
+        assertEquals(2, SkyWarsGame.requiredReadyCount(3));
+        assertEquals(3, SkyWarsGame.requiredReadyCount(4));
+        assertEquals(4, SkyWarsGame.requiredReadyCount(6));
+        assertEquals(6, SkyWarsGame.requiredReadyCount(8));
+    }
+}
