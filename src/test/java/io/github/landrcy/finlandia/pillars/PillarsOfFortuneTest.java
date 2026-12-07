@@ -261,18 +261,18 @@ class PillarsOfFortuneTest {
         assertEquals(6, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST);
         assertEquals(5, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST);
 
-        // Fast Decay Grate timeline: oxidize every 1s (20/40/60t), 1s pause (60..79t), 3x faster cracks (80..112t), vanish 113t
+        // 50% faster Decay Grate timeline: oxidize every 13t (13/26/39t), 13t pause (39..51t), 22t cracks (52..73t), vanish 74t
         var cg = Blocks.COPPER_GRATE.weathering();
         assertEquals(cg.unaffected(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(0));
-        assertEquals(cg.unaffected(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(19));
-        assertEquals(cg.exposed(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(20));
-        assertEquals(cg.weathered(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(40));
-        assertEquals(cg.oxidized(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(60));
-        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(60));
-        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(79));
-        assertEquals(0, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(80));
-        assertEquals(5, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(97));
-        assertEquals(9, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(112));
-        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(113));
+        assertEquals(cg.unaffected(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(12));
+        assertEquals(cg.exposed(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(13));
+        assertEquals(cg.weathered(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(26));
+        assertEquals(cg.oxidized(), io.github.landrcy.finlandia.bedwars.DecayGrateTracker.blockForAge(39));
+        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(39));
+        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(51));
+        assertEquals(0, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(52));
+        assertEquals(5, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(63));
+        assertEquals(9, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(73));
+        assertEquals(-1, io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(74));
     }
 }

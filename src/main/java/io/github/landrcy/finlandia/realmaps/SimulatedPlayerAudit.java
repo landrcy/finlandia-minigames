@@ -851,7 +851,7 @@ public final class SimulatedPlayerAudit {
                     int boltsAfter = vl.getEntities(EntityTypes.LIGHTNING_BOLT, boltBox, e -> true).size();
                     boolean lightningStrikeOk = boltsAfter > boltsBefore && testArrow.isRemoved();
 
-                    // Verify Berserk Potion (1 Emerald, golden-cork sprite): 5s Strength III + 5s Regen I + 5s Speed II + Instant Damage!
+                    // Verify Berserk Potion (1 Emerald, golden-cork sprite): 5s Strength III + 5s Regen I + 5s Speed II + Instant Damage II!
                     ItemStack berserkPot = BedWarsShopCatalog.createPotionStack(BedWarsShopCatalog.SpecialKind.POTION_STRENGTH);
                     var potContents = berserkPot.get(DataComponents.POTION_CONTENTS);
                     boolean hasStr5s = potContents != null && potContents.customEffects().stream().anyMatch(e ->
@@ -860,15 +860,15 @@ public final class SimulatedPlayerAudit {
                             e.getEffect().equals(MobEffects.REGENERATION) && e.getAmplifier() == 0 && e.getDuration() == 100);
                     boolean hasSpeed2_5s = potContents != null && potContents.customEffects().stream().anyMatch(e ->
                             e.getEffect().equals(MobEffects.SPEED) && e.getAmplifier() == 1 && e.getDuration() == 100);
-                    boolean hasInstDmg = potContents != null && potContents.customEffects().stream().anyMatch(e ->
-                            e.getEffect().equals(MobEffects.INSTANT_DAMAGE) && e.getAmplifier() == 0);
+                    boolean hasInstDmg2 = potContents != null && potContents.customEffects().stream().anyMatch(e ->
+                            e.getEffect().equals(MobEffects.INSTANT_DAMAGE) && e.getAmplifier() == 1);
                     var wrappedSonicLines = BedWarsShopCatalog.wrapDescription(BedWarsShopCatalog.SONIC_BOOM.description(), 34);
                     boolean tooltipWrapOk = wrappedSonicLines.size() >= 3
                             && wrappedSonicLines.stream().allMatch(l -> l.length() <= 34);
                     boolean strengthPotOk = "Berserk Potion".equals(BedWarsShopCatalog.STRENGTH_POT.name())
                             && potContents != null
                             && potContents.customEffects().size() == 4
-                            && hasStr5s && hasRegen5s && hasSpeed2_5s && hasInstDmg
+                            && hasStr5s && hasRegen5s && hasSpeed2_5s && hasInstDmg2
                             && FinlandiaMod.id("strength_potion").equals(berserkPot.get(DataComponents.ITEM_MODEL))
                             && BedWarsShopCatalog.STRENGTH_POT.cost() == 1
                             && BedWarsShopCatalog.STRENGTH_POT.currency() == BedWarsShopCatalog.Currency.EMERALD
@@ -883,7 +883,7 @@ public final class SimulatedPlayerAudit {
                             && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST == 6
                             && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST == 5;
 
-                    // Verify Fast Decay Grate (8 for 2 Gold): 1s oxidation (20/40/60t) -> 1s pause (60..79t) -> 3x faster cracks (80..112t) -> vanish (113t)!
+                    // Verify 50% Faster Decay Grate (8 for 2 Gold): 13/26/39t oxidize -> 39..51t pause -> 52..73t cracks -> vanish 74t!
                     ItemStack decayGrates = BedWarsShopCatalog.createDecayGrates(8);
                     boolean decayItemOk = decayGrates.getCount() == 8
                             && "Decay Grate".equals(decayGrates.getHoverName().getString())
@@ -900,24 +900,24 @@ public final class SimulatedPlayerAudit {
                     tracker.trackPlacement(vl, gratePos, 0L);
                     tracker.tick(vl, null, 1L);
                     boolean dg0 = vl.getBlockState(gratePos).is(cg.unaffected());
-                    tracker.tick(vl, null, 20L);
-                    boolean dg1s = vl.getBlockState(gratePos).is(cg.exposed());
-                    tracker.tick(vl, null, 40L);
-                    boolean dg2s = vl.getBlockState(gratePos).is(cg.weathered());
-                    tracker.tick(vl, null, 60L);
-                    boolean dg3s = vl.getBlockState(gratePos).is(cg.oxidized());
-                    // 1s pause check (ticks 60..79 must NOT emit crack packets yet!)
-                    tracker.tick(vl, null, 70L);
+                    tracker.tick(vl, null, 13L);
+                    boolean dg1 = vl.getBlockState(gratePos).is(cg.exposed());
+                    tracker.tick(vl, null, 26L);
+                    boolean dg2 = vl.getBlockState(gratePos).is(cg.weathered());
+                    tracker.tick(vl, null, 39L);
+                    boolean dg3 = vl.getBlockState(gratePos).is(cg.oxidized());
+                    // Pre-break pause check (ticks 39..51 must NOT emit crack packets yet!)
+                    tracker.tick(vl, null, 45L);
                     boolean dgPauseOk = vl.getBlockState(gratePos).is(cg.oxidized())
-                            && io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(70L) == -1
+                            && io.github.landrcy.finlandia.bedwars.DecayGrateTracker.crackStageForAge(45L) == -1
                             && conn.blockDestructionPackets == crackPktsBefore;
-                    tracker.tick(vl, null, 80L);
-                    tracker.tick(vl, null, 96L);
-                    tracker.tick(vl, null, 110L);
-                    tracker.tick(vl, null, 113L);
+                    tracker.tick(vl, null, 52L);
+                    tracker.tick(vl, null, 62L);
+                    tracker.tick(vl, null, 72L);
+                    tracker.tick(vl, null, 74L);
                     boolean dgVanished = vl.getBlockState(gratePos).isAir() && tracker.size() == 0;
                     int crackPktsDelta = conn.blockDestructionPackets - crackPktsBefore;
-                    boolean decayLiveOk = dg0 && dg1s && dg2s && dg3s && dgPauseOk && dgVanished && crackPktsDelta >= 3;
+                    boolean decayLiveOk = dg0 && dg1 && dg2 && dg3 && dgPauseOk && dgVanished && crackPktsDelta >= 3;
 
                     // Verify Sonic Boom (Warden's Heart): 2 Emeralds, 1 use, 1s Slowness zoom charge, 20-block range,
                     // EXACT 7 hearts (14.0 HP) piercing FULL Diamond Armor, massive knockback, BLOCKED BY SOLID WALLS!
@@ -1009,7 +1009,7 @@ public final class SimulatedPlayerAudit {
                                 && sonicWallBlocked
                                 && sonicFarSafe;
 
-                        // Verify Slap Fish (3 Emeralds, 10 durability, Knockback V, Weapon(1) consumes 1 durability on slap!)
+                        // Verify Slap Fish (3 Emeralds, 7 durability, Knockback IV, Weapon(1) consumes 1 durability on slap!)
                         ItemStack slapFish = BedWarsShopCatalog.createSlapFish(simPlayer);
                         simPlayer.setItemInHand(InteractionHand.MAIN_HAND, slapFish);
                         slapFish.postHurtEnemy(nearTarget, simPlayer);
@@ -1017,8 +1017,8 @@ public final class SimulatedPlayerAudit {
                         boolean slapFishOk = slapFish.is(Items.COD)
                                 && "Slap Fish".equals(slapFish.getHoverName().getString())
                                 && slapFish.getMaxStackSize() == 1
-                                && slapFish.getMaxDamage() == 10
-                                && slapFish.getEnchantments().getLevel(kbHolder) == 5
+                                && slapFish.getMaxDamage() == 7
+                                && slapFish.getEnchantments().getLevel(kbHolder) == 4
                                 && !slapFish.has(DataComponents.FOOD)
                                 && !slapFish.has(DataComponents.CONSUMABLE)
                                 && slapFish.has(DataComponents.WEAPON)
@@ -1042,11 +1042,11 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.1.6 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks123={}, zeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(wrap={})={}, baseUpgrades={}, decayGrate(item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb5,dur10,used1={})={}, fbRules={}",
+                                "[VERIFY-SIM] Bed Wars v5.1.8 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks123={}, zeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, baseUpgrades={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, fbRules={}",
                                 dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
                                 lightningStrikeOk, (lightningItemOk && lightningStrikeOk),
-                                tooltipWrapOk, strengthPotOk, baseUpgradesOk,
+                                hasInstDmg2, tooltipWrapOk, strengthPotOk, baseUpgradesOk,
                                 decayItemOk, decayLiveOk, dgPauseOk, crackPktsDelta, (decayItemOk && decayLiveOk),
                                 sonicItemOk, sonicZoomOk, sonicZoomCleared,
                                 String.format(java.util.Locale.ROOT, "%.1f", nearDmgDealt),
@@ -1058,7 +1058,7 @@ public final class SimulatedPlayerAudit {
                                 || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
                                 || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
                                 || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.6 checks failed!");
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.8 checks failed!");
                             failedChecks++;
                         }
                     } else {

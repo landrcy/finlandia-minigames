@@ -14,27 +14,28 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Tracks Bed Wars <b>Decay Grates</b> (copper grates) through their crisp fast lifecycle:
+ * Tracks Bed Wars <b>Decay Grates</b> (copper grates) through their ultra-fast lifecycle
+ * (50% faster overall than v5.1.3):
  * <ul>
- *     <li>0s..1s (0..19 ticks): Clean Copper Grate</li>
- *     <li>1s (20 ticks): Oxidizes to Exposed Copper Grate</li>
- *     <li>2s (40 ticks): Oxidizes to Weathered Copper Grate</li>
- *     <li>3s (60 ticks): Oxidizes to Oxidized Copper Grate (fully oxidized)</li>
- *     <li>3s..4s (60..79 ticks): 1-second pause before breaking starts</li>
- *     <li>4s..5.65s (80..112 ticks): Player-style breaking crack stages 0..9 (3x faster than 5s = 33 ticks)</li>
- *     <li>5.65s (113 ticks): Shatters with block-break particles &amp; sound and vanishes (no drop)</li>
+ *     <li>0s..0.65s (0..12 ticks): Clean Copper Grate</li>
+ *     <li>0.65s (13 ticks): Oxidizes to Exposed Copper Grate</li>
+ *     <li>1.30s (26 ticks): Oxidizes to Weathered Copper Grate</li>
+ *     <li>1.95s (39 ticks): Oxidizes to Oxidized Copper Grate (fully oxidized)</li>
+ *     <li>1.95s..2.60s (39..51 ticks): Pre-break pause before cracking starts</li>
+ *     <li>2.60s..3.70s (52..73 ticks): Player-style breaking crack stages 0..9 (22 ticks)</li>
+ *     <li>3.70s (74 ticks): Shatters with block-break particles &amp; sound and vanishes (no drop)</li>
  * </ul>
  */
 public final class DecayGrateTracker {
 
-    public static final int OXIDIZE_STEP_TICKS = 20;    // 1 second
-    public static final int EXPOSED_TICK = 20;          // 1 second
-    public static final int WEATHERED_TICK = 40;        // 2 seconds
-    public static final int OXIDIZED_TICK = 60;         // 3 seconds (fully oxidized)
-    public static final int PRE_BREAK_PAUSE_TICKS = 20; // 1 second pause before breaking starts
-    public static final int BREAK_START_TICK = OXIDIZED_TICK + PRE_BREAK_PAUSE_TICKS; // 80 ticks (4s)
-    public static final int BREAK_DURATION_TICKS = 33;  // 3x faster than 5s (~1.65s for crack stages 0..9)
-    public static final int VANISH_TICK = BREAK_START_TICK + BREAK_DURATION_TICKS; // 113 ticks (~5.65s)
+    public static final int OXIDIZE_STEP_TICKS = 13;    // 0.65s (50% faster than 20t)
+    public static final int EXPOSED_TICK = 13;          // 0.65s
+    public static final int WEATHERED_TICK = 26;        // 1.30s
+    public static final int OXIDIZED_TICK = 39;         // 1.95s (fully oxidized)
+    public static final int PRE_BREAK_PAUSE_TICKS = 13; // 0.65s pause (50% faster than 20t)
+    public static final int BREAK_START_TICK = OXIDIZED_TICK + PRE_BREAK_PAUSE_TICKS; // 52 ticks (2.60s)
+    public static final int BREAK_DURATION_TICKS = 22;  // 1.10s cracking (50% faster than 33t)
+    public static final int VANISH_TICK = BREAK_START_TICK + BREAK_DURATION_TICKS; // 74 ticks (3.70s total)
 
     private static final class Entry {
         final BlockPos pos;

@@ -282,16 +282,16 @@ public final class BedWarsShopCatalog {
             "lightning_arrow", "Lightning Arrow", "Spectral Arrow that calls down a lightning strike wherever it lands!",
             Items.SPECTRAL_ARROW, 3, Currency.EMERALD, 1, SpecialKind.LIGHTNING_ARROW);
     public static final ShopOffer STRENGTH_POT = new ShopOffer(
-            "strength_pot", "Berserk Potion", "5s Strength III, Regeneration & Speed II — deals Instant Damage on drink!",
+            "strength_pot", "Berserk Potion", "5s Strength III, Regeneration & Speed II — deals Instant Damage II on drink!",
             Items.POTION, 1, Currency.EMERALD, 1, SpecialKind.POTION_STRENGTH);
     public static final ShopOffer DECAY_GRATE = new ShopOffer(
-            "decay_grate", "Decay Grate", "Oxidizes every 1s, pauses 1s, then cracks & vanishes 3x faster!",
+            "decay_grate", "Decay Grate", "Rapidly oxidizes, briefly pauses, then cracks & vanishes in ~3.7s!",
             Items.COPPER_GRATE.weathering().unaffected(), 8, Currency.GOLD, 2, SpecialKind.DECAY_GRATE);
     public static final ShopOffer SONIC_BOOM = new ShopOffer(
             "sonic_boom", "Sonic Boom", "1-use Warden's Heart! Zooms in 1s, then blasts 20 blocks (7 hearts, pierces armor, huge KB, hits teammates — stops at walls!).",
             Items.ECHO_SHARD, 1, Currency.EMERALD, 2, SpecialKind.SONIC_BOOM);
     public static final ShopOffer SLAP_FISH = new ShopOffer(
-            "slap_fish", "Slap Fish", "10-durability Knockback V fish! Sends enemies flying on every slap.",
+            "slap_fish", "Slap Fish", "7-durability Knockback IV fish! Sends enemies flying on every slap.",
             Items.COD, 1, Currency.EMERALD, 3, SpecialKind.SLAP_FISH);
 
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
@@ -370,7 +370,7 @@ public final class BedWarsShopCatalog {
                             new MobEffectInstance(MobEffects.STRENGTH, 5 * 20, 2),       // Strength III (5s)
                             new MobEffectInstance(MobEffects.REGENERATION, 5 * 20, 0),   // Regeneration I (5s)
                             new MobEffectInstance(MobEffects.SPEED, 5 * 20, 1),          // Speed II (5s)
-                            new MobEffectInstance(MobEffects.INSTANT_DAMAGE, 1, 0)       // Instant Damage (berserk trade-off!)
+                            new MobEffectInstance(MobEffects.INSTANT_DAMAGE, 1, 1)       // Instant Damage II (berserk trade-off!)
                     ),
                     Optional.empty()
             );
@@ -541,9 +541,9 @@ public final class BedWarsShopCatalog {
         grates.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Decay Grate").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
         grates.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Temporary grate • Oxidizes every 1s")
+                Component.literal("Temporary grate • Rapid oxidation")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("1s pause, then cracks & vanishes 3x faster!")
+                Component.literal("Brief pause, then cracks & vanishes (~3.7s)!")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
         )));
         CompoundTag tag = new CompoundTag();
@@ -577,7 +577,7 @@ public final class BedWarsShopCatalog {
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
                 Component.literal("7 Hearts (Pierces Armor) + Massive Knockback")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Hits enemies AND teammates!")
+                Component.literal("Hits enemies & teammates • Stops at walls!")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED))
         )));
         CompoundTag tag = new CompoundTag();
@@ -587,27 +587,27 @@ public final class BedWarsShopCatalog {
     }
 
     /**
-     * Creates the custom Bed Wars Slap Fish: a 10-durability un-eatable Cod enchanted with
-     * Knockback V and a {@link net.minecraft.world.item.component.Weapon} component so every
-     * melee slap consumes 1 durability and shatters cleanly on hit #10.
+     * Creates the custom Bed Wars Slap Fish: a 7-durability un-eatable Cod enchanted with
+     * Knockback IV and a {@link net.minecraft.world.item.component.Weapon} component so every
+     * melee slap consumes 1 durability and shatters cleanly on hit #7.
      */
     public static ItemStack createSlapFish(ServerPlayer player) {
         ItemStack fish = new ItemStack(Items.COD, 1);
         fish.remove(DataComponents.FOOD);
         fish.remove(DataComponents.CONSUMABLE);
         fish.set(DataComponents.MAX_STACK_SIZE, 1);
-        fish.set(DataComponents.MAX_DAMAGE, 10);
+        fish.set(DataComponents.MAX_DAMAGE, 7);
         fish.set(DataComponents.DAMAGE, 0);
         fish.set(DataComponents.WEAPON, new net.minecraft.world.item.component.Weapon(1));
         fish.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Slap Fish").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
-        tryEnchant(player, fish, Enchantments.KNOCKBACK, 5);
+        tryEnchant(player, fish, Enchantments.KNOCKBACK, 4);
         fish.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Knockback V • 10 Durability")
+                Component.literal("Knockback IV • 7 Durability")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
                 Component.literal("Sends enemies flying on slap!")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Breaks after 10 hits.")
+                Component.literal("Breaks after 7 hits.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         return fish;

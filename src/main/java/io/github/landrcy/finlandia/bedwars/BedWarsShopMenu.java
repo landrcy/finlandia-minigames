@@ -218,7 +218,7 @@ public final class BedWarsShopMenu extends ChestMenu {
             case SLAP_FISH -> {
                 ItemStack preview = new ItemStack(displayItem, 1);
                 preview.set(DataComponents.MAX_STACK_SIZE, 1);
-                preview.set(DataComponents.MAX_DAMAGE, 10);
+                preview.set(DataComponents.MAX_DAMAGE, 7);
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
                 yield preview;
             }
