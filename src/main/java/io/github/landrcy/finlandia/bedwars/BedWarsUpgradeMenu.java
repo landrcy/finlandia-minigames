@@ -63,8 +63,10 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
         TRAP_FATIGUE
     }
 
-    public static final int BASE_SPEED_COST = 6;
-    public static final int BASE_HASTE_COST = 5;
+    public static final int BASE_SPEED_COST = 3;
+    public static final int BASE_HASTE_COST = 1;
+    public static final String SPEED_POOL_NAME = "Speed Pool";
+    public static final String HASTE_POOL_NAME = "Haste Pool";
 
     private static final int[] PROTECTION_COSTS = {2, 4, 8, 16};
     private static final int[] HASTE_COSTS = {2, 4};
@@ -155,11 +157,11 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
             placeUpgrade(healSlot, ActionKind.HEAL_POOL, Items.BEACON, "Heal Pool",
                     "Creates a Regeneration I field around your team base!",
                     teamState.hasHealPool() ? 1 : 0, 1, new int[]{1});
-            placeUpgrade(speedSlot, ActionKind.BASE_SPEED, Items.SUGAR, "Base Speed I",
-                    "Grants permanent Speed I while defending your team base!",
+            placeUpgrade(speedSlot, ActionKind.BASE_SPEED, Items.SUGAR, SPEED_POOL_NAME,
+                    "Creates a Speed I field around your team base!",
                     teamState.hasBaseSpeed() ? 1 : 0, 1, new int[]{BASE_SPEED_COST});
-            placeUpgrade(hasteSlot, ActionKind.BASE_HASTE, Items.DIAMOND_PICKAXE, "Base Haste I",
-                    "Grants permanent Haste I while at your team base!",
+            placeUpgrade(hasteSlot, ActionKind.BASE_HASTE, Items.DIAMOND_PICKAXE, HASTE_POOL_NAME,
+                    "Creates a +1 Haste field around your team base (stacks with Maniac Miner)!",
                     teamState.hasBaseHaste() ? 1 : 0, 1, new int[]{BASE_HASTE_COST});
 
             // Traps row
@@ -387,25 +389,26 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
             }
             case BASE_SPEED -> {
                 if (teamState.hasBaseSpeed()) {
-                    fail("Your base already has Base Speed I!");
+                    fail("Your base already has a " + SPEED_POOL_NAME + "!");
                     return;
                 }
                 if (!consumeDiamonds(BASE_SPEED_COST)) {
                     return;
                 }
                 teamState.setBaseSpeed(true);
-                announceUpgrade("Base Speed I");
+                announceUpgrade(SPEED_POOL_NAME);
             }
             case BASE_HASTE -> {
                 if (teamState.hasBaseHaste()) {
-                    fail("Your base already has Base Haste I!");
+                    fail("Your base already has a " + HASTE_POOL_NAME + "!");
                     return;
                 }
                 if (!consumeDiamonds(BASE_HASTE_COST)) {
                     return;
                 }
                 teamState.setBaseHaste(true);
-                announceUpgrade("Base Haste I");
+                session.applyTeamUpgradesToOnlineMembers(teamState.getColor());
+                announceUpgrade(HASTE_POOL_NAME);
             }
             case TRAP_BLINDNESS -> buyTrap(BedWarsTeamState.TrapType.ITS_A_TRAP);
             case TRAP_COUNTER -> buyTrap(BedWarsTeamState.TrapType.COUNTER_OFFENSIVE);

@@ -886,7 +886,7 @@ public final class BedWarsSession {
                 continue;
             }
             equipTeamArmor(player, pState, tState);
-            applyHasteEffect(player, tState);
+            applyHasteEffect(player, tState, isPlayerInTeamBase(player, color));
             if (tState.getSharpnessLevel() > 0) {
                 Inventory inv = player.getInventory();
                 for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -900,16 +900,32 @@ public final class BedWarsSession {
         }
     }
 
-    private static void applyHasteEffect(ServerPlayer player, BedWarsTeamState tState) {
-        applyHasteEffect(player, tState, false);
+    private boolean isPlayerInTeamBase(ServerPlayer player, BedWarsTeamColor color) {
+        BedWarsArena.TeamBase base = arena.getBase(color);
+        if (base == null) {
+            return false;
+        }
+        double r = arena.getMapSize().getHealPoolRadius();
+        return player.position().distanceToSqr(base.spawnPos()) <= r * r;
     }
 
-    private static void applyHasteEffect(ServerPlayer player, BedWarsTeamState tState, boolean inBase) {
+    /**
+     * Computes total effective Haste level: global Maniac Miner (0..2) plus +1 from Haste Pool
+     * while inside the team base (yielding Haste I, Haste II, or Haste III when stacked!).
+     */
+    public static int computeEffectiveHasteLevel(int manicMinerLevel, boolean hasHastePool, boolean inBase) {
+        return Math.max(0, manicMinerLevel) + ((inBase && hasHastePool) ? 1 : 0);
+    }
+
+    private void applyHasteEffect(ServerPlayer player, BedWarsTeamState tState) {
+        applyHasteEffect(player, tState, isPlayerInTeamBase(player, tState.getColor()));
+    }
+
+    public static void applyHasteEffect(ServerPlayer player, BedWarsTeamState tState, boolean inBase) {
         int globalLevel = tState.getHasteLevel();
-        int baseLevel = (inBase && tState.hasBaseHaste()) ? 1 : 0;
-        int effectiveLevel = Math.max(globalLevel, baseLevel);
+        int effectiveLevel = computeEffectiveHasteLevel(globalLevel, tState.hasBaseHaste(), inBase);
         if (effectiveLevel > 0) {
-            int duration = globalLevel >= effectiveLevel ? 20 * 10 : 60;
+            int duration = effectiveLevel > globalLevel ? 60 : 20 * 10;
             player.addEffect(new MobEffectInstance(MobEffects.HASTE, duration, effectiveLevel - 1, true, false));
         }
     }

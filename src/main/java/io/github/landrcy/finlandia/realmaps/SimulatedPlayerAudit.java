@@ -873,14 +873,30 @@ public final class SimulatedPlayerAudit {
                             && BedWarsShopCatalog.STRENGTH_POT.currency() == BedWarsShopCatalog.Currency.EMERALD
                             && tooltipWrapOk;
 
-                    // Verify Base Speed I (6 Diamonds) & Base Haste I (5 Diamonds) team upgrades
+                    // Verify Speed Pool (3 Diamonds) & Haste Pool (1 Diamond, stacks with Maniac Miner I/II -> Haste II/III!)
                     var testTeam = new io.github.landrcy.finlandia.bedwars.BedWarsTeamState(
                             io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.RED);
                     testTeam.setBaseSpeed(true);
                     testTeam.setBaseHaste(true);
+                    simPlayer.removeEffect(MobEffects.HASTE);
+                    io.github.landrcy.finlandia.bedwars.BedWarsSession.applyHasteEffect(simPlayer, testTeam, true);
+                    var h1 = simPlayer.getEffect(MobEffects.HASTE);
+                    boolean hastePoolOnlyOk = h1 != null && h1.getAmplifier() == 0;
+                    testTeam.setHasteLevel(1); // Maniac Miner I + Haste Pool = Haste II (amp 1)
+                    io.github.landrcy.finlandia.bedwars.BedWarsSession.applyHasteEffect(simPlayer, testTeam, true);
+                    var h2 = simPlayer.getEffect(MobEffects.HASTE);
+                    boolean hasteStack1Ok = h2 != null && h2.getAmplifier() == 1;
+                    testTeam.setHasteLevel(2); // Maniac Miner II + Haste Pool = Haste III (amp 2)
+                    io.github.landrcy.finlandia.bedwars.BedWarsSession.applyHasteEffect(simPlayer, testTeam, true);
+                    var h3 = simPlayer.getEffect(MobEffects.HASTE);
+                    boolean hasteStack2Ok = h3 != null && h3.getAmplifier() == 2;
+                    simPlayer.removeEffect(MobEffects.HASTE);
                     boolean baseUpgradesOk = testTeam.hasBaseSpeed() && testTeam.hasBaseHaste()
-                            && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST == 6
-                            && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST == 5;
+                            && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST == 3
+                            && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST == 1
+                            && "Speed Pool".equals(io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.SPEED_POOL_NAME)
+                            && "Haste Pool".equals(io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.HASTE_POOL_NAME)
+                            && hastePoolOnlyOk && hasteStack1Ok && hasteStack2Ok;
 
                     // Verify 50% Faster Decay Grate (8 for 2 Gold): 13/26/39t oxidize -> 39..51t pause -> 52..73t cracks -> vanish 74t!
                     ItemStack decayGrates = BedWarsShopCatalog.createDecayGrates(8);
@@ -1122,7 +1138,7 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.1.10 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(40i/10g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, baseUpgrades={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, fbRules={}",
+                                "[VERIFY-SIM] Bed Wars v5.1.11 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(40i/10g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, fbRules={}",
                                 dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, gameModesOk, duel1v1Ok,
                                 genScaleSplitOk, partyOk, playerFinderLiveOk, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
@@ -1140,7 +1156,7 @@ public final class SimulatedPlayerAudit {
                                 || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
                                 || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
                                 || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.10 checks failed!");
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.11 checks failed!");
                             failedChecks++;
                         }
                     } else {

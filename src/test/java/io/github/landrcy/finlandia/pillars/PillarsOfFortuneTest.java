@@ -271,9 +271,17 @@ class PillarsOfFortuneTest {
             assertFalse(utilityOffers.contains(custom), "Custom item should not appear in Utility: " + custom.id());
         }
 
-        // Base Upgrades: Base Speed I (6 Diamonds) & Base Haste I (5 Diamonds)
-        assertEquals(6, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST);
-        assertEquals(5, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST);
+        // Base Upgrades: Speed Pool (3 Diamonds) & Haste Pool (1 Diamond, stacks with Maniac Miner I/II -> Haste II/III!)
+        assertEquals(3, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST);
+        assertEquals(1, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST);
+        assertEquals("Speed Pool", io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.SPEED_POOL_NAME);
+        assertEquals("Haste Pool", io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.HASTE_POOL_NAME);
+        assertEquals(0, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(0, true, false));
+        assertEquals(1, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(0, true, true));
+        assertEquals(1, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(1, true, false));
+        assertEquals(2, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(1, true, true));
+        assertEquals(2, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(2, true, false));
+        assertEquals(3, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(2, true, true));
 
         // 50% faster Decay Grate timeline: oxidize every 13t (13/26/39t), 13t pause (39..51t), 22t cracks (52..73t), vanish 74t
         var cg = Blocks.COPPER_GRATE.weathering();
