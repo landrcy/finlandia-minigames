@@ -126,6 +126,23 @@ public final class BedWarsManager {
         return changed;
     }
 
+    public boolean changeGameMode(ServerPlayer player, BedWarsGameMode newMode) {
+        BedWarsSession session = sessionByPlayer.get(player.getUUID());
+        if (session == null) {
+            session = sessionsByArena.get(normalize(BedWarsArcadeAdapter.DEFAULT_ARENA));
+        }
+        if (session == null) {
+            player.sendSystemMessage(Component.literal("Join BedWars first (/bw) to change the gamemode!")
+                    .withStyle(ChatFormatting.RED));
+            return false;
+        }
+        boolean changed = session.changeGameMode(player, newMode);
+        if (changed && player.level().getServer() != null) {
+            syncHudToAll(player.level().getServer());
+        }
+        return changed;
+    }
+
     public boolean selectTeam(ServerPlayer player, BedWarsTeamColor color) {
         BedWarsSession session = sessionByPlayer.get(player.getUUID());
         if (session == null) {

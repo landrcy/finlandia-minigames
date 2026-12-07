@@ -184,18 +184,16 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.SpecialKind.DECAY_GRATE, BedWarsShopCatalog.DECAY_GRATE.special());
         assertFalse(BedWarsShopCatalog.DECAY_GRATE.name().toLowerCase().contains("copper"));
 
-        // 9-10. Banded Knockback Sticks I / II / III pricing & shop tab placement
-        assertEquals(20, BedWarsShopCatalog.KB_STICK.cost());
+        // 9-10. Banded Knockback Sticks I & II doubled pricing (KB III removed!)
+        assertEquals(40, BedWarsShopCatalog.KB_STICK.cost());
         assertEquals(BedWarsShopCatalog.Currency.IRON, BedWarsShopCatalog.KB_STICK.currency());
-        assertEquals(5, BedWarsShopCatalog.KB_STICK_2.cost());
+        assertEquals(10, BedWarsShopCatalog.KB_STICK_2.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.KB_STICK_2.currency());
-        assertEquals(4, BedWarsShopCatalog.KB_STICK_3.cost());
-        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.KB_STICK_3.currency());
         assertTrue(meleeOffers.contains(BedWarsShopCatalog.KB_STICK));
         assertTrue(meleeOffers.contains(BedWarsShopCatalog.KB_STICK_2));
-        assertTrue(meleeOffers.contains(BedWarsShopCatalog.KB_STICK_3));
         assertTrue(specialOffers.contains(BedWarsShopCatalog.KB_STICK_2));
-        assertTrue(specialOffers.contains(BedWarsShopCatalog.KB_STICK_3));
+        assertFalse(meleeOffers.stream().anyMatch(o -> "kb_stick_3".equals(o.id())));
+        assertFalse(specialOffers.stream().anyMatch(o -> "kb_stick_3".equals(o.id())));
 
         // 11. Sonic Boom (Warden's Heart): 1 use, 2 Emeralds, 1s Slowness zoom charge, 20-block range, 7 hearts (14 HP)
         assertEquals("Sonic Boom", BedWarsShopCatalog.SONIC_BOOM.name());
@@ -215,7 +213,7 @@ class PillarsOfFortuneTest {
         assertTrue(io.github.landrcy.finlandia.bedwars.SonicBoomAbility.KNOCKBACK_HORIZONTAL >= 2.8);
         assertTrue(io.github.landrcy.finlandia.bedwars.SonicBoomAbility.CHARGE_SLOWNESS_AMPLIFIER >= 4);
 
-        // 12. Slap Fish: 10 durability, Knockback V, 3 Emeralds
+        // 12. Slap Fish: 7 durability, Knockback IV, 3 Emeralds
         assertEquals("Slap Fish", BedWarsShopCatalog.SLAP_FISH.name());
         assertEquals(Items.COD, BedWarsShopCatalog.SLAP_FISH.icon());
         assertEquals(1, BedWarsShopCatalog.SLAP_FISH.amount());
@@ -224,26 +222,42 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.SpecialKind.SLAP_FISH, BedWarsShopCatalog.SLAP_FISH.special());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.SLAP_FISH));
 
-        // Verify all custom v5.1.3+v5.1.4 textures & MC 26.3 item/model assets exist on the classpath
+        // 13. Player Finder: Steve-skin-infused enemy-only compass, 3 Emeralds, ★ Special
+        assertEquals("Player Finder", BedWarsShopCatalog.PLAYER_FINDER.name());
+        assertEquals(Items.COMPASS, BedWarsShopCatalog.PLAYER_FINDER.icon());
+        assertEquals(1, BedWarsShopCatalog.PLAYER_FINDER.amount());
+        assertEquals(3, BedWarsShopCatalog.PLAYER_FINDER.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.PLAYER_FINDER.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.PLAYER_FINDER, BedWarsShopCatalog.PLAYER_FINDER.special());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.PLAYER_FINDER));
+
+        // Verify all custom textures & MC 26.3 item/model assets exist on the classpath (and kb_stick_3 is gone!)
         String[] requiredAssets = {
                 "assets/finlandia/textures/item/golden_cork_potion.png",
                 "assets/finlandia/textures/item/kb_stick_1.png",
                 "assets/finlandia/textures/item/kb_stick_2.png",
-                "assets/finlandia/textures/item/kb_stick_3.png",
                 "assets/finlandia/textures/item/sonic_boom.png",
                 "assets/finlandia/items/strength_potion.json",
                 "assets/finlandia/items/kb_stick_1.json",
                 "assets/finlandia/items/kb_stick_2.json",
-                "assets/finlandia/items/kb_stick_3.json",
                 "assets/finlandia/items/sonic_boom.json",
+                "assets/finlandia/items/player_finder.json",
                 "assets/finlandia/models/item/strength_potion.json",
                 "assets/finlandia/models/item/kb_stick_1.json",
                 "assets/finlandia/models/item/kb_stick_2.json",
-                "assets/finlandia/models/item/kb_stick_3.json",
                 "assets/finlandia/models/item/sonic_boom.json"
         };
         for (String asset : requiredAssets) {
             assertTrue(getClass().getClassLoader().getResource(asset) != null, "Missing custom asset: " + asset);
+        }
+        assertTrue(getClass().getClassLoader().getResource("assets/finlandia/textures/item/kb_stick_3.png") == null,
+                "kb_stick_3 texture should have been removed");
+        for (int i = 0; i < 32; i++) {
+            String frame = String.format("%02d", i);
+            assertTrue(getClass().getClassLoader().getResource("assets/finlandia/textures/item/player_finder_" + frame + ".png") != null,
+                    "Missing Player Finder frame texture " + frame);
+            assertTrue(getClass().getClassLoader().getResource("assets/finlandia/models/item/player_finder_" + frame + ".json") != null,
+                    "Missing Player Finder frame model " + frame);
         }
 
         // Verify corner cost badge tag keys & expanded 2x farther borders
@@ -251,7 +265,7 @@ class PillarsOfFortuneTest {
         assertEquals("finlandia_shop_currency", BedWarsShopCatalog.SHOP_CURRENCY_TAG);
         assertTrue(PillarsArenaBuilder.ARENA_HORIZONTAL_LIMIT >= 76);
 
-        // ALL 11 custom items live ONLY in ★ Special (or Melee for KB II/III) — NEVER on Quick Buy or classic Utility!
+        // ALL 12 custom items live ONLY in ★ Special (or Melee for KB II) — NEVER on Quick Buy or classic Utility!
         for (BedWarsShopCatalog.ShopOffer custom : specialOffers) {
             assertFalse(quickBuyOffers.contains(custom), "Custom item should not appear on Quick Buy: " + custom.id());
             assertFalse(utilityOffers.contains(custom), "Custom item should not appear in Utility: " + custom.id());

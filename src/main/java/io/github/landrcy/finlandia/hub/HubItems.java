@@ -23,6 +23,7 @@ public final class HubItems {
     public static final String ID_GAME_MENU = "game_menu";
     public static final String ID_START_GAME = "start_game";
     public static final String ID_MAP_SIZE = "map_size";
+    public static final String ID_GAME_MODE = "bw_mode";
     public static final String ID_GAME_CONFIG = "game_config";
     public static final String ID_RETURN_HUB = "return_hub";
 
@@ -96,9 +97,31 @@ public final class HubItems {
         );
     }
 
+    public static ItemStack createGameModeItem(io.github.landrcy.finlandia.bedwars.BedWarsGameMode mode) {
+        io.github.landrcy.finlandia.bedwars.BedWarsGameMode m = mode != null
+                ? mode
+                : io.github.landrcy.finlandia.bedwars.BedWarsGameMode.DEFAULT;
+        return tagged(
+                Items.COMPARATOR,
+                ID_GAME_MODE,
+                Component.literal("Mode: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true))
+                        .append(Component.literal(m.getDisplayName())
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)))
+                        .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
+                List.of(
+                        Component.literal("Pick Bed Wars Gamemode:")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("2-Team: 1v1 • 2v2 • 3v3 • 4v4")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED)),
+                        Component.literal("4-Team: 1v1v1v1 • 2v2v2v2 • 3v3v3v3 • 4v4v4v4")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+                )
+        );
+    }
+
     public static ItemStack createTeamChooserItem(io.github.landrcy.finlandia.bedwars.BedWarsMapSize size) {
         String subtitle = size != null && size.isDuel1v1()
-                ? "Right-click to toggle Red / Blue (1v1)"
+                ? "Right-click to toggle Red / Blue (2-Team)"
                 : "Right-click to cycle Red / Blue / Green / Yellow";
         return createConfigItem(Items.WOOL.red(), "Choose Team", subtitle);
     }
@@ -143,12 +166,14 @@ public final class HubItems {
     public static void giveBedWarsLobbyHotbar(
             ServerPlayer player,
             boolean isReady,
-            io.github.landrcy.finlandia.bedwars.BedWarsMapSize mapSize
+            io.github.landrcy.finlandia.bedwars.BedWarsMapSize mapSize,
+            io.github.landrcy.finlandia.bedwars.BedWarsGameMode gameMode
     ) {
         player.getInventory().clearContent();
         player.getInventory().setItem(0, createReadyStar(isReady));
         player.getInventory().setItem(1, createMapSizeItem(mapSize));
         player.getInventory().setItem(2, createTeamChooserItem(mapSize));
+        player.getInventory().setItem(3, createGameModeItem(gameMode));
         player.getInventory().setItem(4, createGameMenuStar());
         player.getInventory().setItem(8, createReturnHubBed());
         player.containerMenu.broadcastChanges();

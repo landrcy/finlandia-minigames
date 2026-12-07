@@ -1,8 +1,11 @@
 package io.github.landrcy.finlandia.bedwars;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumMap;
@@ -14,6 +17,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BedWarsArenaProtectionTest {
+
+    @BeforeAll
+    static void bootMinecraftRegistries() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
 
     private static BedWarsArena sampleArena(BedWarsMapSize size) {
         BlockPos center = new BlockPos(0, 120, 0);
@@ -203,4 +212,97 @@ class BedWarsArenaProtectionTest {
                     "ceil(2/3 * " + players + ") should be " + required);
         }
     }
+
+    @Test
+    void allEightBedWarsGameModesParseAndMapTeamsCorrectly() {
+        assertEquals(8, BedWarsGameMode.values().length);
+        assertEquals(BedWarsGameMode.MODE_1V1, BedWarsGameMode.fromName("1v1").orElseThrow());
+        assertEquals(BedWarsGameMode.MODE_2V2, BedWarsGameMode.fromName("2v2").orElseThrow());
+        assertEquals(BedWarsGameMode.MODE_3V3, BedWarsGameMode.fromName("3v3").orElseThrow());
+        assertEquals(BedWarsGameMode.MODE_4V4, BedWarsGameMode.fromName("4v4").orElseThrow());
+        assertEquals(BedWarsGameMode.MODE_1V1V1V1, BedWarsGameMode.fromName("1v1v1v1").orElseThrow());
+        assertEquals(BedWarsGameMode.MODE_2V2V2V2, BedWarsGameMode.fromName("2v2v2v2").orElseThrow());
+        assertEquals(BedWarsGameMode.MODE_3V3V3V3, BedWarsGameMode.fromName("3v3v3v3").orElseThrow());
+        assertEquals(BedWarsGameMode.MODE_4V4V4V4, BedWarsGameMode.fromName("4v4v4v4").orElseThrow());
+        assertTrue(BedWarsGameMode.fromName("5v5").isEmpty());
+
+        assertEquals(2, BedWarsGameMode.MODE_1V1.getMaxPlayers());
+        assertEquals(8, BedWarsGameMode.MODE_4V4.getMaxPlayers());
+        assertEquals(4, BedWarsGameMode.MODE_1V1V1V1.getMaxPlayers());
+        assertEquals(16, BedWarsGameMode.MODE_4V4V4V4.getMaxPlayers());
+
+        assertEquals(BedWarsGameMode.MODE_2V2, BedWarsGameMode.MODE_2V2V2V2.withTeamCount(2));
+        assertEquals(BedWarsGameMode.MODE_3V3V3V3, BedWarsGameMode.MODE_3V3.withTeamCount(4));
+        assertEquals(2, BedWarsGameMode.MODE_2V2.getTeamCount());
+        assertEquals(4, BedWarsGameMode.MODE_2V2V2V2.getTeamCount());
+    }
+
+    @Test
+    void generatorsScaleWithPlayerCountAndSplitEvenly() {
+        // Team forge scales strictly faster as team size increases (1 -> 2 -> 3 -> 4)
+        int iron1p = BedWarsGenerator.scaledForgeIronInterval(0, 1);
+        int iron2p = BedWarsGenerator.scaledForgeIronInterval(0, 2);
+        int iron4p = BedWarsGenerator.scaledForgeIronInterval(0, 4);
+        assertTrue(iron2p < iron1p, "2p forge iron interval must be faster than 1p");
+        assertTrue(iron4p < iron2p, "4p forge iron interval must be faster than 2p");
+        assertTrue(BedWarsGenerator.scaledForgeGoldInterval(0, 4) < BedWarsGenerator.scaledForgeGoldInterval(0, 1));
+
+        // Tiered Diamond & Emerald generators scale strictly faster with total match players
+        int dia2p = BedWarsGenerator.scaledTieredSeconds(BedWarsGenerator.TieredGenerator.Kind.DIAMOND, 1, 2);
+        int dia8p = BedWarsGenerator.scaledTieredSeconds(BedWarsGenerator.TieredGenerator.Kind.DIAMOND, 1, 8);
+        int dia16p = BedWarsGenerator.scaledTieredSeconds(BedWarsGenerator.TieredGenerator.Kind.DIAMOND, 1, 16);
+        assertTrue(dia8p < dia2p && dia16p < dia8p, "Diamond gen must speed up with more match players");
+
+        int em2p = BedWarsGenerator.scaledTieredSeconds(BedWarsGenerator.TieredGenerator.Kind.EMERALD, 1, 2);
+        int em16p = BedWarsGenerator.scaledTieredSeconds(BedWarsGenerator.TieredGenerator.Kind.EMERALD, 1, 16);
+        assertTrue(em16p < em2p, "Emerald gen must speed up with more match players");
+
+        // Exact even splitting with round-robin remainder cursor
+        int[] split6by2 = BedWarsGenerator.computeEvenSplit(6, 2, 0);
+        assertEquals(3, split6by2[0]);
+        assertEquals(3, split6by2[1]);
+
+        int[] split5by2a = BedWarsGenerator.computeEvenSplit(5, 2, 0);
+        assertEquals(3, split5by2a[0]);
+        assertEquals(2, split5by2a[1]);
+
+        int[] split5by2b = BedWarsGenerator.computeEvenSplit(5, 2, 1);
+        assertEquals(2, split5by2b[0]);
+        assertEquals(3, split5by2b[1]);
+
+        int[] split7by3 = BedWarsGenerator.computeEvenSplit(7, 3, 2);
+        assertEquals(2, split7by3[0]);
+        assertEquals(2, split7by3[1]);
+        assertEquals(3, split7by3[2]);
+    }
+
+    @Test
+    void partyManagerMaintainsLeaderMembershipPromoteAndAutoPromotion() {
+        var pm = new io.github.landrcy.finlandia.core.PartyManager();
+        var leader = java.util.UUID.randomUUID();
+        var memberA = java.util.UUID.randomUUID();
+        var memberB = java.util.UUID.randomUUID();
+
+        var party = pm.createPartyDirect(leader);
+        assertTrue(pm.isLeader(leader));
+        assertEquals(1, party.size());
+
+        assertTrue(pm.addMemberDirect(leader, memberA));
+        assertTrue(pm.addMemberDirect(leader, memberB));
+        assertEquals(3, party.size());
+        assertEquals(party, pm.getParty(memberA));
+        assertFalse(pm.isLeader(memberA));
+
+        assertTrue(pm.promoteDirect(leader, memberA));
+        assertTrue(pm.isLeader(memberA));
+        assertFalse(pm.isLeader(leader));
+
+        // When current leader leaves, remaining member automatically becomes leader
+        assertTrue(pm.removeMemberDirect(memberA));
+        assertTrue(pm.getParty(memberA) == null);
+        var updated = pm.getParty(memberB);
+        assertTrue(updated != null && updated.size() == 2);
+        assertEquals(leader, updated.getLeader());
+    }
 }
+

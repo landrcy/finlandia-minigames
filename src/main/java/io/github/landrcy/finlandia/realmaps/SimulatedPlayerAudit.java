@@ -773,33 +773,32 @@ public final class SimulatedPlayerAudit {
                             && fireAspectLvl == 3
                             && specialOffers.contains(BedWarsShopCatalog.BLAZE_ROD);
 
-                    // Verify 3 Banded Knockback Sticks (KB I = 20 Iron purple, KB II = 5 Gold yellow, KB III = 4 Emeralds green)
+                    // Verify 2 Banded Knockback Sticks (KB I = 40 Iron purple, KB II = 10 Gold yellow; KB III removed!)
                     ItemStack kb1 = BedWarsShopCatalog.createKnockbackStick(simPlayer, 1);
                     ItemStack kb2 = BedWarsShopCatalog.createKnockbackStick(simPlayer, 2);
-                    ItemStack kb3 = BedWarsShopCatalog.createKnockbackStick(simPlayer, 3);
                     var kbHolder = enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.KNOCKBACK);
+                    var meleeOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.MELEE);
                     boolean kbSticksOk = kb1.getEnchantments().getLevel(kbHolder) == 1
                             && kb2.getEnchantments().getLevel(kbHolder) == 2
-                            && kb3.getEnchantments().getLevel(kbHolder) == 3
                             && Boolean.TRUE.equals(kb1.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))
                             && Boolean.TRUE.equals(kb2.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))
-                            && Boolean.TRUE.equals(kb3.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))
                             && FinlandiaMod.id("kb_stick_1").equals(kb1.get(DataComponents.ITEM_MODEL))
                             && FinlandiaMod.id("kb_stick_2").equals(kb2.get(DataComponents.ITEM_MODEL))
-                            && FinlandiaMod.id("kb_stick_3").equals(kb3.get(DataComponents.ITEM_MODEL))
-                            && BedWarsShopCatalog.KB_STICK.cost() == 20
+                            && BedWarsShopCatalog.KB_STICK.cost() == 40
                             && BedWarsShopCatalog.KB_STICK.currency() == BedWarsShopCatalog.Currency.IRON
-                            && BedWarsShopCatalog.KB_STICK_2.cost() == 5
+                            && BedWarsShopCatalog.KB_STICK_2.cost() == 10
                             && BedWarsShopCatalog.KB_STICK_2.currency() == BedWarsShopCatalog.Currency.GOLD
-                            && BedWarsShopCatalog.KB_STICK_3.cost() == 4
-                            && BedWarsShopCatalog.KB_STICK_3.currency() == BedWarsShopCatalog.Currency.EMERALD;
+                            && meleeOffers.stream().noneMatch(o -> "kb_stick_3".equals(o.id()))
+                            && specialOffers.stream().noneMatch(o -> "kb_stick_3".equals(o.id()));
 
-                    // Verify Lunge III's 12.0 exhaustion causes ZERO hunger/saturation drain in Bed Wars!
+                    // Verify NO infinite saturation (saturation starts at 0.0f) AND Lunge III's 12.0 exhaustion causes ZERO hunger loss!
+                    boolean noInfSatOnJoin = simPlayer.getFoodData().getSaturationLevel() <= 0.01f;
                     simPlayer.getFoodData().setFoodLevel(20);
-                    simPlayer.getFoodData().setSaturation(20.0f);
+                    simPlayer.getFoodData().setSaturation(0.0f);
                     simPlayer.causeFoodExhaustion(12.0f);
-                    boolean zeroHungerOk = simPlayer.getFoodData().getFoodLevel() == 20
-                            && simPlayer.getFoodData().getSaturationLevel() >= 19.9f;
+                    boolean zeroHungerOk = noInfSatOnJoin
+                            && simPlayer.getFoodData().getFoodLevel() == 20
+                            && simPlayer.getFoodData().getSaturationLevel() <= 0.01f;
 
                     // Verify Mace (1 Emerald, 1 durability)
                     ItemStack mace = BedWarsShopCatalog.createMace();
@@ -1035,19 +1034,49 @@ public final class SimulatedPlayerAudit {
                             vl.setBlock(wp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                         }
 
-                        // Verify live 1v1 Bed Wars map switch (Ruins: 2 bases Red & Blue, 2 Diamond, 2 Emerald, rejects Green/Yellow)
+                        // Verify Player Finder (3 Emeralds, ★ Special, Steve-infused compass, NEVER tracks self or teammates!)
+                        ItemStack playerFinder = BedWarsShopCatalog.createPlayerFinder();
+                        var pfTracker = new io.github.landrcy.finlandia.bedwars.PlayerFinderTracker();
+                        boolean playerFinderItemOk = playerFinder.is(Items.COMPASS)
+                                && "Player Finder".equals(playerFinder.getHoverName().getString())
+                                && BedWarsShopCatalog.isPlayerFinder(playerFinder)
+                                && FinlandiaMod.id("player_finder").equals(playerFinder.get(DataComponents.ITEM_MODEL))
+                                && BedWarsShopCatalog.PLAYER_FINDER.cost() == 3
+                                && BedWarsShopCatalog.PLAYER_FINDER.currency() == BedWarsShopCatalog.Currency.EMERALD
+                                && specialOffers.contains(BedWarsShopCatalog.PLAYER_FINDER);
+
+                        // Verify 8 Bed Wars Gamemodes + Ruins 2-team <-> Eastwood 4-team auto-sync + Player Finder enemy-only guard!
                         var bwMgr = FinlandiaMod.getArcadeManager().getBedWarsManager();
                         var bwSessOpt = bwMgr.getPlayerSession(simPlayer.getUUID());
                         boolean duel1v1Ok = false;
+                        boolean gameModesOk = false;
+                        boolean playerFinderLiveOk = false;
                         if (bwSessOpt.isPresent()) {
                             var bwSess = bwSessOpt.get();
+                            // Player Finder must NEVER target self when solo in session
+                            boolean noSelfTrack = pfTracker.getAliveEnemies(simPlayer, bwSess).isEmpty()
+                                    && !pfTracker.cycleTarget(vl, simPlayer, playerFinder, bwSess)
+                                    && !playerFinder.has(DataComponents.LODESTONE_TRACKER);
+                            playerFinderLiveOk = playerFinderItemOk && noSelfTrack;
+
+                            // Switching to 2v2 must auto-switch to 2-team Ruins; switching to 4v4v4v4 must switch back to 4-team map!
+                            boolean mode2v2 = bwSess.changeGameMode(simPlayer, io.github.landrcy.finlandia.bedwars.BedWarsGameMode.MODE_2V2);
+                            boolean mode2v2IsRuins = bwSess.getArena().getMapSize() == io.github.landrcy.finlandia.bedwars.BedWarsMapSize.DUEL
+                                    && bwSess.getGameMode() == io.github.landrcy.finlandia.bedwars.BedWarsGameMode.MODE_2V2;
+                            boolean mode4v4v4v4 = bwSess.changeGameMode(simPlayer, io.github.landrcy.finlandia.bedwars.BedWarsGameMode.MODE_4V4V4V4);
+                            boolean mode4v4v4v4Is4Team = bwSess.getArena().getMapSize().getTeamCount() == 4
+                                    && bwSess.getGameMode() == io.github.landrcy.finlandia.bedwars.BedWarsGameMode.MODE_4V4V4V4;
+                            gameModesOk = mode2v2 && mode2v2IsRuins && mode4v4v4v4 && mode4v4v4v4Is4Team
+                                    && io.github.landrcy.finlandia.bedwars.BedWarsGameMode.values().length == 8;
+
                             boolean switchedToDuel = bwSess.changeMapSize(simPlayer, io.github.landrcy.finlandia.bedwars.BedWarsMapSize.DUEL);
                             var duelArena = bwSess.getArena();
                             boolean rejectedGreen = !bwSess.selectPreferredTeam(simPlayer, io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.GREEN);
                             boolean acceptedBlue = bwSess.selectPreferredTeam(simPlayer, io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.BLUE);
                             bwSess.cyclePreferredTeam(simPlayer); // BLUE -> RED (never GREEN/YELLOW!)
                             var hudDuel = bwSess.buildHudPayload(simPlayer, 1);
-                            boolean hudHasRuins = hudDuel.extraLines().stream().anyMatch(s -> s.contains("Ruins") && s.contains("1v1"));
+                            boolean hudHasRuins = hudDuel.extraLines().stream().anyMatch(s -> s.contains("Ruins"));
+                            boolean hudHasMode = hudDuel.extraLines().stream().anyMatch(s -> s.contains("Mode:"));
                             boolean hudHasRed = hudDuel.extraLines().stream().anyMatch(s -> s.contains("Red"));
                             duel1v1Ok = switchedToDuel
                                     && duelArena.getMapSize() == io.github.landrcy.finlandia.bedwars.BedWarsMapSize.DUEL
@@ -1057,10 +1086,34 @@ public final class SimulatedPlayerAudit {
                                     && duelArena.getBase(io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.GREEN) == null
                                     && duelArena.getDiamondGenerators().size() == 2
                                     && duelArena.getEmeraldGenerators().size() == 2
-                                    && rejectedGreen && acceptedBlue && hudHasRuins && hudHasRed;
-                            // Restore default Medium map cleanly
+                                    && rejectedGreen && acceptedBlue && hudHasRuins && hudHasMode && hudHasRed;
+                            // Restore default Medium + 4v4v4v4 cleanly
                             bwSess.changeMapSize(simPlayer, io.github.landrcy.finlandia.bedwars.BedWarsMapSize.DEFAULT);
                         }
+
+                        // Verify player-count-scaled generators + exact even splitting math
+                        boolean genScaleSplitOk = io.github.landrcy.finlandia.bedwars.BedWarsGenerator.scaledForgeIronInterval(0, 4)
+                                < io.github.landrcy.finlandia.bedwars.BedWarsGenerator.scaledForgeIronInterval(0, 1)
+                                && io.github.landrcy.finlandia.bedwars.BedWarsGenerator.scaledTieredSeconds(
+                                        io.github.landrcy.finlandia.bedwars.BedWarsGenerator.TieredGenerator.Kind.DIAMOND, 1, 16)
+                                < io.github.landrcy.finlandia.bedwars.BedWarsGenerator.scaledTieredSeconds(
+                                        io.github.landrcy.finlandia.bedwars.BedWarsGenerator.TieredGenerator.Kind.DIAMOND, 1, 2)
+                                && io.github.landrcy.finlandia.bedwars.BedWarsGenerator.computeEvenSplit(5, 2, 0)[0] == 3
+                                && io.github.landrcy.finlandia.bedwars.BedWarsGenerator.computeEvenSplit(5, 2, 0)[1] == 2;
+
+                        // Verify /party leader lifecycle via live arcade PartyManager
+                        var partyMgr = FinlandiaMod.getArcadeManager().getPartyManager();
+                        var pLead = java.util.UUID.randomUUID();
+                        var pMem = java.util.UUID.randomUUID();
+                        partyMgr.createPartyDirect(pLead);
+                        boolean partyOk = partyMgr.isLeader(pLead)
+                                && partyMgr.addMemberDirect(pLead, pMem)
+                                && partyMgr.promoteDirect(pLead, pMem)
+                                && partyMgr.isLeader(pMem)
+                                && partyMgr.removeMemberDirect(pMem)
+                                && partyMgr.isLeader(pLead)
+                                && partyMgr.removeMemberDirect(pLead)
+                                && partyMgr.getParty(pLead) == null;
 
                         boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
                                 && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
@@ -1069,8 +1122,9 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.1.9 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, duel1v1(Ruins)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks123={}, zeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, baseUpgrades={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, fbRules={}",
-                                dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, duel1v1Ok, windChargeOk, spearOk,
+                                "[VERIFY-SIM] Bed Wars v5.1.10 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(40i/10g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, baseUpgrades={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, fbRules={}",
+                                dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, gameModesOk, duel1v1Ok,
+                                genScaleSplitOk, partyOk, playerFinderLiveOk, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
                                 lightningStrikeOk, (lightningItemOk && lightningStrikeOk),
                                 hasInstDmg2, tooltipWrapOk, strengthPotOk, baseUpgradesOk,
@@ -1081,11 +1135,12 @@ public final class SimulatedPlayerAudit {
                                 sonicWallBlocked, sonicFarSafe, sonicLiveOk, (sonicItemOk && sonicLiveOk),
                                 slapDurLost, slapFishOk,
                                 bwFbRulesOk);
-                        if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !duel1v1Ok || !windChargeOk || !spearOk
+                        if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !gameModesOk || !duel1v1Ok
+                                || !genScaleSplitOk || !partyOk || !playerFinderLiveOk || !windChargeOk || !spearOk
                                 || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
                                 || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
                                 || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.8 checks failed!");
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.10 checks failed!");
                             failedChecks++;
                         }
                     } else {

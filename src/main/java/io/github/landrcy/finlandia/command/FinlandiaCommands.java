@@ -6,17 +6,20 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import io.github.landrcy.finlandia.FinlandiaMod;
+import io.github.landrcy.finlandia.bedwars.BedWarsGameMode;
 import io.github.landrcy.finlandia.bedwars.BedWarsManager;
 import io.github.landrcy.finlandia.bedwars.BedWarsMapSize;
 import io.github.landrcy.finlandia.bedwars.BedWarsSession;
 import io.github.landrcy.finlandia.bedwars.BedWarsTeamColor;
 import io.github.landrcy.finlandia.core.FinlandiaWorlds;
+import io.github.landrcy.finlandia.core.PartyManager;
 import io.github.landrcy.finlandia.games.FinlandiaGame;
 import io.github.landrcy.finlandia.hub.FinlandiaArcadeManager;
 import io.github.landrcy.finlandia.hub.GameSelectorMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -27,7 +30,8 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Brigadier commands for {@code /hub}, {@code /lobby}, {@code /menu}, {@code /play}, {@code /ready}, {@code /bw}, and {@code /finlandia}.
+ * Brigadier commands for {@code /hub}, {@code /lobby}, {@code /menu}, {@code /play}, {@code /ready},
+ * {@code /party} ({@code /p}, {@code /pc}), {@code /bw}, and {@code /finlandia}.
  */
 public final class FinlandiaCommands {
 
@@ -35,6 +39,7 @@ public final class FinlandiaCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, FinlandiaArcadeManager arcade) {
         BedWarsManager bedWars = arcade.getBedWarsManager();
+        PartyManager party = arcade.getPartyManager();
 
         SuggestionProvider<CommandSourceStack> gameSuggestions = (ctx, builder) -> {
             String rem = builder.getRemaining().toLowerCase(Locale.ROOT);
@@ -81,6 +86,16 @@ public final class FinlandiaCommands {
             return builder.buildFuture();
         };
 
+        SuggestionProvider<CommandSourceStack> modeSuggestions = (ctx, builder) -> {
+            String rem = builder.getRemaining().toLowerCase(Locale.ROOT);
+            for (BedWarsGameMode mode : BedWarsGameMode.values()) {
+                if (mode.getId().startsWith(rem)) {
+                    builder.suggest(mode.getId());
+                }
+            }
+            return builder.buildFuture();
+        };
+
         // /hub and /lobby -> warp to the Finlandia Grand Sky Hub + give Nether Star
         Command<CommandSourceStack> hubCmd = ctx -> {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
@@ -114,12 +129,23 @@ public final class FinlandiaCommands {
         dispatcher.register(Commands.literal("leave").executes(leaveCmd));
         dispatcher.register(Commands.literal("exit").executes(leaveCmd));
 
-        // /ready -> toggle Ready-Up state in Bed Wars or Pillars of Fortune lobby (2/3 rounded up; solo supported in Pillars!)
+        // /ready -> toggle Ready-Up state in Bed Wars, Pillars of Fortune, or SkyWars lobby
         dispatcher.register(Commands.literal("ready").executes(ctx -> {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
             arcade.toggleReady(player, ctx.getSource().getServer());
             return Command.SINGLE_SUCCESS;
         }));
+
+        // /party and /p -> Hypixel-style party with Party Leader; /pc -> party chat shortcut
+        dispatcher.register(buildPartyTree("party", arcade, party));
+        dispatcher.register(buildPartyTree("p", arcade, party));
+        dispatcher.register(Commands.literal("pc")
+                .then(Commands.argument("message", StringArgumentType.greedyString())
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            party.sendPartyChat(player, StringArgumentType.getString(ctx, "message"), ctx.getSource().getServer());
+                            return Command.SINGLE_SUCCESS;
+                        })));
 
         // /play <game> -> warp straight into any minigame's void waiting lobby
         dispatcher.register(Commands.literal("play")
@@ -138,7 +164,7 @@ public final class FinlandiaCommands {
                         })));
 
         // /bw commands
-        dispatcher.register(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions));
+        dispatcher.register(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions, modeSuggestions));
 
         // /finlandia info + /finlandia bw ... + /finlandia play ... + /finlandia hub + /finlandia survival + /finlandia stopall
         dispatcher.register(Commands.literal("finlandia")
@@ -176,7 +202,112 @@ public final class FinlandiaCommands {
                                     .withStyle(ChatFormatting.YELLOW), true);
                             return Command.SINGLE_SUCCESS;
                         }))
-                .then(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions)));
+                .then(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions, modeSuggestions)));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildPartyTree(
+            String literal,
+            FinlandiaArcadeManager arcade,
+            PartyManager party
+    ) {
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    sendPartyHelp(ctx.getSource());
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("help").executes(ctx -> {
+                    sendPartyHelp(ctx.getSource());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("list").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    party.sendList(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("invite")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> {
+                                    ServerPlayer sender = ctx.getSource().getPlayerOrException();
+                                    ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
+                                    party.invite(sender, target, ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("accept")
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            party.accept(player, null, ctx.getSource().getServer());
+                            return Command.SINGLE_SUCCESS;
+                        })
+                        .then(Commands.argument("leader", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    party.accept(player, StringArgumentType.getString(ctx, "leader"), ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("decline")
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            party.decline(player, null, ctx.getSource().getServer());
+                            return Command.SINGLE_SUCCESS;
+                        })
+                        .then(Commands.argument("leader", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    party.decline(player, StringArgumentType.getString(ctx, "leader"), ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("leave").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    party.leave(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("kick")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> {
+                                    ServerPlayer leader = ctx.getSource().getPlayerOrException();
+                                    ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
+                                    party.kick(leader, target, ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("promote")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> {
+                                    ServerPlayer leader = ctx.getSource().getPlayerOrException();
+                                    ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
+                                    party.promote(leader, target, ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("disband").executes(ctx -> {
+                    ServerPlayer leader = ctx.getSource().getPlayerOrException();
+                    party.disband(leader, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("warp").executes(ctx -> {
+                    ServerPlayer leader = ctx.getSource().getPlayerOrException();
+                    arcade.warpPartyToLeader(leader, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("chat")
+                        .then(Commands.argument("message", StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    party.sendPartyChat(player, StringArgumentType.getString(ctx, "message"), ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })));
+    }
+
+    private static void sendPartyHelp(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("• Party Commands (/party or /p) •").withStyle(ChatFormatting.BLUE, ChatFormatting.BOLD), false);
+        source.sendSuccess(() -> Component.literal("  /party invite <player>").withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal(" - Create a party (as ★ Leader) & invite a player").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /party accept | /party decline").withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal(" - Respond to a party invite").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /party list | /party leave | /pc <msg>").withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal(" - View party, leave, or send party chat").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /party promote <player> | /party kick <player>").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(" - Leader: transfer leadership or kick").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /party warp | /party disband").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(" - Leader: warp everyone to your game or disband").withStyle(ChatFormatting.GRAY)), false);
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildBedWarsTree(
@@ -185,7 +316,8 @@ public final class FinlandiaCommands {
             BedWarsManager bedWars,
             SuggestionProvider<CommandSourceStack> arenaSuggestions,
             SuggestionProvider<CommandSourceStack> teamSuggestions,
-            SuggestionProvider<CommandSourceStack> mapSizeSuggestions
+            SuggestionProvider<CommandSourceStack> mapSizeSuggestions,
+            SuggestionProvider<CommandSourceStack> modeSuggestions
     ) {
         Command<CommandSourceStack> sizeHandler = ctx -> {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
@@ -197,6 +329,19 @@ public final class FinlandiaCommands {
                 return 0;
             }
             bedWars.changeMapSize(player, sizeOpt.get());
+            return Command.SINGLE_SUCCESS;
+        };
+
+        Command<CommandSourceStack> modeHandler = ctx -> {
+            ServerPlayer player = ctx.getSource().getPlayerOrException();
+            String raw = StringArgumentType.getString(ctx, "mode");
+            Optional<BedWarsGameMode> modeOpt = BedWarsGameMode.fromName(raw);
+            if (modeOpt.isEmpty()) {
+                player.sendSystemMessage(Component.literal("Valid Bed Wars modes: 1v1, 2v2, 3v3, 4v4, 1v1v1v1, 2v2v2v2, 3v3v3v3, 4v4v4v4")
+                        .withStyle(ChatFormatting.RED));
+                return 0;
+            }
+            bedWars.changeGameMode(player, modeOpt.get());
             return Command.SINGLE_SUCCESS;
         };
 
@@ -219,6 +364,10 @@ public final class FinlandiaCommands {
                     bedWars.toggleReady(player);
                     return Command.SINGLE_SUCCESS;
                 }))
+                .then(Commands.literal("mode")
+                        .then(Commands.argument("mode", StringArgumentType.word())
+                                .suggests(modeSuggestions)
+                                .executes(modeHandler)))
                 .then(Commands.literal("size")
                         .then(Commands.argument("size", StringArgumentType.word())
                                 .suggests(mapSizeSuggestions)
@@ -348,9 +497,10 @@ public final class FinlandiaCommands {
         for (BedWarsSession session : bedWars.getSessions()) {
             source.sendSuccess(() -> Component.literal("  " + session.getArena().getName() + " ")
                     .withStyle(ChatFormatting.WHITE)
-                    .append(Component.literal("[" + session.getArena().getMapSize().getDisplayName() + "] ").withStyle(ChatFormatting.GOLD))
+                    .append(Component.literal("[" + session.getArena().getMapSize().getMapName()
+                            + " • " + session.getGameMode().getDisplayName() + "] ").withStyle(ChatFormatting.GOLD))
                     .append(Component.literal("[" + session.getState().name() + "] ").withStyle(ChatFormatting.AQUA))
-                    .append(Component.literal("(" + session.getParticipantCount() + "/16 players, "
+                    .append(Component.literal("(" + session.getParticipantCount() + "/" + session.getGameMode().getMaxPlayers() + " players, "
                             + session.getReadyCount() + "/" + session.getRequiredReadyCount() + " ready)").withStyle(ChatFormatting.GRAY)), false);
         }
     }
@@ -369,7 +519,7 @@ public final class FinlandiaCommands {
             names.append(g.displayName());
         }
         source.sendSuccess(() -> Component.literal("Games (" + arcade.getGames().size() + "): " + names).withStyle(ChatFormatting.GRAY), false);
-        source.sendSuccess(() -> Component.literal("Commands: /hub | /survival | /menu | /play <game> | /ready | /bw size <1v1|small|medium|large> | /leave")
+        source.sendSuccess(() -> Component.literal("Commands: /hub | /survival | /menu | /play <game> | /party | /ready | /bw mode <1v1..4v4v4v4> | /leave")
                 .withStyle(ChatFormatting.YELLOW), false);
     }
 
@@ -381,8 +531,12 @@ public final class FinlandiaCommands {
                 .append(Component.literal(" - Warp back to the regular Survival Overworld").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /menu (or /play <game>)").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Open the Game Selector menu (4 games)").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /party (or /p)").withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal(" - Create & lead a party (invite, warp, chat, team together)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /ready (or /bw ready)").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Toggle Ready in Bed Wars, Pillars of Fortune, or SkyWars lobby").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /bw mode <1v1|2v2|3v3|4v4|1v1v1v1|2v2v2v2|3v3v3v3|4v4v4v4>").withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal(" - Pick any 2-team or 4-team Bed Wars gamemode").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /bw map <1v1|dreamgrove|eastwood|aquarium>").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Pick 1v1 (Ruins), Small (Dreamgrove), Medium (Eastwood), or Large (Aquarium)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /leave").withStyle(ChatFormatting.YELLOW)

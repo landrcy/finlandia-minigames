@@ -187,7 +187,6 @@ public final class BedWarsShopMenu extends ChestMenu {
             case POTION_SPEED, POTION_JUMP, POTION_INVIS, POTION_STRENGTH -> BedWarsShopCatalog.createPotionStack(offer.special());
             case KNOCKBACK_STICK -> BedWarsShopCatalog.createKnockbackStickPreview(1);
             case KNOCKBACK_STICK_2 -> BedWarsShopCatalog.createKnockbackStickPreview(2);
-            case KNOCKBACK_STICK_3 -> BedWarsShopCatalog.createKnockbackStickPreview(3);
             case LUNGE_SPEAR -> {
                 ItemStack preview = new ItemStack(displayItem, 1);
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -215,6 +214,7 @@ public final class BedWarsShopMenu extends ChestMenu {
                 yield preview;
             }
             case SONIC_BOOM -> BedWarsShopCatalog.createSonicBoomPreview();
+            case PLAYER_FINDER -> BedWarsShopCatalog.createPlayerFinderPreview();
             case SLAP_FISH -> {
                 ItemStack preview = new ItemStack(displayItem, 1);
                 preview.set(DataComponents.MAX_STACK_SIZE, 1);
@@ -393,7 +393,6 @@ public final class BedWarsShopMenu extends ChestMenu {
             }
             case KNOCKBACK_STICK -> BedWarsShopCatalog.createKnockbackStick(viewer, 1);
             case KNOCKBACK_STICK_2 -> BedWarsShopCatalog.createKnockbackStick(viewer, 2);
-            case KNOCKBACK_STICK_3 -> BedWarsShopCatalog.createKnockbackStick(viewer, 3);
             case BOW_POWER -> {
                 ItemStack bow = new ItemStack(Items.BOW, 1);
                 bow.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
@@ -430,6 +429,7 @@ public final class BedWarsShopMenu extends ChestMenu {
             case DECAY_GRATE -> BedWarsShopCatalog.createDecayGrates(offer.amount());
             case SONIC_BOOM -> BedWarsShopCatalog.createSonicBoom();
             case SLAP_FISH -> BedWarsShopCatalog.createSlapFish(viewer);
+            case PLAYER_FINDER -> BedWarsShopCatalog.createPlayerFinder();
             default -> {
                 ItemStack item = new ItemStack(offer.icon(), offer.amount());
                 if (item.is(Items.BOW)) {

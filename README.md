@@ -1,11 +1,32 @@
-# • finlandia • Minigames Mod (`v5.1.9`)
+# • finlandia • Minigames Mod (`v5.1.10`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Custom Native Java SkyWars** (8 Starter Sky Islands with 3 chests each + Grand Mid Citadel with 8 chests, invisible per-chest locked loot tiers, per-chest **1:00** open-triggered countdown holograms increasing by **+10s** each restock with unlimited restocks, Swords, all 7 MC 26.3 **Spears**, Fireworks & Maces!), **Always Day & No Weather across all games**, a **5-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 5 pentagonal radius-17 themed islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel Bed Wars Maps** (**Ruins (1v1)**, **Dreamgrove**, **Eastwood**, and **Aquarium** with **2× farther borders**, **connected fences/panes**, **multi-line wrapped shop tooltips**, **currency-colored corner cost badges**, wall-blocked **Sonic Boom** Warden's Heart ability, **Slap Fish (Knockback IV, 7 durability)**, **Berserk Potion (Instant Damage II)**, centered **3D wrapped-grip Knockback I/II/III Sticks**, **Fire Stick**, **50% faster Decay Grates**, **Base Speed I / Base Haste I** upgrades & overhauled Fireballs), **Makers Wars II**, **Custom Native Java Pillars of Fortune**, and **Dungeon of the Arbalist** safely preserved in the **Finlandia Vault**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Custom Native Java SkyWars** (8 Starter Sky Islands with 3 chests each + Grand Mid Citadel with 8 chests, invisible per-chest locked loot tiers, per-chest **1:00** open-triggered countdown holograms increasing by **+10s** each restock with unlimited restocks, Swords, all 7 MC 26.3 **Spears**, Fireworks & Maces!), **Always Day & No Weather across all games**, a **5-Island Grand Floating-Islands Sky Hub** (central radius-26 plaza + 5 pentagonal radius-17 themed islands with signature landmarks, wide arched bridges, walk-in shimmering portals, Villager NPCs, Speed II + Jump Boost II Hub movement & Survival Overworld), **Authentic Hypixel Bed Wars Maps** (**Ruins**, **Dreamgrove**, **Eastwood**, and **Aquarium**) with **8 Gamemodes (`1v1`..`4v4` & `1v1v1v1`..`4v4v4v4`)**, **Player-Count-Scaled & Evenly-Split Generators**, **`/party` System with Party Leader & Team Grouping**, **`Player Finder` Enemy-Only Compass (3 Emeralds, Steve-infused icon + live enemy skin face overlay)**, **Shading-Matched Thin-Band Knockback Sticks I-II (`40 Iron` / `10 Gold`, KB III removed)**, **Fixed Infinite Saturation**, **2× farther borders**, **connected fences/panes**, **multi-line wrapped shop tooltips**, **currency-colored corner cost badges**, wall-blocked **Sonic Boom** Warden's Heart ability, **Slap Fish (Knockback IV, 7 durability)**, **Berserk Potion (Instant Damage II)**, **Fire Stick**, **50% faster Decay Grates**, **Base Speed I / Base Haste I** upgrades & overhauled Fireballs, **Makers Wars II**, **Custom Native Java Pillars of Fortune**, and **Dungeon of the Arbalist** safely preserved in the **Finlandia Vault**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.1.8` → **`5.1.9`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.1.9` → **`5.1.10`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame (`5.0.10` → `5.1.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.1.10`
+- **Thinner, Simpler Knockback Stick Bands Matching Vanilla `stick.png` Shading**:
+  - Redesigned [`kb_stick_1.png`](src/main/resources/assets/finlandia/textures/item/kb_stick_1.png) (Purple) and [`kb_stick_2.png`](src/main/resources/assets/finlandia/textures/item/kb_stick_2.png) (Yellow) directly over vanilla `stick.png`'s exact pixels (`0` added/removed silhouette pixels) using the stick's own wood luminance shading (`s = -6..+6`).
+- **Removed Knockback III Stick & Doubled Remaining KB Stick Prices**:
+  - Removed Knockback Stick III from both the Melee and `★ Special` shops (and deleted its assets).
+  - Doubled remaining Knockback Stick costs: **Knockback Stick I** = **`40 Iron`**, **Knockback Stick II** = **`10 Gold`**.
+- **8 Bed Wars Gamemodes (`1v1`, `2v2`, `3v3`, `4v4`, `1v1v1v1`, `2v2v2v2`, `3v3v3v3`, `4v4v4v4`)**:
+  - Select any mode from the new **Game Mode Selector** GUI (lobby hotbar slot `3`) or `/bw mode <mode>`.
+  - Automatically syncs 2-team modes (`1v1`..`4v4`) with **Ruins** and 4-team modes (`1v1v1v1`..`4v4v4v4`) with **Dreamgrove / Eastwood / Aquarium**, enforcing team & lobby caps and showing the active mode on the HUD!
+- **Player-Count-Scaled Generators + Automatic Even Splitting**:
+  - Team Forges speed up automatically with team player count (`1.0 + 0.5 × (teamPlayers - 1)`), and Diamond/Emerald generators speed up with total match players (`1.0 + 0.15 × max(0, totalPlayers - 2)`).
+  - Whenever 2+ alive players stand in ANY Forge, Diamond, or Emerald generator, both freshly spawned drops and accumulated ground piles split evenly round-robin across everyone inside!
+- **`/party` (and `/p`, `/pc`) With Party Leader**:
+  - Full party system: `/party invite <player>` (clickable `[ACCEPT]`/`[DECLINE]` buttons), `accept`, `decline`, `leave` (auto-promotes next member if leader leaves), `kick`, `promote`, `disband`, `list`, `warp`, and `/pc <msg>` party chat.
+  - Joining a minigame as Party Leader automatically pulls your party along, and Bed Wars keeps party members grouped on the same team whenever `playersPerTeam ≥ 2`!
+- **New `★ Special` Item — `Player Finder` (`3 Emeralds`)**:
+  - Steve-skin-infused 32-frame compass (`finlandia:player_finder`) that tracks **only alive enemy players** (never yourself or teammates).
+  - **Right-click** to cycle through enemy targets; the client dynamically patches the tracked enemy player's **live Minecraft skin face** right onto the compass dial under a live rotating red needle!
+- **Fixed Infinite Saturation**:
+  - Stopped locking player saturation to `20.0` every tick (which triggered rapid vanilla 0.5s saturation regen nonstop). Hunger remains full (`20`, zero starvation and zero hunger cost on Lunge III Spear) while saturation starts at `0.0`, restoring balanced 4s natural regen and finite Golden Apple saturation!
 
 ## What's New in `v5.1.9`
 - **New Bed Wars `1v1` Map — `Ruins` (Authentic Hypixel 2-Team Map!)**:
@@ -175,7 +196,7 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Cu
   - Stripped cosmetic achievement popups/tabs across all remaining maps while preserving invisible gameplay-trigger advancements (`mw:*`, `jkpof:*`, `game:hit`, etc.).
 
 ## Active Minigames (4 Active + 1 Vaulted)
-1. **Bed Wars** (`finlandia:void_arena` — Real Hypixel Maps: **Ruins (1v1)**, **Dreamgrove**, **Eastwood**, **Aquarium** with **2× farther borders** & **connected fences/panes**, 2/3 Ready-Up, **`Nothing Block`** skylight border, Adventure Ghost Mode, dual Villager Shops with **multi-line wrapped tooltips** & **currency-colored corner cost badges** + **★ Special Shop** featuring wall-blocked **Sonic Boom (Warden's Heart)**, **Slap Fish (Knockback IV, 7 durability)**, **Wind Charges**, **Lunge Spear**, **Fire Stick (Fire Aspect III)**, flush **25%→75% Banded Knockback I/II/III Sticks**, **Mace (1 Durability)**, **Trident (Loyalty I)**, **Lightning Arrows**, **Golden-Cork Berserk Potion (5s Strength III + 5s Regen + 5s Speed II + Instant Damage II)** & **50% Faster Decay Grates (~3.7s)** + **Base Speed I / Base Haste I** upgrades + overhauled Fireballs)
+1. **Bed Wars** (`finlandia:void_arena` — Real Hypixel Maps: **Ruins**, **Dreamgrove**, **Eastwood**, **Aquarium** with **8 Gamemodes** `1v1`..`4v4` & `1v1v1v1`..`4v4v4v4`, **Player-Count-Scaled & Evenly-Split Generators**, **2× farther borders** & **connected fences/panes**, 2/3 Ready-Up, **`Nothing Block`** skylight border, Adventure Ghost Mode, dual Villager Shops with **multi-line wrapped tooltips** & **currency-colored corner cost badges** + **★ Special Shop** featuring **`Player Finder`** enemy-only skin-face compass, wall-blocked **Sonic Boom (Warden's Heart)**, **Slap Fish (Knockback IV, 7 durability)**, **Wind Charges**, **Lunge Spear**, **Fire Stick (Fire Aspect III)**, shading-matched thin-band **Knockback I/II Sticks (`40 Iron` / `10 Gold`)**, **Mace (1 Durability)**, **Trident (Loyalty I)**, **Lightning Arrows**, **Golden-Cork Berserk Potion (5s Strength III + 5s Regen + 5s Speed II + Instant Damage II)** & **50% Faster Decay Grates (~3.7s)** + **Base Speed I / Base Haste I** upgrades + overhauled Fireballs)
 2. **Makers Wars II** (`finlandia:makers_wars` — *Official MineMakers Team `v2.4.0`*, native MC 26.3, always daytime)
 3. **Pillars of Fortune** (`finlandia:pillars_of_fortune` — *Custom Native Java*, 8 Bedrock pillars, 10–15s BossBar all-item pool, 3× Fireballs & Bridge Eggs, Solo & up to 8 players)
 4. **SkyWars** (`finlandia:skywars` — *Custom Native Java*, 8 starter sky islands with 3 chests each + Grand Mid Citadel with 8 chests, invisible per-chest locked loot tiers, per-chest **1:00** open-triggered countdown holograms increasing by **+10s** each restock with unlimited restocks, guaranteed blocks, Swords, all 7 MC 26.3 **Spears**, Fireworks & Maces, Solo & up to 8 players)
@@ -183,7 +204,7 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Cu
 
 ## Installation (Server + Client)
 1. Install **Fabric Loader `0.20.1+`** + **Fabric API `0.169.0+26.3`** for **Minecraft 26.3** (Java 25).
-2. Drop `finlandia-minigames-5.1.9-mc26.3-fabric.jar` into `mods/` on both server and client.
+2. Drop `finlandia-minigames-5.1.10-mc26.3-fabric.jar` into `mods/` on both server and client.
 3. Works on both **fresh worlds** and **existing worlds** (automatically upgrades the Sky Hub to 5 pentagonal islands including SkyWars and cures any legacy instabreak `block_break_speed`!).
 
 ## Commands
@@ -192,6 +213,8 @@ A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Cu
 - `/menu` or right-click **`★ Game Selector`** — Open the 54-slot Game Selector GUI
 - `/play <game>` — Warp directly into any game (`bedwars`, `makerswars`, `pillars`, `skywars`)
 - `/ready` (or `/bw ready`) — Toggle Ready-Up in Bed Wars, Pillars of Fortune, or SkyWars lobby (2/3 rounded up; Solo supported in Pillars & SkyWars!)
-- `/bw size <1v1|small|medium|large|ruins|dreamgrove|eastwood|aquarium>` — Switch between the 4 real Hypixel Bed Wars maps (including **Ruins 1v1**!)
+- `/bw mode <1v1|2v2|3v3|4v4|1v1v1v1|2v2v2v2|3v3v3v3|4v4v4v4>` — Switch Bed Wars gamemode (or click the **Game Mode** icon in lobby slot `3`!)
+- `/bw size <1v1|small|medium|large|ruins|dreamgrove|eastwood|aquarium>` — Switch between the 4 real Hypixel Bed Wars maps (including **Ruins**)
+- `/party` (or `/p`) — Create and manage a party with a Party Leader (`invite`, `accept`, `decline`, `leave`, `kick`, `promote`, `disband`, `list`, `warp`, `chat`) + `/pc <msg>` party chat
 - `/leave` or `/exit` — Cleanly exit your current game/map and restore your state
-- `/finlandia` — Show server status & version (`5.1.9`)
+- `/finlandia` — Show server status & version (`5.1.10`)

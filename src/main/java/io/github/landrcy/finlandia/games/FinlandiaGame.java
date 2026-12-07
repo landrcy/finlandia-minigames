@@ -56,6 +56,8 @@ public interface FinlandiaGame {
 
     default void openMapSizeMenu(ServerPlayer player, MinecraftServer server) {}
 
+    default void openGameModeMenu(ServerPlayer player, MinecraftServer server) {}
+
     void forceStop(MinecraftServer server);
 
     void tick(MinecraftServer server);

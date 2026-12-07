@@ -77,7 +77,7 @@ public final class PlayerStateStore {
         player.onUpdateAbilities();
         player.setHealth(player.getMaxHealth());
         player.getFoodData().setFoodLevel(20);
-        player.getFoodData().setSaturation(20.0f);
+        player.getFoodData().setSaturation(0.0f);
         player.experienceLevel = 0;
         player.experienceProgress = 0.0f;
         player.clearFire();

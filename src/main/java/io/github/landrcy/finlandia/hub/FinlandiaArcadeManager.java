@@ -56,6 +56,7 @@ public final class FinlandiaArcadeManager {
 
     private final PlayerStateStore sharedStates = new PlayerStateStore();
     private final PlayerStateStore survivalStates = new PlayerStateStore();
+    private final io.github.landrcy.finlandia.core.PartyManager partyManager = new io.github.landrcy.finlandia.core.PartyManager();
     private final BedWarsManager bedWarsManager = new BedWarsManager();
     private final PillarsOfFortuneGame pillarsGame = new PillarsOfFortuneGame(sharedStates);
     private final SkyWarsGame skyWarsGame = new SkyWarsGame(sharedStates);
@@ -74,6 +75,10 @@ public final class FinlandiaArcadeManager {
 
     private void registerGame(FinlandiaGame game) {
         games.put(game.id().toLowerCase(Locale.ROOT), game);
+    }
+
+    public io.github.landrcy.finlandia.core.PartyManager getPartyManager() {
+        return partyManager;
     }
 
     public BedWarsManager getBedWarsManager() {
@@ -191,7 +196,7 @@ public final class FinlandiaArcadeManager {
         player.setGameMode(GameType.ADVENTURE);
         player.setHealth(player.getMaxHealth());
         player.getFoodData().setFoodLevel(20);
-        player.getFoodData().setSaturation(20.0f);
+        player.getFoodData().setSaturation(0.0f);
         player.clearFire();
         player.fallDistance = 0.0;
         portalCooldownUntil.put(player.getUUID(), serverTick + PORTAL_COOLDOWN_TICKS);
@@ -261,6 +266,10 @@ public final class FinlandiaArcadeManager {
     }
 
     public boolean joinGame(ServerPlayer player, String gameId, MinecraftServer server) {
+        return joinGameInternal(player, gameId, server, true);
+    }
+
+    private boolean joinGameInternal(ServerPlayer player, String gameId, MinecraftServer server, boolean pullParty) {
         if (player.isRemoved()) {
             return false;
         }
@@ -294,13 +303,58 @@ public final class FinlandiaArcadeManager {
         FinlandiaGame target = targetOpt.get();
         if (target.join(player, server)) {
             playerGames.put(player.getUUID(), target);
+            if (pullParty && partyManager.isPartyLeader(player.getUUID())) {
+                for (UUID memberUuid : partyManager.getPartyMembersOrdered(player.getUUID())) {
+                    if (memberUuid.equals(player.getUUID())) {
+                        continue;
+                    }
+                    ServerPlayer mate = server.getPlayerList().getPlayer(memberUuid);
+                    if (mate != null && !mate.isRemoved()) {
+                        mate.sendSystemMessage(Component.literal("[PARTY] ").withStyle(ChatFormatting.BLUE, ChatFormatting.BOLD)
+                                .append(Component.literal("Party Leader " + player.getName().getString()
+                                        + " warped you into " + target.displayName() + "!").withStyle(ChatFormatting.YELLOW)));
+                        joinGameInternal(mate, gameId, server, false);
+                    }
+                }
+            }
             syncHudToAll(server);
             return true;
         }
         return false;
     }
 
+    public boolean warpPartyToLeader(ServerPlayer leader, MinecraftServer server) {
+        if (!partyManager.isPartyLeader(leader.getUUID())) {
+            leader.sendSystemMessage(Component.literal("[PARTY] ").withStyle(ChatFormatting.BLUE, ChatFormatting.BOLD)
+                    .append(Component.literal("Only the Party Leader can warp the party!").withStyle(ChatFormatting.RED)));
+            return false;
+        }
+        FinlandiaGame leaderGame = resolveGameFor(leader.getUUID());
+        int warped = 0;
+        for (UUID memberUuid : partyManager.getPartyMembersOrdered(leader.getUUID())) {
+            if (memberUuid.equals(leader.getUUID())) {
+                continue;
+            }
+            ServerPlayer mate = server.getPlayerList().getPlayer(memberUuid);
+            if (mate == null || mate.isRemoved()) {
+                continue;
+            }
+            if (leaderGame != null) {
+                joinGameInternal(mate, leaderGame.id(), server, false);
+            } else if (isInVoidHub(leader)) {
+                sendToHub(mate, server);
+            } else {
+                sendToSurvival(mate, server);
+            }
+            warped++;
+        }
+        leader.sendSystemMessage(Component.literal("[PARTY] ").withStyle(ChatFormatting.BLUE, ChatFormatting.BOLD)
+                .append(Component.literal("Warped " + warped + " party member" + (warped == 1 ? "" : "s") + " to your location!").withStyle(ChatFormatting.GREEN)));
+        return true;
+    }
+
     public void onPlayerDisconnect(ServerPlayer player, MinecraftServer server) {
+        partyManager.onPlayerDisconnect(player, server);
         leaveCurrentGame(player, server, false);
         // Restore any saved Survival Overworld inventory before playerdata saves to disk
         // so singleplayer quit / server restart NEVER loses a player's Survival gear!
@@ -474,6 +528,14 @@ public final class FinlandiaArcadeManager {
                     FinlandiaGame game = resolveGameFor(player.getUUID());
                     if (game != null) {
                         game.openMapSizeMenu(player, server);
+                        SoundHelper.play(player, SoundEvents.UI_BUTTON_CLICK, 0.8f, 1.25f);
+                    }
+                    return InteractionResult.SUCCESS;
+                }
+                case HubItems.ID_GAME_MODE -> {
+                    FinlandiaGame game = resolveGameFor(player.getUUID());
+                    if (game != null) {
+                        game.openGameModeMenu(player, server);
                         SoundHelper.play(player, SoundEvents.UI_BUTTON_CLICK, 0.8f, 1.25f);
                     }
                     return InteractionResult.SUCCESS;

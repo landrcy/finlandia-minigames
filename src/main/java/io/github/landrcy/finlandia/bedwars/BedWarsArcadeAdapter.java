@@ -59,7 +59,7 @@ public final class BedWarsArcadeAdapter implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "Authentic Hypixel Bed Wars maps (Dreamgrove, Eastwood & Aquarium)!";
+        return "Authentic Hypixel Bed Wars (Ruins, Dreamgrove, Eastwood, Aquarium) — 1v1 to 4v4v4v4!";
     }
 
     @Override
@@ -67,11 +67,14 @@ public final class BedWarsArcadeAdapter implements FinlandiaGame {
         BedWarsMapSize current = manager.getSession(DEFAULT_ARENA)
                 .map(s -> s.getArena().getMapSize())
                 .orElse(BedWarsMapSize.DEFAULT);
+        BedWarsGameMode mode = manager.getSession(DEFAULT_ARENA)
+                .map(BedWarsSession::getGameMode)
+                .orElse(BedWarsGameMode.DEFAULT);
         return List.of(
-                "Real Hypixel 4-Team Maps (Now: " + current.getMapName() + " • " + current.getDisplayName() + ")",
-                "Small: Dreamgrove • Medium: Eastwood • Large: Aquarium",
+                "Map: " + current.getMapName() + " (" + current.getDisplayName() + ") • Mode: " + mode.getDisplayName(),
+                "Modes: 1v1..4v4 & 1v1v1v1..4v4v4v4",
                 "Ready-Up Start: 2/3 of players (rounded up)",
-                "Item Shop, Diamond Team Upgrades & Void Protection"
+                "Player-Scaled Split Forges, /party & ★ Special Shop"
         );
     }
 
@@ -132,6 +135,12 @@ public final class BedWarsArcadeAdapter implements FinlandiaGame {
     public void openMapSizeMenu(ServerPlayer player, MinecraftServer server) {
         manager.getPlayerSession(player.getUUID()).ifPresent(session ->
                 BedWarsMapSizeMenu.open(player, session, server, FinlandiaMod.getArcadeManager()));
+    }
+
+    @Override
+    public void openGameModeMenu(ServerPlayer player, MinecraftServer server) {
+        manager.getPlayerSession(player.getUUID()).ifPresent(session ->
+                BedWarsModeMenu.open(player, session, server, FinlandiaMod.getArcadeManager()));
     }
 
     @Override

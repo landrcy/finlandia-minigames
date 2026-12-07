@@ -124,7 +124,6 @@ public final class BedWarsShopCatalog {
         SWORD,
         KNOCKBACK_STICK,
         KNOCKBACK_STICK_2,
-        KNOCKBACK_STICK_3,
         ARMOR_CHAIN,
         ARMOR_IRON,
         ARMOR_DIAMOND,
@@ -145,7 +144,8 @@ public final class BedWarsShopCatalog {
         LIGHTNING_ARROW,
         DECAY_GRATE,
         SONIC_BOOM,
-        SLAP_FISH
+        SLAP_FISH,
+        PLAYER_FINDER
     }
 
     public record ShopOffer(
@@ -194,13 +194,10 @@ public final class BedWarsShopCatalog {
             Items.DIAMOND_SWORD, 1, Currency.EMERALD, 4, SpecialKind.SWORD);
     public static final ShopOffer KB_STICK = new ShopOffer(
             "kb_stick", "Stick (Knockback I)", "Purple-grip Knockback I stick — send enemies flying into the void!",
-            Items.STICK, 1, Currency.IRON, 20, SpecialKind.KNOCKBACK_STICK);
+            Items.STICK, 1, Currency.IRON, 40, SpecialKind.KNOCKBACK_STICK);
     public static final ShopOffer KB_STICK_2 = new ShopOffer(
             "kb_stick_2", "Stick (Knockback II)", "Yellow-band Knockback II stick — heavy knockback punch!",
-            Items.STICK, 1, Currency.GOLD, 5, SpecialKind.KNOCKBACK_STICK_2);
-    public static final ShopOffer KB_STICK_3 = new ShopOffer(
-            "kb_stick_3", "Stick (Knockback III)", "Green-band Knockback III stick — extreme void-launching power!",
-            Items.STICK, 1, Currency.EMERALD, 4, SpecialKind.KNOCKBACK_STICK_3);
+            Items.STICK, 1, Currency.GOLD, 10, SpecialKind.KNOCKBACK_STICK_2);
 
     public static final ShopOffer CHAIN_ARMOR = new ShopOffer(
             "chain_armor", "Permanent Chainmail Armor", "Chainmail leggings & boots that persist on respawn.",
@@ -293,6 +290,9 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer SLAP_FISH = new ShopOffer(
             "slap_fish", "Slap Fish", "7-durability Knockback IV fish! Sends enemies flying on every slap.",
             Items.COD, 1, Currency.EMERALD, 3, SpecialKind.SLAP_FISH);
+    public static final ShopOffer PLAYER_FINDER = new ShopOffer(
+            "player_finder", "Player Finder", "Tracks enemy players (never teammates or yourself) with their face on the compass! Right-click to swap target.",
+            Items.COMPASS, 1, Currency.EMERALD, 3, SpecialKind.PLAYER_FINDER);
 
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
         return switch (tab) {
@@ -304,7 +304,7 @@ public final class BedWarsShopCatalog {
                     GOLDEN_APPLE, FIREBALL, TNT
             );
             case BLOCKS -> List.of(WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN);
-            case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK, KB_STICK_2, KB_STICK_3);
+            case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK, KB_STICK_2);
             case ARMOR -> List.of(CHAIN_ARMOR, IRON_ARMOR, DIAMOND_ARMOR);
             case TOOLS -> List.of(SHEARS, PICKAXE, AXE);
             case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
@@ -313,7 +313,7 @@ public final class BedWarsShopCatalog {
             case SPECIAL -> List.of(
                     WIND_CHARGE, LUNGE_SPEAR, BLAZE_ROD, MACE,
                     TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE,
-                    KB_STICK_2, KB_STICK_3, SONIC_BOOM, SLAP_FISH
+                    KB_STICK_2, SONIC_BOOM, SLAP_FISH, PLAYER_FINDER
             );
         };
     }
@@ -388,6 +388,7 @@ public final class BedWarsShopCatalog {
     public static final String ID_LIGHTNING_ARROW = "lightning_arrow";
     public static final String ID_DECAY_GRATE = "decay_grate";
     public static final String ID_SONIC_BOOM = "sonic_boom";
+    public static final String ID_PLAYER_FINDER = "player_finder";
     public static final String SHOP_COST_TAG = "finlandia_shop_cost";
     public static final String SHOP_CURRENCY_TAG = "finlandia_shop_currency";
 
@@ -406,11 +407,11 @@ public final class BedWarsShopCatalog {
     }
 
     /**
-     * Creates a shop preview stack for Knockback Stick I (purple grip), II (yellow band), or III (green band)
+     * Creates a shop preview stack for Knockback Stick I (purple grip) or II (yellow band)
      * with enchanted glint and its custom banded pixel-art model.
      */
     public static ItemStack createKnockbackStickPreview(int level) {
-        int clamped = Math.max(1, Math.min(3, level));
+        int clamped = Math.max(1, Math.min(2, level));
         ItemStack stick = new ItemStack(Items.STICK, 1);
         stick.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("kb_stick_" + clamped));
         stick.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -418,22 +419,14 @@ public final class BedWarsShopCatalog {
     }
 
     /**
-     * Creates a purchased Knockback Stick (I = purple grip, II = yellow band, III = green band)
-     * with real Knockback I/II/III enchantment and custom banded pixel-art model.
+     * Creates a purchased Knockback Stick (I = purple grip, II = yellow band)
+     * with real Knockback I/II enchantment and custom banded pixel-art model.
      */
     public static ItemStack createKnockbackStick(ServerPlayer player, int level) {
-        int clamped = Math.max(1, Math.min(3, level));
+        int clamped = Math.max(1, Math.min(2, level));
         ItemStack stick = createKnockbackStickPreview(clamped);
-        ChatFormatting color = switch (clamped) {
-            case 1 -> ChatFormatting.LIGHT_PURPLE;
-            case 2 -> ChatFormatting.GOLD;
-            default -> ChatFormatting.GREEN;
-        };
-        String roman = switch (clamped) {
-            case 1 -> "I";
-            case 2 -> "II";
-            default -> "III";
-        };
+        ChatFormatting color = clamped == 1 ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD;
+        String roman = clamped == 1 ? "I" : "II";
         stick.set(DataComponents.CUSTOM_NAME, Component.literal("Knockback Stick " + roman)
                 .withStyle(s -> s.withItalic(false).withColor(color).withBold(true)));
         tryEnchant(player, stick, Enchantments.KNOCKBACK, clamped);
@@ -613,6 +606,39 @@ public final class BedWarsShopCatalog {
         return fish;
     }
 
+    /**
+     * Creates a shop preview stack for the {@code Player Finder} compass infused with Steve's face.
+     */
+    public static ItemStack createPlayerFinderPreview() {
+        ItemStack compass = new ItemStack(Items.COMPASS, 1);
+        compass.set(DataComponents.MAX_STACK_SIZE, 1);
+        compass.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("player_finder"));
+        return compass;
+    }
+
+    /**
+     * Creates a purchased Bed Wars {@code Player Finder} compass: tracks only alive enemies
+     * (never teammates or yourself), swaps target on right-click, spins its 32-frame needle via
+     * {@link DataComponents#LODESTONE_TRACKER}, and patches the enemy's live skin face onto the compass!
+     */
+    public static ItemStack createPlayerFinder() {
+        ItemStack compass = createPlayerFinderPreview();
+        compass.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Player Finder").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+        compass.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Enemy-Only Skin Compass")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)),
+                Component.literal("Right-click to cycle enemy targets!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Never tracks teammates or yourself.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_PLAYER_FINDER);
+        CustomData.set(DataComponents.CUSTOM_DATA, compass, tag);
+        return compass;
+    }
+
     public static boolean isLightningArrow(ItemStack stack) {
         return ID_LIGHTNING_ARROW.equals(getCustomTag(stack));
     }
@@ -623,6 +649,10 @@ public final class BedWarsShopCatalog {
 
     public static boolean isSonicBoom(ItemStack stack) {
         return ID_SONIC_BOOM.equals(getCustomTag(stack));
+    }
+
+    public static boolean isPlayerFinder(ItemStack stack) {
+        return ID_PLAYER_FINDER.equals(getCustomTag(stack));
     }
 
     private static String getCustomTag(ItemStack stack) {
