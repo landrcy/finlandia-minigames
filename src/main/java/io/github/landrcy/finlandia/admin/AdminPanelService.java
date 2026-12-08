@@ -29,8 +29,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
-import net.minecraft.server.players.NameAndId;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -51,9 +49,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Server-authoritative controller for the secret Finlandia Admin Panel (opened via {@code P}
- * by OP players or singleplayer world owners). Covers Global/Hub controls plus dedicated
- * live admin actions for EVERY ONE of the 7 Finlandia minigames.
+ * Server-authoritative controller for the secret Finlandia Admin Panel (opened strictly by
+ * pressing {@code P} in-game). Available to ALL live players (OP and non-OP) and covers
+ * Global/Hub controls plus dedicated live admin actions for EVERY ONE of the 9 Finlandia minigames.
  */
 public final class AdminPanelService {
 
@@ -73,17 +71,11 @@ public final class AdminPanelService {
     private AdminPanelService() {}
 
     /**
-     * Authorizes OP players (level 2+ Gamemaster/Moderator/Admin/Owner) OR the singleplayer world host.
-     * Non-OP multiplayer players always receive {@code false} and cannot view or trigger the panel.
+     * Authorizes every live connected player (OP and non-OP alike) to use the P-key Admin Panel,
+     * while rejecting {@code null} or removed players safely.
      */
     public static boolean isAdmin(ServerPlayer player, MinecraftServer server) {
-        if (player == null || player.isRemoved()) {
-            return false;
-        }
-        if (player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
-            return true;
-        }
-        return server != null && server.isSingleplayerOwner(new NameAndId(player.getGameProfile()));
+        return player != null && !player.isRemoved();
     }
 
     /**

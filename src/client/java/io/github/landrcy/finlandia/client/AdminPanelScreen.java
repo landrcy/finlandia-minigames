@@ -252,7 +252,7 @@ public final class AdminPanelScreen extends Screen {
     }
 
     private void triggerAction(String scope, ActionDef action) {
-        if (!ClientAdminState.isAdmin()) {
+        if (!ClientAdminState.isAdmin() && !ClientPlayNetworking.canSend(AdminPanelActionPayload.TYPE)) {
             this.onClose();
             return;
         }
@@ -307,6 +307,7 @@ public final class AdminPanelScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (event.key() == InputConstants.KEY_P) {
+            ClientAdminState.markClosedByP();
             this.onClose();
             return true;
         }

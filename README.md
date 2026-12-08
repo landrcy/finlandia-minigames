@@ -1,11 +1,16 @@
-# • finlandia • Minigames Mod (`v5.5.0`)
+# • finlandia • Minigames Mod (`v5.5.1`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **9 Active Minigames** on a **10-Island Grand Realms Sky Hub** (`d = 72`, **20 working grounded Slime Launch Pads**, sculpted `9×9` Gothic portals & colossal 3D Sky Icons), plus a **Secret OP/Host 10-Tab Admin Panel (`P` key)** covering **Global/Hub + ALL 9 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **9 Active Minigames** on a **10-Island Grand Realms Sky Hub** (`d = 72`, **20 working grounded Slime Launch Pads**, sculpted `9×9` Gothic portals & colossal 3D Sky Icons), plus a **Secret 10-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 9 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.4.0` → `5.4.1`).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.4.1` → **`5.5.0`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.0` → **`5.5.1`**).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.4.1` → `5.5.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.5.1`
+- **Secret `P`-Key Admin Panel Now Open to ALL Players (Strictly via `P` Key!)**:
+  - Updated [`AdminPanelService`](src/main/java/io/github/landrcy/finlandia/admin/AdminPanelService.java), [`AdminPanelKeybindMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/AdminPanelKeybindMixin.java), and [`AdminPanelScreen`](src/client/java/io/github/landrcy/finlandia/client/AdminPanelScreen.java) so **every player** (OP and non-OP alike) on a Finlandia server or world can open and use all 10 tabs (Global/Hub + all 9 minigames) by pressing **`P`**.
+  - Removed the `/fadmin` command shortcut so the panel stays hidden and **requires pressing `P`** to open (with clean toggle-close debounce so pressing `P` again closes smoothly without bouncing back open; stays 100% vanilla on non-Finlandia servers).
 
 ## What's New in `v5.5.0`
 - **Brand-New Minigame #8 — *Advancement Hunters* (100% Native Random-Seed World Race!) ([`AdvancementHuntersGame`](src/main/java/io/github/landrcy/finlandia/advancementhunt/AdvancementHuntersGame.java), [`AdvancementPool`](src/main/java/io/github/landrcy/finlandia/advancementhunt/AdvancementPool.java), [`AdvancementConfigMenu`](src/main/java/io/github/landrcy/finlandia/advancementhunt/AdvancementConfigMenu.java), [`AdvancementSnapshotStore`](src/main/java/io/github/landrcy/finlandia/advancementhunt/AdvancementSnapshotStore.java))**:

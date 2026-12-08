@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.5.0 (MC 26.3) — 9 Active Minigames on a 10-Island Grand Realms Sky Hub (20 grounded Slime Launch Pads) + Secret 10-Tab Admin Panel (P key): NEW Random-Seed Advancement Hunters (custom Dimension/Difficulty/Category filters, instant race scoring, safe Survival snapshot), NEW Random-Seed Classic Manhunt (customizable Runner Head Start, cross-dimension Tracking Compass, native Ender Dragon fight), The Pit, Open-Void 16x16 FFA, 7 Bed Wars Maps, 3 SkyWars Maps, Dungeon of the Arbalist, Pillars of Fortune, Makers Wars II, and Survival Overworld.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.5.1 (MC 26.3) — 9 Active Minigames on a 10-Island Grand Realms Sky Hub (20 grounded Slime Launch Pads) + Secret 10-Tab Admin Panel open to ALL players via P key: Random-Seed Advancement Hunters, Random-Seed Classic Manhunt, The Pit, Open-Void 16x16 FFA, 7 Bed Wars Maps, 3 SkyWars Maps, Dungeon of the Arbalist, Pillars of Fortune, Makers Wars II, and Survival Overworld.",
   "authors": [
     "landrcy"
   ],

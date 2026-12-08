@@ -2009,7 +2009,7 @@ public final class SimulatedPlayerAudit {
                                 hasSpeed, hasJump);
                         failedChecks++;
                     }
-                    // Live Secret Admin Panel audit (non-OP denied, OP authorized across Global + all 9 minigames, clean deop)
+                    // Live Secret Admin Panel audit (open to ALL players including non-OP strictly via P key — no /fadmin command!)
                     runSecretAdminPanelAudit(server);
                     // Clean disconnect
                     FinlandiaMod.getArcadeManager().onPlayerDisconnect(simPlayer, server);
@@ -2026,18 +2026,14 @@ public final class SimulatedPlayerAudit {
 
     private void runSecretAdminPanelAudit(MinecraftServer server) {
         var arcade = FinlandiaMod.getArcadeManager();
-        var profile = new net.minecraft.server.players.NameAndId(simPlayer.getGameProfile());
 
-        // 1. Non-OP player MUST be denied completely
-        boolean nonOpDenied = !io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server)
-                && !io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "toggle_flight", "")
-                && !io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pit", "add_gold_500", "");
-
-        // 2. Grant OP -> verify authorization & real execution across Global + all 9 games
-        server.getPlayerList().op(profile);
-        boolean opGranted = io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server);
+        // 1. Confirm simPlayer is NON-OP, has NO /fadmin chat command (P-key ONLY!), and IS authorized for all 10 tabs!
+        boolean isNonOp = !simPlayer.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
+        boolean noCommandShortcut = server.getCommands().getDispatcher().getRoot().getChild("fadmin") == null;
+        boolean allPlayerAllowed = io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server);
         String hubScope = io.github.landrcy.finlandia.admin.AdminPanelService.resolveCurrentScope(simPlayer, arcade);
 
+        // 2. Verify live execution AS A NON-OP PLAYER across Global + ALL 9 minigames!
         boolean globalOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "heal_full", "")
                 && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "toggle_flight", "")
                 && simPlayer.getAbilities().mayfly
@@ -2076,16 +2072,12 @@ public final class SimulatedPlayerAudit {
         boolean mhOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "manhunt", "give_compass", "")
                 && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "manhunt", "cycle_headstart", "");
 
-        // 3. Revoke OP and confirm denial restored cleanly
-        server.getPlayerList().deop(profile);
-        boolean deopRestored = !io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server);
-
         FinlandiaMod.LOGGER.info(
-                "[VERIFY-SIM] SECRET ADMIN PANEL (P) LIVE => nonOpDenied={}, opGranted={}, hubScope={}, global={}, bedwars={}, skywars={}, pillars={}, ffa={}, pit={}, arbalist={}, makerswars={}, advHunt={}, manhunt={}, deopRestored={}",
-                nonOpDenied, opGranted, hubScope, globalOk, bwOk, swOk, pillarsOk, ffaOk, pitOk, arbalistOk, mwOk, advOk, mhOk, deopRestored);
+                "[VERIFY-SIM] SECRET ADMIN PANEL (P-ONLY, ALL PLAYERS) LIVE => isNonOp={}, pKeyOnlyNoCmd={}, allPlayerAllowed={}, hubScope={}, global={}, bedwars={}, skywars={}, pillars={}, ffa={}, pit={}, arbalist={}, makerswars={}, advHunt={}, manhunt={}",
+                isNonOp, noCommandShortcut, allPlayerAllowed, hubScope, globalOk, bwOk, swOk, pillarsOk, ffaOk, pitOk, arbalistOk, mwOk, advOk, mhOk);
 
-        if (!nonOpDenied || !opGranted || !"global".equals(hubScope) || !globalOk || !bwOk || !swOk
-                || !pillarsOk || !ffaOk || !pitOk || !arbalistOk || !mwOk || !advOk || !mhOk || !deopRestored) {
+        if (!isNonOp || !noCommandShortcut || !allPlayerAllowed || !"global".equals(hubScope) || !globalOk || !bwOk || !swOk
+                || !pillarsOk || !ffaOk || !pitOk || !arbalistOk || !mwOk || !advOk || !mhOk) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Secret Admin Panel LIVE verification failed!");
             failedChecks++;
         }

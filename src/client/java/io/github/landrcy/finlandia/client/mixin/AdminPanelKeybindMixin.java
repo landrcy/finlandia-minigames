@@ -3,6 +3,8 @@ package io.github.landrcy.finlandia.client.mixin;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.landrcy.finlandia.client.AdminPanelScreen;
 import io.github.landrcy.finlandia.client.ClientAdminState;
+import io.github.landrcy.finlandia.network.AdminPanelActionPayload;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -11,12 +13,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Intercepts the {@code P} key ONLY when the server has authorized this client via
- * {@link ClientAdminState#isAdmin()}, opening the secret Finlandia Admin Panel focused
- * on the player's current game and suppressing vanilla Social Interactions cleanly.
- *
- * <p>For non-OP players, {@link ClientAdminState#isAdmin()} is {@code false} and this
- * mixin does nothing at all, keeping the panel completely invisible and vanilla-safe.</p>
+ * Intercepts the {@code P} key for ALL players whenever connected to a Finlandia server/world,
+ * opening the secret Finlandia Admin Panel focused on the player's current game and suppressing
+ * vanilla Social Interactions cleanly. On non-Finlandia servers, {@code P} stays 100% vanilla.
  */
 @Mixin(Minecraft.class)
 public abstract class AdminPanelKeybindMixin {
@@ -28,9 +27,19 @@ public abstract class AdminPanelKeybindMixin {
     private void finlandia$handleSecretAdminKey(CallbackInfo ci) {
         Minecraft mc = (Minecraft) (Object) this;
         boolean pDown = InputConstants.isKeyDown(InputConstants.KEY_P);
+        boolean canUsePanel = ClientAdminState.isAdmin()
+                || ClientPlayNetworking.canSend(AdminPanelActionPayload.TYPE);
 
-        if (!ClientAdminState.isAdmin() || mc.player == null || mc.gui.screen() != null) {
+        if (!canUsePanel || mc.player == null || mc.gui.screen() != null) {
             finlandia$wasAdminPDown = pDown;
+            return;
+        }
+
+        if (ClientAdminState.consumeClosedByP()) {
+            finlandia$wasAdminPDown = pDown;
+            while (mc.options.keySocialInteractions.consumeClick()) {
+                // Drain key press that just closed the Admin Panel so it doesn't bounce back open
+            }
             return;
         }
 

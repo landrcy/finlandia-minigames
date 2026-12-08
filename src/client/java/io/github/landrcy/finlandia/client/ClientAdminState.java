@@ -10,6 +10,7 @@ public final class ClientAdminState {
 
     private static volatile boolean admin = false;
     private static volatile String currentScope = "global";
+    private static volatile boolean closedByP = false;
 
     private ClientAdminState() {}
 
@@ -25,6 +26,7 @@ public final class ClientAdminState {
     public static void reset() {
         admin = false;
         currentScope = "global";
+        closedByP = false;
     }
 
     public static boolean isAdmin() {
@@ -33,5 +35,17 @@ public final class ClientAdminState {
 
     public static String getCurrentScope() {
         return currentScope;
+    }
+
+    public static void markClosedByP() {
+        closedByP = true;
+    }
+
+    public static boolean consumeClosedByP() {
+        if (closedByP) {
+            closedByP = false;
+            return true;
+        }
+        return false;
     }
 }
