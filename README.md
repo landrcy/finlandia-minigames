@@ -1,11 +1,21 @@
-# • finlandia • Minigames Mod (`v5.6.7`)
+# • finlandia • Minigames Mod (`v5.6.8`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Custom Animated Tooltips** (moving 3D cubes, drifting octagons & item-themed vanilla Minecraft particles!), **10 Active Minigames** (including **Bed Wars** with crisp **4×4 pixel-art shop currency icons**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Custom Animated Tooltips** (moving 3D cubes, drifting octagons & item-themed vanilla Minecraft particles!), **10 Active Minigames** (including **Bed Wars** with the permanent rainbow **Master Tool**, crisp **4×4 pixel-art shop currency icons**, cleaner tooltips & big-title/small-subtitle activation popups, and **TNT Fall** with **98%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.6` → **`5.6.7`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.7` → **`5.6.8`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.8`
+- **Rainbow `Master Tool` (Bed Wars — Both `Tools` & `★ Special` Shops, `5 Emeralds`)**:
+  - Bespoke 16×16 pixel-art rainbow multi-tool fusing a pickaxe, axe, shovel, and shears into one unbreakable **Iron-level** tool (`DataComponents.TOOL` with native Iron Pickaxe / Iron Axe / Iron Shovel / Shears mining speeds & drops) with a rainbow gradient name and dynamic prismatic animated tooltip!
+  - Permanent across respawns (**never downgrades or vanishes on death**, drop-protected in `ProtectedDropMixin`, and preserved across pickaxe upgrades).
+- **Void Totem Heart Container Penalty (`-1 ♥` Max HP Per Save for That Life)**:
+  - Each time a **Void Totem** rescues you from the Void, you lose **1 heart container (`-2.0` Max HP)** for the rest of that life (stacking on repeated saves in the same life, resetting cleanly back to full 10 hearts on death/respawn).
+- **Cleaner, More Vague Item Descriptions & Big-Title / Small-Subtitle Activation Popups**:
+  - Replaced stat-heavy item & upgrade descriptions across Bed Wars and TNT Fall with short, evocative descriptions (e.g., **Void Totem**: *"Saves you from the Void once, then vanishes."*).
+  - Unified item activations around crisp big bold titles + short smaller subtitles without stat clutter — e.g. **`VOID TOTEM`** / *`Saved you!`*, **`MAGIC MILK`** / *`Hidden from traps!`*, **`DREAM DEFENDER`** / *`Summoned!`*, **`SKELETON TURRET`** / *`Deployed!`*, **`SONIC BOOM`** / *`Unleashed!`*, **`TRAP TRIGGERED`**, **`EXPLOSIVE MACE`**, **`BLACK-HOLE TNT`**, **`AIRSTRIKE`**, and **`MEGA NUKE`**!
 
 ## What's New in `v5.6.7`
 - **Custom Animated Cube & Octagon Tooltips + Item-Themed Minecraft Particles ([`CustomTooltipRenderer`](src/client/java/io/github/landrcy/finlandia/client/CustomTooltipRenderer.java), [`TooltipRenderUtilMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/TooltipRenderUtilMixin.java), [`GuiGraphicsExtractorTooltipMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/GuiGraphicsExtractorTooltipMixin.java))**:

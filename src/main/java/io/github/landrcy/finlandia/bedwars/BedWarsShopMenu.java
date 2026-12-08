@@ -154,6 +154,7 @@ public final class BedWarsShopMenu extends ChestMenu {
             case ARMOR_IRON -> alreadyOwned = playerState.getArmorTier() >= BedWarsPlayerState.ARMOR_IRON;
             case ARMOR_DIAMOND -> alreadyOwned = playerState.getArmorTier() >= BedWarsPlayerState.ARMOR_DIAMOND;
             case PERMANENT_SHEARS -> alreadyOwned = playerState.hasPermanentShears();
+            case MASTER_TOOL -> alreadyOwned = playerState.hasMasterTool();
             case UPGRADE_PICKAXE -> {
                 Optional<BedWarsShopCatalog.ToolTierSpec> next = BedWarsShopCatalog.nextPickaxeSpec(playerState.getPickaxeTier());
                 if (next.isPresent()) {
@@ -218,6 +219,7 @@ public final class BedWarsShopMenu extends ChestMenu {
             case VOID_TOTEM -> BedWarsShopCatalog.createVoidTotemPreview();
             case FROZEN_FIREBALL -> BedWarsShopCatalog.createFrozenFireballPreview();
             case RIDE_PEARL -> BedWarsShopCatalog.createRidePearlPreview();
+            case MASTER_TOOL -> BedWarsShopCatalog.createMasterToolPreview();
             case BRIDGE_EGG, POPUP_TOWER, BEDBUG, DREAM_DEFENDER, MAGIC_MILK, TURRET -> {
                 ItemStack preview = new ItemStack(displayItem, Math.max(1, count));
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -352,6 +354,20 @@ public final class BedWarsShopMenu extends ChestMenu {
                 ItemStack shears = new ItemStack(Items.SHEARS);
                 shears.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
                 giveOrDrop(shears);
+                succeedPurchase(offer.name());
+                return;
+            }
+            case MASTER_TOOL -> {
+                if (playerState.hasMasterTool()) {
+                    failPurchase("You already unlocked the Master Tool!");
+                    return;
+                }
+                if (!offer.currency().consume(viewer, offer.cost())) {
+                    failNotEnough(offer.currency(), offer.cost());
+                    return;
+                }
+                playerState.setMasterTool(true);
+                giveOrDrop(BedWarsShopCatalog.createMasterTool());
                 succeedPurchase(offer.name());
                 return;
             }

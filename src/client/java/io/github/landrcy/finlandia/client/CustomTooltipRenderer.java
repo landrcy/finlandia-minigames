@@ -27,6 +27,7 @@ import java.util.Locale;
 public final class CustomTooltipRenderer {
 
     public enum ThemeKind {
+        RAINBOW,
         FROZEN_FIRE,
         FIRE,
         ENDER,
@@ -164,13 +165,22 @@ public final class CustomTooltipRenderer {
         graphics.disableScissor();
 
         // 4. Glowing themed border frame + subtly pulsing 2x2 corner gems
-        graphics.fill(left - 1, top - 1, right + 1, top, palette.borderTop());
-        graphics.fill(left - 1, bottom, right + 1, bottom + 1, palette.borderBottom());
-        graphics.fillGradient(left - 1, top, left, bottom, palette.borderTop(), palette.borderBottom());
-        graphics.fillGradient(right, top, right + 1, bottom, palette.borderTop(), palette.borderBottom());
+        int borderTopCol = palette.kind() == ThemeKind.RAINBOW
+                ? (0xFF000000 | hsvToRgb((float) modPos(timeSec * 0.22, 1.0), 0.78f, 1.0f))
+                : palette.borderTop();
+        int borderBotCol = palette.kind() == ThemeKind.RAINBOW
+                ? (0xFF000000 | hsvToRgb((float) modPos(timeSec * 0.22 + 0.45, 1.0), 0.78f, 1.0f))
+                : palette.borderBottom();
+        int cornerGlowRgb = palette.kind() == ThemeKind.RAINBOW
+                ? hsvToRgb((float) modPos(timeSec * 0.35 + 0.2, 1.0), 0.55f, 1.0f)
+                : palette.cornerGlow();
+        graphics.fill(left - 1, top - 1, right + 1, top, borderTopCol);
+        graphics.fill(left - 1, bottom, right + 1, bottom + 1, borderBotCol);
+        graphics.fillGradient(left - 1, top, left, bottom, borderTopCol, borderBotCol);
+        graphics.fillGradient(right, top, right + 1, bottom, borderTopCol, borderBotCol);
 
         float pulse = 0.65f + 0.35f * (float) Math.sin(timeSec * 3.4);
-        int gemColor = withAlpha(palette.cornerGlow(), Math.round(pulse * 245.0f));
+        int gemColor = withAlpha(cornerGlowRgb, Math.round(pulse * 245.0f));
         graphics.fill(left - 1, top - 1, left + 1, top + 1, gemColor);
         graphics.fill(right - 1, top - 1, right + 1, top + 1, gemColor);
         graphics.fill(left - 1, bottom - 1, left + 1, bottom + 1, gemColor);
@@ -216,6 +226,7 @@ public final class CustomTooltipRenderer {
         int spanH = h + 48;
         int rgb = palette.octagonRgb();
         int secondaryRgb = palette.particleSecondaryRgb();
+        boolean rainbow = palette.kind() == ThemeKind.RAINBOW;
 
         for (int i = 0; i < count; i++) {
             double h1 = hash01(i * 19 + 7);
@@ -229,7 +240,9 @@ public final class CustomTooltipRenderer {
 
             double breath = Math.sin(timeSec * (1.5 + h3 * 1.1) + i * 1.7);
             int radius = Math.max(7, (int) Math.round(9.0 + h3 * 8.0 + breath * 1.3));
-            int useRgb = (i % 3 == 2) ? secondaryRgb : rgb;
+            int useRgb = rainbow
+                    ? hsvToRgb((float) modPos(timeSec * 0.18 + i * 0.16, 1.0), 0.78f, 1.0f)
+                    : ((i % 3 == 2) ? secondaryRgb : rgb);
 
             int fillAlpha = (int) Math.round(22 + (breath * 0.5 + 0.5) * 14);
             int ringAlpha = (int) Math.round(62 + (breath * 0.5 + 0.5) * 38);
@@ -294,6 +307,7 @@ public final class CustomTooltipRenderer {
         int spanH = h + 32;
         int baseRgb = palette.cubeRgb();
         int altRgb = palette.particlePrimaryRgb();
+        boolean rainbow = palette.kind() == ThemeKind.RAINBOW;
 
         for (int i = 0; i < count; i++) {
             double h1 = hash01(i * 41 + 101);
@@ -313,7 +327,9 @@ public final class CustomTooltipRenderer {
                     ? (7 + (int) Math.floor(h3 * 5.0)) // 7..11px crisp near cubes
                     : (5 + (int) Math.floor(h3 * 3.0)); // 5..7px distant cubes
 
-            int useRgb = (i % 4 == 3) ? altRgb : baseRgb;
+            int useRgb = rainbow
+                    ? hsvToRgb((float) modPos(timeSec * 0.25 + i * 0.13, 1.0), 0.80f, 1.0f)
+                    : ((i % 4 == 3) ? altRgb : baseRgb);
             float shimmer = 0.78f + 0.22f * (float) Math.sin(timeSec * 2.8 + i * 1.3);
             int alphaBase = foreground ? Math.round(62 * shimmer) : Math.round(38 * shimmer);
 
@@ -421,6 +437,22 @@ public final class CustomTooltipRenderer {
             int drawSize = 6;
 
             switch (palette.kind()) {
+                case RAINBOW -> {
+                    // Prismatic twinkling rainbow glitters & sparks drifting around the Master Tool!
+                    px = anchorX + outNx * (2.0 + life * 7.0) + Math.sin(life * 5.0 + i * 1.7) * 2.2;
+                    py = anchorY + outNy * (2.0 + life * 7.0) - life * 3.5;
+                    tintRgb = hsvToRgb((float) modPos(timeSec * 0.30 + i * 0.14, 1.0), 0.80f, 1.0f);
+                    if (i % 3 == 0) {
+                        tex = P_SPARK[Math.min(P_SPARK.length - 1, (int) (life * P_SPARK.length))];
+                        drawSize = 6;
+                    } else if (i % 3 == 1) {
+                        tex = P_GLITTER[Math.min(P_GLITTER.length - 1, (int) (life * P_GLITTER.length))];
+                        drawSize = 6;
+                    } else {
+                        tex = P_GLINT;
+                        drawSize = 6;
+                    }
+                }
                 case FIRE -> {
                     // Rising flames & popping lava embers along the borders!
                     double rise = life * (11.0 + h3 * 9.0);
@@ -648,6 +680,11 @@ public final class CustomTooltipRenderer {
         }
         String combined = itemPath + " " + modelPath + " " + customTagStr + " " + name;
 
+        // 0. Rainbow Master Tool (all-in-one prismatic tool!)
+        if (modelPath.contains("master_tool") || combined.contains("master_tool") || combined.contains("master tool")) {
+            return paletteFor(ThemeKind.RAINBOW, 0, false);
+        }
+
         // 1. Frozen Fireball (dual ice + fire!)
         if (modelPath.contains("frozen_fireball")
                 || (name.contains("frozen") && (name.contains("fire") || itemPath.contains("fire_charge")))) {
@@ -743,6 +780,13 @@ public final class CustomTooltipRenderer {
 
     private static TooltipPalette paletteFor(ThemeKind kind, int customRgb, boolean hearts) {
         return switch (kind) {
+            case RAINBOW -> new TooltipPalette(
+                    kind,
+                    0xEE130C26, 0xF2091622,
+                    0xFFFF55AA, 0xFF38BDF8, 0xFFFFFFFF,
+                    0xFF6BE6, 0x38BDF8,
+                    0xFFE047, 0x55FF66, false
+            );
             case FROZEN_FIRE -> new TooltipPalette(
                     kind,
                     0xEC09192B, 0xF0240C16,
@@ -852,6 +896,27 @@ public final class CustomTooltipRenderer {
     }
 
     // --- Color & Math Helpers ---
+
+    private static int hsvToRgb(float h, float s, float v) {
+        float hh = (h - (float) Math.floor(h)) * 6.0f;
+        int i = (int) Math.floor(hh);
+        float f = hh - i;
+        float p = v * (1.0f - s);
+        float q = v * (1.0f - s * f);
+        float t = v * (1.0f - s * (1.0f - f));
+        float r, g, b;
+        switch (i % 6) {
+            case 0 -> { r = v; g = t; b = p; }
+            case 1 -> { r = q; g = v; b = p; }
+            case 2 -> { r = p; g = v; b = t; }
+            case 3 -> { r = p; g = q; b = v; }
+            case 4 -> { r = t; g = p; b = v; }
+            default -> { r = v; g = p; b = q; }
+        }
+        return (Math.round(r * 255.0f) << 16)
+                | (Math.round(g * 255.0f) << 8)
+                | Math.round(b * 255.0f);
+    }
 
     private static int withAlpha(int rgbOrArgb, int alpha) {
         int a = Math.max(0, Math.min(255, alpha));

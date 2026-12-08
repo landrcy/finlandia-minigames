@@ -16,6 +16,7 @@ public final class BedWarsPlayerState {
     private BedWarsTeamColor team;
     private int armorTier = ARMOR_LEATHER;
     private boolean permanentShears = false;
+    private boolean masterTool = false;
     private int pickaxeTier = 0; // 0=none, 1=wood, 2=iron, 3=gold, 4=diamond
     private int axeTier = 0;     // 0=none, 1=wood, 2=stone, 3=iron, 4=diamond
 
@@ -23,6 +24,7 @@ public final class BedWarsPlayerState {
     private int respawnTicks = 0;
     private int spawnProtectTicks = 0;
     private int magicMilkTicks = 0;
+    private int voidTotemHeartsLost = 0;
 
     private UUID lastAttackerUuid;
     private long lastAttackGameTick;
@@ -64,6 +66,26 @@ public final class BedWarsPlayerState {
         this.permanentShears = permanentShears;
     }
 
+    public boolean hasMasterTool() {
+        return masterTool;
+    }
+
+    public void setMasterTool(boolean masterTool) {
+        this.masterTool = masterTool;
+    }
+
+    public int getVoidTotemHeartsLost() {
+        return voidTotemHeartsLost;
+    }
+
+    public void incrementVoidTotemHeartsLost() {
+        this.voidTotemHeartsLost++;
+    }
+
+    public void resetVoidTotemHeartsLost() {
+        this.voidTotemHeartsLost = 0;
+    }
+
     public int getPickaxeTier() {
         return pickaxeTier;
     }
@@ -80,7 +102,7 @@ public final class BedWarsPlayerState {
         this.axeTier = Math.max(0, Math.min(4, axeTier));
     }
 
-    /** Hypixel behavior: pickaxe and axe downgrade by 1 tier on death (minimum tier 1 if owned). */
+    /** Hypixel behavior: pickaxe and axe downgrade by 1 tier on death (minimum tier 1 if owned); Master Tool never downgrades! */
     public void downgradeToolsOnDeath() {
         if (pickaxeTier > 1) {
             pickaxeTier--;

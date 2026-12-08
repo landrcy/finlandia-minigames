@@ -13,10 +13,10 @@ import java.util.UUID;
 public final class BedWarsTeamState {
 
     public enum TrapType {
-        ITS_A_TRAP("It's a Trap!", "Inflicts Blindness & Slowness for 8s."),
-        COUNTER_OFFENSIVE("Counter-Offensive Trap", "Grants Speed I & Jump Boost II to defenders for 10s."),
-        ALARM("Alarm Trap", "Reveals invisible players & alerts the team."),
-        MINER_FATIGUE("Miner Fatigue Trap", "Inflicts Mining Fatigue I for 10s.");
+        ITS_A_TRAP("It's a Trap!", "Blinds and slows intruders entering your base."),
+        COUNTER_OFFENSIVE("Counter-Offensive Trap", "Empowers nearby defenders with speed and leaps."),
+        ALARM("Alarm Trap", "Reveals hidden intruders and alerts your team."),
+        MINER_FATIGUE("Miner Fatigue Trap", "Slows intruders' mining speed near your bed.");
 
         private final String displayName;
         private final String description;

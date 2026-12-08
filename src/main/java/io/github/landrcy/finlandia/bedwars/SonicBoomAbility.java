@@ -121,7 +121,7 @@ public final class SonicBoomAbility {
         );
 
         SoundHelper.sendActionBar(caster,
-                Component.literal("⚡ Charging Sonic Boom... 1.0s")
+                Component.literal("⚡ Charging Sonic Boom...")
                         .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         return true;
     }
@@ -232,11 +232,10 @@ public final class SonicBoomAbility {
                         0.01
                 );
 
-                String secs = String.format(java.util.Locale.ROOT, "%.1fs", remaining / 20.0);
                 int filledBars = (int) Math.min(5, (elapsed * 5) / CHARGE_TICKS);
                 String bar = "█".repeat(filledBars) + "░".repeat(5 - filledBars);
                 SoundHelper.sendActionBar(caster,
-                        Component.literal("⚡ SONIC BOOM [" + bar + "] " + secs)
+                        Component.literal("⚡ SONIC BOOM [" + bar + "]")
                                 .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             }
         }
@@ -371,15 +370,12 @@ public final class SonicBoomAbility {
             }
         }
 
-        if (hitTargets.isEmpty()) {
-            SoundHelper.sendActionBar(caster,
-                    Component.literal("⚡ SONIC BOOM!")
-                            .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-        } else {
-            SoundHelper.sendActionBar(caster,
-                    Component.literal("⚡ SONIC BOOM! Hit " + hitTargets.size() + (hitTargets.size() == 1 ? " target!" : " targets!"))
-                            .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-        }
+        SoundHelper.sendTitle(
+                caster,
+                Component.literal("SONIC BOOM").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                Component.literal("Unleashed!").withStyle(ChatFormatting.GRAY),
+                2, 22, 6
+        );
         return hitTargets;
     }
 

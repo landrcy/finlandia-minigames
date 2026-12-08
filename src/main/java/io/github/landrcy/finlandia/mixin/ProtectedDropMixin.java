@@ -105,7 +105,8 @@ public final class ProtectedDropMixin {
     }
 
     private static boolean isProtectedBedWarsTool(ItemStack stack) {
-        return stack.is(Items.WOODEN_SWORD)
+        return io.github.landrcy.finlandia.bedwars.BedWarsShopCatalog.isMasterTool(stack)
+                || stack.is(Items.WOODEN_SWORD)
                 || stack.is(Items.SHEARS)
                 || stack.is(Items.WOODEN_PICKAXE)
                 || stack.is(Items.STONE_PICKAXE)

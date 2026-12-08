@@ -27,6 +27,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -95,6 +97,7 @@ public final class BedWarsSession {
     public static final int MAGIC_MILK_DURATION_TICKS = 30 * 20;
     public static final int VOID_TOTEM_BLINDNESS_TICKS = 20;
     public static final float VOID_TOTEM_RESCUE_HP = 6.0f; // 3 Hearts!
+    public static final double VOID_TOTEM_HEART_PENALTY_HP = 2.0; // -1 heart container per activation for that life!
 
     private final MinecraftServer server;
     private BedWarsArena arena;
@@ -892,6 +895,7 @@ public final class BedWarsSession {
 
     private void spawnPlayerAtBase(ServerPlayer player, BedWarsPlayerState pState, BedWarsTeamState tState) {
         BedWarsArena.TeamBase base = arena.getBase(pState.getTeam());
+        pState.resetVoidTotemHeartsLost();
         playerStates.prepareClean(player, GameType.SURVIVAL);
         player.teleportTo(getLevel(), base.spawnPos().x, base.spawnPos().y, base.spawnPos().z,
                 Set.of(), base.spawnYaw(), 0.0f, true);
@@ -904,11 +908,14 @@ public final class BedWarsSession {
         }
         player.getInventory().setItem(0, sword);
 
-        // Permanent Shears & Tiered Pickaxe/Axe
+        // Permanent Shears, Permanent Master Tool, & Tiered Pickaxe/Axe
         if (pState.hasPermanentShears()) {
             ItemStack shears = new ItemStack(Items.SHEARS);
             shears.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
             player.getInventory().add(shears);
+        }
+        if (pState.hasMasterTool()) {
+            player.getInventory().add(BedWarsShopCatalog.createMasterTool());
         }
         syncPlayerTools(player, pState);
         equipTeamArmor(player, pState, tState);
@@ -1044,6 +1051,9 @@ public final class BedWarsSession {
     private static void removeMatching(Inventory inv, Item... items) {
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
+            if (BedWarsShopCatalog.isMasterTool(s)) {
+                continue;
+            }
             for (Item target : items) {
                 if (s.is(target)) {
                     inv.setItem(i, ItemStack.EMPTY);
@@ -1184,8 +1194,12 @@ public final class BedWarsSession {
                 int nextMilk = pState.getMagicMilkTicks() - 1;
                 pState.setMagicMilkTicks(nextMilk);
                 if (nextMilk == 0) {
-                    player.sendSystemMessage(Component.literal("Magic Milk wore off — enemy traps can now trigger on you!")
-                            .withStyle(ChatFormatting.YELLOW));
+                    SoundHelper.sendTitle(
+                            player,
+                            Component.literal("MAGIC MILK").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD),
+                            Component.literal("Wore off!").withStyle(ChatFormatting.GRAY),
+                            2, 22, 6
+                    );
                 }
             }
 
@@ -1249,9 +1263,12 @@ public final class BedWarsSession {
         }
         pState.setMagicMilkTicks(MAGIC_MILK_DURATION_TICKS);
         SoundHelper.play(player, SoundEvents.PLAYER_LEVELUP, 0.7f, 1.45f);
-        player.sendSystemMessage(Component.literal("✦ Magic Milk active! ")
-                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
-                .append(Component.literal("You won't trigger enemy traps for 30 seconds!").withStyle(ChatFormatting.AQUA)));
+        SoundHelper.sendTitle(
+                player,
+                Component.literal("MAGIC MILK").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD),
+                Component.literal("Hidden from traps!").withStyle(ChatFormatting.AQUA),
+                2, 26, 8
+        );
     }
 
     private void tickBaseEffectsAndTraps() {
@@ -1332,14 +1349,12 @@ public final class BedWarsSession {
         for (ServerPlayer mate : getOnlineTeamMembers(defenderTeam)) {
             SoundHelper.sendTitle(
                     mate,
-                    Component.literal("TRAP TRIGGERED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
-                    Component.literal(trap.getDisplayName() + " was set off!").withStyle(ChatFormatting.YELLOW),
-                    5, 45, 10
+                    Component.literal("TRAP TRIGGERED").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                    Component.literal(trap.getDisplayName()).withStyle(ChatFormatting.YELLOW),
+                    5, 40, 10
             );
             SoundHelper.play(mate, SoundEvents.ENDERMAN_STARE, 0.9f, 1.2f);
         }
-        broadcastToTeam(defenderTeam, Component.literal("ALARM > ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
-                .append(Component.literal(trap.getDisplayName() + " was triggered at your base!").withStyle(ChatFormatting.YELLOW)));
     }
 
     private void checkMatchEvents(ServerLevel level) {
@@ -1804,7 +1819,12 @@ public final class BedWarsSession {
             player.containerMenu.broadcastChanges();
         }
         mobs.spawnDreamDefender(getLevel(), new Vec3(placePos.getX() + 0.5, placePos.getY(), placePos.getZ() + 0.5), pState.getTeam(), this);
-        player.sendSystemMessage(Component.literal("✦ Summoned Dream Defender (lasts 120s)!").withStyle(ChatFormatting.GREEN));
+        SoundHelper.sendTitle(
+                player,
+                Component.literal("DREAM DEFENDER").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
+                Component.literal("Summoned!").withStyle(ChatFormatting.WHITE),
+                2, 22, 6
+        );
         return InteractionResult.SUCCESS;
     }
 
@@ -1819,7 +1839,12 @@ public final class BedWarsSession {
             player.containerMenu.broadcastChanges();
         }
         mobs.spawnTurret(getLevel(), new Vec3(placePos.getX() + 0.5, placePos.getY(), placePos.getZ() + 0.5), pState.getTeam());
-        player.sendSystemMessage(Component.literal("✦ Deployed Skeleton Turret (lasts 40s)!").withStyle(ChatFormatting.GOLD));
+        SoundHelper.sendTitle(
+                player,
+                Component.literal("SKELETON TURRET").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                Component.literal("Deployed!").withStyle(ChatFormatting.YELLOW),
+                2, 22, 6
+        );
         return InteractionResult.SUCCESS;
     }
 
@@ -2314,8 +2339,9 @@ public final class BedWarsSession {
 
     /**
      * Checks if {@code victim} carries a <b>Void Totem</b> when falling/knocked into the void.
-     * Consumes 1 Void Totem, warps them directly back to their base spawn with 1s Blindness
-     * and sets their HP to 3 Hearts (6.0 HP)!
+     * Consumes 1 Void Totem, warps them directly back to their base spawn, reduces their Max HP
+     * by 1 heart container ({@value #VOID_TOTEM_HEART_PENALTY_HP} HP) for that life, and shows a
+     * clean {@code VOID TOTEM} / {@code Saved you!} title.
      */
     private boolean tryTriggerVoidTotem(ServerPlayer victim, BedWarsPlayerState victimState) {
         ItemStack found = null;
@@ -2343,24 +2369,30 @@ public final class BedWarsSession {
         found.shrink(1);
         victim.containerMenu.broadcastChanges();
 
+        victimState.incrementVoidTotemHeartsLost();
+        double newMaxHp = Math.max(2.0, 20.0 - victimState.getVoidTotemHeartsLost() * VOID_TOTEM_HEART_PENALTY_HP);
+        AttributeInstance maxHealthAttr = victim.getAttribute(Attributes.MAX_HEALTH);
+        if (maxHealthAttr != null) {
+            maxHealthAttr.setBaseValue(newMaxHp);
+        }
+
         ServerLevel level = getLevel();
         Vec3 spawn = base.spawnPos();
         victim.setDeltaMovement(Vec3.ZERO);
         victim.fallDistance = 0.0;
         victim.clearFire();
         victim.teleportTo(level, spawn.x, spawn.y, spawn.z, Set.of(), base.spawnYaw(), 0.0f, true);
-        victim.setHealth(VOID_TOTEM_RESCUE_HP);
+        victim.setHealth(Math.min((float) newMaxHp, VOID_TOTEM_RESCUE_HP));
         victim.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, VOID_TOTEM_BLINDNESS_TICKS, 0, false, true, true));
 
         level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, spawn.x, spawn.y + 1.0, spawn.z, 32, 0.5, 0.7, 0.5, 0.25);
         SoundHelper.play(victim, SoundEvents.TOTEM_USE, 0.9f, 1.1f);
         SoundHelper.sendTitle(
                 victim,
-                Component.literal("VOID TOTEM!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD),
-                Component.literal("Returned to base with 3 Hearts!").withStyle(ChatFormatting.AQUA),
+                Component.literal("VOID TOTEM").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD),
+                Component.literal("Saved you!").withStyle(ChatFormatting.AQUA),
                 2, 30, 8
         );
-        victim.sendSystemMessage(Component.literal("✦ Your Void Totem saved you from the void (3 ♥)!").withStyle(ChatFormatting.LIGHT_PURPLE));
         return true;
     }
 
@@ -2414,6 +2446,7 @@ public final class BedWarsSession {
         // Move victim into Adventure Ghost Mode (fly + invisible + weakness + no item pickup)
         victimState.clearRecentAttacker();
         victimState.downgradeToolsOnDeath();
+        victimState.resetVoidTotemHeartsLost();
         enterGhostMode(victim);
 
         if (finalKill) {

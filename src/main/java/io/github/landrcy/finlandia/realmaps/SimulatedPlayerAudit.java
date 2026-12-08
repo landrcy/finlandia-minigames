@@ -1109,12 +1109,12 @@ public final class SimulatedPlayerAudit {
                     long dayTick = Math.floorMod(owClockInst.totalTicks(), 24000L);
                     boolean permanentDayOk = advanceTimeOff && owClockInst.isPaused() && dayTick >= 1000L && dayTick <= 11000L;
 
-                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 16 custom items ONLY in Special, NOT Quick Buy!)
+                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 17 custom items ONLY in Special, NOT Quick Buy!)
                     boolean nearBw = Math.abs(simPlayer.getX() - FinlandiaWorlds.BEDWARS_CENTER.getX()) < 150;
                     boolean toggled = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
                     var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
                     var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
-                    boolean specialOnlyOk = specialOffers.size() == 16
+                    boolean specialOnlyOk = specialOffers.size() == 17
                             && specialOffers.stream().noneMatch(quickBuyOffers::contains);
 
                     boolean windChargeOk = BedWarsShopCatalog.WIND_CHARGE.amount() == 16
@@ -1232,7 +1232,7 @@ public final class SimulatedPlayerAudit {
                     boolean hasInstDmg2 = potContents != null && potContents.customEffects().stream().anyMatch(e ->
                             e.getEffect().equals(MobEffects.INSTANT_DAMAGE) && e.getAmplifier() == 1);
                     var wrappedSonicLines = BedWarsShopCatalog.wrapDescription(BedWarsShopCatalog.SONIC_BOOM.description(), 34);
-                    boolean tooltipWrapOk = wrappedSonicLines.size() >= 3
+                    boolean tooltipWrapOk = wrappedSonicLines.size() >= 2
                             && wrappedSonicLines.stream().allMatch(l -> l.length() <= 34);
                     boolean strengthPotOk = "Berserk Potion".equals(BedWarsShopCatalog.STRENGTH_POT.name())
                             && potContents != null
@@ -1584,6 +1584,7 @@ public final class SimulatedPlayerAudit {
                         boolean bwVoidTotemOk = false;
                         boolean bwFrozenFireballOk = false;
                         boolean bwRidePearlOk = false;
+                        boolean bwMasterToolOk = false;
                         if (bwSessOpt.isPresent() && bwSessOpt.get().forceStart()) {
                             var bwSess = bwSessOpt.get();
                             var bwArena = bwSess.getArena();
@@ -1770,14 +1771,16 @@ public final class SimulatedPlayerAudit {
                                     && BedWarsShopCatalog.TURRET.currency() == BedWarsShopCatalog.Currency.GOLD
                                     && specialOffers.contains(BedWarsShopCatalog.TURRET);
 
-                            // 7. Void Totem (2 Emeralds): base TP + 1s Blindness + 3 Hearts (6.0 HP) when falling into void!
+                            // 7. Void Totem (2 Emeralds): base TP + 1s Blindness + 3 Hearts (6.0 HP) + -1 heart container (-2.0 Max HP) per save for that life!
                             ItemStack voidTotemItem = BedWarsShopCatalog.createVoidTotem();
                             boolean voidTotemItemOk = !voidTotemItem.has(DataComponents.DEATH_PROTECTION)
                                     && BedWarsShopCatalog.isVoidTotem(voidTotemItem)
                                     && BedWarsShopCatalog.VOID_TOTEM.cost() == 2
                                     && BedWarsShopCatalog.VOID_TOTEM.currency() == BedWarsShopCatalog.Currency.EMERALD
+                                    && "Saves you from the Void once, then vanishes.".equals(BedWarsShopCatalog.VOID_TOTEM.description())
                                     && specialOffers.contains(BedWarsShopCatalog.VOID_TOTEM);
                             simPlayer.getInventory().setItem(5, voidTotemItem);
+                            simPlayer.getInventory().setItem(6, BedWarsShopCatalog.createVoidTotem());
                             simPlayer.setHealth(20.0f);
                             simPlayer.removeEffect(MobEffects.BLINDNESS);
                             simPlayer.teleportTo(vl, bwC.getX() + 0.5, bwC.getY() + 12.0, bwC.getZ() + 0.5, Set.of(), 0.0f, 0.0f, true);
@@ -1785,12 +1788,28 @@ public final class SimulatedPlayerAudit {
                             var bwTeamBase = bwArena.getBase(bwTeam);
                             var blindEff = simPlayer.getEffect(MobEffects.BLINDNESS);
                             var psVoid = bwSess.getPlayerGameState(simPlayer.getUUID());
-                            bwVoidTotemOk = voidTotemItemOk
-                                    && psVoid != null && !psVoid.isRespawning() && !psVoid.isPermanentlyEliminated()
+                            boolean firstSaveOk = psVoid != null && !psVoid.isRespawning() && !psVoid.isPermanentlyEliminated()
                                     && simPlayer.getInventory().getItem(5).isEmpty()
                                     && bwTeamBase != null && simPlayer.position().distanceTo(bwTeamBase.spawnPos()) < 1.5
                                     && Math.abs(simPlayer.getHealth() - 6.0f) < 0.01f
+                                    && Math.abs(simPlayer.getMaxHealth() - 18.0f) < 0.01f
+                                    && psVoid.getVoidTotemHeartsLost() == 1
                                     && blindEff != null && blindEff.getDuration() > 0 && blindEff.getDuration() <= 20;
+                            // Second Void Totem save in the SAME life -> loses a second heart container (18.0 -> 16.0 Max HP)!
+                            bwSess.handleNothingBlockTouch(simPlayer);
+                            boolean secondSaveOk = psVoid != null && simPlayer.getInventory().getItem(6).isEmpty()
+                                    && Math.abs(simPlayer.getMaxHealth() - 16.0f) < 0.01f
+                                    && psVoid.getVoidTotemHeartsLost() == 2;
+                            bwVoidTotemOk = voidTotemItemOk && firstSaveOk && secondSaveOk;
+
+                            // Reset Max HP & Void Totem counter before next tests
+                            var maxHpInst = simPlayer.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+                            if (maxHpInst != null) {
+                                maxHpInst.setBaseValue(20.0);
+                            }
+                            if (psVoid != null) {
+                                psVoid.resetVoidTotemHeartsLost();
+                            }
 
                             // 8. Frozen Fireball (1 Fireball + 2 Diamonds dual-cost): turns blocks to fragile walking-crack insta-mine ice + Slowness II 3s!
                             simPlayer.setHealth(20.0f);
@@ -1914,6 +1933,33 @@ public final class SimulatedPlayerAudit {
                                     && rpMountedOnThrow && rpRodeInFlight && rpLandedZeroDmg && dualCostIconTagsOk
                                     && specialOffers.contains(BedWarsShopCatalog.RIDE_PEARL);
 
+                            // 10. Rainbow Master Tool (5 Emeralds, in Tools & ★ Special): live Iron-level Pick+Axe+Shovel+Shears speeds & survives syncPlayerTools!
+                            var toolsOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.TOOLS);
+                            ItemStack mt = BedWarsShopCatalog.createMasterTool();
+                            float mtStoneSpd = mt.getDestroySpeed(Blocks.STONE.defaultBlockState());
+                            float mtWoodSpd = mt.getDestroySpeed(Blocks.OAK_PLANKS.defaultBlockState());
+                            float mtDirtSpd = mt.getDestroySpeed(Blocks.DIRT.defaultBlockState());
+                            float mtWoolSpd = mt.getDestroySpeed(Blocks.WOOL.white().defaultBlockState());
+                            float mtLeafSpd = mt.getDestroySpeed(Blocks.OAK_LEAVES.defaultBlockState());
+                            float mtWebSpd = mt.getDestroySpeed(Blocks.COBWEB.defaultBlockState());
+                            boolean mtTierOk = mt.isCorrectToolForDrops(Blocks.IRON_ORE.defaultBlockState())
+                                    && !mt.isCorrectToolForDrops(Blocks.OBSIDIAN.defaultBlockState());
+                            simPlayer.getInventory().clearContent();
+                            simPlayer.getInventory().setItem(0, mt);
+                            if (psVoid != null) {
+                                psVoid.setMasterTool(true);
+                                psVoid.setPickaxeTier(2);
+                                bwSess.syncPlayerTools(simPlayer, psVoid);
+                            }
+                            boolean mtSurvivesSync = BedWarsShopCatalog.isMasterTool(simPlayer.getInventory().getItem(0));
+                            bwMasterToolOk = toolsOffers.contains(BedWarsShopCatalog.MASTER_TOOL)
+                                    && specialOffers.contains(BedWarsShopCatalog.MASTER_TOOL)
+                                    && BedWarsShopCatalog.MASTER_TOOL.cost() == 5
+                                    && BedWarsShopCatalog.MASTER_TOOL.currency() == BedWarsShopCatalog.Currency.EMERALD
+                                    && mtStoneSpd >= 5.9f && mtWoodSpd >= 5.9f && mtDirtSpd >= 5.9f
+                                    && mtWoolSpd >= 4.9f && mtLeafSpd >= 14.9f && mtWebSpd >= 14.9f
+                                    && mtTierOk && mtSurvivesSync;
+
                             bwSess.getPopUpTowers().clearAll();
                             bwSess.getFrozenIce().clearAll(vl, bwArena);
                             bwSess.getMobs().clearAll(vl);
@@ -1932,7 +1978,7 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.5.6 checks: permDay(tick={})={}, specialOnly(16)={}, util(11)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins+Lighthouse+Temple+Sakura)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, bridgeEgg(1em,ticks={}/{},blks={},gaps={},marked={})={}, popUpTower(24i)={}, sponge(4x3g)={}, magicMilk(4g,30s)={}, dreamDefender(120i,120s)={}, bedbug(40i,15s)={}, turret(5g,40s,helmet,80t)={}, voidTotem(2em,baseTP,1sBlind,3hp)={}, frozenFb(1fb+2d,iceCrack+instaMine+slow2)={}, ridePearl(1ep+1d,ride+0dmg+iconTags)={}, fbRules={}",
+                                "[VERIFY-SIM] Bed Wars v5.6.8 checks: permDay(tick={})={}, specialOnly(17)={}, util(11)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins+Lighthouse+Temple+Sakura)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, bridgeEgg(1em,ticks={}/{},blks={},gaps={},marked={})={}, popUpTower(24i)={}, sponge(4x3g)={}, magicMilk(4g,30s)={}, dreamDefender(120i,120s)={}, bedbug(40i,15s)={}, turret(5g,40s,helmet,80t)={}, voidTotem(2em,baseTP,-1heart/save)={}, frozenFb(1fb+2d,iceCrack+instaMine+slow2)={}, ridePearl(1ep+1d,ride+0dmg+iconTags)={}, masterTool(5em,pick+axe+shovel+shears)={}, fbRules={}",
                                 dayTick, permanentDayOk, specialOnlyOk, (utilityOffers.size() == 11), nearBw, toggled, gameModesOk, duel1v1Ok,
                                 genScaleSplitOk, partyOk, playerFinderLiveOk, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
@@ -1947,7 +1993,7 @@ public final class SimulatedPlayerAudit {
                                 voidDetectedHigh, emeraldsAfterVoidDrop, groundAllowsDrop, voidDropBlockedOk,
                                 bwBridgeTicksPlaced, bwBridgeTicksLived, bwBridgeBlocks, bwBridgeGaps, bwBridgeAllMarked, bwBridgeEggOk,
                                 bwPopUpTowerOk, bwSpongeOk, bwMagicMilkOk, bwDreamDefenderOk, bwBedbugOk,
-                                bwTurretOk, bwVoidTotemOk, bwFrozenFireballOk, bwRidePearlOk,
+                                bwTurretOk, bwVoidTotemOk, bwFrozenFireballOk, bwRidePearlOk, bwMasterToolOk,
                                 bwFbRulesOk);
                         if (!permanentDayOk || !specialOnlyOk || utilityOffers.size() != 11 || !nearBw || !toggled || !gameModesOk || !duel1v1Ok
                                 || !genScaleSplitOk || !partyOk || !playerFinderLiveOk || !windChargeOk || !spearOk
@@ -1956,8 +2002,8 @@ public final class SimulatedPlayerAudit {
                                 || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !voidDropBlockedOk
                                 || !bwBridgeEggOk || !bwPopUpTowerOk || !bwSpongeOk || !bwMagicMilkOk
                                 || !bwDreamDefenderOk || !bwBedbugOk || !bwTurretOk || !bwVoidTotemOk
-                                || !bwFrozenFireballOk || !bwRidePearlOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.5.6 checks failed!");
+                                || !bwFrozenFireballOk || !bwRidePearlOk || !bwMasterToolOk || !bwFbRulesOk) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.6.8 checks failed!");
                             failedChecks++;
                         }
                     } else {

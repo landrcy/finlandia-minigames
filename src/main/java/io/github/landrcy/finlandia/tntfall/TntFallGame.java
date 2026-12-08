@@ -1694,9 +1694,12 @@ public final class TntFallGame implements FinlandiaGame {
                 if (player.connection != null) {
                     player.connection.send(new ClientboundSetEntityMotionPacket(player));
                 }
-                SoundHelper.sendActionBar(player,
-                        Component.literal("☄ SEISMIC MACE SMASH! (" + String.format(java.util.Locale.ROOT, "%.1f", fallDist) + "m drop!)")
-                                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                SoundHelper.sendTitle(
+                        player,
+                        Component.literal("EXPLOSIVE MACE").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                        Component.literal("Seismic smash!").withStyle(ChatFormatting.YELLOW),
+                        2, 20, 6
+                );
             }
             return InteractionResult.PASS; // Still apply normal Mace hit!
         }
@@ -1746,7 +1749,12 @@ public final class TntFallGame implements FinlandiaGame {
                 consumeOne(player, hand);
                 spawnTrackedTnt(level, eye.add(look.scale(0.6)), look.scale(1.18).add(0, 0.22, 0),
                         player.getUUID(), TntType.BLACK_HOLE, TntType.BLACK_HOLE.fuseTicks, false);
-                SoundHelper.sendActionBar(player, Component.literal("✦ Black-Hole Singularity Deployed!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+                SoundHelper.sendTitle(
+                        player,
+                        Component.literal("BLACK-HOLE TNT").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD),
+                        Component.literal("Singularity deployed!").withStyle(ChatFormatting.AQUA),
+                        2, 22, 6
+                );
                 yield InteractionResult.SUCCESS;
             }
             case TntFallItems.ID_NUKE_TNT -> {
@@ -1754,8 +1762,12 @@ public final class TntFallGame implements FinlandiaGame {
                 consumeOne(player, hand);
                 spawnTrackedTnt(level, player.position().add(0, 0.35, 0), Vec3.ZERO,
                         player.getUUID(), TntType.NUKE, TntType.NUKE.fuseTicks, false);
-                broadcast(level.getServer(), Component.literal("☢ MEGA NUKE ARMED! ").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
-                        .append(Component.literal(player.getPlainTextName() + " armed a Nuke — 3 seconds to RUN!").withStyle(ChatFormatting.RED)));
+                SoundHelper.sendTitleAll(
+                        getOnlineParticipants(level.getServer()),
+                        Component.literal("MEGA NUKE").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD),
+                        Component.literal("Take cover!").withStyle(ChatFormatting.RED),
+                        2, 30, 8
+                );
                 yield InteractionResult.SUCCESS;
             }
             case TntFallItems.ID_AIRSTRIKE -> {
@@ -1766,7 +1778,12 @@ public final class TntFallGame implements FinlandiaGame {
                 level.addFreshEntity(flare);
                 activeFlares.add(new TrackedAirstrikeFlare(flare, player.getUUID()));
                 SoundHelper.play(player, SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.9f, 1.3f);
-                SoundHelper.sendActionBar(player, Component.literal("☄ Airstrike Flare Fired!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                SoundHelper.sendTitle(
+                        player,
+                        Component.literal("AIRSTRIKE").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                        Component.literal("Incoming!").withStyle(ChatFormatting.GOLD),
+                        2, 22, 6
+                );
                 yield InteractionResult.SUCCESS;
             }
             default -> InteractionResult.PASS;
@@ -1797,9 +1814,12 @@ public final class TntFallGame implements FinlandiaGame {
                 player.getCooldowns().addCooldown(held, 60); // 3.0s ground-slam cooldown
                 detonateMaceExplosion(server, level, Vec3.atCenterOf(clickedPos).add(0.0, 0.5, 0.0),
                         player.getUUID(), fallDist);
-                SoundHelper.sendActionBar(player,
-                        Component.literal("☄ EXPLOSIVE MACE GROUND SLAM! (" + String.format(java.util.Locale.ROOT, "%.1f", fallDist) + "m!)")
-                                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                SoundHelper.sendTitle(
+                        player,
+                        Component.literal("EXPLOSIVE MACE").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                        Component.literal("Ground slam!").withStyle(ChatFormatting.YELLOW),
+                        2, 20, 6
+                );
                 return InteractionResult.SUCCESS;
             }
         }
@@ -1819,8 +1839,12 @@ public final class TntFallGame implements FinlandiaGame {
             spawnTrackedTnt(level, new Vec3(placePos.getX() + 0.5, placePos.getY() + 0.05, placePos.getZ() + 0.5),
                     new Vec3(0, 0.16, 0), player.getUUID(), type, type.fuseTicks, false);
             if (type == TntType.NUKE) {
-                broadcast(level.getServer(), Component.literal("☢ MEGA NUKE ARMED! ").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
-                        .append(Component.literal(player.getPlainTextName() + " armed a Nuke — 3 seconds to RUN!").withStyle(ChatFormatting.RED)));
+                SoundHelper.sendTitleAll(
+                        getOnlineParticipants(level.getServer()),
+                        Component.literal("MEGA NUKE").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD),
+                        Component.literal("Take cover!").withStyle(ChatFormatting.RED),
+                        2, 30, 8
+                );
             }
             return InteractionResult.SUCCESS;
         }
@@ -1853,7 +1877,12 @@ public final class TntFallGame implements FinlandiaGame {
                     Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             armedLandmines.add(new ArmedLandmine(placePos, player.getUUID()));
             level.playSound(null, placePos, SoundEvents.STONE_PRESSURE_PLATE_CLICK_ON, SoundSource.BLOCKS, 0.8f, 1.3f);
-            SoundHelper.sendActionBar(player, Component.literal("TNT Landmine placed — arming in 1.0s!").withStyle(ChatFormatting.RED));
+            SoundHelper.sendTitle(
+                    player,
+                    Component.literal("LANDMINE").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                    Component.literal("Placed!").withStyle(ChatFormatting.GRAY),
+                    2, 18, 5
+            );
             return InteractionResult.SUCCESS;
         }
 
@@ -2109,6 +2138,16 @@ public final class TntFallGame implements FinlandiaGame {
                 getStatusBadge(),
                 lines
         );
+    }
+
+    private List<ServerPlayer> getOnlineParticipants(MinecraftServer server) {
+        List<ServerPlayer> list = new ArrayList<>();
+        if (server == null) return list;
+        for (UUID pid : participants) {
+            ServerPlayer sp = server.getPlayerList().getPlayer(pid);
+            if (sp != null) list.add(sp);
+        }
+        return list;
     }
 
     private void broadcast(MinecraftServer server, Component msg) {

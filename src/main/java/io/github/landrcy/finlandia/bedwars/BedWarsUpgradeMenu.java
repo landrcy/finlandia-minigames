@@ -136,13 +136,13 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
         // Populate upgrades according to active tab
         if (activeTab == UpgradeTab.ALL || activeTab == UpgradeTab.PLAYER) {
             placeUpgrade(19, ActionKind.SHARPNESS, Items.IRON_SWORD, "Sharpened Swords",
-                    "Your team permanently gains Sharpness I on all swords!",
+                    "Makes your team's swords hit harder.",
                     teamState.getSharpnessLevel(), 1, new int[]{4});
             placeUpgrade(20, ActionKind.PROTECTION, Items.IRON_CHESTPLATE, "Reinforced Armor",
-                    "Your team permanently gains Protection on all armor pieces!",
+                    "Hardens your team's armor against incoming hits.",
                     teamState.getProtectionLevel(), 4, PROTECTION_COSTS);
             placeUpgrade(21, ActionKind.HASTE, Items.GOLDEN_PICKAXE, "Maniac Miner",
-                    "All teammates permanently gain Haste!",
+                    "Your team mines blocks faster everywhere.",
                     teamState.getHasteLevel(), 2, HASTE_COSTS);
         }
 
@@ -152,16 +152,16 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
             int speedSlot = activeTab == UpgradeTab.ALL ? 25 : 21;
             int hasteSlot = activeTab == UpgradeTab.ALL ? 33 : 22;
             placeUpgrade(forgeSlot, ActionKind.FORGE, Items.FURNACE, "Iron Forge",
-                    "Upgrade Iron/Gold speed on your island (+Emeralds at Tier 3)!",
+                    "Speeds up resource spawning on your island.",
                     teamState.getForgeLevel(), 4, FORGE_COSTS);
             placeUpgrade(healSlot, ActionKind.HEAL_POOL, Items.BEACON, "Heal Pool",
-                    "Creates a Regeneration I field around your team base!",
+                    "Gently heals teammates near your base.",
                     teamState.hasHealPool() ? 1 : 0, 1, new int[]{1});
             placeUpgrade(speedSlot, ActionKind.BASE_SPEED, Items.SUGAR, SPEED_POOL_NAME,
-                    "Creates a Speed I field around your team base!",
+                    "Boosts teammates' speed around your base.",
                     teamState.hasBaseSpeed() ? 1 : 0, 1, new int[]{BASE_SPEED_COST});
             placeUpgrade(hasteSlot, ActionKind.BASE_HASTE, Items.DIAMOND_PICKAXE, HASTE_POOL_NAME,
-                    "Creates a +1 Haste field around your team base (stacks with Maniac Miner)!",
+                    "Boosts teammates' mining speed around your base.",
                     teamState.hasBaseHaste() ? 1 : 0, 1, new int[]{BASE_HASTE_COST});
 
             // Traps row

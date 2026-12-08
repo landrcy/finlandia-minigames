@@ -23,8 +23,7 @@ class PillarsOfFortuneTest {
 
     @BeforeAll
     static void bootMinecraftRegistries() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
+        io.github.landrcy.finlandia.TestBootstrap.init();
     }
 
     @Test
@@ -123,8 +122,10 @@ class PillarsOfFortuneTest {
         var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
         var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
         var meleeOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.MELEE);
-        assertEquals(16, specialOffers.size());
+        var toolsOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.TOOLS);
+        assertEquals(17, specialOffers.size());
         assertEquals(11, utilityOffers.size());
+        assertEquals(4, toolsOffers.size());
 
         // 1. Wind Charge: 16 for 6 Gold
         assertEquals(Items.WIND_CHARGE, BedWarsShopCatalog.WIND_CHARGE.icon());
@@ -204,10 +205,13 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.SpecialKind.SONIC_BOOM, BedWarsShopCatalog.SONIC_BOOM.special());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.SONIC_BOOM));
         var wrappedSonic = BedWarsShopCatalog.wrapDescription(BedWarsShopCatalog.SONIC_BOOM.description(), 34);
-        assertTrue(wrappedSonic.size() >= 3, "Long shop tooltips must wrap onto multiple lines!");
+        assertTrue(wrappedSonic.size() >= 2, "Shop tooltips must wrap cleanly!");
         for (String line : wrappedSonic) {
             assertTrue(line.length() <= 34, "Wrapped tooltip line too wide: " + line);
         }
+        var wrappedLong = BedWarsShopCatalog.wrapDescription(
+                "A super long test tooltip description that verifies wrapping splits neatly across three or more lines without overflowing.", 34);
+        assertTrue(wrappedLong.size() >= 3 && wrappedLong.stream().allMatch(l -> l.length() <= 34));
         assertEquals(20, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.CHARGE_TICKS);
         assertEquals(20, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.COOLDOWN_SECONDS);
         assertEquals(400, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.COOLDOWN_TICKS);
@@ -314,15 +318,17 @@ class PillarsOfFortuneTest {
         assertTrue(utilityOffers.contains(BedWarsShopCatalog.SPONGE));
         assertTrue(BedWarsShopCatalog.isSponge(BedWarsShopCatalog.createSponges(4)));
 
-        // 16. Void Totem (2 Emeralds, ★ Special, 1s Blindness, 3 Hearts HP, no vanilla DEATH_PROTECTION!)
+        // 16. Void Totem (2 Emeralds, ★ Special, concise description, -1 heart container per activation for that life!)
         assertEquals(2, BedWarsShopCatalog.VOID_TOTEM.cost());
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.VOID_TOTEM.currency());
+        assertEquals("Saves you from the Void once, then vanishes.", BedWarsShopCatalog.VOID_TOTEM.description());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.VOID_TOTEM));
         var voidTotem = BedWarsShopCatalog.createVoidTotem();
         assertTrue(BedWarsShopCatalog.isVoidTotem(voidTotem));
         assertFalse(voidTotem.has(net.minecraft.core.component.DataComponents.DEATH_PROTECTION));
         assertEquals(20, io.github.landrcy.finlandia.bedwars.BedWarsSession.VOID_TOTEM_BLINDNESS_TICKS);
         assertEquals(6.0f, io.github.landrcy.finlandia.bedwars.BedWarsSession.VOID_TOTEM_RESCUE_HP);
+        assertEquals(2.0, io.github.landrcy.finlandia.bedwars.BedWarsSession.VOID_TOTEM_HEART_PENALTY_HP);
 
         // 17. Frozen Fireball (1 Fireball + 2 Diamonds, ★ Special, Slowness II 3s, walking crack stages 0..9!)
         assertEquals(2, BedWarsShopCatalog.FROZEN_FIREBALL.cost());
@@ -356,6 +362,32 @@ class PillarsOfFortuneTest {
         assertTrue(BedWarsShopCatalog.isRidePearl(BedWarsShopCatalog.createRidePearl()));
         assertFalse(BedWarsShopCatalog.isRidePearl(new net.minecraft.world.item.ItemStack(Items.ENDER_PEARL)));
 
+        // 20. Master Tool (5 Emeralds, in BOTH Tools & ★ Special, iron-grade Pick+Axe+Shovel+Shears, never downgrades!)
+        assertEquals("Master Tool", BedWarsShopCatalog.MASTER_TOOL.name());
+        assertEquals(5, BedWarsShopCatalog.MASTER_TOOL.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.MASTER_TOOL.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.MASTER_TOOL, BedWarsShopCatalog.MASTER_TOOL.special());
+        assertTrue(toolsOffers.contains(BedWarsShopCatalog.MASTER_TOOL));
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.MASTER_TOOL));
+        var masterTool = BedWarsShopCatalog.createMasterTool();
+        assertTrue(BedWarsShopCatalog.isMasterTool(masterTool));
+        assertFalse(BedWarsShopCatalog.isMasterTool(new net.minecraft.world.item.ItemStack(Items.IRON_PICKAXE)));
+        assertEquals("Master Tool", masterTool.getHoverName().getString());
+        assertTrue(masterTool.has(net.minecraft.core.component.DataComponents.UNBREAKABLE));
+        var masterToolComp = masterTool.get(net.minecraft.core.component.DataComponents.TOOL);
+        assertTrue(masterToolComp != null && masterToolComp.rules().size() >= 8);
+        var stateCheck = new io.github.landrcy.finlandia.bedwars.BedWarsPlayerState(
+                java.util.UUID.randomUUID(), io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.RED);
+        stateCheck.setMasterTool(true);
+        stateCheck.setPickaxeTier(3);
+        stateCheck.incrementVoidTotemHeartsLost();
+        stateCheck.downgradeToolsOnDeath();
+        assertTrue(stateCheck.hasMasterTool(), "Master Tool must never downgrade or vanish on death!");
+        assertEquals(2, stateCheck.getPickaxeTier());
+        assertEquals(1, stateCheck.getVoidTotemHeartsLost());
+        stateCheck.resetVoidTotemHeartsLost();
+        assertEquals(0, stateCheck.getVoidTotemHeartsLost());
+
         // Verify dual-cost icon badge NBT tags (primary currency + extra item registry ID & count!)
         var fbBadge = BedWarsShopCatalog.createFrozenFireballPreview();
         BedWarsShopCatalog.tagShopCostBadge(fbBadge,
@@ -377,22 +409,25 @@ class PillarsOfFortuneTest {
         assertEquals(1, rpTag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0));
         assertEquals("minecraft:ender_pearl", rpTag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, ""));
 
-        // Verify custom Frozen Fireball, Void Totem & Ride Pearl textures + MC 26.3 item/model JSONs exist on classpath
+        // Verify custom Frozen Fireball, Void Totem, Ride Pearl & Master Tool textures + MC 26.3 item/model JSONs exist on classpath
         for (String extraAsset : new String[]{
                 "assets/finlandia/textures/item/frozen_fireball.png",
                 "assets/finlandia/textures/item/void_totem.png",
                 "assets/finlandia/textures/item/ride_pearl.png",
+                "assets/finlandia/textures/item/master_tool.png",
                 "assets/finlandia/items/frozen_fireball.json",
                 "assets/finlandia/items/void_totem.json",
                 "assets/finlandia/items/ride_pearl.json",
+                "assets/finlandia/items/master_tool.json",
                 "assets/finlandia/models/item/frozen_fireball.json",
                 "assets/finlandia/models/item/void_totem.json",
-                "assets/finlandia/models/item/ride_pearl.json"
+                "assets/finlandia/models/item/ride_pearl.json",
+                "assets/finlandia/models/item/master_tool.json"
         }) {
             assertTrue(getClass().getClassLoader().getResource(extraAsset) != null, "Missing custom asset: " + extraAsset);
         }
 
-        // ALL 16 custom items live ONLY in ★ Special (or Melee for KB II) — NEVER on Quick Buy or classic Utility!
+        // ALL 17 custom items live ONLY in ★ Special (plus Melee for KB II & Tools for Master Tool) — NEVER on Quick Buy or classic Utility!
         for (BedWarsShopCatalog.ShopOffer custom : specialOffers) {
             assertFalse(quickBuyOffers.contains(custom), "Custom item should not appear on Quick Buy: " + custom.id());
             assertFalse(utilityOffers.contains(custom), "Custom item should not appear in Utility: " + custom.id());

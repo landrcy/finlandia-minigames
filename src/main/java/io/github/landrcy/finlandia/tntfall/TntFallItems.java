@@ -74,10 +74,8 @@ public final class TntFallItems {
                 "tntfall_tnt_sword",
                 Component.literal("TNT Sword").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED).withBold(true)),
                 List.of(
-                        Component.literal("Melee hits trigger a blast at the enemy (1.5s CD)!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Shatters island floor under enemies • Zero self-damage!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+                        Component.literal("Melee strikes unleash an explosive blast.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 true
         );
@@ -92,10 +90,8 @@ public final class TntFallItems {
                 "tntfall_explosive_mace",
                 Component.literal("☄ Explosive Mace").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)),
                 List.of(
-                        Component.literal("Smash hits trigger a seismic explosion scaling with fall height!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Right-click ground while falling to Seismic Slam • Zero self-dmg!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+                        Component.literal("Falling slams unleash a seismic blast.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 true
         );
@@ -110,9 +106,7 @@ public final class TntFallItems {
                 null,
                 Component.literal("Decaying Bridge Leaves").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)),
                 List.of(
-                        Component.literal("The ONLY bridging block in TNT Fall!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Decays into air 8–10 seconds after placement.")
+                        Component.literal("Temporary bridging leaves that fade away.")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 false
@@ -128,9 +122,7 @@ public final class TntFallItems {
                 null,
                 Component.literal("Auto-Lit TNT").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED).withBold(true)),
                 List.of(
-                        Component.literal("Auto-ignites on placement (2.0s snappy fuse)!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Shatters island supports & flings gravity blocks!")
+                        Component.literal("Ignites automatically when placed.")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 false
@@ -146,9 +138,7 @@ public final class TntFallItems {
                 "tntfall_throwable_tnt",
                 Component.literal("Throwable TNT").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)),
                 List.of(
-                        Component.literal("Right-click to chuck live TNT across the void!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Detonates on impact or after 1.8s fuse.")
+                        Component.literal("Hurl live TNT across the void.")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 false
@@ -164,10 +154,8 @@ public final class TntFallItems {
                 "tntfall_cluster_tnt",
                 Component.literal("Cluster TNT").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)),
                 List.of(
-                        Component.literal("Place or Right-click to throw!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Splits into 5 bouncing mini-TNTs on detonation!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED))
+                        Component.literal("Splits into bouncing mini-TNTs on detonation.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 true
         );
@@ -182,10 +170,8 @@ public final class TntFallItems {
                 "tntfall_launch_tnt",
                 Component.literal("Launch / Bouncy TNT").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)),
                 List.of(
-                        Component.literal("Quick 1.2s fuse • Tiny self-damage (max 0.75♥)!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                        Component.literal("Huge knockback — TNT-jump straight across islands!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+                        Component.literal("Blasts you across islands with light recoil.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 true
         );
@@ -200,9 +186,7 @@ public final class TntFallItems {
                 "tntfall_tnt_bow",
                 Component.literal("TNT Bow").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED).withBold(true)),
                 List.of(
-                        Component.literal("Fires Explosive Arrows that detonate on impact!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Drops enemy terrain & knocks players off bridges!")
+                        Component.literal("Fires arrows that explode on impact.")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 true
@@ -218,10 +202,8 @@ public final class TntFallItems {
                 "tntfall_nuke_tnt",
                 Component.literal("☢ Mega Nuke TNT").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)),
                 List.of(
-                        Component.literal("3.0s warning siren — clears half an island!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED)),
-                        Component.literal("Massive 7.5-block blast + 9.5-block avalanche shatter!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD))
+                        Component.literal("Sounds a warning siren, then levels the island.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 true
         );
@@ -236,10 +218,8 @@ public final class TntFallItems {
                 "tntfall_blackhole_tnt",
                 Component.literal("✦ Black-Hole TNT").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_PURPLE).withBold(true)),
                 List.of(
-                        Component.literal("Right-click to throw or place!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE)),
-                        Component.literal("Sucks players & falling blocks inward, then blasts sky-high!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+                        Component.literal("Pulls everything inward before blasting sky-high.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 true
         );
@@ -254,10 +234,8 @@ public final class TntFallItems {
                 "tntfall_landmine",
                 Component.literal("TNT Landmine").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)),
                 List.of(
-                        Component.literal("Place on any block — arms in 1.0 second!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Detonates INSTANTLY when an enemy steps near!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED))
+                        Component.literal("Arms on the ground and blasts nearby enemies.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 false
         );
@@ -272,10 +250,8 @@ public final class TntFallItems {
                 "tntfall_airstrike",
                 Component.literal("☄ TNT Rain Airstrike").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED).withBold(true)),
                 List.of(
-                        Component.literal("Right-click to throw a targeting flare onto an island!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Calls down a volley of 10 lit TNTs from the sky!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD))
+                        Component.literal("Calls down a rain of live TNT from the sky.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 ),
                 true
         );

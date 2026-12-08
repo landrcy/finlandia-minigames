@@ -17,9 +17,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -155,7 +158,8 @@ public final class BedWarsShopCatalog {
         VOID_TOTEM,
         FROZEN_FIREBALL,
         TURRET,
-        RIDE_PEARL
+        RIDE_PEARL,
+        MASTER_TOOL
     }
 
     public record ShopOffer(
@@ -282,136 +286,139 @@ public final class BedWarsShopCatalog {
             "diamond_sword", "Diamond Sword", "Top-tier melee damage.",
             Items.DIAMOND_SWORD, 1, Currency.EMERALD, 4, SpecialKind.SWORD);
     public static final ShopOffer KB_STICK = new ShopOffer(
-            "kb_stick", "Stick (Knockback I)", "Purple-grip Knockback I stick — send enemies flying into the void!",
+            "kb_stick", "Stick (Knockback I)", "Sends enemies flying into the void.",
             Items.STICK, 1, Currency.IRON, 80, SpecialKind.KNOCKBACK_STICK);
     public static final ShopOffer KB_STICK_2 = new ShopOffer(
-            "kb_stick_2", "Stick (Knockback II)", "Yellow-band Knockback II stick — heavy knockback punch!",
+            "kb_stick_2", "Stick (Knockback II)", "Packs an even heavier knockback punch.",
             Items.STICK, 1, Currency.GOLD, 20, SpecialKind.KNOCKBACK_STICK_2);
 
     public static final ShopOffer CHAIN_ARMOR = new ShopOffer(
-            "chain_armor", "Permanent Chainmail Armor", "Chainmail leggings & boots that persist on respawn.",
+            "chain_armor", "Permanent Chainmail Armor", "Stays with you on respawn.",
             Items.CHAINMAIL_BOOTS, 1, Currency.IRON, 30, SpecialKind.ARMOR_CHAIN);
     public static final ShopOffer IRON_ARMOR = new ShopOffer(
-            "iron_armor", "Permanent Iron Armor", "Iron leggings & boots that persist on respawn.",
+            "iron_armor", "Permanent Iron Armor", "Stays with you on respawn.",
             Items.IRON_BOOTS, 1, Currency.GOLD, 12, SpecialKind.ARMOR_IRON);
     public static final ShopOffer DIAMOND_ARMOR = new ShopOffer(
-            "diamond_armor", "Permanent Diamond Armor", "Diamond leggings & boots that persist on respawn.",
+            "diamond_armor", "Permanent Diamond Armor", "Stays with you on respawn.",
             Items.DIAMOND_BOOTS, 1, Currency.EMERALD, 6, SpecialKind.ARMOR_DIAMOND);
 
     public static final ShopOffer SHEARS = new ShopOffer(
-            "shears", "Permanent Shears", "Instantly slice through wool. Never lost on death.",
+            "shears", "Permanent Shears", "Slices through wool cleanly. Never lost on death.",
             Items.SHEARS, 1, Currency.IRON, 20, SpecialKind.PERMANENT_SHEARS);
     public static final ShopOffer PICKAXE = new ShopOffer(
-            "pickaxe", "Upgradeable Pickaxe", "Upgrades Wood -> Iron -> Gold -> Diamond (downgrades 1 tier on death).",
+            "pickaxe", "Upgradeable Pickaxe", "Upgradeable mining pickaxe. Downgrades on death.",
             Items.WOODEN_PICKAXE, 1, Currency.IRON, 10, SpecialKind.UPGRADE_PICKAXE);
     public static final ShopOffer AXE = new ShopOffer(
-            "axe", "Upgradeable Axe", "Upgrades Wood -> Stone -> Iron -> Diamond (downgrades 1 tier on death).",
+            "axe", "Upgradeable Axe", "Upgradeable chopping axe. Downgrades on death.",
             Items.WOODEN_AXE, 1, Currency.IRON, 10, SpecialKind.UPGRADE_AXE);
+    public static final ShopOffer MASTER_TOOL = new ShopOffer(
+            "master_tool", "Master Tool", "A rainbow iron-grade pickaxe, axe, shovel, and shears in one. Never downgrades.",
+            Items.IRON_PICKAXE, 1, Currency.EMERALD, 5, SpecialKind.MASTER_TOOL);
 
     public static final ShopOffer BOW = new ShopOffer(
             "bow", "Bow", "Classic ranged bow.",
             Items.BOW, 1, Currency.GOLD, 12, SpecialKind.NONE);
     public static final ShopOffer BOW_POWER = new ShopOffer(
-            "bow_power", "Bow (Power I)", "Higher arrow damage.",
+            "bow_power", "Bow (Power I)", "Strikes harder from afar.",
             Items.BOW, 1, Currency.GOLD, 20, SpecialKind.BOW_POWER);
     public static final ShopOffer BOW_PUNCH = new ShopOffer(
-            "bow_punch", "Bow (Power I, Punch I)", "Heavy ranged knockback.",
+            "bow_punch", "Bow (Power I, Punch I)", "Blasts targets back with every shot.",
             Items.BOW, 1, Currency.EMERALD, 6, SpecialKind.BOW_PUNCH);
     public static final ShopOffer ARROWS = new ShopOffer(
             "arrows", "Arrow", "Ammo for your bow.",
             Items.ARROW, 6, Currency.GOLD, 2, SpecialKind.NONE);
 
     public static final ShopOffer SPEED_POT = new ShopOffer(
-            "speed_pot", "Speed II Potion (45s)", "Sprint faster across bridges and PvP.",
+            "speed_pot", "Speed Potion", "Surges your movement speed.",
             Items.POTION, 1, Currency.EMERALD, 1, SpecialKind.POTION_SPEED);
     public static final ShopOffer JUMP_POT = new ShopOffer(
-            "jump_pot", "Jump V Potion (45s)", "Leap over bed defenses with ease.",
+            "jump_pot", "Jump Potion", "Leap high over defenses with ease.",
             Items.POTION, 1, Currency.EMERALD, 1, SpecialKind.POTION_JUMP);
     public static final ShopOffer INVIS_POT = new ShopOffer(
-            "invis_pot", "Invisibility Potion (30s)", "Sneak up unseen — hides your body AND worn armor too!",
+            "invis_pot", "Invisibility Potion", "Veils you and your armor completely from sight.",
             Items.POTION, 1, Currency.EMERALD, 2, SpecialKind.POTION_INVIS);
 
     public static final ShopOffer GOLDEN_APPLE = new ShopOffer(
-            "golden_apple", "Golden Apple", "Well-rounded healing in PvP.",
+            "golden_apple", "Golden Apple", "Quick healing for tense fights.",
             Items.GOLDEN_APPLE, 1, Currency.GOLD, 3, SpecialKind.NONE);
     public static final ShopOffer FIREBALL = new ShopOffer(
-            "fireball", "Fireball", "Right-click to launch! Deals knockback & damage to everyone; breaks wool/wood.",
+            "fireball", "Fireball", "Launch a blazing fireball to blast blocks and foes.",
             Items.FIRE_CHARGE, 1, Currency.IRON, 40, SpecialKind.FIREBALL);
     public static final ShopOffer TNT = new ShopOffer(
-            "tnt", "TNT", "Instantly ignites on placement to blast bed defenses!",
+            "tnt", "TNT", "Ignites automatically to blow open bed defenses.",
             Items.TNT, 1, Currency.GOLD, 4, SpecialKind.NONE);
     public static final ShopOffer ENDER_PEARL = new ShopOffer(
-            "ender_pearl", "Ender Pearl", "The fastest way to invade enemy bases.",
+            "ender_pearl", "Ender Pearl", "The fastest way to invade enemy islands.",
             Items.ENDER_PEARL, 1, Currency.EMERALD, 4, SpecialKind.NONE);
     public static final ShopOffer BRIDGE_EGG = new ShopOffer(
-            "bridge_egg", "Bridge Egg", "Throw to build a continuous 2-wide team wool bridge every tick in mid-air!",
+            "bridge_egg", "Bridge Egg", "Weaves a wool bridge across the sky as it flies.",
             Items.EGG, 1, Currency.EMERALD, 1, SpecialKind.BRIDGE_EGG);
     public static final ShopOffer WATER_BUCKET = new ShopOffer(
             "water_bucket", "Water Bucket", "Break falls or slow down enemies.",
             Items.WATER_BUCKET, 1, Currency.GOLD, 3, SpecialKind.NONE);
     public static final ShopOffer POPUP_TOWER = new ShopOffer(
-            "popup_tower", "Compact Pop-Up Tower", "Place to rapidly erect a team-wool sniper tower with an interior ladder!",
+            "popup_tower", "Compact Pop-Up Tower", "Instantly builds a wool watchtower with a ladder.",
             Items.CHEST, 1, Currency.IRON, 24, SpecialKind.POPUP_TOWER);
     public static final ShopOffer BEDBUG = new ShopOffer(
-            "bedbug", "Bedbug", "Throw to spawn a team-loyal Silverfish that hunts enemies and auto-dies after 15s!",
+            "bedbug", "Bedbug", "Throws a sneaky silverfish to harass nearby enemies.",
             Items.SNOWBALL, 1, Currency.IRON, 40, SpecialKind.BEDBUG);
     public static final ShopOffer DREAM_DEFENDER = new ShopOffer(
-            "dream_defender", "Dream Defender", "Place to summon a team-loyal Iron Golem that defends your base for 120s!",
+            "dream_defender", "Dream Defender", "Summons a loyal Iron Golem to guard your island.",
             Items.IRON_GOLEM_SPAWN_EGG, 1, Currency.IRON, 120, SpecialKind.DREAM_DEFENDER);
     public static final ShopOffer MAGIC_MILK = new ShopOffer(
-            "magic_milk", "Magic Milk", "Drink to avoid triggering enemy base traps for 30s (keeps your potion buffs!).",
+            "magic_milk", "Magic Milk", "Slips past enemy base traps unseen without clearing buffs.",
             Items.MILK_BUCKET, 1, Currency.GOLD, 4, SpecialKind.MAGIC_MILK);
     public static final ShopOffer SPONGE = new ShopOffer(
-            "sponge", "Sponge", "Place to instantly dry enemy water defenses with a steam burst!",
+            "sponge", "Sponge", "Soaks up enemy water defenses in a puff of steam.",
             Items.SPONGE, 4, Currency.GOLD, 3, SpecialKind.SPONGE);
 
-    // --- Finlandia Special Shop Offers (Custom Non-Hypixel Items — ONLY in ★ Special Tab!) ---
+    // --- Finlandia Special Shop Offers (Custom Non-Hypixel Items) ---
 
     public static final ShopOffer WIND_CHARGE = new ShopOffer(
-            "wind_charge", "Wind Charge", "Blast yourself into the sky or launch enemies off bridges!",
+            "wind_charge", "Wind Charge", "Blast yourself skyward or send enemies flying.",
             Items.WIND_CHARGE, 16, Currency.GOLD, 6, SpecialKind.NONE);
     public static final ShopOffer LUNGE_SPEAR = new ShopOffer(
-            "lunge_spear", "Lunge Spear (Lunge III, Sharp III)", "Wooden Spear with 3 Lunges (3 max durability) and ZERO hunger cost!",
+            "lunge_spear", "Lunge Spear", "Thrust forward through the air with a fierce lunge.",
             Items.WOODEN_SPEAR, 1, Currency.GOLD, 10, SpecialKind.LUNGE_SPEAR);
     public static final ShopOffer BLAZE_ROD = new ShopOffer(
-            "blaze_rod", "Fire Stick", "Scorching melee stick enchanted with Fire Aspect III!",
+            "blaze_rod", "Fire Stick", "Ignites anything it strikes in blazing flames.",
             Items.BLAZE_ROD, 1, Currency.GOLD, 8, SpecialKind.FIRE_BLAZE_ROD);
     public static final ShopOffer MACE = new ShopOffer(
-            "mace", "Mace (1 Durability)", "Devastating 1-hit aerial smash weapon! Breaks after 1 use.",
+            "mace", "Mace", "A devastating one-shot aerial smash weapon.",
             Items.MACE, 1, Currency.EMERALD, 1, SpecialKind.MACE);
     public static final ShopOffer TRIDENT = new ShopOffer(
-            "trident", "Trident (Loyalty I)", "Throw it at enemies and watch it fly right back to your hand!",
+            "trident", "Trident", "Hurl it at foes — it always returns to your hand.",
             Items.TRIDENT, 1, Currency.EMERALD, 6, SpecialKind.TRIDENT_LOYALTY);
     public static final ShopOffer LIGHTNING_ARROW = new ShopOffer(
-            "lightning_arrow", "Lightning Arrow", "Spectral Arrow that calls down a lightning strike wherever it lands!",
+            "lightning_arrow", "Lightning Arrow", "Calls down a bolt of lightning wherever it lands.",
             Items.SPECTRAL_ARROW, 3, Currency.EMERALD, 1, SpecialKind.LIGHTNING_ARROW);
     public static final ShopOffer STRENGTH_POT = new ShopOffer(
-            "strength_pot", "Berserk Potion", "5s Strength III, Regeneration & Speed II — deals Instant Damage II on drink!",
+            "strength_pot", "Berserk Potion", "A volatile brew that surges your power — at a painful cost.",
             Items.POTION, 1, Currency.EMERALD, 1, SpecialKind.POTION_STRENGTH);
     public static final ShopOffer DECAY_GRATE = new ShopOffer(
-            "decay_grate", "Decay Grate", "Rapidly oxidizes, briefly pauses, then cracks & vanishes in ~3.7s!",
+            "decay_grate", "Decay Grate", "Temporary copper grating that rapidly rusts and crumbles away.",
             Items.COPPER_GRATE.weathering().unaffected(), 8, Currency.GOLD, 2, SpecialKind.DECAY_GRATE);
     public static final ShopOffer SONIC_BOOM = new ShopOffer(
-            "sonic_boom", "Sonic Boom", "1-use Warden's Heart (20s cooldown)! Zooms in 1s, then blasts 20 blocks (7 hearts, pierces armor, huge KB, hits teammates — stops at walls!).",
+            "sonic_boom", "Sonic Boom", "Focuses the Warden's fury into a piercing sonic shockwave.",
             Items.ECHO_SHARD, 1, Currency.EMERALD, 4, SpecialKind.SONIC_BOOM);
     public static final ShopOffer SLAP_FISH = new ShopOffer(
-            "slap_fish", "Slap Fish", "7-durability Knockback IV fish! Sends enemies flying on every slap.",
+            "slap_fish", "Slap Fish", "A ridiculously slippery fish that sends enemies flying.",
             Items.COD, 1, Currency.EMERALD, 3, SpecialKind.SLAP_FISH);
     public static final ShopOffer PLAYER_FINDER = new ShopOffer(
-            "player_finder", "Player Finder", "Tracks enemy players (never teammates or yourself) with their face on the compass! Right-click to swap target.",
+            "player_finder", "Player Finder", "Locks onto enemies with their face on the compass. Right-click to swap.",
             Items.COMPASS, 1, Currency.EMERALD, 3, SpecialKind.PLAYER_FINDER);
     public static final ShopOffer VOID_TOTEM = new ShopOffer(
-            "void_totem", "Void Totem", "Saves you when knocked into the void! Teleports you back to your base with 1s Blindness & 3 Hearts HP.",
+            "void_totem", "Void Totem", "Saves you from the Void once, then vanishes.",
             Items.TOTEM_OF_UNDYING, 1, Currency.EMERALD, 2, SpecialKind.VOID_TOTEM);
     public static final ShopOffer FROZEN_FIREBALL = new ShopOffer(
-            "frozen_fireball", "Frozen Fireball", "Turns blast blocks into fragile insta-mine ice that cracks when walked on! Inflicts Slowness II for 3s.",
+            "frozen_fireball", "Frozen Fireball", "Freezes blasted blocks into fragile cracking ice and chills foes.",
             Items.FIRE_CHARGE, 1, Currency.DIAMOND, 2, SpecialKind.FROZEN_FIREBALL,
             Items.FIRE_CHARGE, 1, "Fireball");
     public static final ShopOffer TURRET = new ShopOffer(
-            "turret", "Skeleton Turret", "Places a stationary Iron-Helmet Skeleton that shoots enemies 2x slower for 40s!",
+            "turret", "Skeleton Turret", "Deploys a rooftop skeleton archer to guard your base.",
             Items.SKELETON_SKULL, 1, Currency.GOLD, 5, SpecialKind.TURRET);
     public static final ShopOffer RIDE_PEARL = new ShopOffer(
-            "ride_pearl", "Ride Pearl", "Ride your Ender Pearl through the air while it flies with ZERO Ender Pearl damage!",
+            "ride_pearl", "Ride Pearl", "Ride your pearl through the sky to a safe landing.",
             Items.ENDER_PEARL, 1, Currency.DIAMOND, 1, SpecialKind.RIDE_PEARL,
             Items.ENDER_PEARL, 1, "Ender Pearl");
 
@@ -427,7 +434,7 @@ public final class BedWarsShopCatalog {
             case BLOCKS -> List.of(WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN);
             case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK, KB_STICK_2);
             case ARMOR -> List.of(CHAIN_ARMOR, IRON_ARMOR, DIAMOND_ARMOR);
-            case TOOLS -> List.of(SHEARS, PICKAXE, AXE);
+            case TOOLS -> List.of(SHEARS, PICKAXE, AXE, MASTER_TOOL);
             case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
             case POTIONS -> List.of(SPEED_POT, JUMP_POT, INVIS_POT);
             case UTILITY -> List.of(
@@ -438,7 +445,8 @@ public final class BedWarsShopCatalog {
                     WIND_CHARGE, LUNGE_SPEAR, BLAZE_ROD, MACE,
                     TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE,
                     KB_STICK_2, SONIC_BOOM, SLAP_FISH, PLAYER_FINDER,
-                    VOID_TOTEM, FROZEN_FIREBALL, TURRET, RIDE_PEARL
+                    VOID_TOTEM, FROZEN_FIREBALL, TURRET, RIDE_PEARL,
+                    MASTER_TOOL
             );
         };
     }
@@ -594,12 +602,8 @@ public final class BedWarsShopCatalog {
         tryEnchant(player, spear, Enchantments.SHARPNESS, 3);
         spear.set(DataComponents.LORE,
                 new ItemLore(List.of(
-                        Component.literal("Wooden Spear • Lunge III • Sharpness III")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                        Component.literal("Max Durability: 3 (3 Lunges)")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Uses NO hunger in Bed Wars!")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))
+                        Component.literal("Thrust forward through the air with a fierce lunge.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 )));
         return spear;
     }
@@ -613,8 +617,8 @@ public final class BedWarsShopCatalog {
                 Component.literal("Fire Stick").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
         tryEnchant(player, rod, Enchantments.FIRE_ASPECT, 3);
         rod.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Fire Aspect III • Sets enemies ablaze!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+                Component.literal("Ignites anything it strikes in blazing flames.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         return rod;
     }
@@ -629,10 +633,8 @@ public final class BedWarsShopCatalog {
         mace.set(DataComponents.MAX_DAMAGE, 1);
         mace.set(DataComponents.DAMAGE, 0);
         mace.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("1-Use Aerial Smash Weapon")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                Component.literal("Max Durability: 1 (Breaks after 1 hit!)")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+                Component.literal("A devastating one-shot aerial smash weapon.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         return mace;
     }
@@ -647,8 +649,8 @@ public final class BedWarsShopCatalog {
         trident.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
         tryEnchant(player, trident, Enchantments.LOYALTY, 1);
         trident.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Loyalty I • Returns to your hand!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+                Component.literal("Always returns to your hand.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         return trident;
     }
@@ -663,8 +665,8 @@ public final class BedWarsShopCatalog {
                 Component.literal("Lightning Arrow").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)));
         arrows.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         arrows.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Spectral Arrow • Strikes lightning wherever it lands!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+                Component.literal("Calls down lightning wherever it lands.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
         tag.putString(BW_ITEM_TAG, ID_LIGHTNING_ARROW);
@@ -681,10 +683,8 @@ public final class BedWarsShopCatalog {
         grates.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Decay Grate").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
         grates.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Temporary grate • Rapid oxidation")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Brief pause, then cracks & vanishes (~3.7s)!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+                Component.literal("Rapidly rusts and crumbles away after placement.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
         tag.putString(BW_ITEM_TAG, ID_DECAY_GRATE);
@@ -711,14 +711,8 @@ public final class BedWarsShopCatalog {
         heart.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Sonic Boom").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         heart.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("1-Use Warden's Heart • 20 Block Range • 20s Cooldown")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                Component.literal("Right-click: Slowness camera zoom + 1s charge")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("7 Hearts (Pierces Armor) + Massive Knockback")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Hits enemies & teammates • Stops at walls!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED))
+                Component.literal("Right-click to unleash a piercing Warden shockwave.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
         tag.putString(BW_ITEM_TAG, ID_SONIC_BOOM);
@@ -736,9 +730,7 @@ public final class BedWarsShopCatalog {
                 Component.literal("Bridge Egg").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         egg.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         egg.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Right-click to throw!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Builds a gap-free 2-wide team wool bridge every tick!")
+                Component.literal("Weaves a wool bridge across the sky as it flies.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
@@ -764,11 +756,7 @@ public final class BedWarsShopCatalog {
                 Component.literal("Slap Fish").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         tryEnchant(player, fish, Enchantments.KNOCKBACK, 4);
         fish.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Knockback IV • 7 Durability")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                Component.literal("Sends enemies flying on slap!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Breaks after 7 hits.")
+                Component.literal("A slippery fish that sends enemies flying.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         return fish;
@@ -794,11 +782,7 @@ public final class BedWarsShopCatalog {
         compass.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Player Finder").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         compass.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Enemy-Only Skin Compass")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)),
-                Component.literal("Right-click to cycle enemy targets!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Never tracks teammates or yourself.")
+                Component.literal("Locks onto enemies. Right-click to swap target.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
@@ -816,6 +800,7 @@ public final class BedWarsShopCatalog {
     public static final String ID_FROZEN_FIREBALL = "frozen_fireball";
     public static final String ID_TURRET = "turret";
     public static final String ID_RIDE_PEARL = "ride_pearl";
+    public static final String ID_MASTER_TOOL = "master_tool";
 
     public static ItemStack createPopUpTower() {
         ItemStack stack = new ItemStack(Items.CHEST, 1);
@@ -823,9 +808,7 @@ public final class BedWarsShopCatalog {
                 Component.literal("Compact Pop-Up Tower").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
         stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Right-click a block to erect!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Builds a team-wool sniper tower with an interior ladder.")
+                Component.literal("Instantly builds a wool watchtower with a ladder.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
@@ -840,9 +823,7 @@ public final class BedWarsShopCatalog {
                 Component.literal("Bedbug").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Right-click to throw!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Spawns a team Silverfish that hunts enemies (15s lifetime).")
+                Component.literal("Throws a sneaky silverfish to harass enemies.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
@@ -857,9 +838,7 @@ public final class BedWarsShopCatalog {
                 Component.literal("Dream Defender").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.WHITE).withBold(true)));
         stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Right-click to summon!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Team-loyal Iron Golem that hunts enemies (120s lifetime).")
+                Component.literal("Summons a loyal Iron Golem to guard your island.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
@@ -876,9 +855,7 @@ public final class BedWarsShopCatalog {
                 Component.literal("Magic Milk").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)));
         stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Drink for 30s of Trap Immunity!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Never clears your Speed, Jump, or Invis buffs.")
+                Component.literal("Slips past enemy base traps unseen.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
@@ -892,9 +869,7 @@ public final class BedWarsShopCatalog {
         stack.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Sponge").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Place to instantly dry enemy water!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                Component.literal("Vanishes cleanly with a steam burst.")
+                Component.literal("Soaks up enemy water in a puff of steam.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
@@ -915,12 +890,8 @@ public final class BedWarsShopCatalog {
         stack.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Void Totem").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Keep anywhere in your inventory!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)),
-                Component.literal("When knocked into the void: teleports you to base")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                Component.literal("with 1s Blindness & sets HP to 3 Hearts!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+                Component.literal("Saves you from the Void once, then vanishes.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
         tag.putString(BW_ITEM_TAG, ID_VOID_TOTEM);
@@ -939,12 +910,8 @@ public final class BedWarsShopCatalog {
         stack.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Frozen Fireball").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Right-click to launch an icy blast!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                Component.literal("Turns blocks into fragile insta-mine ice that cracks when walked on.")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("Inflicts Slowness II for 3 seconds!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+                Component.literal("Freezes blasted blocks into fragile cracking ice and chills foes.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
         tag.putString(BW_ITEM_TAG, ID_FROZEN_FIREBALL);
@@ -958,11 +925,7 @@ public final class BedWarsShopCatalog {
                 Component.literal("Skeleton Turret").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
         stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Right-click a block to deploy!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Stationary Iron-Helmet Skeleton • Shoots enemies 2x slower")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                Component.literal("Lasts 40 seconds.")
+                Component.literal("Deploys a rooftop skeleton archer to guard your base.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
@@ -982,15 +945,87 @@ public final class BedWarsShopCatalog {
         stack.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Ride Pearl").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Right-click to throw and ride it through the air!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Takes ZERO Ender Pearl damage on landing!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))
+                Component.literal("Ride your pearl through the sky to a safe landing.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
         tag.putString(BW_ITEM_TAG, ID_RIDE_PEARL);
         CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
         return stack;
+    }
+
+    /**
+     * Creates a shop preview stack for the rainbow <b>Master Tool</b> (5 Emeralds).
+     */
+    public static ItemStack createMasterToolPreview() {
+        ItemStack stack = new ItemStack(Items.IRON_PICKAXE, 1);
+        stack.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("master_tool"));
+        stack.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        return stack;
+    }
+
+    /**
+     * Creates the permanent iron-tier rainbow <b>Master Tool</b>: native MC 26.3 {@link DataComponents#TOOL}
+     * combining Iron Pickaxe, Iron Axe, Iron Shovel, and Shears speeds &amp; drops in a single unbreakable tool
+     * that never downgrades or disappears on death!
+     */
+    public static ItemStack createMasterTool() {
+        ItemStack stack = createMasterToolPreview();
+        LinkedHashSet<Tool.Rule> denyRules = new LinkedHashSet<>();
+        LinkedHashSet<Tool.Rule> speedRules = new LinkedHashSet<>();
+        for (Item baseTool : new Item[]{Items.IRON_PICKAXE, Items.IRON_AXE, Items.IRON_SHOVEL, Items.SHEARS}) {
+            Tool vanillaTool = baseTool.components().get(DataComponents.TOOL);
+            if (vanillaTool == null) continue;
+            for (Tool.Rule rule : vanillaTool.rules()) {
+                if (rule.correctForDrops().isPresent() && !rule.correctForDrops().get()) {
+                    denyRules.add(rule);
+                } else {
+                    speedRules.add(rule);
+                }
+            }
+        }
+        List<Tool.Rule> mergedRules = new ArrayList<>(denyRules.size() + speedRules.size());
+        mergedRules.addAll(denyRules);
+        mergedRules.addAll(speedRules);
+        stack.set(DataComponents.TOOL, new Tool(List.copyOf(mergedRules), 1.0f, 1, true));
+        stack.set(DataComponents.CUSTOM_NAME, rainbowTitle("Master Tool"));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Iron-grade pickaxe, axe, shovel, and shears in one.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                Component.literal("Never downgrades on death.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_MASTER_TOOL);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
+    private static Component rainbowTitle(String text) {
+        int[] rainbow = {
+                0xFF5555, // Red
+                0xFF9E3D, // Orange
+                0xFFE047, // Yellow
+                0x55FF66, // Green
+                0x45E8FF, // Cyan
+                0x60A5FA, // Blue
+                0xB46BFF, // Violet
+                0xFF6BE6  // Magenta
+        };
+        net.minecraft.network.chat.MutableComponent root = Component.empty();
+        int colorIdx = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (ch == ' ') {
+                root.append(Component.literal(" ").withStyle(s -> s.withItalic(false).withBold(true)));
+            } else {
+                int rgb = rainbow[colorIdx % rainbow.length];
+                colorIdx++;
+                root.append(Component.literal(String.valueOf(ch))
+                        .withStyle(s -> s.withItalic(false).withBold(true).withColor(rgb)));
+            }
+        }
+        return root;
     }
 
     public static boolean isLightningArrow(ItemStack stack) {
@@ -1047,6 +1082,10 @@ public final class BedWarsShopCatalog {
 
     public static boolean isRidePearl(ItemStack stack) {
         return ID_RIDE_PEARL.equals(getCustomTag(stack));
+    }
+
+    public static boolean isMasterTool(ItemStack stack) {
+        return ID_MASTER_TOOL.equals(getCustomTag(stack));
     }
 
     private static String getCustomTag(ItemStack stack) {
