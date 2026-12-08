@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.3.1 (MC 26.3) — Dungeon of the Arbalist Mob Hitbox & Arrow Hit-Registration Fixes (restored classic 0.3F close-range hitbox margin, eliminated rapid-crossbow/Multishot i-frame arrow deflection, restored full custom_effects arrow durations), Bed Wars Balance (Sonic Boom 20s Cooldown & 4 Emeralds, Knockback Stick I = 80 Iron & II = 20 Gold, Void-Fall Drop Prevention), 16-Chunk Rotating FFA, Invisibility Hides Worn Armor, 1-6s Pillars of Fortune, SkyWars Overhaul, 7-Island Heptagonal Grand Sky Hub, Makers Wars II, and Survival Overworld.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.3.2 (MC 26.3) — Monumental Grand Realms Sky Hub (organic floating islands, 14 working grounded Slime Launch Pads with parabolic sky-arc flight, cooler 9×9 sculpted Gothic portals, 8 colossal 3D voxel Sky Icons), 16×16 Chunk (256-chunk = 256×256) Pure-Void FFA Arena (100% pure open void right outside the walls!), SkyWars Starter Kit +32 Stone Blocks, Dungeon of the Arbalist Mob Hitbox & Arrow Fixes, Bed Wars Balance, Invisibility Hides Worn Armor, 1-6s Pillars of Fortune, Makers Wars II, and Survival Overworld.",
   "authors": [
     "landrcy"
   ],

@@ -226,7 +226,7 @@ public final class SkyWarsGame implements FinlandiaGame {
     public List<String> menuLore() {
         return List.of(
                 "8 Starter Sky Islands (3 chests each) + Grand Mid Citadel (8 chests)",
-                "Start with Full Leather Armor & Stone Tools (No Axes in SkyWars!)",
+                "Start with Full Leather, Stone Tools & 32 Stone (No Axes in SkyWars!)",
                 "Opened chests show a 1:00 timer & restock (+10s each time)",
                 "Swords, Spears, Pearls, Wind Charges, Fireworks & Maces • Solo or 8 Players!"
         );
@@ -586,9 +586,11 @@ public final class SkyWarsGame implements FinlandiaGame {
         updateBossBar(server);
     }
 
+    public static final int STARTER_STONE_COUNT = 32;
+
     /**
-     * Equips every SkyWars player at match start with full Leather Armor and Stone Tools
-     * (Stone Sword, Stone Pickaxe, Stone Shovel — strictly NO axes in SkyWars!).
+     * Equips every SkyWars player at match start with full Leather Armor, Stone Tools
+     * (Stone Sword, Stone Pickaxe, Stone Shovel — strictly NO axes in SkyWars!), and 32 Stone blocks.
      */
     public static void giveStarterKit(ServerPlayer player) {
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
@@ -598,6 +600,7 @@ public final class SkyWarsGame implements FinlandiaGame {
         player.getInventory().setItem(0, new ItemStack(Items.STONE_SWORD));
         player.getInventory().setItem(1, new ItemStack(Items.STONE_PICKAXE));
         player.getInventory().setItem(2, new ItemStack(Items.STONE_SHOVEL));
+        player.getInventory().setItem(3, new ItemStack(Items.STONE, STARTER_STONE_COUNT));
         player.getInventory().setSelectedSlot(0);
         player.containerMenu.broadcastChanges();
     }

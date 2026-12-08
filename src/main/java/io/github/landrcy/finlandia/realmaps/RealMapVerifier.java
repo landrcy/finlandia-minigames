@@ -206,26 +206,36 @@ public final class RealMapVerifier {
         // 4. LIVE REAL HYPIXEL BED WARS MAPS VERIFICATION (Dreamgrove, Eastwood, Aquarium)!
         totalFailed += verifyBedWarsRealMaps(server);
 
-        // 5. Verify 7-Island Heptagonal Grand Sky Hub + Underground Beacon + Clean Sky!
+        // 5. Verify 7-Realm Grand Realms Sky Hub + Underground Beacon + 14 Grounded Slime Launch Pads + Clean Sky!
         int hubPortals = HubBuilder.getPortals().size();
+        int hubLaunchPads = HubBuilder.getLaunchPads().size();
         ServerLevel hubLvl = FinlandiaWorlds.getVoidLevel(server);
         BlockPos hc = FinlandiaWorlds.HUB_CENTER;
         boolean beaconOk = hubLvl.getBlockState(hc.offset(0, -2, 0)).is(Blocks.BEACON)
                 && hubLvl.getBlockState(hc.offset(0, -3, 0)).is(Blocks.EMERALD_BLOCK)
-                && hubLvl.getBlockState(hc.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().unaffected())
+                && hubLvl.getBlockState(hc.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().oxidized())
                 && hubLvl.getBlockState(hc).is(Blocks.STAINED_GLASS.lightBlue())
                 && hubLvl.getBlockState(hc.offset(0, 1, 0)).isAir();
-        AABB hubMobBox = new AABB(hc.getX() - 125, hc.getY() - 30, hc.getZ() - 125,
-                hc.getX() + 125, hc.getY() + 160, hc.getZ() + 125);
+        boolean launchPadsOk = hubLaunchPads == 14;
+        for (HubBuilder.LaunchPad pad : HubBuilder.getLaunchPads()) {
+            BlockPos pc = pad.padCenter();
+            if (!hubLvl.getBlockState(pc).is(Blocks.SEA_LANTERN)
+                    || !hubLvl.getBlockState(pc.offset(1, 0, 0)).is(Blocks.SLIME_BLOCK)
+                    || !hubLvl.getBlockState(pc.offset(-1, 0, 0)).is(Blocks.SLIME_BLOCK)) {
+                launchPadsOk = false;
+            }
+        }
+        AABB hubMobBox = new AABB(hc.getX() - 150, hc.getY() - 40, hc.getZ() - 150,
+                hc.getX() + 150, hc.getY() + 175, hc.getZ() + 150);
         long strayHubMobs = hubLvl.getEntities((net.minecraft.world.entity.Entity) null, hubMobBox,
                 e -> e instanceof net.minecraft.world.entity.Mob && !e.entityTags().contains("finlandia_hub_entity")).size();
-        if (hubPortals != 7 || !beaconOk || strayHubMobs > 0) {
-            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Grand Sky Hub check failed: portals={}, undergroundBeacon={}, strayMobs={}!",
-                    hubPortals, beaconOk, strayHubMobs);
+        if (hubPortals != 7 || !beaconOk || !launchPadsOk || strayHubMobs > 0) {
+            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Grand Realms Sky Hub check failed: portals={}, launchPads={} (ok={}), undergroundBeacon={}, strayMobs={}!",
+                    hubPortals, hubLaunchPads, launchPadsOk, beaconOk, strayHubMobs);
             totalFailed++;
         } else {
-            FinlandiaMod.LOGGER.info("[VERIFY] Grand Sky Hub v{} verified: {} heptagonal mega islands (r={}), central plaza (r={}), underground beacon flush, 0 stray sky mobs.",
-                    FinlandiaMod.getModVersion(), hubPortals, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS);
+            FinlandiaMod.LOGGER.info("[VERIFY] Grand Realms Sky Hub v{} verified: {} bespoke realms (r={}), central citadel (r={}), {} grounded Slime Launch Pads, underground beacon flush, 0 stray sky mobs.",
+                    FinlandiaMod.getModVersion(), hubPortals, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS, hubLaunchPads);
         }
 
         // 6. Verify Always Day + No Weather across all levels

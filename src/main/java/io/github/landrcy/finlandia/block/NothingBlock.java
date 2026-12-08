@@ -116,7 +116,11 @@ public final class NothingBlock extends Block {
         if (FinlandiaMod.getArcadeManager().getBedWarsManager().handleNothingBlockTouch(player)) {
             return;
         }
-        // Outside BedWars: touching a Nothing Block kills instantly
+        // In FFA, perimeter NothingBlocks act as clean invisible sky-cliff walls with pure void behind them (never insta-kill!)
+        if (FinlandiaMod.getArcadeManager().getFfaGame().isParticipant(player.getUUID())) {
+            return;
+        }
+        // Outside BedWars/FFA: touching a Nothing Block kills instantly
         player.hurtServer((ServerLevel) level, level.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
     }
 }

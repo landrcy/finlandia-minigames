@@ -162,11 +162,11 @@ public final class RealMapInstaller {
                     skyWarsLevel.dimension().identifier());
         }
 
-        // Pre-build & force-load custom FFA Sky Kit-Builder Lobby + initial 16-chunk Overworld arena slice!
+        // Pre-build & force-load custom FFA Sky Kit-Builder Lobby (~10ms); initial 16x16 pure-void arena pre-warms smoothly in background!
         ServerLevel ffaLevel = server.getLevel(io.github.landrcy.finlandia.core.FinlandiaWorlds.FFA_DIMENSION);
         if (ffaLevel != null) {
-            FinlandiaMod.getArcadeManager().getFfaGame().ensureLobbyAndArenaReady(ffaLevel);
-            FinlandiaMod.LOGGER.info("Pre-built & force-loaded FFA Sky Kit-Builder Lobby + 16-chunk arena in {}.",
+            FinlandiaMod.getArcadeManager().getFfaGame().ensureLobbyReadyOnly(ffaLevel);
+            FinlandiaMod.LOGGER.info("Pre-built & force-loaded FFA Sky Kit-Builder Lobby in {} (16x16 pure-void arena pre-warming smoothly in background).",
                     ffaLevel.dimension().identifier());
         }
 

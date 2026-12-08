@@ -16,7 +16,10 @@ import io.github.landrcy.finlandia.skywars.SkyWarsGame;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,16 +48,35 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Master controller for the • finlandia • Grand Floating-Islands Sky Hub,
- * walk-in island portals, island Villager NPCs, Nether Star Game Selector,
- * Survival Overworld portal, Void Bed Wars, Makers Wars II, Custom Pillars of Fortune,
- * Custom SkyWars, Dungeon of the Arbalist, and Custom 16-Chunk FFA!
+ * Master controller for the • finlandia • Grand Realms Sky Hub,
+ * parabolic Slime Launch Pads, ornate walk-in island portals, island Villager NPCs,
+ * Nether Star Game Selector, Survival Overworld portal, Void Bed Wars, Makers Wars II,
+ * Custom Pillars of Fortune, Custom SkyWars, Dungeon of the Arbalist, and 16×16 Chunk Pure-Void FFA!
  */
 public final class FinlandiaArcadeManager {
 
     private static final long PORTAL_COOLDOWN_TICKS = 50L;
     private static final long HUB_ITEM_COOLDOWN_TICKS = 10L;
     private static final int HUB_BUFF_DURATION_TICKS = 80;
+    private static final int LAUNCH_DURATION_TICKS = 34; // 1.7s silky-smooth parabolic arc (zero flying-kick risk!)
+    private static final long LAUNCH_COOLDOWN_TICKS = 30L;
+    private static final int HUB_SAFE_RADIUS = 150;
+
+    private static final class ActiveLaunch {
+        final HubBuilder.LaunchPad pad;
+        final Vec3 from;
+        final Vec3 to;
+        final double apexY;
+        final int durationTicks = LAUNCH_DURATION_TICKS;
+        int tick = 0;
+
+        ActiveLaunch(HubBuilder.LaunchPad pad, Vec3 from) {
+            this.pad = pad;
+            this.from = from;
+            this.to = pad.destPos();
+            this.apexY = pad.apexY();
+        }
+    }
 
     private final PlayerStateStore sharedStates = new PlayerStateStore();
     private final PlayerStateStore survivalStates = new PlayerStateStore();
@@ -67,6 +89,8 @@ public final class FinlandiaArcadeManager {
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
     private final Map<UUID, Long> hubItemCooldownUntil = new java.util.HashMap<>();
+    private final Map<UUID, ActiveLaunch> activeLaunches = new java.util.HashMap<>();
+    private final Map<UUID, Long> launchCooldownUntil = new java.util.HashMap<>();
     private long serverTick = 0L;
 
     public FinlandiaArcadeManager() {
@@ -100,6 +124,18 @@ public final class FinlandiaArcadeManager {
 
     public FfaGame getFfaGame() {
         return ffaGame;
+    }
+
+    public boolean isLaunching(UUID playerId) {
+        return activeLaunches.containsKey(playerId);
+    }
+
+    private void cancelLaunch(ServerPlayer player) {
+        if (player == null) return;
+        if (activeLaunches.remove(player.getUUID()) != null) {
+            player.setNoGravity(false);
+            player.fallDistance = 0.0;
+        }
     }
 
     public boolean isGhost(UUID playerId) {
@@ -163,7 +199,7 @@ public final class FinlandiaArcadeManager {
         sendToHub(player, server);
         player.sendSystemMessage(Component.literal("Welcome to ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
-                .append(Component.literal(" v" + FinlandiaMod.getModVersion() + "! Cross any Sky-Bridge, talk to an Island NPC, or right-click your ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(" v" + FinlandiaMod.getModVersion() + "! Ride any Slime Launch Pad, talk to an Island NPC, or right-click your ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("★ Game Selector").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                 .append(Component.literal(" star (or ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("/survival").withStyle(ChatFormatting.GREEN))
@@ -183,6 +219,7 @@ public final class FinlandiaArcadeManager {
         if (player.isRemoved()) {
             return;
         }
+        cancelLaunch(player);
         if (isInRegularVanillaDimension(player) && !isInAnyGame(player.getUUID())) {
             survivalStates.captureOrUpdate(player);
         }
@@ -203,6 +240,7 @@ public final class FinlandiaArcadeManager {
 
         player.removeAllEffects();
         PlayerStateStore.resetPlayerAttributes(player);
+        player.setNoGravity(false);
         player.getInventory().clearContent();
         player.setGameMode(GameType.ADVENTURE);
         player.setHealth(player.getMaxHealth());
@@ -211,6 +249,7 @@ public final class FinlandiaArcadeManager {
         player.clearFire();
         player.fallDistance = 0.0;
         portalCooldownUntil.put(player.getUUID(), serverTick + PORTAL_COOLDOWN_TICKS);
+        launchCooldownUntil.put(player.getUUID(), serverTick + LAUNCH_COOLDOWN_TICKS);
         player.teleportTo(voidLevel, hubSpawn.x, hubSpawn.y, hubSpawn.z, Set.of(), 180.0f, 0.0f, true);
         applyHubMovementBuffs(player);
         ensurePlayerHasMenuStar(player);
@@ -218,7 +257,7 @@ public final class FinlandiaArcadeManager {
         SoundHelper.sendTitle(
                 player,
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.literal("6 Minigames + Survival • Walk a Sky-Bridge or use ★ Star!").withStyle(ChatFormatting.AQUA),
+                Component.literal("Grand Realms Hub • Ride a Launch Pad or use ★ Star!").withStyle(ChatFormatting.AQUA),
                 5, 45, 10
         );
         SoundHelper.play(player, SoundEvents.ENDERMAN_TELEPORT, 0.8f, 1.2f);
@@ -237,6 +276,7 @@ public final class FinlandiaArcadeManager {
         if (player.isRemoved()) {
             return;
         }
+        cancelLaunch(player);
         leaveCurrentGameForWarp(player, server);
         sharedStates.discard(player.getUUID());
         portalCooldownUntil.put(player.getUUID(), serverTick + PORTAL_COOLDOWN_TICKS);
@@ -284,6 +324,7 @@ public final class FinlandiaArcadeManager {
         if (player.isRemoved()) {
             return false;
         }
+        cancelLaunch(player);
         if (HubBuilder.TARGET_SURVIVAL.equalsIgnoreCase(gameId)) {
             sendToSurvival(player, server);
             return true;
@@ -357,6 +398,7 @@ public final class FinlandiaArcadeManager {
     }
 
     public void onPlayerDisconnect(ServerPlayer player, MinecraftServer server) {
+        cancelLaunch(player);
         partyManager.onPlayerDisconnect(player, server);
         leaveCurrentGame(player, server, false);
         // Restore any saved Survival Overworld inventory before playerdata saves to disk
@@ -366,6 +408,7 @@ public final class FinlandiaArcadeManager {
         }
         portalCooldownUntil.remove(player.getUUID());
         hubItemCooldownUntil.remove(player.getUUID());
+        launchCooldownUntil.remove(player.getUUID());
     }
 
     private void leaveCurrentGameForWarp(ServerPlayer player, MinecraftServer server) {
@@ -412,7 +455,7 @@ public final class FinlandiaArcadeManager {
         player.containerMenu.broadcastChanges();
     }
 
-    // --- Server Tick, Walk-In Portals & Live Right-Side HUD Sync ---
+    // --- Server Tick, Slime Launch Pads, Walk-In Portals & Live Right-Side HUD Sync ---
 
     public void tickServer(MinecraftServer server) {
         serverTick++;
@@ -425,7 +468,8 @@ public final class FinlandiaArcadeManager {
         // Clean out player mappings after games reset
         playerGames.entrySet().removeIf(e -> !e.getValue().isParticipant(e.getKey()));
 
-        // Keep players standing on the Grand Sky Hub safe, buffed with Speed II + Jump Boost II, emit portal particles, sweep stray animals, & handle walk-in portals
+        // Keep players standing on the Grand Realms Sky Hub safe, buffed with Speed II + Jump Boost II,
+        // drive parabolic Slime Launch Pad flights, emit portal & launch-arc particles, sweep stray mobs, & handle walk-in portals
         ServerLevel hubLevel = FinlandiaWorlds.getVoidLevel(server);
         boolean voidActive = FinlandiaWorlds.isVoidDimensionActive(server);
         boolean refreshHubBuffs = (serverTick % 20L == 0L);
@@ -436,20 +480,48 @@ public final class FinlandiaArcadeManager {
                 boolean onHub = player.level() == hubLevel
                         && !isInAnyGame(player.getUUID())
                         && (voidActive || (player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE
-                                && Math.abs(player.getX() - hc.getX()) <= 115
-                                && Math.abs(player.getZ() - hc.getZ()) <= 115));
+                                && Math.abs(player.getX() - hc.getX()) <= HUB_SAFE_RADIUS
+                                && Math.abs(player.getZ() - hc.getZ()) <= HUB_SAFE_RADIUS));
                 if (onHub) {
                     anyOnHub = true;
                     player.getFoodData().setFoodLevel(20);
                     if (refreshHubBuffs) {
                         applyHubMovementBuffs(player);
                     }
-                    if (player.getY() < hc.getY() - 18) {
+
+                    // 1. Active parabolic Slime Launch Pad flight takes precedence over void rescue & portal checks!
+                    ActiveLaunch launch = activeLaunches.get(player.getUUID());
+                    if (launch != null) {
+                        stepActiveLaunch(player, hubLevel, launch);
+                        continue;
+                    }
+
+                    // 2. Void safety rescue (below deepest organic island spire)
+                    if (player.getY() < hc.getY() - 28) {
                         Vec3 hubSpawn = HubBuilder.getSpawnPos();
+                        player.fallDistance = 0.0;
                         player.teleportTo(hubLevel, hubSpawn.x, hubSpawn.y, hubSpawn.z, Set.of(), 180.0f, 0.0f, true);
                         continue;
                     }
-                    // Walk-in shimmering island portal detection (with warp cooldown)
+
+                    // 3. Grounded Slime Launch Pad detection (with post-landing cooldown)
+                    long launchReadyAt = launchCooldownUntil.getOrDefault(player.getUUID(), 0L);
+                    if (serverTick >= launchReadyAt) {
+                        Vec3 feetPos = player.position().add(0.0, 0.35, 0.0);
+                        boolean launched = false;
+                        for (HubBuilder.LaunchPad pad : HubBuilder.getLaunchPads()) {
+                            if (pad.triggerBox().contains(feetPos)) {
+                                startLaunch(player, hubLevel, pad);
+                                launched = true;
+                                break;
+                            }
+                        }
+                        if (launched) {
+                            continue;
+                        }
+                    }
+
+                    // 4. Ornate walk-in island portal detection (with warp cooldown)
                     long cooldown = portalCooldownUntil.getOrDefault(player.getUUID(), 0L);
                     if (serverTick >= cooldown) {
                         Vec3 feetMid = player.position().add(0.0, 0.6, 0.0);
@@ -465,10 +537,13 @@ public final class FinlandiaArcadeManager {
                             }
                         }
                     }
+                } else {
+                    cancelLaunch(player);
                 }
             }
             if (anyOnHub && (serverTick % 5L == 0L)) {
                 HubBuilder.emitPortalParticles(hubLevel);
+                HubBuilder.emitLaunchArcParticles(hubLevel);
             }
             if (serverTick % 40L == 0L) {
                 HubBuilder.sweepStrayHubMobs(hubLevel);
@@ -477,6 +552,87 @@ public final class FinlandiaArcadeManager {
 
         if (serverTick % 20L == 0L) {
             syncHudToAll(server);
+        }
+    }
+
+    private void startLaunch(ServerPlayer player, ServerLevel hubLevel, HubBuilder.LaunchPad pad) {
+        // Pre-warm destination chunks so the target island is rendered before touchdown!
+        int dcx = BlockPos.containing(pad.destPos()).getX() >> 4;
+        int dcz = BlockPos.containing(pad.destPos()).getZ() >> 4;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                hubLevel.getChunk(dcx + dx, dcz + dz, ChunkStatus.FULL, true);
+            }
+        }
+
+        Vec3 start = new Vec3(pad.padCenter().getX() + 0.5, pad.padCenter().getY() + 1.15, pad.padCenter().getZ() + 0.5);
+        ActiveLaunch launch = new ActiveLaunch(pad, start);
+        activeLaunches.put(player.getUUID(), launch);
+        player.setNoGravity(true);
+        player.fallDistance = 0.0;
+
+        Vec3 firstStep = HubBuilder.evalLaunchArc(launch.from, launch.to, launch.apexY, 1.0 / launch.durationTicks);
+        player.setDeltaMovement(firstStep.subtract(player.position()));
+        if (player.connection != null) {
+            player.connection.send(new ClientboundSetEntityMotionPacket(player));
+        }
+
+        SoundHelper.play(player, SoundEvents.SLIME_BLOCK_PLACE, 1.0f, 1.15f);
+        SoundHelper.play(player, SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.85f, 1.25f);
+        SoundHelper.sendActionBar(player, Component.literal("✈ Launching to " + pad.targetLabel() + "!")
+                .withStyle(pad.color(), ChatFormatting.BOLD));
+        hubLevel.sendParticles(ParticleTypes.CLOUD, start.x, start.y, start.z, 10, 0.6, 0.25, 0.6, 0.05);
+    }
+
+    private void stepActiveLaunch(ServerPlayer player, ServerLevel hubLevel, ActiveLaunch launch) {
+        launch.tick++;
+        player.setNoGravity(true);
+        player.fallDistance = 0.0;
+
+        if (launch.tick >= launch.durationTicks) {
+            activeLaunches.remove(player.getUUID());
+            player.setNoGravity(false);
+            player.fallDistance = 0.0;
+            player.setDeltaMovement(Vec3.ZERO);
+            launchCooldownUntil.put(player.getUUID(), serverTick + LAUNCH_COOLDOWN_TICKS);
+            player.teleportTo(hubLevel, launch.to.x, launch.to.y, launch.to.z, Set.of(), player.getYRot(), player.getXRot(), true);
+            if (player.connection != null) {
+                player.connection.send(new ClientboundSetEntityMotionPacket(player));
+            }
+            SoundHelper.play(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f, 1.25f);
+            hubLevel.sendParticles(ParticleTypes.FIREWORK, launch.to.x, launch.to.y + 0.3, launch.to.z, 10, 0.5, 0.3, 0.5, 0.05);
+            SoundHelper.sendActionBar(player, Component.literal("✦ Arrived at " + launch.pad.targetLabel() + "!")
+                    .withStyle(launch.pad.color(), ChatFormatting.BOLD));
+            return;
+        }
+
+        double rawT = launch.tick / (double) launch.durationTicks;
+        double smooth = rawT * rawT * (3.0 - 2.0 * rawT);
+        double t = 0.35 * smooth + 0.65 * rawT;
+        Vec3 targetPos = HubBuilder.evalLaunchArc(launch.from, launch.to, launch.apexY, t);
+        Vec3 curPos = player.position();
+        Vec3 vel = targetPos.subtract(curPos);
+
+        // Guide real clients smoothly via velocity packets (zero rubberband stutter!), while also advancing
+        // server position cleanly when drift exceeds 2.2 blocks (covers WASD resistance & headless test players)
+        if (curPos.distanceToSqr(targetPos) > 4.84) {
+            player.setPos(targetPos.x, targetPos.y, targetPos.z);
+            double nextRaw = Math.min(1.0, (launch.tick + 1) / (double) launch.durationTicks);
+            double nextSmooth = nextRaw * nextRaw * (3.0 - 2.0 * nextRaw);
+            Vec3 nextTarget = HubBuilder.evalLaunchArc(launch.from, launch.to, launch.apexY, 0.35 * nextSmooth + 0.65 * nextRaw);
+            player.setDeltaMovement(nextTarget.subtract(targetPos));
+        } else {
+            player.setDeltaMovement(vel);
+        }
+        if (player.connection != null) {
+            player.connection.send(new ClientboundSetEntityMotionPacket(player));
+        }
+
+        // Sparkling colored contrail behind the soaring player
+        if ((launch.tick & 1) == 0) {
+            DustParticleOptions dust = new DustParticleOptions(launch.pad.arcColorRgb(), 1.3f);
+            hubLevel.sendParticles(dust, targetPos.x, targetPos.y + 0.2, targetPos.z, 3, 0.2, 0.15, 0.2, 0.0);
+            hubLevel.sendParticles(ParticleTypes.CLOUD, targetPos.x, targetPos.y, targetPos.z, 1, 0.12, 0.1, 0.12, 0.01);
         }
     }
 
@@ -660,6 +816,7 @@ public final class FinlandiaArcadeManager {
         bedWarsManager.shutdownAll();
         if (server != null && server.getPlayerList() != null) {
             for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+                cancelLaunch(player);
                 if (survivalStates.hasSnapshot(player.getUUID())) {
                     survivalStates.restore(player, server);
                 }
@@ -668,6 +825,8 @@ public final class FinlandiaArcadeManager {
         playerGames.clear();
         portalCooldownUntil.clear();
         hubItemCooldownUntil.clear();
+        activeLaunches.clear();
+        launchCooldownUntil.clear();
         HubBuilder.markNeedsRebuild();
     }
 
@@ -697,7 +856,8 @@ public final class FinlandiaArcadeManager {
         if (server != null && !FinlandiaWorlds.isVoidDimensionActive(server)
                 && player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE) {
             BlockPos hc = FinlandiaWorlds.HUB_CENTER;
-            return Math.abs(player.getX() - hc.getX()) <= 115 && Math.abs(player.getZ() - hc.getZ()) <= 115;
+            return Math.abs(player.getX() - hc.getX()) <= HUB_SAFE_RADIUS
+                    && Math.abs(player.getZ() - hc.getZ()) <= HUB_SAFE_RADIUS;
         }
         return false;
     }

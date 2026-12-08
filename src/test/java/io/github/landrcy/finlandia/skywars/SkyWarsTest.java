@@ -156,5 +156,6 @@ class SkyWarsTest {
             }
         }
         assertTrue(spearsSeen > 100, "Spears should continue spawning across SkyWars chests");
+        assertEquals(32, SkyWarsGame.STARTER_STONE_COUNT, "Players must start SkyWars with 32 Stone blocks!");
     }
 }

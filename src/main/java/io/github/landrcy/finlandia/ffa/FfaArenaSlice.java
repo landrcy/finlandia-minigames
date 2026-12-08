@@ -9,20 +9,27 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Immutable descriptor for a randomly generated <b>16-chunk (4×4 chunks = 64×64 blocks)</b>
- * FFA arena slice inside {@code finlandia:ffa}.
+ * Immutable descriptor for a randomly generated <b>16×16 chunk (256 chunks = 256×256 blocks)</b>
+ * FFA floating world cutout suspended inside pure void, copied cleanly from a random
+ * {@code 16×16} Overworld noise coordinate ({@link #sourceOriginChunkX()}, {@link #sourceOriginChunkZ()}).
  */
 public record FfaArenaSlice(
         int rotationNumber,
         int originChunkX,
         int originChunkZ,
+        int sourceOriginChunkX,
+        int sourceOriginChunkZ,
         int minSurfaceY,
         int maxSurfaceY
 ) {
-    public static final int CHUNKS_PER_SIDE = 4;
-    public static final int TOTAL_CHUNKS = CHUNKS_PER_SIDE * CHUNKS_PER_SIDE; // Exact 16 chunks!
-    public static final int SIZE_BLOCKS = CHUNKS_PER_SIDE * 16; // 64 blocks
-    public static final int SKY_DROP_HEIGHT_ABOVE_TERRAIN = 58;
+    public static final int CHUNKS_PER_SIDE = 16;
+    public static final int TOTAL_CHUNKS = CHUNKS_PER_SIDE * CHUNKS_PER_SIDE; // Exact 16×16 = 256 chunks!
+    public static final int SIZE_BLOCKS = CHUNKS_PER_SIDE * 16; // 256 blocks per side
+    public static final int SKY_DROP_HEIGHT_ABOVE_TERRAIN = 64;
+
+    public FfaArenaSlice(int rotationNumber, int originChunkX, int originChunkZ, int minSurfaceY, int maxSurfaceY) {
+        this(rotationNumber, originChunkX, originChunkZ, originChunkX, originChunkZ, minSurfaceY, maxSurfaceY);
+    }
 
     public int minBlockX() {
         return originChunkX << 4;
@@ -49,7 +56,7 @@ public record FfaArenaSlice(
     }
 
     public int skyDropY() {
-        return Math.min(305, Math.max(125, maxSurfaceY + SKY_DROP_HEIGHT_ABOVE_TERRAIN));
+        return Math.min(305, Math.max(135, maxSurfaceY + SKY_DROP_HEIGHT_ABOVE_TERRAIN));
     }
 
     public List<ChunkPos> getChunks() {
@@ -73,12 +80,12 @@ public record FfaArenaSlice(
     }
 
     /**
-     * Picks a randomized sky-drop coordinate safely inside the inner 40×40 core of the 16-chunk
-     * arena so the player glides smoothly down over the terrain.
+     * Picks a randomized sky-drop coordinate safely inside the inner 180×180 core of the 16×16 chunk
+     * (256×256 block) arena so the player glides smoothly down anywhere over the terrain.
      */
     public Vec3 pickSkyDropPos(RandomSource rng) {
-        double offsetX = (rng.nextDouble() - 0.5) * 36.0;
-        double offsetZ = (rng.nextDouble() - 0.5) * 36.0;
+        double offsetX = (rng.nextDouble() - 0.5) * 180.0;
+        double offsetZ = (rng.nextDouble() - 0.5) * 180.0;
         return new Vec3(centerX() + offsetX, skyDropY(), centerZ() + offsetZ);
     }
 

@@ -35,21 +35,24 @@ class FfaTest {
     }
 
     @Test
-    void arenaSliceIsExactly16RandomChunksAnd64By64Blocks() {
-        FfaArenaSlice slice = new FfaArenaSlice(1, 50, -30, 62, 84);
-        assertEquals(16, FfaArenaSlice.TOTAL_CHUNKS);
-        assertEquals(64, FfaArenaSlice.SIZE_BLOCKS);
+    void arenaSliceIsExactly16By16RandomChunksAnd256By256Blocks() {
+        FfaArenaSlice slice = new FfaArenaSlice(1, 16, 16, 120, -80, 62, 84);
+        assertEquals(16, FfaArenaSlice.CHUNKS_PER_SIDE);
+        assertEquals(256, FfaArenaSlice.TOTAL_CHUNKS);
+        assertEquals(256, FfaArenaSlice.SIZE_BLOCKS);
         assertEquals(600, FfaGame.ROTATION_INTERVAL_SECONDS);
         assertEquals(12_000, FfaGame.ROTATION_INTERVAL_TICKS);
 
         List<ChunkPos> chunks = slice.getChunks();
-        assertEquals(16, chunks.size());
-        assertEquals(16, new HashSet<>(chunks).size(), "All 16 chunks must be distinct!");
+        assertEquals(256, chunks.size());
+        assertEquals(256, new HashSet<>(chunks).size(), "All 256 chunks (16x16) must be distinct!");
 
-        assertEquals(50 * 16, slice.minBlockX());
-        assertEquals(54 * 16 - 1, slice.maxBlockX());
-        assertEquals(-30 * 16, slice.minBlockZ());
-        assertEquals(-26 * 16 - 1, slice.maxBlockZ());
+        assertEquals(16 * 16, slice.minBlockX());
+        assertEquals(32 * 16 - 1, slice.maxBlockX());
+        assertEquals(16 * 16, slice.minBlockZ());
+        assertEquals(32 * 16 - 1, slice.maxBlockZ());
+        assertEquals(120, slice.sourceOriginChunkX());
+        assertEquals(-80, slice.sourceOriginChunkZ());
 
         assertTrue(slice.isBlockInside(new BlockPos(slice.minBlockX(), 70, slice.minBlockZ())));
         assertTrue(slice.isBlockInside(new BlockPos(slice.maxBlockX(), 70, slice.maxBlockZ())));

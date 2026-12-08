@@ -33,6 +33,7 @@ public final class FinlandiaWorlds {
     public static final ResourceKey<Level> PILLARS_OF_FORTUNE_DIMENSION = dim("pillars_of_fortune");
     public static final ResourceKey<Level> SKYWARS_DIMENSION = dim("skywars");
     public static final ResourceKey<Level> FFA_DIMENSION = dim("ffa");
+    public static final ResourceKey<Level> FFA_SOURCE_DIMENSION = dim("ffa_source");
     public static final ResourceKey<Level> SPLEEF_DIMENSION = dim("spleef");
     public static final ResourceKey<Level> ELYTRA_RACE_DIMENSION = dim("elytra_race");
 

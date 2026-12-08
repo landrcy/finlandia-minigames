@@ -3,10 +3,12 @@ package io.github.landrcy.finlandia.realmaps;
 import com.mojang.authlib.GameProfile;
 import io.github.landrcy.finlandia.FinlandiaMod;
 import io.github.landrcy.finlandia.bedwars.BedWarsShopCatalog;
+import io.github.landrcy.finlandia.block.FinlandiaBlocks;
 import io.github.landrcy.finlandia.core.FinlandiaWorlds;
 import io.github.landrcy.finlandia.core.FireballRules;
 import io.github.landrcy.finlandia.hub.FinlandiaArcadeManager;
 import io.github.landrcy.finlandia.hub.GameSelectorMenu;
+import io.github.landrcy.finlandia.hub.HubBuilder;
 import io.github.landrcy.finlandia.pillars.PillarsArenaBuilder;
 import io.github.landrcy.finlandia.pillars.PillarsLootPool;
 import io.github.landrcy.finlandia.pillars.PillarsOfFortuneGame;
@@ -180,6 +182,7 @@ public final class SimulatedPlayerAudit {
     private enum Stage {
         IDLE,
         CONNECT_HUB,
+        HUB_LAUNCH_PAD_RIDE,
         ARBALIST_JOIN,
         ARBALIST_TREASURE_WAIT,
         MAKERS_WARS_JOIN,
@@ -201,6 +204,9 @@ public final class SimulatedPlayerAudit {
     private ServerPlayer simPlayer;
     private CapturingConnection conn;
     private EmbeddedChannel channel;
+    private HubBuilder.LaunchPad testLaunchPad = null;
+    private boolean sawLaunchActive = false;
+    private double launchPeakY = 0.0;
 
     public boolean isRunning() {
         return stage != Stage.IDLE && stage != Stage.DONE;
@@ -379,8 +385,54 @@ public final class SimulatedPlayerAudit {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
                     }
+                    testLaunchPad = HubBuilder.getLaunchPads().stream()
+                            .filter(p -> "arbalist_out".equals(p.id()))
+                            .findFirst()
+                            .orElse(null);
+                    sawLaunchActive = false;
+                    launchPeakY = 0.0;
+                    transition(Stage.HUB_LAUNCH_PAD_RIDE);
+                }
+            }
+            case HUB_LAUNCH_PAD_RIDE -> {
+                FinlandiaArcadeManager arcade = FinlandiaMod.getArcadeManager();
+                if (testLaunchPad == null) {
+                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Missing arbalist_out Slime Launch Pad!");
+                    failedChecks++;
                     clickMenuSlot(server, "arbalist", 30);
                     transition(Stage.ARBALIST_JOIN);
+                } else {
+                    // Wait 24 ticks so sendToHub's 30-tick post-join launch cooldown has cleanly expired, then step onto pad!
+                    if (stageTicks == 24) {
+                        BlockPos pc = testLaunchPad.padCenter();
+                        simPlayer.setPos(pc.getX() + 0.5, pc.getY() + 1.0, pc.getZ() + 0.5);
+                    }
+                    if (arcade.isLaunching(simPlayer.getUUID())) {
+                        sawLaunchActive = true;
+                        launchPeakY = Math.max(launchPeakY, simPlayer.getY());
+                    } else if (sawLaunchActive || stageTicks >= 95) {
+                        double distToDest = simPlayer.position().distanceTo(testLaunchPad.destPos());
+                        boolean arrivedOk = sawLaunchActive
+                                && launchPeakY >= testLaunchPad.apexY() - 2.5
+                                && distToDest <= 2.5
+                                && !simPlayer.isNoGravity()
+                                && simPlayer.getHealth() >= simPlayer.getMaxHealth() - 0.1f;
+                        FinlandiaMod.LOGGER.info(
+                                "[VERIFY-SIM] HUB LAUNCH PAD LIVE => pad={}, launched={}, peakY={} (apex={}), distToDest={}, noGravity={}, hp={}, ok={}",
+                                testLaunchPad.id(), sawLaunchActive,
+                                String.format(java.util.Locale.ROOT, "%.1f", launchPeakY),
+                                String.format(java.util.Locale.ROOT, "%.1f", testLaunchPad.apexY()),
+                                String.format(java.util.Locale.ROOT, "%.2f", distToDest),
+                                simPlayer.isNoGravity(),
+                                String.format(java.util.Locale.ROOT, "%.1f", simPlayer.getHealth()),
+                                arrivedOk);
+                        if (!arrivedOk) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Slime Launch Pad ride check failed!");
+                            failedChecks++;
+                        }
+                        clickMenuSlot(server, "arbalist", 30);
+                        transition(Stage.ARBALIST_JOIN);
+                    }
                 }
             }
             case ARBALIST_JOIN -> {
@@ -630,14 +682,16 @@ public final class SimulatedPlayerAudit {
                 if (skyWars.getState() == SkyWarsGame.State.ACTIVE && stageTicks >= 5) {
                     boolean solo = skyWars.isSoloMode();
 
-                    // Verify v5.2.1 starter kit: Full Leather Armor + Stone Sword, Stone Pickaxe, Stone Shovel (ZERO axes!)
+                    // Verify v5.3.2 starter kit: Full Leather Armor + Stone Sword, Stone Pickaxe, Stone Shovel + 32 Stone Blocks (ZERO axes!)
                     boolean starterKitOk = simPlayer.getItemBySlot(EquipmentSlot.HEAD).is(Items.LEATHER_HELMET)
                             && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE)
                             && simPlayer.getItemBySlot(EquipmentSlot.LEGS).is(Items.LEATHER_LEGGINGS)
                             && simPlayer.getItemBySlot(EquipmentSlot.FEET).is(Items.LEATHER_BOOTS)
                             && simPlayer.getInventory().getItem(0).is(Items.STONE_SWORD)
                             && simPlayer.getInventory().getItem(1).is(Items.STONE_PICKAXE)
-                            && simPlayer.getInventory().getItem(2).is(Items.STONE_SHOVEL);
+                            && simPlayer.getInventory().getItem(2).is(Items.STONE_SHOVEL)
+                            && simPlayer.getInventory().getItem(3).is(Items.STONE)
+                            && simPlayer.getInventory().getItem(3).getCount() == 32;
                     for (int i = 0; i < simPlayer.getInventory().getContainerSize(); i++) {
                         if (SkyWarsLootTable.isAxe(simPlayer.getInventory().getItem(i))) {
                             starterKitOk = false;
@@ -1375,11 +1429,53 @@ public final class SimulatedPlayerAudit {
                             enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING));
                     boolean enchantCmdsOk = sharpLvl == 5 && fireLvl == 2 && unbLvl == 3;
 
-                    // 3. Verify 16-chunk (4x4) randomly generated Overworld arena + 10-minute rotation interval
+                    // 3. Verify 16x16 (256-chunk = 256x256) pure-void Overworld cutout + NothingBlock walls + 100% pure void right outside!
                     var arena1 = ffa.getCurrentArena();
-                    boolean arena16ChunksOk = arena1 != null
-                            && arena1.getChunks().size() == 16
+                    boolean ffaVoidGenOk = ffaLevel != null
+                            && ffaLevel.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.FlatLevelSource;
+                    boolean arena256ChunksOk = arena1 != null
+                            && arena1.getChunks().size() == 256
                             && io.github.landrcy.finlandia.ffa.FfaGame.ROTATION_INTERVAL_SECONDS == 600;
+                    boolean interiorTerrainOk = false;
+                    boolean wallsAndVoidOutsideOk = false;
+                    int midSurfY = -64;
+                    String midBlockName = "none";
+                    if (arena1 != null && ffaLevel != null) {
+                        int cxMid = (int) arena1.centerX();
+                        int czMid = (int) arena1.centerZ();
+                        var midChunk = ffaLevel.getChunk(cxMid >> 4, czMid >> 4, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, true);
+                        int surfY = midChunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cxMid & 15, czMid & 15) + 1;
+                        midSurfY = surfY;
+                        var topSolid = midChunk.getBlockState(new BlockPos(cxMid, surfY - 1, czMid));
+                        midBlockName = topSolid.getBlock().getName().getString();
+                        interiorTerrainOk = surfY > ffaLevel.getMinY() + 10 && !topSolid.isAir();
+
+                        // Walls right at minBlockX-1, maxBlockX+1, minBlockZ-1, maxBlockZ+1 must be NothingBlock
+                        int testY = Math.max(64, surfY);
+                        boolean wallsOk = ffaLevel.getBlockState(new BlockPos(arena1.minBlockX() - 1, testY, czMid)).is(FinlandiaBlocks.NOTHING_BLOCK)
+                                && ffaLevel.getBlockState(new BlockPos(arena1.maxBlockX() + 1, testY, czMid)).is(FinlandiaBlocks.NOTHING_BLOCK)
+                                && ffaLevel.getBlockState(new BlockPos(cxMid, testY, arena1.minBlockZ() - 1)).is(FinlandiaBlocks.NOTHING_BLOCK)
+                                && ffaLevel.getBlockState(new BlockPos(cxMid, testY, arena1.maxBlockZ() + 1)).is(FinlandiaBlocks.NOTHING_BLOCK);
+
+                        // Immediately OUTSIDE all 4 walls (minBlockX-2, maxBlockX+2, minBlockZ-2, maxBlockZ+2) across bedrock/sea/sky MUST be 100% PURE VOID (AIR)!
+                        boolean pureVoidOutside = true;
+                        for (int vy : new int[]{-60, 0, 60, testY, 120}) {
+                            if (!ffaLevel.getBlockState(new BlockPos(arena1.minBlockX() - 2, vy, czMid)).isAir()
+                                    || !ffaLevel.getBlockState(new BlockPos(arena1.maxBlockX() + 2, vy, czMid)).isAir()
+                                    || !ffaLevel.getBlockState(new BlockPos(cxMid, vy, arena1.minBlockZ() - 2)).isAir()
+                                    || !ffaLevel.getBlockState(new BlockPos(cxMid, vy, arena1.maxBlockZ() + 2)).isAir()) {
+                                pureVoidOutside = false;
+                            }
+                        }
+                        // Also verify an entire chunk outside the walls is 100% pure air!
+                        var outerChunk = ffaLevel.getChunk(arena1.originChunkX() - 2, arena1.originChunkZ());
+                        for (var sec : outerChunk.getSections()) {
+                            if (sec != null && !sec.hasOnlyAir()) {
+                                pureVoidOutside = false;
+                            }
+                        }
+                        wallsAndVoidOutsideOk = wallsOk && pureVoidOutside;
+                    }
 
                     // 4. Verify Elytra Sky-Drop: high in sky, Survival, Elytra equipped, empty mainhand, 100% INVINCIBLE in sky!
                     boolean dropped = ffa.dropIntoArena(simPlayer, server);
@@ -1406,26 +1502,29 @@ public final class SimulatedPlayerAudit {
                             && landedSword.getEnchantments().getLevel(
                                     enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING)) == 3;
 
-                    // 6. Verify 10-minute chunk rotation picks 16 BRAND-NEW random chunks & re-drops active fighters with Elytra!
+                    // 6. Verify 10-minute chunk rotation copies 256 BRAND-NEW random Overworld chunks into the void cutout & re-drops active fighters with Elytra!
                     var arena2 = ffa.rotateArenaSlice(ffaLevel, server, true);
                     boolean rotationOk = arena1 != null && arena2 != null
                             && arena2.rotationNumber() == arena1.rotationNumber() + 1
-                            && arena2.getChunks().size() == 16
-                            && (arena2.originChunkX() != arena1.originChunkX() || arena2.originChunkZ() != arena1.originChunkZ())
+                            && arena2.getChunks().size() == 256
+                            && (arena2.sourceOriginChunkX() != arena1.sourceOriginChunkX()
+                                    || arena2.sourceOriginChunkZ() != arena1.sourceOriginChunkZ())
                             && ffa.getPhase(simPlayer.getUUID()) == io.github.landrcy.finlandia.ffa.FfaGame.Phase.SKY_DROPPING
                             && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA);
 
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] FFA LIVE => kitLobby(creative)={}, bossBar={}, sanitizer(stripped={})={}, enchantCmds(s={},fa={},u={})={}, arena16Chunks={}, skyDrop(elytra,y={})={}, skyInvincible={}, landedCustomKit={}, rotate16Chunks(rot1=({},{}),rot2=({},{}))={}",
+                            "[VERIFY-SIM] FFA LIVE => kitLobby(creative)={}, bossBar={}, sanitizer(stripped={})={}, enchantCmds(s={},fa={},u={})={}, voidGen={}, arena256Chunks={}, interiorTerrain(y={},blk={})={}, walls+voidOutside={}, skyDrop(elytra,y={})={}, skyInvincible={}, landedCustomKit={}, rotate16x16(src1=({},{}),src2=({},{}))={}",
                             inKitLobby, bossBarSent, strippedCount, sanitizerOk,
                             sharpLvl, fireLvl, unbLvl, enchantCmdsOk,
-                            arena16ChunksOk, String.format(java.util.Locale.ROOT, "%.1f", simPlayer.getY()),
+                            ffaVoidGenOk, arena256ChunksOk, midSurfY, midBlockName, interiorTerrainOk, wallsAndVoidOutsideOk,
+                            String.format(java.util.Locale.ROOT, "%.1f", simPlayer.getY()),
                             skyPhaseOk, skyInvincibleOk, landedKitOk,
-                            arena1 != null ? arena1.originChunkX() : 0, arena1 != null ? arena1.originChunkZ() : 0,
-                            arena2 != null ? arena2.originChunkX() : 0, arena2 != null ? arena2.originChunkZ() : 0,
+                            arena1 != null ? arena1.sourceOriginChunkX() : 0, arena1 != null ? arena1.sourceOriginChunkZ() : 0,
+                            arena2 != null ? arena2.sourceOriginChunkX() : 0, arena2 != null ? arena2.sourceOriginChunkZ() : 0,
                             rotationOk);
 
-                    if (!inKitLobby || !bossBarSent || !sanitizerOk || !enchantCmdsOk || !arena16ChunksOk
+                    if (!inKitLobby || !bossBarSent || !sanitizerOk || !enchantCmdsOk || !ffaVoidGenOk
+                            || !arena256ChunksOk || !interiorTerrainOk || !wallsAndVoidOutsideOk
                             || !skyPhaseOk || !skyInvincibleOk || !landedKitOk || !rotationOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] FFA LIVE verification failed!");
                         failedChecks++;

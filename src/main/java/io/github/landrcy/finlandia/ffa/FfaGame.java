@@ -12,15 +12,18 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Unit;
@@ -37,6 +40,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -44,17 +48,24 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -62,12 +73,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Custom native Java <b>FFA (Free-For-All)</b> minigame in {@code finlandia:ffa}:
+ * Custom native Java <b>FFA (Free-For-All)</b> minigame in pure-void {@code finlandia:ffa}:
  * <ul>
- *   <li><b>16 Randomly Generated Chunks (4×4 = 64×64 blocks)</b> from a genuine Overworld noise world,
- *       automatically rotating to a fresh 16-chunk slice every <b>10 minutes (600s)</b></li>
+ *   <li><b>16×16 Randomly Generated Chunks (256 chunks = 256×256 blocks)</b> copied cleanly from
+ *       genuine Overworld terrain ({@code finlandia:ffa_source}) into a floating pure-void cutout,
+ *       with <b>pure open void</b> right outside the invisible {@code NothingBlock} walls,
+ *       automatically rotating every <b>10 minutes (600s)</b></li>
  *   <li><b>Creative Mode Kit-Builder Sky Lobby</b> where players freely design custom kits
  *       (strictly <b>NO</b> command blocks, barriers, spawn eggs, or OP/NBT exploit items!) and
  *       enchant held items via {@code /enchant <enchantment> [level]} (or {@code /ench}, {@code /ffa enchant})</li>
@@ -105,13 +120,24 @@ public final class FfaGame implements FinlandiaGame {
     public static final int ROTATION_INTERVAL_TICKS = ROTATION_INTERVAL_SECONDS * 20; // 12,000 ticks
     public static final BlockPos LOBBY_CENTER = new BlockPos(0, 260, 0);
     public static final Vec3 LOBBY_SPAWN = new Vec3(0.5, 261.0, 4.5);
+    private static final BlockPos FALLBACK_LOBBY_CENTER = new BlockPos(0, 260, 4000);
+    private static final int FIXED_ARENA_CHUNK_X = 24;
+    private static final int FIXED_ARENA_CHUNK_Z = 24;
+    private static final int FALLBACK_ARENA_CHUNK_Z = 274; // Z = 4384..4639 in void_arena fallback
     private static final int LOBBY_HALF_SIZE = 12;
     private static final int LOBBY_HEIGHT = 9;
-    private static final AABB DROP_PORTAL_BOX = new AABB(-2.5, 260.5, -10.5, 3.5, 265.5, -6.5);
+    private static final int PREWARM_WINDOW_TICKS = 140; // 7s before rotation, 2 chunks/tick -> all 256 chunks ready!
+    private static final int PREWARM_CHUNKS_PER_TICK = 2;
     private static final String FFA_ENTITY_TAG = "finlandia_ffa_entity";
     private static final String NPC_DROP_TAG = "finlandia_ffa_drop_npc";
     private static final String NPC_MENU_TAG = "finlandia_ffa_menu_npc";
     private static final long COMBAT_CREDIT_WINDOW_TICKS = 10 * 20L;
+    private static final Set<Heightmap.Types> ALL_HEIGHTMAPS = EnumSet.of(
+            Heightmap.Types.MOTION_BLOCKING,
+            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            Heightmap.Types.OCEAN_FLOOR,
+            Heightmap.Types.WORLD_SURFACE
+    );
 
     private final PlayerStateStore sharedStates;
     private final Set<UUID> participants = new LinkedHashSet<>();
@@ -120,16 +146,23 @@ public final class FfaGame implements FinlandiaGame {
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
-            Component.literal("⚔ FFA • 16-Chunk Rotation: 10:00 ⚔").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+            Component.literal("⚔ FFA • 16×16 Chunk Rotation: 10:00 ⚔").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
             BossEvent.BossBarColor.YELLOW,
             BossEvent.BossBarOverlay.PROGRESS
     );
 
     private boolean lobbyBuilt = false;
+    private boolean perimeterBuilt = false;
     private FfaArenaSlice currentArena = null;
     private int rotationCount = 0;
     private int ticksUntilRotation = ROTATION_INTERVAL_TICKS;
     private long tickCount = 0L;
+
+    // Background pre-warming state so the 10-minute 16×16 (256-chunk) swap has zero lag spike!
+    private boolean hasPendingSource = false;
+    private int pendingSourceCX = 0;
+    private int pendingSourceCZ = 0;
+    private int pendingPrewarmIndex = 0;
 
     public FfaGame(PlayerStateStore sharedStates) {
         this.sharedStates = sharedStates;
@@ -188,13 +221,13 @@ public final class FfaGame implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "16-Chunk Rotating World PvP • Creative Custom Kits & Elytra Sky-Drop!";
+        return "16×16 Chunk Pure-Void PvP • Creative Custom Kits & Elytra Sky-Drop!";
     }
 
     @Override
     public List<String> menuLore() {
         return List.of(
-                "16 randomly generated world chunks (4x4) rotating every 10 min!",
+                "16x16 random world chunks (256x256) floating in pure void, rotating every 10 min!",
                 "Build custom kits in Creative Lobby (NO command items!)",
                 "Enchant held gear with /enchant <enchant> [level] (or /ench)",
                 "Spawn in the sky gliding with Elytra (invincible) -> Kit on landing!"
@@ -230,30 +263,117 @@ public final class FfaGame implements FinlandiaGame {
             }
         }
         return participants.isEmpty()
-                ? "16-Chunk PvP Ready"
+                ? "16×16 Chunk PvP Ready"
                 : fighting + " Fighting • " + (participants.size() - fighting) + " Building Kits";
     }
 
-    private ServerLevel getLevel(MinecraftServer server) {
+    /**
+     * Resolves the pure-void dimension that hosts the floating 16×16 FFA arena & Sky Kit Lobby.
+     * On fresh worlds this is {@code finlandia:ffa} ({@link FlatLevelSource}). On older saves where
+     * {@code finlandia:ffa} was still a noise dimension, transparently hosts the void cutout inside
+     * {@code finlandia:void_arena} at {@code Z = 4000} so walls ALWAYS open directly onto pure void!
+     */
+    public ServerLevel resolveArenaLevel(MinecraftServer server) {
         if (server == null) {
             return null;
         }
-        return server.getLevel(FinlandiaWorlds.FFA_DIMENSION);
+        ServerLevel ffa = server.getLevel(FinlandiaWorlds.FFA_DIMENSION);
+        if (ffa != null && ffa.getChunkSource().getGenerator() instanceof FlatLevelSource) {
+            return ffa;
+        }
+        ServerLevel voidArena = server.getLevel(FinlandiaWorlds.VOID_DIMENSION);
+        if (voidArena != null && voidArena.getChunkSource().getGenerator() instanceof FlatLevelSource) {
+            return voidArena;
+        }
+        return ffa != null ? ffa : FinlandiaWorlds.getVoidLevel(server);
     }
 
     /**
-     * Pre-builds the Sky Kit-Builder Lobby and initializes the first 16-chunk arena slice.
+     * Resolves the hidden Overworld noise terrain source used to copy random 16×16 chunk cutouts.
+     */
+    public ServerLevel resolveSourceLevel(MinecraftServer server) {
+        if (server == null) {
+            return null;
+        }
+        ServerLevel source = server.getLevel(FinlandiaWorlds.FFA_SOURCE_DIMENSION);
+        if (source != null) {
+            return source;
+        }
+        ServerLevel ffa = server.getLevel(FinlandiaWorlds.FFA_DIMENSION);
+        if (ffa != null && !(ffa.getChunkSource().getGenerator() instanceof FlatLevelSource)) {
+            return ffa;
+        }
+        return server.overworld();
+    }
+
+    private ServerLevel getLevel(MinecraftServer server) {
+        return resolveArenaLevel(server);
+    }
+
+    private static boolean isVoidArenaFallback(ServerLevel arenaLevel) {
+        return arenaLevel != null && arenaLevel.dimension().equals(FinlandiaWorlds.VOID_DIMENSION);
+    }
+
+    private static BlockPos getLobbyCenter(ServerLevel arenaLevel) {
+        return isVoidArenaFallback(arenaLevel) ? FALLBACK_LOBBY_CENTER : LOBBY_CENTER;
+    }
+
+    private static Vec3 getLobbySpawn(ServerLevel arenaLevel) {
+        BlockPos c = getLobbyCenter(arenaLevel);
+        return new Vec3(c.getX() + 0.5, c.getY() + 1.0, c.getZ() + 4.5);
+    }
+
+    private static AABB getDropPortalBox(ServerLevel arenaLevel) {
+        BlockPos c = getLobbyCenter(arenaLevel);
+        return new AABB(c.getX() - 2.5, c.getY() + 0.5, c.getZ() - 10.5,
+                c.getX() + 3.5, c.getY() + 5.5, c.getZ() - 6.5);
+    }
+
+    private static int getFixedArenaChunkX(ServerLevel arenaLevel) {
+        return FIXED_ARENA_CHUNK_X;
+    }
+
+    private static int getFixedArenaChunkZ(ServerLevel arenaLevel) {
+        return isVoidArenaFallback(arenaLevel) ? FALLBACK_ARENA_CHUNK_Z : FIXED_ARENA_CHUNK_Z;
+    }
+
+    /**
+     * Fast startup hook: builds the Sky Kit-Builder Lobby (~10ms) without blocking server boot
+     * while the initial 16×16 (256-chunk) arena pre-warms smoothly in the background across server ticks!
+     */
+    public void ensureLobbyReadyOnly(ServerLevel level) {
+        if (level == null) {
+            return;
+        }
+        MinecraftServer server = level.getServer();
+        ServerLevel arenaLevel = server != null ? resolveArenaLevel(server) : level;
+        if (arenaLevel == null) {
+            return;
+        }
+        if (!lobbyBuilt) {
+            buildKitLobby(arenaLevel);
+            lobbyBuilt = true;
+        }
+    }
+
+    /**
+     * Pre-builds the Sky Kit-Builder Lobby and ensures the first 16×16 (256-chunk) void cutout arena is ready.
      */
     public void ensureLobbyAndArenaReady(ServerLevel level) {
         if (level == null) {
             return;
         }
+        MinecraftServer server = level.getServer();
+        ServerLevel arenaLevel = server != null ? resolveArenaLevel(server) : level;
+        if (arenaLevel == null) {
+            return;
+        }
         if (!lobbyBuilt) {
-            buildKitLobby(level);
+            buildKitLobby(arenaLevel);
             lobbyBuilt = true;
         }
         if (currentArena == null) {
-            rotateArenaSlice(level, null, false);
+            rotateArenaSlice(arenaLevel, server, false);
         }
     }
 
@@ -283,21 +403,22 @@ public final class FfaGame implements FinlandiaGame {
         bossBar.addPlayer(player);
 
         // Pre-warm 3x3 chunks around Sky Kit Lobby so teleport never stalls
-        int lcx = LOBBY_CENTER.getX() >> 4;
-        int lcz = LOBBY_CENTER.getZ() >> 4;
+        BlockPos lc = getLobbyCenter(level);
+        int lcx = lc.getX() >> 4;
+        int lcz = lc.getZ() >> 4;
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 level.getChunk(lcx + dx, lcz + dz, ChunkStatus.FULL, true);
             }
         }
 
-        applyDimensionRespawn(player);
+        applyDimensionRespawn(player, level);
         sendToKitLobby(player, level, pState);
         updateBossBar();
 
         SoundHelper.play(player, SoundEvents.ENDERMAN_TELEPORT, 0.85f, 1.15f);
         player.sendSystemMessage(Component.literal("========================================").withStyle(ChatFormatting.GOLD));
-        player.sendSystemMessage(Component.literal("  ⚔ Welcome to FFA (16-Chunk Custom Kit PvP)! ⚔").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        player.sendSystemMessage(Component.literal("  ⚔ Welcome to FFA (16×16 Chunk Pure-Void PvP)! ⚔").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         player.sendSystemMessage(Component.literal("  • Open your ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal("Creative Inventory (E)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                 .append(Component.literal(" to build your custom kit (NO command/OP items!).").withStyle(ChatFormatting.GRAY)));
@@ -325,9 +446,10 @@ public final class FfaGame implements FinlandiaGame {
         return true;
     }
 
-    private void applyDimensionRespawn(ServerPlayer player) {
+    private void applyDimensionRespawn(ServerPlayer player, ServerLevel arenaLevel) {
+        Vec3 spawn = getLobbySpawn(arenaLevel);
         ServerPlayer.RespawnConfig respawnConfig = new ServerPlayer.RespawnConfig(
-                LevelData.RespawnData.of(FinlandiaWorlds.FFA_DIMENSION, BlockPos.containing(LOBBY_SPAWN), 180.0f, 0.0f),
+                LevelData.RespawnData.of(arenaLevel.dimension(), BlockPos.containing(spawn), 180.0f, 0.0f),
                 true
         );
         player.setRespawnPosition(respawnConfig, false);
@@ -356,7 +478,8 @@ public final class FfaGame implements FinlandiaGame {
             FfaKitSanitizer.applyKit(player, FfaKitSanitizer.createDefaultKit());
         }
 
-        player.teleportTo(level, LOBBY_SPAWN.x, LOBBY_SPAWN.y, LOBBY_SPAWN.z, Set.of(), 180.0f, 0.0f, true);
+        Vec3 spawn = getLobbySpawn(level);
+        player.teleportTo(level, spawn.x, spawn.y, spawn.z, Set.of(), 180.0f, 0.0f, true);
         if (level.getServer() != null) {
             level.getServer().getCommands().sendCommands(player);
         }
@@ -366,7 +489,7 @@ public final class FfaGame implements FinlandiaGame {
 
     /**
      * Saves the player's current sanitized Creative kit (if in lobby) and launches them high into
-     * the sky above the active 16-chunk arena wearing an unbreakable Elytra (invincible until landing!).
+     * the sky above the active 16×16 chunk arena wearing an unbreakable Elytra (invincible until landing!).
      */
     public boolean dropIntoArena(ServerPlayer player, MinecraftServer server) {
         FfaPlayerState pState = playerStates.get(player.getUUID());
@@ -408,9 +531,14 @@ public final class FfaGame implements FinlandiaGame {
         pState.fallGraceTicks = 0;
         pState.lastAttacker = null;
 
-        // Pre-warm arena chunks before sky teleport
-        for (ChunkPos cp : currentArena.getChunks()) {
-            level.getChunk(cp.x(), cp.z(), ChunkStatus.FULL, true);
+        // Pre-warm a 3x3 chunk radius around drop point so teleport never stalls
+        Vec3 dropPos = currentArena.pickSkyDropPos(level.getRandom());
+        int dcx = BlockPos.containing(dropPos).getX() >> 4;
+        int dcz = BlockPos.containing(dropPos).getZ() >> 4;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                level.getChunk(dcx + dx, dcz + dz, ChunkStatus.FULL, true);
+            }
         }
 
         sharedStates.prepareClean(player, GameType.SURVIVAL);
@@ -427,7 +555,6 @@ public final class FfaGame implements FinlandiaGame {
         player.setItemSlot(EquipmentSlot.CHEST, glider);
         player.containerMenu.sendAllDataToRemote();
 
-        Vec3 dropPos = currentArena.pickSkyDropPos(level.getRandom());
         float yaw = currentArena.yawTowardCenter(dropPos);
         player.teleportTo(level, dropPos.x, dropPos.y, dropPos.z, Set.of(), yaw, 22.0f, true);
         player.setYRot(yaw);
@@ -473,7 +600,7 @@ public final class FfaGame implements FinlandiaGame {
         SoundHelper.sendTitle(
                 player,
                 Component.literal("⚔ FIGHT! ⚔").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
-                Component.literal("Custom Kit Equipped • 16-Chunk FFA").withStyle(ChatFormatting.GOLD),
+                Component.literal("Custom Kit Equipped • 16×16 Chunk FFA").withStyle(ChatFormatting.GOLD),
                 0, 30, 8
         );
         SoundHelper.play(player, SoundEvents.ARMOR_EQUIP_DIAMOND.value(), 1.0f, 1.05f);
@@ -639,118 +766,148 @@ public final class FfaGame implements FinlandiaGame {
     }
 
     /**
-     * Picks a brand-new random 16-chunk (4×4) slice of {@code finlandia:ffa}, force-loads all 16
-     * chunks, builds the invisible {@code NothingBlock} perimeter wall, unloads the old slice,
-     * and sky-drops all active fighters into the brand-new chunks!
+     * Picks a brand-new random <b>16×16 chunk (256 chunks = 256×256 blocks)</b> slice from
+     * {@code finlandia:ffa_source}, copies every chunk's blocks, biomes, heightmaps, and sky/block
+     * light cleanly into the fixed pure-void arena chunks so EVERYTHING outside the 1-block
+     * {@code NothingBlock} perimeter walls is <b>100% pure open void</b>, and sky-drops active fighters!
      */
-    public FfaArenaSlice rotateArenaSlice(ServerLevel level, MinecraftServer server, boolean announceAndRedrop) {
-        if (level == null) {
+    public FfaArenaSlice rotateArenaSlice(ServerLevel passedLevel, MinecraftServer server, boolean announceAndRedrop) {
+        MinecraftServer srv = server != null ? server : (passedLevel != null ? passedLevel.getServer() : null);
+        ServerLevel arenaLevel = srv != null ? resolveArenaLevel(srv) : passedLevel;
+        ServerLevel sourceLevel = srv != null ? resolveSourceLevel(srv) : passedLevel;
+        if (arenaLevel == null || sourceLevel == null) {
             return null;
         }
-        // Un-force-load previous 16 chunks cleanly
-        if (currentArena != null) {
-            for (ChunkPos oldCp : currentArena.getChunks()) {
-                level.setChunkForced(oldCp.x(), oldCp.z(), false);
-            }
+
+        int dstOriginCX = getFixedArenaChunkX(arenaLevel);
+        int dstOriginCZ = getFixedArenaChunkZ(arenaLevel);
+
+        int srcOriginCX;
+        int srcOriginCZ;
+        if (hasPendingSource) {
+            srcOriginCX = pendingSourceCX;
+            srcOriginCZ = pendingSourceCZ;
+            hasPendingSource = false;
+            pendingPrewarmIndex = 0;
+        } else {
+            int[] picked = pickGoodSourceOrigin(sourceLevel);
+            srcOriginCX = picked[0];
+            srcOriginCZ = picked[1];
         }
 
-        RandomSource rng = level.getRandom();
-        int prevCX = currentArena != null ? currentArena.originChunkX() : 0;
-        int prevCZ = currentArena != null ? currentArena.originChunkZ() : 0;
-
-        int chosenCX = 24;
-        int chosenCZ = 24;
-        int bestMinY = 63;
-        int bestMaxY = 80;
-        int bestLandScore = -1;
-
-        // Sample up to 6 random 4x4 chunk squares far from Lobby (0,0) and previous slice to find great playable terrain!
-        for (int attempt = 0; attempt < 6; attempt++) {
-            int stepX = (rng.nextBoolean() ? 1 : -1) * (40 + rng.nextInt(160));
-            int stepZ = (rng.nextBoolean() ? 1 : -1) * (40 + rng.nextInt(160));
-            int candCX = prevCX + stepX;
-            int candCZ = prevCZ + stepZ;
-            // Keep well clear of the Sky Kit-Builder Lobby around chunk (0,0)
-            if (Math.abs(candCX) < 16 && Math.abs(candCZ) < 16) {
-                candCX += 32;
-            }
-            // Clamp within +/- 15,000 chunks so coords stay clean
-            if (Math.abs(candCX) > 15000) candCX = (candCX > 0 ? 1 : -1) * (60 + rng.nextInt(200));
-            if (Math.abs(candCZ) > 15000) candCZ = (candCZ > 0 ? 1 : -1) * (60 + rng.nextInt(200));
-
-            int minY = 320;
-            int maxY = -64;
-            int landHits = 0;
-            int[][] probes = {{0, 0}, {3, 0}, {0, 3}, {3, 3}, {1, 1}, {2, 2}};
-            for (int[] pr : probes) {
-                int wx = ((candCX + pr[0]) << 4) + 8;
-                int wz = ((candCZ + pr[1]) << 4) + 8;
-                var chunk = level.getChunk(candCX + pr[0], candCZ + pr[1], ChunkStatus.FULL, true);
-                int sy = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx & 15, wz & 15);
-                minY = Math.min(minY, sy);
-                maxY = Math.max(maxY, sy);
-                BlockState surfaceState = level.getBlockState(new BlockPos(wx, sy, wz));
-                if (sy >= 63 && !surfaceState.is(Blocks.WATER)) {
-                    landHits++;
-                }
-            }
-            if (landHits > bestLandScore) {
-                bestLandScore = landHits;
-                chosenCX = candCX;
-                chosenCZ = candCZ;
-                bestMinY = minY;
-                bestMaxY = maxY;
-                if (landHits >= 4) {
-                    break;
-                }
-            }
+        // Sweep stray dropped items / arrows / non-player entities inside the previous arena box
+        int arenaMinX = dstOriginCX << 4;
+        int arenaMaxX = ((dstOriginCX + FfaArenaSlice.CHUNKS_PER_SIDE) << 4) - 1;
+        int arenaMinZ = dstOriginCZ << 4;
+        int arenaMaxZ = ((dstOriginCZ + FfaArenaSlice.CHUNKS_PER_SIDE) << 4) - 1;
+        AABB arenaBox = new AABB(arenaMinX - 2, arenaLevel.getMinY(), arenaMinZ - 2,
+                arenaMaxX + 3, arenaLevel.getMaxY(), arenaMaxZ + 3);
+        for (Entity e : arenaLevel.getEntities((Entity) null, arenaBox,
+                ent -> !(ent instanceof Player) && !ent.entityTags().contains(FFA_ENTITY_TAG))) {
+            e.discard();
         }
 
-        rotationCount++;
-        FfaArenaSlice next = new FfaArenaSlice(rotationCount, chosenCX, chosenCZ,
-                Math.max(0, bestMinY), Math.max(66, bestMaxY));
-
-        // Force-load all 16 chunks (4x4) and measure exact surface range
+        // Copy all 16×16 (256) source chunks cleanly into the fixed pure-void cutout chunks!
+        long t0 = System.currentTimeMillis();
+        LevelLightEngine srcLight = sourceLevel.getLightEngine();
+        ThreadedLevelLightEngine dstLight = arenaLevel.getChunkSource().getLightEngine();
         int exactMinY = 320;
         int exactMaxY = -64;
-        for (ChunkPos cp : next.getChunks()) {
-            level.setChunkForced(cp.x(), cp.z(), true);
-            var chunk = level.getChunk(cp.x(), cp.z(), ChunkStatus.FULL, true);
-            int sy = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 8, 8);
-            exactMinY = Math.min(exactMinY, sy);
-            exactMaxY = Math.max(exactMaxY, sy);
+        List<LevelChunk> copiedChunks = new ArrayList<>(FfaArenaSlice.TOTAL_CHUNKS);
+        List<CompletableFuture<?>> lightFutures = new ArrayList<>(FfaArenaSlice.TOTAL_CHUNKS);
+        boolean hasWatchers = !arenaLevel.players().isEmpty();
+
+        for (int dx = 0; dx < FfaArenaSlice.CHUNKS_PER_SIDE; dx++) {
+            for (int dz = 0; dz < FfaArenaSlice.CHUNKS_PER_SIDE; dz++) {
+                int sCX = srcOriginCX + dx;
+                int sCZ = srcOriginCZ + dz;
+                int dCX = dstOriginCX + dx;
+                int dCZ = dstOriginCZ + dz;
+
+                LevelChunk srcChunk = (LevelChunk) sourceLevel.getChunk(sCX, sCZ, ChunkStatus.FULL, true);
+                LevelChunk dstChunk = (LevelChunk) arenaLevel.getChunk(dCX, dCZ, ChunkStatus.FULL, true);
+
+                copyChunkCutout(srcChunk, srcLight, dstChunk, dstLight);
+                copiedChunks.add(dstChunk);
+                if (hasWatchers) {
+                    lightFutures.add(dstLight.waitForPendingTasks(dCX, dCZ));
+                }
+
+                // Sample surface height across the copied chunk
+                int sy = dstChunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 8, 8);
+                if (sy > arenaLevel.getMinY() + 1) {
+                    exactMinY = Math.min(exactMinY, sy);
+                    exactMaxY = Math.max(exactMaxY, sy);
+                }
+            }
         }
-        next = new FfaArenaSlice(rotationCount, chosenCX, chosenCZ,
-                Math.max(-50, Math.min(bestMinY, exactMinY)),
-                Math.max(66, Math.max(bestMaxY, exactMaxY)));
+        dstLight.tryScheduleUpdate();
+
+        // Flush queued light updates briefly when real players are watching, then broadcast chunk packets!
+        if (hasWatchers) {
+            try {
+                CompletableFuture.allOf(lightFutures.toArray(new CompletableFuture[0]))
+                        .get(1500L, TimeUnit.MILLISECONDS);
+            } catch (Exception ignored) {
+                // Best-effort flush; vanilla light engine finishes asynchronously if still pending
+            }
+            for (LevelChunk dstChunk : copiedChunks) {
+                ClientboundLevelChunkWithLightPacket pkt = new ClientboundLevelChunkWithLightPacket(dstChunk, dstLight, null, null);
+                for (ServerPlayer viewer : arenaLevel.players()) {
+                    if (viewer.connection != null) {
+                        viewer.connection.send(pkt);
+                    }
+                }
+            }
+        }
+
+        if (exactMinY > exactMaxY) {
+            exactMinY = 62;
+            exactMaxY = 80;
+        }
+        rotationCount++;
+        FfaArenaSlice next = new FfaArenaSlice(
+                rotationCount,
+                dstOriginCX,
+                dstOriginCZ,
+                srcOriginCX,
+                srcOriginCZ,
+                Math.max(-50, exactMinY),
+                Math.max(66, exactMaxY)
+        );
         currentArena = next;
         ticksUntilRotation = ROTATION_INTERVAL_TICKS;
 
-        buildPerimeterBorder(level, next);
+        // Build the 1-block NothingBlock void-edge perimeter wall ONCE around the fixed 16×16 cutout!
+        if (!perimeterBuilt) {
+            buildPerimeterBorderFast(arenaLevel, next);
+            perimeterBuilt = true;
+        }
 
-        FinlandiaMod.LOGGER.info("Generated FFA 16-chunk arena #{} at chunks ({}..{}, {}..{}) blocks=[{}..{}, {}..{}], skyDropY={}.",
-                next.rotationNumber(),
-                next.originChunkX(), next.originChunkX() + 3,
-                next.originChunkZ(), next.originChunkZ() + 3,
-                next.minBlockX(), next.maxBlockX(),
-                next.minBlockZ(), next.maxBlockZ(),
+        long elapsedMs = System.currentTimeMillis() - t0;
+        FinlandiaMod.LOGGER.info("Generated FFA 16x16 (256-chunk) pure-void cutout #{} in {}ms: void chunks ({}..{}, {}..{}) <- source ({}..{}, {}..{}), skyDropY={}.",
+                next.rotationNumber(), elapsedMs,
+                next.originChunkX(), next.originChunkX() + FfaArenaSlice.CHUNKS_PER_SIDE - 1,
+                next.originChunkZ(), next.originChunkZ() + FfaArenaSlice.CHUNKS_PER_SIDE - 1,
+                next.sourceOriginChunkX(), next.sourceOriginChunkX() + FfaArenaSlice.CHUNKS_PER_SIDE - 1,
+                next.sourceOriginChunkZ(), next.sourceOriginChunkZ() + FfaArenaSlice.CHUNKS_PER_SIDE - 1,
                 next.skyDropY());
 
-        if (announceAndRedrop && server != null) {
-            broadcast(server, Component.literal("========================================").withStyle(ChatFormatting.GOLD));
-            broadcast(server, Component.literal("  ✦ NEW 16-CHUNK FFA ARENA (#" + next.rotationNumber() + ")! ✦")
+        if (announceAndRedrop && srv != null) {
+            broadcast(srv, Component.literal("========================================").withStyle(ChatFormatting.GOLD));
+            broadcast(srv, Component.literal("  ✦ NEW 16×16 CHUNK FFA ARENA (#" + next.rotationNumber() + ")! ✦")
                     .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-            broadcast(server, Component.literal("  Fresh random terrain generated — fighters are sky-dropping now!")
+            broadcast(srv, Component.literal("  256 fresh Overworld chunks floating in pure void — sky-dropping now!")
                     .withStyle(ChatFormatting.YELLOW));
-            broadcast(server, Component.literal("========================================").withStyle(ChatFormatting.GOLD));
+            broadcast(srv, Component.literal("========================================").withStyle(ChatFormatting.GOLD));
 
             for (FfaPlayerState st : playerStates.values()) {
-                ServerPlayer sp = server.getPlayerList().getPlayer(st.uuid);
+                ServerPlayer sp = srv.getPlayerList().getPlayer(st.uuid);
                 if (sp == null) {
                     continue;
                 }
                 if (st.phase == Phase.FIGHTING || st.phase == Phase.SKY_DROPPING) {
-                    launchSkyDrop(sp, level, st);
+                    launchSkyDrop(sp, arenaLevel, st);
                 } else {
                     SoundHelper.play(sp, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.8f, 1.2f);
                 }
@@ -761,56 +918,235 @@ public final class FfaGame implements FinlandiaGame {
     }
 
     /**
-     * Places sleek invisible {@link FinlandiaBlocks#NOTHING_BLOCK} perimeter walls 1 block outside
-     * the 16-chunk (64×64) square so players see the subtle edge shimmer within 5 blocks and never
-     * cross outside the 16 chunks.
+     * Picks a random 16×16 chunk source origin in {@code sourceLevel} with rich walkable land
+     * (avoiding open ocean and always jumping far from the previous rotation).
      */
-    private static void buildPerimeterBorder(ServerLevel level, FfaArenaSlice arena) {
-        BlockState border = FinlandiaBlocks.NOTHING_BLOCK.defaultBlockState();
-        int minX = arena.minBlockX() - 1;
-        int maxX = arena.maxBlockX() + 1;
-        int minZ = arena.minBlockZ() - 1;
-        int maxZ = arena.maxBlockZ() + 1;
-        int bottomY = Math.max(level.getMinY() + 1, arena.minSurfaceY() - 6);
-        int topY = Math.min(level.getMaxY() - 1, arena.skyDropY() + 10);
+    private int[] pickGoodSourceOrigin(ServerLevel sourceLevel) {
+        RandomSource rng = sourceLevel.getRandom();
+        int prevSrcCX = currentArena != null ? currentArena.sourceOriginChunkX() : 0;
+        int prevSrcCZ = currentArena != null ? currentArena.sourceOriginChunkZ() : 0;
 
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int x = minX; x <= maxX; x++) {
-            for (int y = bottomY; y <= topY; y++) {
-                if (level.getBlockState(cursor.set(x, y, minZ)).isAir()) {
-                    level.setBlock(cursor, border, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        int chosenCX = prevSrcCX + 64;
+        int chosenCZ = prevSrcCZ + 64;
+        int bestLandScore = -1;
+
+        int[][] probes = {{0, 0}, {7, 0}, {15, 0}, {0, 7}, {7, 7}, {15, 7}, {0, 15}, {7, 15}, {15, 15}};
+        for (int attempt = 0; attempt < 5; attempt++) {
+            int stepX = (rng.nextBoolean() ? 1 : -1) * (48 + rng.nextInt(180));
+            int stepZ = (rng.nextBoolean() ? 1 : -1) * (48 + rng.nextInt(180));
+            int candCX = prevSrcCX + stepX;
+            int candCZ = prevSrcCZ + stepZ;
+            if (Math.abs(candCX) > 15000) candCX = (candCX > 0 ? 1 : -1) * (80 + rng.nextInt(240));
+            if (Math.abs(candCZ) > 15000) candCZ = (candCZ > 0 ? 1 : -1) * (80 + rng.nextInt(240));
+
+            var generator = sourceLevel.getChunkSource().getGenerator();
+            var randomState = sourceLevel.getChunkSource().randomState();
+            int landHits = 0;
+            for (int[] pr : probes) {
+                int wx = ((candCX + pr[0]) << 4) + 8;
+                int wz = ((candCZ + pr[1]) << 4) + 8;
+                int solidY = generator.getBaseHeight(wx, wz, Heightmap.Types.OCEAN_FLOOR_WG, sourceLevel, randomState);
+                if (solidY >= 63) {
+                    landHits++;
                 }
-                if (level.getBlockState(cursor.set(x, y, maxZ)).isAir()) {
-                    level.setBlock(cursor, border, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            if (landHits > bestLandScore) {
+                bestLandScore = landHits;
+                chosenCX = candCX;
+                chosenCZ = candCZ;
+                if (landHits >= 6) {
+                    break;
                 }
             }
         }
-        for (int z = minZ + 1; z <= maxZ - 1; z++) {
-            for (int y = bottomY; y <= topY; y++) {
-                if (level.getBlockState(cursor.set(minX, y, z)).isAir()) {
-                    level.setBlock(cursor, border, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        return new int[]{chosenCX, chosenCZ};
+    }
+
+    /**
+     * Copies every {@link LevelChunkSection} (blocks + biomes), clears block entities, primes all
+     * 4 heightmaps, and clones SKY + BLOCK lighting cleanly from {@code srcChunk} into {@code dstChunk}.
+     */
+    private static void copyChunkCutout(
+            LevelChunk srcChunk,
+            LevelLightEngine srcLight,
+            LevelChunk dstChunk,
+            ThreadedLevelLightEngine dstLight
+    ) {
+        dstChunk.clearAllBlockEntities();
+        LevelChunkSection[] srcSecs = srcChunk.getSections();
+        LevelChunkSection[] dstSecs = dstChunk.getSections();
+        int count = Math.min(srcSecs.length, dstSecs.length);
+        ChunkPos srcPos = srcChunk.getPos();
+        ChunkPos dstPos = dstChunk.getPos();
+        int minSecY = dstChunk.getMinSectionY();
+
+        dstLight.setLightEnabled(dstPos, true);
+        dstLight.retainData(dstPos, true);
+
+        for (int i = 0; i < count; i++) {
+            LevelChunkSection copied = srcSecs[i].copy();
+            dstSecs[i] = copied;
+
+            SectionPos srcSecPos = SectionPos.of(srcPos, minSecY + i);
+            SectionPos dstSecPos = SectionPos.of(dstPos, minSecY + i);
+            dstLight.updateSectionStatus(dstSecPos, copied.hasOnlyAir());
+
+            DataLayer sky = srcLight.getLayerListener(LightLayer.SKY).getDataLayerData(srcSecPos);
+            if (sky != null) {
+                dstLight.queueSectionData(LightLayer.SKY, dstSecPos, sky.copy());
+            }
+            DataLayer block = srcLight.getLayerListener(LightLayer.BLOCK).getDataLayerData(srcSecPos);
+            if (block != null) {
+                dstLight.queueSectionData(LightLayer.BLOCK, dstSecPos, block.copy());
+            }
+        }
+
+        Heightmap.primeHeightmaps(dstChunk, ALL_HEIGHTMAPS);
+        dstChunk.markUnsaved();
+    }
+
+    /**
+     * Builds the sleek 1-block invisible {@link FinlandiaBlocks#NOTHING_BLOCK} void-edge wall directly
+     * into the 68 bordering void chunks right outside the 16×16 cutout ({@code minBlockX - 1},
+     * {@code maxBlockX + 1}, {@code minBlockZ - 1}, {@code maxBlockZ + 1}).
+     * Every block immediately outside that 1-block wall stays <b>100% PURE VOID (AIR)</b>!
+     */
+    private static void buildPerimeterBorderFast(ServerLevel level, FfaArenaSlice arena) {
+        BlockState border = FinlandiaBlocks.NOTHING_BLOCK.defaultBlockState();
+        int bottomY = level.getMinY();
+        int topY = Math.min(level.getMaxY() - 1, 318);
+
+        int origCX = arena.originChunkX();
+        int origCZ = arena.originChunkZ();
+        int side = FfaArenaSlice.CHUNKS_PER_SIDE;
+        List<LevelChunk> touched = new ArrayList<>(side * 4 + 4);
+
+        // North wall (z = minZ -> lz = 15 in chunk origCZ - 1) & South wall (z = maxZ -> lz = 0 in chunk origCZ + side)
+        for (int dx = 0; dx < side; dx++) {
+            LevelChunk northChunk = (LevelChunk) level.getChunk(origCX + dx, origCZ - 1, ChunkStatus.FULL, true);
+            fillChunkWallSliceZ(northChunk, 15, bottomY, topY, border);
+            touched.add(northChunk);
+
+            LevelChunk southChunk = (LevelChunk) level.getChunk(origCX + dx, origCZ + side, ChunkStatus.FULL, true);
+            fillChunkWallSliceZ(southChunk, 0, bottomY, topY, border);
+            touched.add(southChunk);
+        }
+
+        // West wall (x = minX -> lx = 15 in chunk origCX - 1) & East wall (x = maxX -> lx = 0 in chunk origCX + side)
+        for (int dz = 0; dz < side; dz++) {
+            LevelChunk westChunk = (LevelChunk) level.getChunk(origCX - 1, origCZ + dz, ChunkStatus.FULL, true);
+            fillChunkWallSliceX(westChunk, 15, bottomY, topY, border);
+            touched.add(westChunk);
+
+            LevelChunk eastChunk = (LevelChunk) level.getChunk(origCX + side, origCZ + dz, ChunkStatus.FULL, true);
+            fillChunkWallSliceX(eastChunk, 0, bottomY, topY, border);
+            touched.add(eastChunk);
+        }
+
+        // 4 exact 1×1 corner pillars sealing the diagonal seams
+        int[][] corners = {
+                {origCX - 1, origCZ - 1, 15, 15},
+                {origCX + side, origCZ - 1, 0, 15},
+                {origCX - 1, origCZ + side, 15, 0},
+                {origCX + side, origCZ + side, 0, 0}
+        };
+        for (int[] c : corners) {
+            LevelChunk cc = (LevelChunk) level.getChunk(c[0], c[1], ChunkStatus.FULL, true);
+            fillChunkColumn(cc, c[2], c[3], bottomY, topY, border);
+            touched.add(cc);
+        }
+
+        ThreadedLevelLightEngine light = level.getChunkSource().getLightEngine();
+        for (LevelChunk ch : touched) {
+            ChunkPos cp = ch.getPos();
+            light.setLightEnabled(cp, true);
+            LevelChunkSection[] secs = ch.getSections();
+            int minSecY = ch.getMinSectionY();
+            for (int si = 0; si < secs.length; si++) {
+                if (secs[si] != null) {
+                    light.updateSectionStatus(SectionPos.of(cp, minSecY + si), secs[si].hasOnlyAir());
                 }
-                if (level.getBlockState(cursor.set(maxX, y, z)).isAir()) {
-                    level.setBlock(cursor, border, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            Heightmap.primeHeightmaps(ch, ALL_HEIGHTMAPS);
+            ch.markUnsaved();
+            if (!level.players().isEmpty()) {
+                ClientboundLevelChunkWithLightPacket pkt = new ClientboundLevelChunkWithLightPacket(ch, light, null, null);
+                for (ServerPlayer viewer : level.players()) {
+                    if (viewer.connection != null) {
+                        viewer.connection.send(pkt);
+                    }
+                }
+            }
+        }
+        light.tryScheduleUpdate();
+    }
+
+    private static void fillChunkWallSliceZ(LevelChunk chunk, int lz, int bottomY, int topY, BlockState state) {
+        LevelChunkSection[] sections = chunk.getSections();
+        int chunkMinY = chunk.getMinY();
+        for (int si = 0; si < sections.length; si++) {
+            int secBaseY = chunkMinY + (si << 4);
+            if (secBaseY + 15 < bottomY || secBaseY > topY) continue;
+            LevelChunkSection sec = sections[si];
+            int ly0 = Math.max(0, bottomY - secBaseY);
+            int ly1 = Math.min(15, topY - secBaseY);
+            for (int ly = ly0; ly <= ly1; ly++) {
+                for (int lx = 0; lx < 16; lx++) {
+                    sec.setBlockState(lx, ly, lz, state, false);
                 }
             }
         }
     }
 
+    private static void fillChunkWallSliceX(LevelChunk chunk, int lx, int bottomY, int topY, BlockState state) {
+        LevelChunkSection[] sections = chunk.getSections();
+        int chunkMinY = chunk.getMinY();
+        for (int si = 0; si < sections.length; si++) {
+            int secBaseY = chunkMinY + (si << 4);
+            if (secBaseY + 15 < bottomY || secBaseY > topY) continue;
+            LevelChunkSection sec = sections[si];
+            int ly0 = Math.max(0, bottomY - secBaseY);
+            int ly1 = Math.min(15, topY - secBaseY);
+            for (int ly = ly0; ly <= ly1; ly++) {
+                for (int lz = 0; lz < 16; lz++) {
+                    sec.setBlockState(lx, ly, lz, state, false);
+                }
+            }
+        }
+    }
+
+    private static void fillChunkColumn(LevelChunk chunk, int lx, int lz, int bottomY, int topY, BlockState state) {
+        LevelChunkSection[] sections = chunk.getSections();
+        int chunkMinY = chunk.getMinY();
+        for (int si = 0; si < sections.length; si++) {
+            int secBaseY = chunkMinY + (si << 4);
+            if (secBaseY + 15 < bottomY || secBaseY > topY) continue;
+            LevelChunkSection sec = sections[si];
+            int ly0 = Math.max(0, bottomY - secBaseY);
+            int ly1 = Math.min(15, topY - secBaseY);
+            for (int ly = ly0; ly <= ly1; ly++) {
+                sec.setBlockState(lx, ly, lz, state, false);
+            }
+        }
+    }
+
     /**
-     * Builds the enclosed Quartz &amp; Glass Sky Kit-Builder Lobby at {@code (0, 260, 0)} with
+     * Builds the enclosed Quartz &amp; Glass Sky Kit-Builder Lobby with
      * the glowing Drop Portal, Enchanting Table decor, interactive NPCs, and hologram guide.
      */
     private static void buildKitLobby(ServerLevel level) {
-        int cx = LOBBY_CENTER.getX();
-        int cy = LOBBY_CENTER.getY();
-        int cz = LOBBY_CENTER.getZ();
+        BlockPos lc = getLobbyCenter(level);
+        int cx = lc.getX();
+        int cy = lc.getY();
+        int cz = lc.getZ();
 
         // Force-load 3x3 chunks around Lobby
+        int lcx = cx >> 4;
+        int lcz = cz >> 4;
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                level.setChunkForced(dx, dz, true);
-                level.getChunk(dx, dz, ChunkStatus.FULL, true);
+                level.setChunkForced(lcx + dx, lcz + dz, true);
+                level.getChunk(lcx + dx, lcz + dz, ChunkStatus.FULL, true);
             }
         }
 
@@ -883,11 +1219,11 @@ public final class FfaGame implements FinlandiaGame {
 
         // Hologram 1: Above Drop Portal
         spawnLobbyHologram(level, cx + 0.5, cy + 6.4, cz - 8.0,
-                Component.literal("✈ DROP INTO 16-CHUNK FFA ARENA ✈").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                Component.literal("✈ DROP INTO 16×16 CHUNK FFA ARENA ✈").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
                         .append(Component.literal("\n"))
                         .append(Component.literal("Walk in to save your Kit & Sky-Drop with Elytra!").withStyle(ChatFormatting.YELLOW))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("Invincible in the sky • Kit equips on landing!").withStyle(ChatFormatting.GREEN)));
+                        .append(Component.literal("Invincible in the sky • Pure void outside the walls!").withStyle(ChatFormatting.GREEN)));
 
         // Hologram 2: Center Kit Builder Guide
         spawnLobbyHologram(level, cx + 0.5, cy + 4.5, cz - 0.5,
@@ -899,7 +1235,7 @@ public final class FfaGame implements FinlandiaGame {
                         .append(Component.literal("/enchant <name> [level]").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD))
                         .append(Component.literal(" (or /ench)").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("16 Random World Chunks rotate every 10 minutes!").withStyle(ChatFormatting.AQUA)));
+                        .append(Component.literal("16×16 Random Chunks (256×256) in Pure Void rotate every 10 min!").withStyle(ChatFormatting.AQUA)));
     }
 
     private static void spawnLobbyNpc(ServerLevel level, double x, double y, double z, float yaw, Component name, String tag) {
@@ -940,6 +1276,30 @@ public final class FfaGame implements FinlandiaGame {
     @Override
     public void tick(MinecraftServer server) {
         tickCount++;
+        // Smoothly pre-warm the initial 16×16 (256-chunk) arena in the background (4 chunks/tick -> ~3s)
+        // so server boot is instant and the very first player into FFA gets an instant arena with zero stall!
+        if (lobbyBuilt && currentArena == null) {
+            ServerLevel sourceLevel = resolveSourceLevel(server);
+            ServerLevel arenaLevel = resolveArenaLevel(server);
+            if (sourceLevel != null && arenaLevel != null) {
+                if (!hasPendingSource) {
+                    int[] firstSrc = pickGoodSourceOrigin(sourceLevel);
+                    pendingSourceCX = firstSrc[0];
+                    pendingSourceCZ = firstSrc[1];
+                    pendingPrewarmIndex = 0;
+                    hasPendingSource = true;
+                }
+                for (int k = 0; k < 4 && pendingPrewarmIndex < FfaArenaSlice.TOTAL_CHUNKS; k++) {
+                    int dx = pendingPrewarmIndex / FfaArenaSlice.CHUNKS_PER_SIDE;
+                    int dz = pendingPrewarmIndex % FfaArenaSlice.CHUNKS_PER_SIDE;
+                    sourceLevel.getChunk(pendingSourceCX + dx, pendingSourceCZ + dz, ChunkStatus.FULL, true);
+                    pendingPrewarmIndex++;
+                }
+                if (pendingPrewarmIndex >= FfaArenaSlice.TOTAL_CHUNKS) {
+                    rotateArenaSlice(arenaLevel, server, false);
+                }
+            }
+        }
         if (participants.isEmpty()) {
             return;
         }
@@ -949,14 +1309,32 @@ public final class FfaGame implements FinlandiaGame {
         }
         ensureLobbyAndArenaReady(level);
 
-        // 1. 10-minute (12,000-tick) 16-chunk arena rotation countdown
+        // 1. 10-minute (12,000-tick) 16×16 chunk arena rotation countdown + smooth background pre-warm
         ticksUntilRotation--;
+        if (ticksUntilRotation <= PREWARM_WINDOW_TICKS && ticksUntilRotation > 0) {
+            ServerLevel sourceLevel = resolveSourceLevel(server);
+            if (sourceLevel != null) {
+                if (!hasPendingSource) {
+                    int[] nextSrc = pickGoodSourceOrigin(sourceLevel);
+                    pendingSourceCX = nextSrc[0];
+                    pendingSourceCZ = nextSrc[1];
+                    pendingPrewarmIndex = 0;
+                    hasPendingSource = true;
+                }
+                for (int k = 0; k < PREWARM_CHUNKS_PER_TICK && pendingPrewarmIndex < FfaArenaSlice.TOTAL_CHUNKS; k++) {
+                    int dx = pendingPrewarmIndex / FfaArenaSlice.CHUNKS_PER_SIDE;
+                    int dz = pendingPrewarmIndex % FfaArenaSlice.CHUNKS_PER_SIDE;
+                    sourceLevel.getChunk(pendingSourceCX + dx, pendingSourceCZ + dz, ChunkStatus.FULL, true);
+                    pendingPrewarmIndex++;
+                }
+            }
+        }
         if (ticksUntilRotation <= 0) {
             rotateArenaSlice(level, server, true);
         } else if ((ticksUntilRotation % 20) == 0) {
             int secsLeft = ticksUntilRotation / 20;
             if (secsLeft == 60 || secsLeft == 30 || secsLeft == 10 || (secsLeft >= 1 && secsLeft <= 5)) {
-                broadcast(server, Component.literal("⏱ New 16-chunk FFA arena in ")
+                broadcast(server, Component.literal("⏱ New 16×16 chunk FFA arena in ")
                         .withStyle(ChatFormatting.YELLOW)
                         .append(Component.literal(secsLeft + "s").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
                         .append(Component.literal("!").withStyle(ChatFormatting.YELLOW)));
@@ -964,10 +1342,14 @@ public final class FfaGame implements FinlandiaGame {
             updateBossBar();
         }
 
+        BlockPos lc = getLobbyCenter(level);
+        Vec3 lobbySpawn = getLobbySpawn(level);
+        AABB dropBox = getDropPortalBox(level);
+
         // 2. Shimmering Drop Portal particles in Kit Lobby
         if ((tickCount % 5L) == 0L) {
             level.sendParticles(ParticleTypes.END_ROD,
-                    LOBBY_CENTER.getX() + 0.5, LOBBY_CENTER.getY() + 2.2, LOBBY_CENTER.getZ() - 8.0,
+                    lc.getX() + 0.5, lc.getY() + 2.2, lc.getZ() - 8.0,
                     6, 1.8, 1.4, 1.0, 0.02);
         }
 
@@ -992,14 +1374,14 @@ public final class FfaGame implements FinlandiaGame {
                         FfaKitSanitizer.sanitizePlayer(player, true);
                     }
                     // Keep player inside the Kit-Builder Hall
-                    if (Math.abs(player.getX() - (LOBBY_CENTER.getX() + 0.5)) > LOBBY_HALF_SIZE - 0.8
-                            || Math.abs(player.getZ() - (LOBBY_CENTER.getZ() + 0.5)) > LOBBY_HALF_SIZE - 0.8
-                            || player.getY() < LOBBY_CENTER.getY() + 0.5
-                            || player.getY() > LOBBY_CENTER.getY() + LOBBY_HEIGHT - 1.0) {
-                        player.teleportTo(level, LOBBY_SPAWN.x, LOBBY_SPAWN.y, LOBBY_SPAWN.z, Set.of(), 180.0f, 0.0f, true);
+                    if (Math.abs(player.getX() - (lc.getX() + 0.5)) > LOBBY_HALF_SIZE - 0.8
+                            || Math.abs(player.getZ() - (lc.getZ() + 0.5)) > LOBBY_HALF_SIZE - 0.8
+                            || player.getY() < lc.getY() + 0.5
+                            || player.getY() > lc.getY() + LOBBY_HEIGHT - 1.0) {
+                        player.teleportTo(level, lobbySpawn.x, lobbySpawn.y, lobbySpawn.z, Set.of(), 180.0f, 0.0f, true);
                     }
                     // Entering the glowing Drop Portal launches Sky-Drop immediately!
-                    if (DROP_PORTAL_BOX.contains(player.position())) {
+                    if (dropBox.contains(player.position())) {
                         dropIntoArena(player, server);
                     }
                 }
@@ -1059,7 +1441,7 @@ public final class FfaGame implements FinlandiaGame {
         double cz = Math.max(minZ, Math.min(maxZ, z));
         if (Math.abs(cx - x) > 0.01 || Math.abs(cz - z) > 0.01) {
             player.teleportTo(level, cx, player.getY(), cz, Set.of(), player.getYRot(), player.getXRot(), true);
-            SoundHelper.sendActionBar(player, Component.literal("Reached the edge of the 16-chunk FFA arena!")
+            SoundHelper.sendActionBar(player, Component.literal("Reached the void edge of the 16×16 chunk FFA arena!")
                     .withStyle(ChatFormatting.RED));
         }
     }
@@ -1282,6 +1664,11 @@ public final class FfaGame implements FinlandiaGame {
         participants.clear();
         playerStates.clear();
         bossBar.removeAllPlayers();
+        lobbyBuilt = false;
+        perimeterBuilt = false;
+        currentArena = null;
+        hasPendingSource = false;
+        pendingPrewarmIndex = 0;
     }
 
     @Override
@@ -1302,7 +1689,7 @@ public final class FfaGame implements FinlandiaGame {
         String phaseLabel = st == null ? "FFA" : switch (st.phase) {
             case KIT_LOBBY -> "Kit-Builder Lobby (Creative)";
             case SKY_DROPPING -> "✈ Sky-Dropping (Invincible)";
-            case FIGHTING -> "⚔ Fighting in 16 Chunks";
+            case FIGHTING -> "⚔ Fighting in 16×16 Chunks";
         };
         int kills = st != null ? st.kills : 0;
         int deaths = st != null ? st.deaths : 0;
@@ -1313,14 +1700,14 @@ public final class FfaGame implements FinlandiaGame {
                 totalOnline,
                 "FFA",
                 phaseLabel,
-                "New 16 Chunks: " + formatClock(secs),
+                "New 16×16 Chunks: " + formatClock(secs),
                 secs,
                 kills,
                 deaths,
                 streak,
                 List.of(),
                 List.of(
-                        "§7Arena: §b#" + rotationCount + " §7(16 Chunks)",
+                        "§7Arena: §b#" + rotationCount + " §7(16×16 Chunks • Void)",
                         "§7K/D: §a" + kills + "§7/§c" + deaths + (streak > 1 ? " §6(" + streak + " streak)" : ""),
                         "§d/enchant §7or §a/ffa drop"
                 )
@@ -1335,7 +1722,7 @@ public final class FfaGame implements FinlandiaGame {
                 fighting++;
             }
         }
-        bossBar.setName(Component.literal("⚔ FFA • New 16 Chunks in " + formatClock(secs)
+        bossBar.setName(Component.literal("⚔ FFA • New 16×16 Chunks in " + formatClock(secs)
                         + " • " + fighting + " Fighting ⚔")
                 .withStyle(secs <= 15 ? ChatFormatting.RED : ChatFormatting.GOLD, ChatFormatting.BOLD));
         bossBar.setProgress(Math.max(0.0f, Math.min(1.0f, ticksUntilRotation / (float) ROTATION_INTERVAL_TICKS)));
