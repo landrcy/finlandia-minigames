@@ -154,7 +154,8 @@ public final class BedWarsShopCatalog {
         PLAYER_FINDER,
         VOID_TOTEM,
         FROZEN_FIREBALL,
-        TURRET
+        TURRET,
+        RIDE_PEARL
     }
 
     public record ShopOffer(
@@ -208,6 +209,10 @@ public final class BedWarsShopCatalog {
             }
             // Never allow spending an already-Frozen Fireball as the regular Fireball ingredient!
             if (extraCostItem == Items.FIRE_CHARGE && isFrozenFireball(stack)) {
+                return false;
+            }
+            // Never allow spending an already-Ride Pearl as the regular Ender Pearl ingredient!
+            if (extraCostItem == Items.ENDER_PEARL && isRidePearl(stack)) {
                 return false;
             }
             return true;
@@ -405,6 +410,10 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer TURRET = new ShopOffer(
             "turret", "Skeleton Turret", "Places a stationary Iron-Helmet Skeleton that shoots enemies 2x slower for 40s!",
             Items.SKELETON_SKULL, 1, Currency.GOLD, 12, SpecialKind.TURRET);
+    public static final ShopOffer RIDE_PEARL = new ShopOffer(
+            "ride_pearl", "Ride Pearl", "Ride your Ender Pearl through the air while it flies with ZERO Ender Pearl damage!",
+            Items.ENDER_PEARL, 1, Currency.DIAMOND, 1, SpecialKind.RIDE_PEARL,
+            Items.ENDER_PEARL, 1, "Ender Pearl");
 
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
         return switch (tab) {
@@ -429,7 +438,7 @@ public final class BedWarsShopCatalog {
                     WIND_CHARGE, LUNGE_SPEAR, BLAZE_ROD, MACE,
                     TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE,
                     KB_STICK_2, SONIC_BOOM, SLAP_FISH, PLAYER_FINDER,
-                    VOID_TOTEM, FROZEN_FIREBALL, TURRET
+                    VOID_TOTEM, FROZEN_FIREBALL, TURRET, RIDE_PEARL
             );
         };
     }
@@ -785,6 +794,7 @@ public final class BedWarsShopCatalog {
     public static final String ID_VOID_TOTEM = "void_totem";
     public static final String ID_FROZEN_FIREBALL = "frozen_fireball";
     public static final String ID_TURRET = "turret";
+    public static final String ID_RIDE_PEARL = "ride_pearl";
 
     public static ItemStack createPopUpTower() {
         ItemStack stack = new ItemStack(Items.CHEST, 1);
@@ -940,6 +950,28 @@ public final class BedWarsShopCatalog {
         return stack;
     }
 
+    public static ItemStack createRidePearlPreview() {
+        ItemStack stack = new ItemStack(Items.ENDER_PEARL, 1);
+        stack.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("ride_pearl"));
+        return stack;
+    }
+
+    public static ItemStack createRidePearl() {
+        ItemStack stack = createRidePearlPreview();
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Ride Pearl").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Right-click to throw and ride it through the air!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Takes ZERO Ender Pearl damage on landing!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_RIDE_PEARL);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
     public static boolean isLightningArrow(ItemStack stack) {
         return ID_LIGHTNING_ARROW.equals(getCustomTag(stack));
     }
@@ -990,6 +1022,10 @@ public final class BedWarsShopCatalog {
 
     public static boolean isTurret(ItemStack stack) {
         return ID_TURRET.equals(getCustomTag(stack));
+    }
+
+    public static boolean isRidePearl(ItemStack stack) {
+        return ID_RIDE_PEARL.equals(getCustomTag(stack));
     }
 
     private static String getCustomTag(ItemStack stack) {

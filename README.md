@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.5.4`)
+# • finlandia • Minigames Mod (`v5.5.5`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **9 Active Minigames** on a **10-Island Grand Realms Sky Hub** (`d = 72`, **20 working grounded Slime Launch Pads**, sculpted `9×9` Gothic portals & colossal 3D Sky Icons), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 10-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 9 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.3` → **`5.5.4`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.4` → **`5.5.5`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.4.1` → `5.5.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.5.5`
+- **Bed Wars *Ride Pearl* (`1 Ender Pearl + 1 Diamond`, `★ Special`, custom winged-saddle cyan pearl sprite) ([`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java), [`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java))**:
+  - **Ride Your Ender Pearl Mid-Air**: Right-click to throw and immediately mount onto your flying Ender Pearl with trailing portal + end-rod particles; press Shift anytime to bail out early, or stay mounted until impact!
+  - **Zero Ender Pearl Damage**: Cleanly dismounts and lands safely outside walls/ceilings with **ZERO Ender Pearl damage** and zero Endermite spawns!
+  - **Dual-Cost Shop Entry (`1 Ender Pearl + 1 Diamond`)**: Requires 1 regular Ender Pearl + 1 Diamond (never lets you spend a Ride Pearl as the regular Ender Pearl ingredient).
 
 ## What's New in `v5.5.4`
 - **8 Brand-New Bed Wars Shop Items (5 Classic Utility + 3 Custom `★ Special`) ([`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java), [`PopUpTowerBuilder`](src/main/java/io/github/landrcy/finlandia/bedwars/PopUpTowerBuilder.java), [`BedWarsMobTracker`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsMobTracker.java), [`FrozenIceTracker`](src/main/java/io/github/landrcy/finlandia/bedwars/FrozenIceTracker.java), [`BedWarsMagicMilkMixin`](src/main/java/io/github/landrcy/finlandia/mixin/BedWarsMagicMilkMixin.java))**:

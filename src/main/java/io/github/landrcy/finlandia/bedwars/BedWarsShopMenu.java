@@ -217,6 +217,7 @@ public final class BedWarsShopMenu extends ChestMenu {
             case PLAYER_FINDER -> BedWarsShopCatalog.createPlayerFinderPreview();
             case VOID_TOTEM -> BedWarsShopCatalog.createVoidTotemPreview();
             case FROZEN_FIREBALL -> BedWarsShopCatalog.createFrozenFireballPreview();
+            case RIDE_PEARL -> BedWarsShopCatalog.createRidePearlPreview();
             case BRIDGE_EGG, POPUP_TOWER, BEDBUG, DREAM_DEFENDER, MAGIC_MILK, TURRET -> {
                 ItemStack preview = new ItemStack(displayItem, Math.max(1, count));
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -461,6 +462,7 @@ public final class BedWarsShopMenu extends ChestMenu {
             case VOID_TOTEM -> BedWarsShopCatalog.createVoidTotem();
             case FROZEN_FIREBALL -> BedWarsShopCatalog.createFrozenFireball();
             case TURRET -> BedWarsShopCatalog.createTurret();
+            case RIDE_PEARL -> BedWarsShopCatalog.createRidePearl();
             default -> {
                 ItemStack item = new ItemStack(offer.icon(), offer.amount());
                 if (item.is(Items.BOW)) {

@@ -32,6 +32,7 @@ import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -90,6 +91,7 @@ public final class BedWarsSession {
     private static final long FIREBALL_COOLDOWN_TICKS = 8L;
     private static final long BRIDGE_EGG_COOLDOWN_TICKS = 6L;
     private static final long BEDBUG_COOLDOWN_TICKS = 6L;
+    private static final long RIDE_PEARL_COOLDOWN_TICKS = 10L;
     public static final int MAGIC_MILK_DURATION_TICKS = 30 * 20;
     public static final int VOID_TOTEM_BLINDNESS_TICKS = 20;
     public static final float VOID_TOTEM_RESCUE_HP = 6.0f; // 3 Hearts!
@@ -107,6 +109,7 @@ public final class BedWarsSession {
     private final Map<UUID, Long> lastFireballTick = new HashMap<>();
     private final Map<UUID, Long> lastBridgeEggTick = new HashMap<>();
     private final Map<UUID, Long> lastBedbugTick = new HashMap<>();
+    private final Map<UUID, Long> lastRidePearlTick = new HashMap<>();
 
     private final Map<UUID, ShopNpcKind> shopNpcs = new HashMap<>();
     private final List<UUID> hologramEntities = new ArrayList<>();
@@ -514,6 +517,7 @@ public final class BedWarsSession {
         readyPlayers.remove(uuid);
         preferredTeams.remove(uuid);
         sonicBooms.cancelCharge(player);
+        dismountRidePearl(player);
 
         BedWarsPlayerState pState = playerGameStates.remove(uuid);
         if (pState != null) {
@@ -865,6 +869,7 @@ public final class BedWarsSession {
         mobs.clearAll(level);
         lastBridgeEggTick.clear();
         lastBedbugTick.clear();
+        lastRidePearlTick.clear();
 
         // Sweep any stray dropped resources or BedWars-tagged entities inside the Nothing Block shell
         BlockPos c = arena.getCenter();
@@ -1480,6 +1485,10 @@ public final class BedWarsSession {
         if (BedWarsShopCatalog.isFrozenFireball(held)) {
             return launchFrozenFireball(player, hand);
         }
+        // Intercept Ride Pearl BEFORE regular Ender Pearl!
+        if (BedWarsShopCatalog.isRidePearl(held)) {
+            return launchRidePearl(player, hand);
+        }
         // BUG FIX: Intercept Fire Charge BEFORE vanilla FireChargeItem#useOn so it NEVER lights blocks on fire!
         if (held.is(Items.FIRE_CHARGE)) {
             return launchFireball(player, hand);
@@ -1605,6 +1614,9 @@ public final class BedWarsSession {
         if (BedWarsShopCatalog.isBedbug(stack)) {
             return launchBedbug(player, hand, pState);
         }
+        if (BedWarsShopCatalog.isRidePearl(stack)) {
+            return launchRidePearl(player, hand);
+        }
         if (BedWarsShopCatalog.isFrozenFireball(stack)) {
             return launchFrozenFireball(player, hand);
         }
@@ -1612,6 +1624,157 @@ public final class BedWarsSession {
             return InteractionResult.PASS;
         }
         return launchFireball(player, hand);
+    }
+
+    private void dismountRidePearl(ServerPlayer player) {
+        if (player != null && player.getVehicle() instanceof ThrownEnderpearl oldPearl
+                && oldPearl.entityTags().contains("finlandia_bw_entity")) {
+            player.stopRiding();
+            oldPearl.discard();
+        }
+    }
+
+    private InteractionResult launchRidePearl(ServerPlayer player, InteractionHand hand) {
+        long lastTick = lastRidePearlTick.getOrDefault(player.getUUID(), -100L);
+        if (tickCount - lastTick < RIDE_PEARL_COOLDOWN_TICKS) {
+            return InteractionResult.SUCCESS;
+        }
+        lastRidePearlTick.put(player.getUUID(), tickCount);
+
+        ItemStack stack = player.getItemInHand(hand);
+        if (!player.isCreative()) {
+            stack.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        spawnRidePearl(player);
+        return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Spawns a Bed Wars <b>Ride Pearl</b> ({@code 1 Ender Pearl + 1 Diamond}) and mounts {@code player}
+     * directly onto it while it flies, landing cleanly with <b>ZERO Ender Pearl damage</b>!
+     */
+    public ThrownEnderpearl spawnRidePearl(ServerPlayer player) {
+        ServerLevel level = getLevel();
+        dismountRidePearl(player);
+
+        ThrownEnderpearl pearl = new ThrownEnderpearl(level, player, BedWarsShopCatalog.createRidePearlPreview()) {
+            private boolean dismountedEarly = false;
+
+            @Override
+            protected boolean canHitEntity(Entity target) {
+                if (target == player || target == this.getOwner() || this.hasPassenger(target)) {
+                    return false;
+                }
+                if (isProtectedEntity(target)) {
+                    return false;
+                }
+                if (target instanceof ServerPlayer sp && isGhost(sp.getUUID())) {
+                    return false;
+                }
+                return super.canHitEntity(target);
+            }
+
+            @Override
+            protected void onHitEntity(EntityHitResult entityHitResult) {
+                // Handled exclusively by onHit() below with zero Ender Pearl damage
+            }
+
+            @Override
+            public void tick() {
+                super.tick();
+                if (this.level().isClientSide() || this.isRemoved()) {
+                    return;
+                }
+                ServerLevel sl = (ServerLevel) this.level();
+                if (!player.isAlive() || isGhost(player.getUUID()) || !participants.contains(player.getUUID())) {
+                    this.ejectPassengers();
+                    this.discard();
+                    return;
+                }
+                if (this.hasPassenger(player)) {
+                    player.resetFallDistance();
+                } else if (this.tickCount >= 2) {
+                    dismountedEarly = true;
+                    this.discard();
+                    return;
+                }
+                sl.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY(), this.getZ(), 3, 0.15, 0.15, 0.15, 0.04);
+                if ((this.tickCount % 2) == 0) {
+                    sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY(), this.getZ(), 1, 0.05, 0.05, 0.05, 0.01);
+                }
+                if (this.tickCount > 200 || this.getY() < arena.getVoidY()) {
+                    this.ejectPassengers();
+                    this.discard();
+                }
+            }
+
+            @Override
+            protected void onHit(HitResult hitResult) {
+                if (this.level().isClientSide() || this.isRemoved()) {
+                    return;
+                }
+                ServerLevel sl = (ServerLevel) this.level();
+                boolean stillRiding = !dismountedEarly && this.hasPassenger(player)
+                        && player.isAlive() && !isGhost(player.getUUID()) && participants.contains(player.getUUID());
+                if (stillRiding) {
+                    boolean hitVoidFloor = false;
+                    Vec3 dest = hitResult.getLocation();
+                    if (hitResult instanceof BlockHitResult bhr) {
+                        BlockPos hitPos = bhr.getBlockPos();
+                        BlockState hitState = sl.getBlockState(hitPos);
+                        net.minecraft.core.Direction dir = bhr.getDirection();
+                        if (FinlandiaBlocks.NOTHING_BLOCK != null && hitState.is(FinlandiaBlocks.NOTHING_BLOCK)
+                                && hitPos.getY() <= arena.getBorderMinY()) {
+                            hitVoidFloor = true;
+                        } else if (dir == net.minecraft.core.Direction.UP) {
+                            dest = new Vec3(dest.x, hitPos.getY() + 1.0, dest.z);
+                        } else if (dir == net.minecraft.core.Direction.DOWN) {
+                            dest = new Vec3(dest.x, hitPos.getY() - 1.9, dest.z);
+                        } else {
+                            dest = dest.add(dir.getStepX() * 0.4, 0.05, dir.getStepZ() * 0.4);
+                        }
+                        if (!hitVoidFloor && FinlandiaBlocks.NOTHING_BLOCK != null && hitState.is(FinlandiaBlocks.NOTHING_BLOCK)) {
+                            double minX = arena.getBorderMinX() + 1.25;
+                            double maxX = arena.getBorderMaxX() - 0.25;
+                            double minZ = arena.getBorderMinZ() + 1.25;
+                            double maxZ = arena.getBorderMaxZ() - 0.25;
+                            double maxY = arena.getBorderMaxY() - 2.1;
+                            dest = new Vec3(
+                                    Math.max(minX, Math.min(maxX, dest.x)),
+                                    Math.min(maxY, dest.y),
+                                    Math.max(minZ, Math.min(maxZ, dest.z))
+                            );
+                        }
+                    }
+
+                    player.stopRiding();
+                    if (hitVoidFloor) {
+                        this.discard();
+                        handleNothingBlockTouch(player);
+                        return;
+                    }
+                    player.setDeltaMovement(Vec3.ZERO);
+                    player.resetFallDistance();
+                    player.resetCurrentImpulseContext();
+                    player.teleportTo(sl, dest.x, dest.y, dest.z, Set.of(), player.getYRot(), player.getXRot(), true);
+                    player.resetFallDistance();
+                    sl.sendParticles(ParticleTypes.PORTAL, dest.x, dest.y + 0.8, dest.z, 28, 0.45, 0.55, 0.45, 0.12);
+                    sl.playSound(null, dest.x, dest.y, dest.z, SoundEvents.PLAYER_TELEPORT,
+                            net.minecraft.sounds.SoundSource.PLAYERS, 1.0f, 1.0f);
+                } else {
+                    this.ejectPassengers();
+                }
+                this.discard();
+            }
+        };
+        pearl.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.5f, 0.5f);
+        pearl.addTag("finlandia_bw_entity");
+        level.addFreshEntity(pearl);
+        player.startRiding(pearl, true, true);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ENDER_PEARL_THROW, net.minecraft.sounds.SoundSource.NEUTRAL, 0.6f, 1.1f);
+        return pearl;
     }
 
     private InteractionResult launchBedbug(ServerPlayer player, InteractionHand hand, BedWarsPlayerState pState) {
@@ -2203,6 +2366,7 @@ public final class BedWarsSession {
 
     private void handlePlayerDeath(ServerPlayer victim, ServerPlayer killer, boolean voidDeath) {
         sonicBooms.cancelCharge(victim);
+        dismountRidePearl(victim);
         BedWarsPlayerState victimState = playerGameStates.get(victim.getUUID());
         if (victimState == null || victimState.isPermanentlyEliminated() || victimState.isRespawning()) {
             return;
@@ -2515,6 +2679,10 @@ public final class BedWarsSession {
         mobs.clearAll(level);
         lastBridgeEggTick.clear();
         lastBedbugTick.clear();
+        lastRidePearlTick.clear();
+        for (ServerPlayer player : getOnlineParticipants()) {
+            dismountRidePearl(player);
+        }
         despawnManagedEntities(level);
         BedWarsMapBuilder.resetArenaBlocks(level, arena);
 

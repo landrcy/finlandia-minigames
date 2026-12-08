@@ -123,7 +123,7 @@ class PillarsOfFortuneTest {
         var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
         var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
         var meleeOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.MELEE);
-        assertEquals(15, specialOffers.size());
+        assertEquals(16, specialOffers.size());
         assertEquals(11, utilityOffers.size());
 
         // 1. Wind Charge: 16 for 6 Gold
@@ -346,19 +346,32 @@ class PillarsOfFortuneTest {
         assertEquals(40, io.github.landrcy.finlandia.bedwars.BedWarsMobTracker.TURRET_LIFETIME_SECONDS);
         assertEquals(80, io.github.landrcy.finlandia.bedwars.BedWarsMobTracker.TURRET_SHOT_INTERVAL_TICKS);
 
-        // Verify custom Frozen Fireball & Void Totem textures + MC 26.3 item/model JSONs exist on classpath
+        // 19. Ride Pearl (1 Ender Pearl + 1 Diamond, ★ Special, ride while flying + zero pearl landing damage!)
+        assertEquals(1, BedWarsShopCatalog.RIDE_PEARL.cost());
+        assertEquals(BedWarsShopCatalog.Currency.DIAMOND, BedWarsShopCatalog.RIDE_PEARL.currency());
+        assertTrue(BedWarsShopCatalog.RIDE_PEARL.hasExtraCost());
+        assertEquals(Items.ENDER_PEARL, BedWarsShopCatalog.RIDE_PEARL.extraCostItem());
+        assertEquals(1, BedWarsShopCatalog.RIDE_PEARL.extraCostAmount());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.RIDE_PEARL));
+        assertTrue(BedWarsShopCatalog.isRidePearl(BedWarsShopCatalog.createRidePearl()));
+        assertFalse(BedWarsShopCatalog.isRidePearl(new net.minecraft.world.item.ItemStack(Items.ENDER_PEARL)));
+
+        // Verify custom Frozen Fireball, Void Totem & Ride Pearl textures + MC 26.3 item/model JSONs exist on classpath
         for (String extraAsset : new String[]{
                 "assets/finlandia/textures/item/frozen_fireball.png",
                 "assets/finlandia/textures/item/void_totem.png",
+                "assets/finlandia/textures/item/ride_pearl.png",
                 "assets/finlandia/items/frozen_fireball.json",
                 "assets/finlandia/items/void_totem.json",
+                "assets/finlandia/items/ride_pearl.json",
                 "assets/finlandia/models/item/frozen_fireball.json",
-                "assets/finlandia/models/item/void_totem.json"
+                "assets/finlandia/models/item/void_totem.json",
+                "assets/finlandia/models/item/ride_pearl.json"
         }) {
             assertTrue(getClass().getClassLoader().getResource(extraAsset) != null, "Missing custom asset: " + extraAsset);
         }
 
-        // ALL 15 custom items live ONLY in ★ Special (or Melee for KB II) — NEVER on Quick Buy or classic Utility!
+        // ALL 16 custom items live ONLY in ★ Special (or Melee for KB II) — NEVER on Quick Buy or classic Utility!
         for (BedWarsShopCatalog.ShopOffer custom : specialOffers) {
             assertFalse(quickBuyOffers.contains(custom), "Custom item should not appear on Quick Buy: " + custom.id());
             assertFalse(utilityOffers.contains(custom), "Custom item should not appear in Utility: " + custom.id());

@@ -996,12 +996,12 @@ public final class SimulatedPlayerAudit {
                     long dayTick = Math.floorMod(owClockInst.totalTicks(), 24000L);
                     boolean permanentDayOk = advanceTimeOff && owClockInst.isPaused() && dayTick >= 1000L && dayTick <= 11000L;
 
-                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 15 custom items ONLY in Special, NOT Quick Buy!)
+                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 16 custom items ONLY in Special, NOT Quick Buy!)
                     boolean nearBw = Math.abs(simPlayer.getX() - FinlandiaWorlds.BEDWARS_CENTER.getX()) < 150;
                     boolean toggled = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
                     var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
                     var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
-                    boolean specialOnlyOk = specialOffers.size() == 15
+                    boolean specialOnlyOk = specialOffers.size() == 16
                             && specialOffers.stream().noneMatch(quickBuyOffers::contains);
 
                     boolean windChargeOk = BedWarsShopCatalog.WIND_CHARGE.amount() == 16
@@ -1470,6 +1470,7 @@ public final class SimulatedPlayerAudit {
                         boolean bwTurretOk = false;
                         boolean bwVoidTotemOk = false;
                         boolean bwFrozenFireballOk = false;
+                        boolean bwRidePearlOk = false;
                         if (bwSessOpt.isPresent() && bwSessOpt.get().forceStart()) {
                             var bwSess = bwSessOpt.get();
                             var bwArena = bwSess.getArena();
@@ -1731,6 +1732,56 @@ public final class SimulatedPlayerAudit {
                                     && bothFrozenToIce && frozenSlow2Ok && walkCrackAndShatterOk && frozenInstaMineOk
                                     && specialOffers.contains(BedWarsShopCatalog.FROZEN_FIREBALL);
 
+                            // 9. Ride Pearl (1 Ender Pearl + 1 Diamond dual-cost): ride the pearl while flying & ZERO pearl damage on landing!
+                            simPlayer.getInventory().clearContent();
+                            simPlayer.getInventory().setItem(1, new ItemStack(Items.DIAMOND, 1));
+                            simPlayer.getInventory().setItem(2, BedWarsShopCatalog.createRidePearl());
+                            boolean rpRejectsSelfAsIngredient = !BedWarsShopCatalog.RIDE_PEARL.canAfford(simPlayer);
+                            simPlayer.getInventory().setItem(3, new ItemStack(Items.ENDER_PEARL, 1));
+                            boolean rpAcceptsDualCost = BedWarsShopCatalog.RIDE_PEARL.canAfford(simPlayer);
+                            boolean rpConsumedOk = BedWarsShopCatalog.RIDE_PEARL.consumeCost(simPlayer)
+                                    && simPlayer.getInventory().getItem(1).isEmpty()
+                                    && simPlayer.getInventory().getItem(3).isEmpty()
+                                    && !simPlayer.getInventory().getItem(2).isEmpty();
+                            int rpWallX = bwC.getX() + 22;
+                            int rpStartX = bwC.getX() + 14;
+                            int rpZ = bwC.getZ() + 14;
+                            for (int wy = itemTestY - 1; wy <= itemTestY + 3; wy++) {
+                                for (int wz = rpZ - 2; wz <= rpZ + 2; wz++) {
+                                    vl.setBlock(new BlockPos(rpWallX, wy, wz), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                                }
+                            }
+                            simPlayer.setHealth(20.0f);
+                            simPlayer.teleportTo(vl, rpStartX + 0.5, itemTestY, rpZ + 0.5, Set.of(), -90.0f, 0.0f, true);
+                            simPlayer.setYRot(-90.0f);
+                            simPlayer.setXRot(0.0f);
+                            simPlayer.getInventory().setItem(0, BedWarsShopCatalog.createRidePearl());
+                            simPlayer.getInventory().setSelectedSlot(0);
+                            var rpUseRes = bwSess.onUseItem(simPlayer, InteractionHand.MAIN_HAND);
+                            var rpVehicle = simPlayer.getVehicle();
+                            boolean rpMountedOnThrow = rpUseRes == net.minecraft.world.InteractionResult.SUCCESS
+                                    && simPlayer.getInventory().getItem(0).isEmpty()
+                                    && rpVehicle instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+                            boolean rpRodeInFlight = false;
+                            if (rpVehicle != null) {
+                                Vec3 rpOrigin = rpVehicle.position();
+                                for (int t = 0; t < 30 && rpVehicle.isAlive() && !rpVehicle.isRemoved(); t++) {
+                                    rpVehicle.tick();
+                                    if (t == 1 && rpVehicle.isAlive() && simPlayer.getVehicle() == rpVehicle
+                                            && rpVehicle.position().distanceTo(rpOrigin) > 0.8) {
+                                        rpRodeInFlight = true;
+                                    }
+                                }
+                            }
+                            boolean rpLandedZeroDmg = rpVehicle != null && rpVehicle.isRemoved()
+                                    && simPlayer.getVehicle() == null
+                                    && simPlayer.getX() > rpStartX + 4.5
+                                    && Math.abs(simPlayer.getHealth() - 20.0f) < 0.01f
+                                    && simPlayer.fallDistance == 0.0;
+                            bwRidePearlOk = rpRejectsSelfAsIngredient && rpAcceptsDualCost && rpConsumedOk
+                                    && rpMountedOnThrow && rpRodeInFlight && rpLandedZeroDmg
+                                    && specialOffers.contains(BedWarsShopCatalog.RIDE_PEARL);
+
                             bwSess.getPopUpTowers().clearAll();
                             bwSess.getFrozenIce().clearAll(vl, bwArena);
                             bwSess.getMobs().clearAll(vl);
@@ -1749,7 +1800,7 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.5.4 checks: permDay(tick={})={}, specialOnly(15)={}, util(11)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins+Lighthouse+Temple+Sakura)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, bridgeEgg(1em,ticks={}/{},blks={},gaps={},marked={})={}, popUpTower(24i)={}, sponge(4x3g)={}, magicMilk(4g,30s)={}, dreamDefender(120i,120s)={}, bedbug(40i,15s)={}, turret(12g,40s,helmet,80t)={}, voidTotem(2em,baseTP,1sBlind,3hp)={}, frozenFb(1fb+2d,iceCrack+instaMine+slow2)={}, fbRules={}",
+                                "[VERIFY-SIM] Bed Wars v5.5.5 checks: permDay(tick={})={}, specialOnly(16)={}, util(11)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins+Lighthouse+Temple+Sakura)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, bridgeEgg(1em,ticks={}/{},blks={},gaps={},marked={})={}, popUpTower(24i)={}, sponge(4x3g)={}, magicMilk(4g,30s)={}, dreamDefender(120i,120s)={}, bedbug(40i,15s)={}, turret(12g,40s,helmet,80t)={}, voidTotem(2em,baseTP,1sBlind,3hp)={}, frozenFb(1fb+2d,iceCrack+instaMine+slow2)={}, ridePearl(1ep+1d,ride+0dmg)={}, fbRules={}",
                                 dayTick, permanentDayOk, specialOnlyOk, (utilityOffers.size() == 11), nearBw, toggled, gameModesOk, duel1v1Ok,
                                 genScaleSplitOk, partyOk, playerFinderLiveOk, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
@@ -1764,7 +1815,7 @@ public final class SimulatedPlayerAudit {
                                 voidDetectedHigh, emeraldsAfterVoidDrop, groundAllowsDrop, voidDropBlockedOk,
                                 bwBridgeTicksPlaced, bwBridgeTicksLived, bwBridgeBlocks, bwBridgeGaps, bwBridgeAllMarked, bwBridgeEggOk,
                                 bwPopUpTowerOk, bwSpongeOk, bwMagicMilkOk, bwDreamDefenderOk, bwBedbugOk,
-                                bwTurretOk, bwVoidTotemOk, bwFrozenFireballOk,
+                                bwTurretOk, bwVoidTotemOk, bwFrozenFireballOk, bwRidePearlOk,
                                 bwFbRulesOk);
                         if (!permanentDayOk || !specialOnlyOk || utilityOffers.size() != 11 || !nearBw || !toggled || !gameModesOk || !duel1v1Ok
                                 || !genScaleSplitOk || !partyOk || !playerFinderLiveOk || !windChargeOk || !spearOk
@@ -1773,8 +1824,8 @@ public final class SimulatedPlayerAudit {
                                 || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !voidDropBlockedOk
                                 || !bwBridgeEggOk || !bwPopUpTowerOk || !bwSpongeOk || !bwMagicMilkOk
                                 || !bwDreamDefenderOk || !bwBedbugOk || !bwTurretOk || !bwVoidTotemOk
-                                || !bwFrozenFireballOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.5.4 checks failed!");
+                                || !bwFrozenFireballOk || !bwRidePearlOk || !bwFbRulesOk) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.5.5 checks failed!");
                             failedChecks++;
                         }
                     } else {
