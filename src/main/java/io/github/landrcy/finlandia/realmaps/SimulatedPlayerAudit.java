@@ -2501,22 +2501,31 @@ public final class SimulatedPlayerAudit {
                     boolean dunesOk = tf.getMapSize() == io.github.landrcy.finlandia.tntfall.TntFallMapSize.SMALL_DUNES
                             && tf.getBuiltArena() != null
                             && tf.getBuiltArena().cageSpawns().size() == 4
-                            && tf.getBuiltArena().collapseOrderSupports().size() > 200;
+                            && tf.getBuiltArena().collapseOrderColumns().size() > 800
+                            && tf.getBuiltArena().supportRatio() < 0.08;
                     tf.selectMapSize(io.github.landrcy.finlandia.tntfall.TntFallMapSize.MEGA_RAINBOW, simPlayer, server);
                     boolean rainbowOk = tf.getMapSize() == io.github.landrcy.finlandia.tntfall.TntFallMapSize.MEGA_RAINBOW
                             && tf.getBuiltArena() != null
                             && tf.getBuiltArena().cageSpawns().size() == 12
-                            && tf.getBuiltArena().chests().size() >= 40;
+                            && tf.getBuiltArena().chests().size() >= 40
+                            && tf.getBuiltArena().supportRatio() < 0.08;
                     tf.selectMapSize(io.github.landrcy.finlandia.tntfall.TntFallMapSize.CLASSIC_VOLCANIC, simPlayer, server);
                     boolean volcanicOk = tf.getMapSize() == io.github.landrcy.finlandia.tntfall.TntFallMapSize.CLASSIC_VOLCANIC
                             && tf.getBuiltArena() != null
-                            && tf.getBuiltArena().cageSpawns().size() == 8;
+                            && tf.getBuiltArena().cageSpawns().size() == 8
+                            && tf.getBuiltArena().supportRatio() < 0.08;
                     boolean all3MapsOk = dunesOk && rainbowOk && volcanicOk;
 
-                    // Verify hidden fragile Tinted Glass support under a real FallingBlock gravity deck!
-                    BlockPos sampleSup = tf.getBuiltArena().collapseOrderSupports().getFirst();
-                    boolean gravityAndSupportOk = tfLvl.getBlockState(sampleSup).is(Blocks.TINTED_GLASS)
-                            && io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.isGravityBlock(tfLvl.getBlockState(sampleSup.above()));
+                    // Verify >92% pure UNSUPPORTED floating gravity blocks over open air + minimal fragile chest/spawn pins!
+                    BlockPos sampleCol = tf.getBuiltArena().collapseOrderColumns().getFirst();
+                    BlockPos samplePin = tf.getBuiltArena().supportSet().iterator().next();
+                    double supportPct = tf.getBuiltArena().supportRatio() * 100.0;
+                    boolean gravityAndSupportOk = tfLvl.getBlockState(sampleCol.below()).isAir()
+                            && io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.isGravityBlock(tfLvl.getBlockState(sampleCol))
+                            && io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.isGravityBlock(tfLvl.getBlockState(sampleCol.above()))
+                            && tfLvl.getBlockState(samplePin).is(Blocks.TINTED_GLASS)
+                            && io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.isGravityBlock(tfLvl.getBlockState(samplePin.above()))
+                            && tf.getBuiltArena().supportRatio() < 0.08;
 
                     // 2. Force-start match, drop cages -> verify ACTIVE + starter kit (64 Leaves, 2 Auto-Lit TNT, Pickaxe, Chestplate)!
                     tf.forceStartMatch(server);
@@ -2680,18 +2689,25 @@ public final class SimulatedPlayerAudit {
                         dummyMob.discard();
                     }
 
-                    // 5. Verify Chest Refill & Island Collapse Wave!
+                    // 5. Verify Chest Refill, Island Collapse Wave & Real FallingBlockEntity Chaos!
                     int refilledChests = tf.refillAllSurvivingChests(server, tfLvl);
-                    int collapsedSupports = tf.triggerCollapseWave(server, tfLvl, 16, false);
-                    boolean refillAndCollapseOk = tf.isChestRefillDone() && refilledChests > 0 && collapsedSupports > 0;
+                    int collapsedColumns = tf.triggerCollapseWave(server, tfLvl, 16, false);
+                    BlockPos ao = io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN;
+                    int fallingChaosEntities = tfLvl.getEntitiesOfClass(
+                            net.minecraft.world.entity.item.FallingBlockEntity.class,
+                            new AABB(ao.getX() - 80, ao.getY() - 50, ao.getZ() - 80, ao.getX() + 80, ao.getY() + 45, ao.getZ() + 80),
+                            e -> !e.isRemoved()).size();
+                    boolean refillAndCollapseOk = tf.isChestRefillDone() && refilledChests > 0
+                            && collapsedColumns >= 16 && fallingChaosEntities >= 20;
 
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] TNT FALL LIVE => maps3(4P/8P/12P)={}, gravity+support={}, active+starter={}, leafOnly+8_10sDecay={}, explosives8(totalExp={},launchDmg={},bow={},mine={},airstrike={})={}, melee(tntSword={},explosiveMace={})={}, refill({})&collapse({})={}",
-                            all3MapsOk, gravityAndSupportOk, activeStartedOk, leafDecayedOk,
+                            "[VERIFY-SIM] TNT FALL LIVE => maps3(4P/8P/12P)={}, pureFloatingGravity(supportPct={}% )={}, active+starter={}, leafOnly+8_10sDecay={}, explosives8(totalExp={},launchDmg={},bow={},mine={},airstrike={})={}, melee(tntSword={},explosiveMace={})={}, refill({})&collapse({})&fallingEntities({})={}",
+                            all3MapsOk, String.format(java.util.Locale.ROOT, "%.2f", supportPct), gravityAndSupportOk,
+                            activeStartedOk, leafDecayedOk,
                             totalExp, String.format(java.util.Locale.ROOT, "%.2f", launchSelfDmg),
                             tntBowOk, landminePlaced, airstrikeFired, explosionsAndClusterOk,
                             tntSwordOk, explosiveMaceOk, (tntSwordOk && explosiveMaceOk),
-                            refilledChests, collapsedSupports, refillAndCollapseOk);
+                            refilledChests, collapsedColumns, fallingChaosEntities, refillAndCollapseOk);
                     if (!all3MapsOk || !gravityAndSupportOk || !activeStartedOk || !leafDecayedOk
                             || !explosionsAndClusterOk || !tntSwordOk || !explosiveMaceOk || !refillAndCollapseOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] TNT FALL LIVE verification failed!");

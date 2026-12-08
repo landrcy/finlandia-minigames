@@ -29,7 +29,8 @@
     "NetherPortalBlockMixin",
     "ProtectedDropMixin",
     "ServerEntityInvisibleArmorMixin",
-    "TntFallArrowMixin"
+    "TntFallArrowMixin",
+    "TntFallFallingBlockMixin"
   ],
   "injectors": {
     "defaultRequire": 1

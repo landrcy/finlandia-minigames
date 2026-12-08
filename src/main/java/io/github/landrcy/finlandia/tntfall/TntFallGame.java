@@ -9,6 +9,7 @@ import io.github.landrcy.finlandia.hub.HubItems;
 import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -39,6 +40,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -63,15 +65,15 @@ import java.util.UUID;
 /**
  * Custom native Java <b>TNT Fall</b> minigame in {@code finlandia:tnt_fall}:
  * <ul>
- *   <li>Multi-layered floating gravity-block islands (Desert Dunes 4P, Volcanic Ash 8P, Rainbow Powder 12P)
- *       supported by hidden fragile Tinted Glass underlayers</li>
+ *   <li>Multi-layered pure-floating gravity-block islands (Desert Dunes 4P, Volcanic Ash 8P, Rainbow Powder 12P)
+ *       with &gt;97% unsupported sand/gravel/powder over open air and only minimal fragile chest pins</li>
  *   <li>Leaves are the ONLY bridging block — every placed leaf decays cleanly after 8–10 seconds
  *       with progressive crack animation &amp; particle warnings</li>
  *   <li>Auto-lit TNT (2.0s snappy fuse) + ALL 8 custom explosive items (Throwable TNT, Cluster TNT,
  *       Launch/Bouncy TNT, TNT Bow, Mega Nuke TNT, Black-Hole TNT, TNT Landmine, TNT Rain Airstrike)</li>
- *   <li>Blasts shatter underside supports AND fling real {@link FallingBlockEntity} gravity chunks outward
- *       with reduced 50% self-damage (max 0.75♥ for Launch TNT!) for explosive TNT-jumping</li>
- *   <li>60s Chest Refill + Escalating Island Collapse timer (35s Phase 1, 90s Phase 2)</li>
+ *   <li>Blasts trigger wide seismic shockwaves, fling massive {@link FallingBlockEntity} avalanches,
+ *       smash straight through lower decks, and keep reduced 50% self-damage (max 0.75♥ for Launch TNT!)</li>
+ *   <li>Early Rim Tremors (10s) + 60s Chest Refill + Escalating Island Collapse (35s Phase 1, 90s Phase 2)</li>
  * </ul>
  */
 public final class TntFallGame implements FinlandiaGame {
@@ -85,18 +87,18 @@ public final class TntFallGame implements FinlandiaGame {
     }
 
     public enum TntType {
-        NORMAL(40, 3.6, 5.0, 10.0f, 1.45, 14, 0.50f),
-        THROWABLE(36, 3.2, 4.6, 9.0f, 1.40, 12, 0.50f),
-        CLUSTER(40, 3.4, 4.8, 8.5f, 1.35, 12, 0.50f),
-        CLUSTER_MINI(22, 2.4, 3.6, 6.0f, 1.05, 7, 0.50f),
-        LAUNCH(24, 2.6, 3.2, 5.5f, 2.25, 8, 0.15f),
-        TNT_ARROW(0, 2.6, 3.8, 6.5f, 1.25, 8, 0.45f),
-        NUKE(60, 7.5, 9.5, 16.0f, 2.40, 28, 0.50f),
-        BLACK_HOLE(50, 5.2, 6.8, 11.0f, 2.35, 22, 0.50f),
-        LANDMINE(0, 3.6, 5.2, 10.5f, 1.55, 14, 0.50f),
-        AIRSTRIKE_BOMB(28, 3.2, 4.6, 8.5f, 1.35, 10, 0.50f),
-        TNT_SWORD(0, 2.2, 3.2, 4.5f, 1.20, 6, 0.0f),
-        EXPLOSIVE_MACE(0, 2.8, 4.0, 5.5f, 1.40, 8, 0.0f);
+        NORMAL(40, 3.6, 6.0, 10.0f, 1.45, 22, 0.50f),
+        THROWABLE(36, 3.2, 5.5, 9.0f, 1.40, 18, 0.50f),
+        CLUSTER(40, 3.4, 5.8, 8.5f, 1.35, 20, 0.50f),
+        CLUSTER_MINI(22, 2.4, 4.4, 6.0f, 1.05, 12, 0.50f),
+        LAUNCH(24, 2.6, 3.8, 5.5f, 2.25, 12, 0.15f),
+        TNT_ARROW(0, 2.6, 4.6, 6.5f, 1.25, 14, 0.45f),
+        NUKE(60, 7.5, 11.5, 16.0f, 2.40, 46, 0.50f),
+        BLACK_HOLE(50, 5.2, 8.2, 11.0f, 2.35, 38, 0.50f),
+        LANDMINE(0, 3.6, 6.2, 10.5f, 1.55, 22, 0.50f),
+        AIRSTRIKE_BOMB(28, 3.2, 5.4, 8.5f, 1.35, 16, 0.50f),
+        TNT_SWORD(0, 2.2, 4.0, 4.5f, 1.20, 10, 0.0f),
+        EXPLOSIVE_MACE(0, 2.8, 5.0, 5.5f, 1.40, 14, 0.0f);
 
         public final int fuseTicks;
         public final double blastRadius;
@@ -200,6 +202,7 @@ public final class TntFallGame implements FinlandiaGame {
 
     public static final int LEAF_DECAY_MIN_TICKS = 160; // 8.0s
     public static final int LEAF_DECAY_MAX_TICKS = 200; // 10.0s
+    public static final int EARLY_TREMOR_SECONDS = 10;
     public static final int CHEST_REFILL_SECONDS = 60;
     public static final int COLLAPSE_PHASE1_SECONDS = 35;
     public static final int COLLAPSE_PHASE2_SECONDS = 90;
@@ -210,7 +213,7 @@ public final class TntFallGame implements FinlandiaGame {
     private static final int ENDING_SECONDS_MULTI = 6;
     private static final int ENDING_SECONDS_SOLO = 4;
     private static final long COMBAT_CREDIT_WINDOW_TICKS = 10 * 20L;
-    private static final int MAX_ACTIVE_FALLING_BLOCKS = 240;
+    private static final int MAX_ACTIVE_FALLING_BLOCKS = 420;
 
     private final PlayerStateStore sharedStates;
     private final Set<UUID> participants = new LinkedHashSet<>();
@@ -306,6 +309,25 @@ public final class TntFallGame implements FinlandiaGame {
 
     public boolean isAdminTntRainChaos() {
         return adminTntRainChaos;
+    }
+
+    /** Horizontal chain-reaction avalanche probability for pure floating gravity blocks (scales with Collapse!). */
+    public double getHorizontalCascadeChance() {
+        if (elapsedMatchSeconds >= COLLAPSE_PHASE2_SECONDS) return 0.52;
+        if (elapsedMatchSeconds >= COLLAPSE_PHASE1_SECONDS) return 0.44;
+        return 0.38;
+    }
+
+    /** Extra shear probability when a floating block is already exposed on 2+ horizontal sides. */
+    public double getOverhangBonusChance() {
+        return elapsedMatchSeconds >= COLLAPSE_PHASE2_SECONDS ? 0.10 : 0.08;
+    }
+
+    /** Probability that falling sand/gravel/powder landing from an upper deck punches right through a lower deck! */
+    public double getDeckSmashThroughChance() {
+        if (elapsedMatchSeconds >= COLLAPSE_PHASE2_SECONDS) return 0.85;
+        if (elapsedMatchSeconds >= COLLAPSE_PHASE1_SECONDS) return 0.70;
+        return 0.55;
     }
 
     // --- FinlandiaGame Identity ---
@@ -829,15 +851,30 @@ public final class TntFallGame implements FinlandiaGame {
         // 4. Tick Airstrike Targeting Flares & Active TNT Rain Volleys!
         tickAirstrikes(server, level);
 
-        // 5. Escalating Island Collapse Timer (35s Phase 1, 90s Phase 2!)
+        // 5. Early Rim Tremors (10s+) + Escalating Island Collapse (35s Phase 1, 90s Phase 2!)
         if (elapsedMatchSeconds >= COLLAPSE_PHASE2_SECONDS) {
-            if ((tickCount % 8L) == 0L) {
-                triggerCollapseWave(server, level, 8, false);
+            if ((tickCount % 6L) == 0L) {
+                triggerCollapseWave(server, level, 16, false);
+            }
+            if ((tickCount % 6L) == 0L) {
+                tickCrumblingFootsteps(server, level, 0.58);
             }
         } else if (elapsedMatchSeconds >= COLLAPSE_PHASE1_SECONDS) {
-            if ((tickCount % 15L) == 0L) {
-                triggerCollapseWave(server, level, 4, false);
+            if ((tickCount % 10L) == 0L) {
+                triggerCollapseWave(server, level, 8, false);
             }
+            if ((tickCount % 6L) == 0L) {
+                tickCrumblingFootsteps(server, level, 0.34);
+            }
+        } else if (elapsedMatchSeconds >= EARLY_TREMOR_SECONDS) {
+            if ((tickCount % 30L) == 0L) {
+                triggerCollapseWave(server, level, 3, false);
+            }
+        }
+
+        // 5b. Auto-shatter any bare orphaned support pins & spill floating chests immediately!
+        if ((tickCount % 10L) == 0L) {
+            tickIntegrityCleanup(level);
         }
 
         // 6. Optional Admin TNT Rain Chaos mode
@@ -877,13 +914,13 @@ public final class TntFallGame implements FinlandiaGame {
             elapsedMatchSeconds++;
             if (elapsedMatchSeconds == COLLAPSE_PHASE1_SECONDS) {
                 broadcast(server, Component.literal("⚠ ISLAND COLLAPSE BEGUN! ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                        .append(Component.literal("Outer gravity edges are crumbling into the void!").withStyle(ChatFormatting.YELLOW)));
+                        .append(Component.literal("Outer gravity edges are crumbling & sand shakes loose behind your steps!").withStyle(ChatFormatting.YELLOW)));
                 playGlobalSound(server, SoundEvents.RAVAGER_ROAR, 0.7f, 0.85f);
             } else if (elapsedMatchSeconds == CHEST_REFILL_SECONDS && !chestRefillDone) {
                 refillAllSurvivingChests(server, level);
             } else if (elapsedMatchSeconds == COLLAPSE_PHASE2_SECONDS) {
-                broadcast(server, Component.literal("☢ COLLAPSE ACCELERATED! ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
-                        .append(Component.literal("Islands are shattering twice as fast — fight at Mid!").withStyle(ChatFormatting.GOLD)));
+                broadcast(server, Component.literal("☢ HYPER-COLLAPSE! ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                        .append(Component.literal("Massive floating-sand avalanches ripping islands apart — fight at Mid!").withStyle(ChatFormatting.GOLD)));
                 playGlobalSound(server, SoundEvents.WITHER_SPAWN, 0.75f, 1.15f);
             }
             checkWinCondition(server);
@@ -909,7 +946,7 @@ public final class TntFallGame implements FinlandiaGame {
             entry.ticksRemaining--;
             if (entry.ticksRemaining <= 0) {
                 broadcastBreakStage(level, entry.breakerId, entry.pos, -1);
-                level.setBlock(entry.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(entry.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 level.playSound(null, entry.pos, SoundEvents.GRASS_BREAK, SoundSource.BLOCKS, 0.55f, 1.25f);
                 level.sendParticles(ParticleTypes.COMPOSTER,
                         entry.pos.getX() + 0.5, entry.pos.getY() + 0.5, entry.pos.getZ() + 0.5,
@@ -975,7 +1012,7 @@ public final class TntFallGame implements FinlandiaGame {
                     }
                 }
             } else if (t.type == TntType.BLACK_HOLE) {
-                // Pull nearby players AND falling blocks inward toward the Black-Hole core!
+                // Pull nearby players, falling blocks, AND physically rip floating gravity chunks into the vortex!
                 double pullR = 11.0;
                 AABB box = new AABB(pos.x - pullR, pos.y - pullR, pos.z - pullR,
                         pos.x + pullR, pos.y + pullR, pos.z + pullR);
@@ -989,6 +1026,25 @@ public final class TntFallGame implements FinlandiaGame {
                         sp.setDeltaMovement(sp.getDeltaMovement().add(pull.x, Math.max(0.03, pull.y), pull.z));
                         if (sp.connection != null) {
                             sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                        }
+                    }
+                }
+                if ((t.ageTicks % 3) == 0) {
+                    RandomSource rng = level.getRandom();
+                    int maxLobbyY = TntFallArenaBuilder.ARENA_ORIGIN.getY() + TntFallArenaBuilder.LOBBY_OFFSET_Y - 4;
+                    BlockPos coreBlock = BlockPos.containing(pos);
+                    int ripped = 0;
+                    for (int attempt = 0; attempt < 12 && ripped < 3; attempt++) {
+                        BlockPos probe = coreBlock.offset(rng.nextInt(13) - 6, rng.nextInt(7) - 3, rng.nextInt(13) - 6);
+                        if (probe.getY() >= maxLobbyY) continue;
+                        BlockState probeState = level.getBlockState(probe);
+                        if (TntFallArenaBuilder.isGravityBlock(probeState)) {
+                            FallingBlockEntity fb = FallingBlockEntity.fall(level, probe, probeState);
+                            fb.disableDrop();
+                            Vec3 toCore = pos.add(0, 1.0, 0).subtract(Vec3.atCenterOf(probe));
+                            Vec3 pullVel = toCore.lengthSqr() > 0.25 ? toCore.normalize().scale(0.45) : new Vec3(0, 0.35, 0);
+                            fb.setDeltaMovement(pullVel.x, Math.max(0.28, pullVel.y + 0.2), pullVel.z);
+                            ripped++;
                         }
                     }
                 }
@@ -1209,11 +1265,12 @@ public final class TntFallGame implements FinlandiaGame {
                     type == TntType.NUKE ? 0.65f : (type == TntType.TNT_SWORD ? 1.3f : 1.0f));
         }
 
-        // 2. Shatter hidden Tinted Glass supports in supportRadius AND fling inner gravity blocks outward!
+        // 2. Shatter sparse chest/spawn anchor pins + carve/fling core + trigger outer seismic floating-sand avalanches!
         int maxLobbyProtectedY = TntFallArenaBuilder.ARENA_ORIGIN.getY() + TntFallArenaBuilder.LOBBY_OFFSET_Y - 3;
         int ir = (int) Math.ceil(supportRadius);
         BlockPos origin = BlockPos.containing(center);
         List<BlockPos> gravityCandidates = new ArrayList<>();
+        List<BlockPos> shockwaveGravity = new ArrayList<>();
         List<BlockPos> supportsToShatter = new ArrayList<>();
         List<BlockPos> leavesToBreak = new ArrayList<>();
         List<BlockPos> chestsToSpill = new ArrayList<>();
@@ -1236,11 +1293,13 @@ public final class TntFallGame implements FinlandiaGame {
                             gravityCandidates.add(p);
                         } else if (bs.getBlock() instanceof LeavesBlock) {
                             leavesToBreak.add(p);
-                        } else if (bs.is(Blocks.CHEST) && dist <= blastRadius * 0.8) {
+                        } else if (bs.is(Blocks.CHEST) && dist <= blastRadius * 0.85) {
                             chestsToSpill.add(p);
                         } else if (bs.is(Blocks.CRIMSON_PRESSURE_PLATE)) {
                             level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                         }
+                    } else if (TntFallArenaBuilder.isGravityBlock(bs)) {
+                        shockwaveGravity.add(p);
                     }
                 }
             }
@@ -1288,12 +1347,38 @@ public final class TntFallGame implements FinlandiaGame {
             }
         }
 
-        // 2d. Shatter hidden Tinted Glass supports LAST with UPDATE_ALL so all remaining overhead sand/gravel drops in massive avalanches!
+        // 2d. Shatter any sparse fragile Tinted Glass pins within supportRadius FIRST so columns above them fall!
         for (BlockPos spPos : supportsToShatter) {
             if (TntFallArenaBuilder.isSupportBlock(level.getBlockState(spPos))) {
                 level.setBlock(spPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
         }
+
+        // 2e. Outer Seismic Shockwave Ring: shake pure-floating gravity blocks directly into cascading avalanches!
+        int immediateDrops = 0;
+        int immediateCap = flingBlocks + 16;
+        for (BlockPos sg : shockwaveGravity) {
+            BlockState gs = level.getBlockState(sg);
+            if (!TntFallArenaBuilder.isGravityBlock(gs)) continue;
+            if (!FallingBlock.isFree(level.getBlockState(sg.below()))) continue;
+            if (rng.nextDouble() < 0.78) {
+                if (immediateDrops < immediateCap) {
+                    FallingBlockEntity fb = FallingBlockEntity.fall(level, sg, gs);
+                    fb.disableDrop();
+                    Vec3 out = new Vec3(sg.getX() + 0.5 - center.x, 0.0, sg.getZ() + 0.5 - center.z);
+                    if (out.lengthSqr() > 0.04) {
+                        Vec3 n = out.normalize().scale(0.14 + rng.nextDouble() * 0.14);
+                        fb.setDeltaMovement(n.x, 0.08 + rng.nextDouble() * 0.12, n.z);
+                    }
+                    immediateDrops++;
+                } else {
+                    level.scheduleTick(sg, gs.getBlock(), 1 + rng.nextInt(4));
+                }
+            }
+        }
+
+        // 2f. Clean up any newly-exposed bare support pins or mid-air chests!
+        tickIntegrityCleanup(level);
 
         // 3. Cluster TNT spawns 5 bouncing mini-TNTs!
         if (type == TntType.CLUSTER) {
@@ -1373,29 +1458,113 @@ public final class TntFallGame implements FinlandiaGame {
         }
     }
 
-    // --- Island Collapse & Chest Refill & Falling Entity Guard ---
+    // --- Island Collapse, Crumbling Footsteps, Orphan Pin Cleanup & Chest Refill ---
 
     public int triggerCollapseWave(MinecraftServer server, ServerLevel level, int count, boolean announce) {
         if (builtArena == null || level == null) return 0;
-        List<BlockPos> order = builtArena.collapseOrderSupports();
+        List<BlockPos> order = builtArena.collapseOrderColumns();
         int broken = 0;
         while (collapseCursor < order.size() && broken < count) {
-            BlockPos sup = order.get(collapseCursor++);
-            if (TntFallArenaBuilder.isSupportBlock(level.getBlockState(sup))) {
-                level.setBlock(sup, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
-                        sup.getX() + 0.5, sup.getY() + 0.5, sup.getZ() + 0.5, 2, 0.25, 0.25, 0.25, 0.02);
-                if (broken == 0) {
-                    level.playSound(null, sup, SoundEvents.GRAVEL_BREAK, SoundSource.BLOCKS, 0.9f, 0.8f);
-                }
-                broken++;
-                totalCollapseBlocksBroken++;
+            BlockPos col = order.get(collapseCursor++);
+            BlockPos pinPos = col.below();
+            BlockPos topPos = col.above();
+            BlockState pinState = level.getBlockState(pinPos);
+            BlockState lowerState = level.getBlockState(col);
+            BlockState topState = level.getBlockState(topPos);
+
+            boolean hadPin = TntFallArenaBuilder.isSupportBlock(pinState);
+            boolean hadLower = TntFallArenaBuilder.isGravityBlock(lowerState);
+            boolean hadTop = TntFallArenaBuilder.isGravityBlock(topState);
+            if (!hadPin && !hadLower && !hadTop) continue;
+
+            if (hadPin) {
+                level.setBlock(pinPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
+            if (hadLower) {
+                FallingBlockEntity fb = FallingBlockEntity.fall(level, col, lowerState);
+                fb.disableDrop();
+            } else if (hadTop) {
+                FallingBlockEntity fb = FallingBlockEntity.fall(level, topPos, topState);
+                fb.disableDrop();
+            }
+            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                    col.getX() + 0.5, col.getY() + 0.3, col.getZ() + 0.5, 2, 0.25, 0.25, 0.25, 0.02);
+            if (broken == 0) {
+                level.playSound(null, col, SoundEvents.GRAVEL_BREAK, SoundSource.BLOCKS, 0.9f, 0.8f);
+            }
+            broken++;
+            totalCollapseBlocksBroken++;
         }
         if (announce && server != null) {
-            broadcast(server, Component.literal("⚠ Island Collapse Wave shattered " + broken + " supports!").withStyle(ChatFormatting.GOLD));
+            broadcast(server, Component.literal("⚠ Island Collapse Wave dropped " + broken + " gravity columns!").withStyle(ChatFormatting.GOLD));
         }
         return broken;
+    }
+
+    /** During Collapse Phase 1+, sprinting across unsupported floating sand shakes blocks loose behind your heels! */
+    private void tickCrumblingFootsteps(MinecraftServer server, ServerLevel level, double crumbleChance) {
+        RandomSource rng = level.getRandom();
+        for (TntPlayer tp : activePlayers.values()) {
+            if (tp.eliminated) continue;
+            ServerPlayer sp = server.getPlayerList().getPlayer(tp.uuid);
+            if (sp == null || sp.isRemoved() || sp.level() != level) continue;
+            if (sp.gameMode.getGameModeForPlayer() != GameType.SURVIVAL || !sp.onGround()) continue;
+            Vec3 vel = sp.getDeltaMovement();
+            double horizSpeedSqr = vel.x * vel.x + vel.z * vel.z;
+            if (horizSpeedSqr < 0.015) continue; // Only shakes loose while actively running/sprinting!
+            if (rng.nextDouble() >= crumbleChance) continue;
+
+            // Shake loose the floating column 1 step behind the player's stride so they feel the chase!
+            double invLen = 1.0 / Math.sqrt(horizSpeedSqr);
+            int bx = (int) Math.floor(sp.getX() - vel.x * invLen * 0.95);
+            int by = (int) Math.floor(sp.getY() - 0.25);
+            int bz = (int) Math.floor(sp.getZ() - vel.z * invLen * 0.95);
+            BlockPos footPos = new BlockPos(bx, by, bz);
+            BlockState footState = level.getBlockState(footPos);
+            if (!TntFallArenaBuilder.isGravityBlock(footState)) continue;
+
+            // Find the lowest unsupported gravity block in this column (1 or 2 blocks thick)
+            BlockPos target = footPos;
+            BlockState targetState = footState;
+            if (TntFallArenaBuilder.isGravityBlock(level.getBlockState(footPos.below()))) {
+                target = footPos.below();
+                targetState = level.getBlockState(target);
+            }
+            if (!FallingBlock.isFree(level.getBlockState(target.below()))) continue;
+
+            level.scheduleTick(target, targetState.getBlock(), 6);
+            level.sendParticles(new BlockParticleOption(ParticleTypes.FALLING_DUST, footState),
+                    footPos.getX() + 0.5, footPos.getY() + 0.1, footPos.getZ() + 0.5,
+                    6, 0.3, 0.1, 0.3, 0.02);
+            level.playSound(null, footPos, SoundEvents.SAND_STEP, SoundSource.BLOCKS, 0.65f, 0.7f);
+        }
+    }
+
+    /** Immediately shatters bare orphaned support pins &amp; spills any chests whose floor vanished. */
+    private void tickIntegrityCleanup(ServerLevel level) {
+        if (builtArena == null || level == null) return;
+        for (BlockPos pin : builtArena.supportSet()) {
+            if (!TntFallArenaBuilder.isSupportBlock(level.getBlockState(pin))) continue;
+            BlockState above1 = level.getBlockState(pin.above());
+            BlockState above2 = level.getBlockState(pin.above(2));
+            if (!TntFallArenaBuilder.isGravityBlock(above1) && !TntFallArenaBuilder.isGravityBlock(above2)) {
+                level.setBlock(pin, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                        pin.getX() + 0.5, pin.getY() + 0.5, pin.getZ() + 0.5, 2, 0.2, 0.2, 0.2, 0.01);
+            }
+        }
+        for (TntFallArenaBuilder.ChestAnchor anchor : builtArena.chests()) {
+            BlockPos cp = anchor.pos();
+            if (!level.getBlockState(cp).is(Blocks.CHEST)) continue;
+            if (level.getBlockState(cp.below()).isAir()) {
+                BlockEntity be = level.getBlockEntity(cp);
+                if (be instanceof ChestBlockEntity chest) {
+                    Containers.dropContents(level, cp, chest);
+                    chest.clearContent();
+                }
+                level.setBlock(cp, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        }
     }
 
     public int refillAllSurvivingChests(MinecraftServer server, ServerLevel level) {
@@ -1680,7 +1849,8 @@ public final class TntFallGame implements FinlandiaGame {
                 return InteractionResult.FAIL;
             }
             consumeOne(player, hand);
-            level.setBlock(placePos, Blocks.CRIMSON_PRESSURE_PLATE.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(placePos, Blocks.CRIMSON_PRESSURE_PLATE.defaultBlockState(),
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             armedLandmines.add(new ArmedLandmine(placePos, player.getUUID()));
             level.playSound(null, placePos, SoundEvents.STONE_PRESSURE_PLATE_CLICK_ON, SoundSource.BLOCKS, 0.8f, 1.3f);
             SoundHelper.sendActionBar(player, Component.literal("TNT Landmine placed — arming in 1.0s!").withStyle(ChatFormatting.RED));
@@ -1703,7 +1873,7 @@ public final class TntFallGame implements FinlandiaGame {
                 if (leafState.hasProperty(LeavesBlock.PERSISTENT)) {
                     leafState = leafState.setValue(LeavesBlock.PERSISTENT, true);
                 }
-                level.setBlock(placePos, leafState, Block.UPDATE_ALL);
+                level.setBlock(placePos, leafState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 level.playSound(null, placePos, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.9f, 1.1f);
                 int decayTicks = LEAF_DECAY_MIN_TICKS
                         + level.getRandom().nextInt(LEAF_DECAY_MAX_TICKS - LEAF_DECAY_MIN_TICKS + 1);
@@ -1725,9 +1895,17 @@ public final class TntFallGame implements FinlandiaGame {
         if (pos.getY() >= TntFallArenaBuilder.ARENA_ORIGIN.getY() + TntFallArenaBuilder.LOBBY_OFFSET_Y - 3) {
             return false;
         }
+        ServerLevel level = (ServerLevel) player.level();
         LeafDecayEntry removed = leafDecayMap.remove(pos);
         if (removed != null && removed.lastStage >= 0) {
-            broadcastBreakStage((ServerLevel) player.level(), removed.breakerId, pos, -1);
+            broadcastBreakStage(level, removed.breakerId, pos, -1);
+        }
+        // If mining the gravity block resting on one of the rare fragile pins, shatter the pin too!
+        if (TntFallArenaBuilder.isGravityBlock(level.getBlockState(pos))) {
+            BlockPos below = pos.below();
+            if (TntFallArenaBuilder.isSupportBlock(level.getBlockState(below))) {
+                level.setBlock(below, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
         }
         return true;
     }

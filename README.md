@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.6.4`)
+# • finlandia • Minigames Mod (`v5.6.5`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **TNT Fall** with **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **TNT Fall** with **97%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.3` → **`5.6.4`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.4` → **`5.6.5`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.5`
+- **TNT Fall Maximum Falling Chaos & 97%+ Support Reduction ([`TntFallArenaBuilder`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallArenaBuilder.java), [`TntFallFallingBlockMixin`](src/main/java/io/github/landrcy/finlandia/mixin/TntFallFallingBlockMixin.java), [`TntFallGame`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallGame.java))**:
+  - **97%+ Fewer Support Blocks**: Removed the solid Tinted Glass underlayer from every deck — over **97% of every starter & Mid deck** now hangs as **pure unsupported floating gravity blocks** (`UPDATE_SKIP_ON_PLACE`) directly over open void air, visibly dripping sand dust underneath! Only single 1×1 fragile pins sit beneath chests and each starter drop-cage center (auto-shattered instantly if their sand is ever cleared, with zero leftover glass platforms!).
+  - **Organic Chain-Reaction Landslides & Deck Smash-Throughs**: Explosions, mining, melee blasts, and tremors trigger real percolating `FallingBlockEntity` avalanches (`38% → 44% → 52%` + overhang bonus!) that tear jagged chunks off floating islands — and falling debris plunging from upper decks **smashes straight through lower decks** (`55% → 70% → 85%`)! Placing Leaf Bridges & Landmines stays 100% safe without self-wiping your island.
+  - **Boosted Explosive Shockwaves, Black-Hole Island Ripping & Relentless Collapse**: Wider outer seismic shockwave rings + `1.5×` more flung `FallingBlockEntity` chunks (`MAX_ACTIVE_FALLING_BLOCKS = 420`), Black-Hole TNT physically tears floating sand chunks into its vortex, **Early Rim Tremors** begin at `10s`, Collapse Phase 1 (`35s`) & Phase 2 (`90s`) drop floating columns **~3× faster**, and sprinting across floating sand during Collapse shakes blocks loose behind your heels!
 
 ## What's New in `v5.6.4`
 - **4-Frame Animated TNT Bow (`items/tntfall_tnt_bow.json` + `pulling_0/1/2`)**:

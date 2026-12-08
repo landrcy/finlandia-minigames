@@ -165,4 +165,18 @@ class TntFallTest {
             assertTrue(cl.getResource(res) != null, "Missing TNT Fall sprite/model resource: " + res);
         }
     }
+
+    @Test
+    void fallingChaosParametersAndShockwavesAreBoosted() {
+        assertEquals(10, TntFallGame.EARLY_TREMOR_SECONDS, "Early outer rim tremors start at 10s");
+        for (TntFallGame.TntType type : TntFallGame.TntType.values()) {
+            assertTrue(type.supportRadius > type.blastRadius,
+                    "Shockwave avalanche radius must exceed blast core for " + type);
+            assertTrue(type.flingBlocks >= 10,
+                    "Every TNT Fall explosive should fling >= 10 real gravity blocks (" + type + ")");
+        }
+        TntFallGame game = new TntFallGame(null);
+        assertTrue(game.getHorizontalCascadeChance() >= 0.35 && game.getHorizontalCascadeChance() <= 0.45);
+        assertTrue(game.getDeckSmashThroughChance() >= 0.50);
+    }
 }
