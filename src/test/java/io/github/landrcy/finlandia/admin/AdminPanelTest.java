@@ -13,8 +13,9 @@ class AdminPanelTest {
     void coversGlobalAndEveryRegisteredMinigame() {
         FinlandiaArcadeManager arcade = new FinlandiaArcadeManager();
 
-        assertEquals(10, AdminPanelService.ALL_SCOPES.size());
+        assertEquals(11, AdminPanelService.ALL_SCOPES.size());
         assertTrue(AdminPanelService.ALL_SCOPES.contains("global"));
+        assertTrue(AdminPanelService.ALL_SCOPES.contains("tntfall"));
         for (String gameId : arcade.getGameIds()) {
             assertTrue(AdminPanelService.ALL_SCOPES.contains(gameId),
                     "Secret Admin Panel must include dedicated tab for game: " + gameId);

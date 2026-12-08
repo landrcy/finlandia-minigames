@@ -109,6 +109,8 @@ public final class FinlandiaArcadeManager {
             new io.github.landrcy.finlandia.advancementhunt.AdvancementHuntersGame(sharedStates);
     private final io.github.landrcy.finlandia.manhunt.ManhuntGame manhuntGame =
             new io.github.landrcy.finlandia.manhunt.ManhuntGame(sharedStates);
+    private final io.github.landrcy.finlandia.tntfall.TntFallGame tntFallGame =
+            new io.github.landrcy.finlandia.tntfall.TntFallGame(sharedStates);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -127,6 +129,7 @@ public final class FinlandiaArcadeManager {
         registerGame(pitGame);
         registerGame(advancementHuntersGame);
         registerGame(manhuntGame);
+        registerGame(tntFallGame);
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -165,6 +168,10 @@ public final class FinlandiaArcadeManager {
         return manhuntGame;
     }
 
+    public io.github.landrcy.finlandia.tntfall.TntFallGame getTntFallGame() {
+        return tntFallGame;
+    }
+
     public boolean shouldAllowNaturalDayNight() {
         return advancementHuntersGame.getState() == io.github.landrcy.finlandia.advancementhunt.AdvancementHuntersGame.State.ACTIVE
                 || manhuntGame.getState() == io.github.landrcy.finlandia.manhunt.ManhuntGame.State.HEAD_START
@@ -187,7 +194,8 @@ public final class FinlandiaArcadeManager {
         return bedWarsManager.isGhost(playerId)
                 || pillarsGame.isGhost(playerId)
                 || skyWarsGame.isGhost(playerId)
-                || manhuntGame.isGhost(playerId);
+                || manhuntGame.isGhost(playerId)
+                || tntFallGame.isGhost(playerId);
     }
 
     public boolean toggleReady(ServerPlayer player, MinecraftServer server) {
@@ -219,6 +227,13 @@ public final class FinlandiaArcadeManager {
             }
             return ok;
         }
+        if (tntFallGame.isParticipant(player.getUUID())) {
+            boolean ok = tntFallGame.toggleReady(player, server);
+            if (ok) {
+                syncHudToAll(server);
+            }
+            return ok;
+        }
         return bedWarsManager.toggleReady(player);
     }
 
@@ -241,6 +256,7 @@ public final class FinlandiaArcadeManager {
             case "thepit", "the_pit", "gladiator", "colosseum", "gladiator_ring" -> "pit";
             case "ah", "adv", "advancement", "advancements", "advancement_hunters", "advancementhunt", "hunters" -> "advancementhunters";
             case "mh", "man_hunt", "speedrun", "hunt" -> "manhunt";
+            case "tnt", "tnt_fall", "tf", "explosions", "boom" -> "tntfall";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));

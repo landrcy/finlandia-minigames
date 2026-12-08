@@ -153,6 +153,18 @@ public final class AdminPanelScreen extends Screen {
                     new ActionDef("give_end_eyes", "👁 +12 Eyes & Blaze Rods", false),
                     new ActionDef("tp_end", "🐉 Warp to Manhunt End", true),
                     new ActionDef("cycle_headstart", "⏱ Cycle Head Start Time", false)
+            )),
+            new TabDef("tntfall", "TNT Fall", 0xFFFF5722, List.of(
+                    new ActionDef("join", "☄ Join TNT Fall", true),
+                    new ActionDef("force_start", "▶ Force Start Match", true),
+                    new ActionDef("force_stop", "⏹ Reset to Lobby", false),
+                    new ActionDef("cycle_map", "🗺 Cycle 3 Gravity Maps", false),
+                    new ActionDef("refill_chests", "📦 Refill All Chests", false),
+                    new ActionDef("trigger_collapse", "💥 Trigger Collapse Wave", false),
+                    new ActionDef("give_all_tnts", "☢ Give All 8 Custom TNTs", false),
+                    new ActionDef("give_leaves", "🍃 +64 Decaying Leaves", false),
+                    new ActionDef("toggle_tnt_rain", "🌧 Toggle TNT Rain Chaos", false),
+                    new ActionDef("give_tnt_bow", "🏹 TNT Bow + 32 Arrows", false)
             ))
     );
 
@@ -205,16 +217,16 @@ public final class AdminPanelScreen extends Screen {
                 .bounds(px + PANEL_W - 22, py + 4, 18, 16)
                 .build());
 
-        // 2 rows × 5 tab buttons (all 10 tabs cleanly visible at every GUI scale!)
-        int tabW = 73;
+        // 2 rows × 6 tab buttons (all 11 tabs cleanly visible at every GUI scale!)
+        int tabW = 60;
         int tabH = 16;
         int tabGap = 4;
         int tabStartX = px + 6;
         int tabStartY = py + 28;
         for (int i = 0; i < TABS.size(); i++) {
             TabDef tab = TABS.get(i);
-            int row = i / 5;
-            int col = i % 5;
+            int row = i / 6;
+            int col = i % 6;
             int tx = tabStartX + col * (tabW + tabGap);
             int ty = tabStartY + row * (tabH + 3);
             boolean active = tab.id().equals(selectedTabId);

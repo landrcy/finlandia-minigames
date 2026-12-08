@@ -96,9 +96,28 @@ public final class HubItems {
                 Component.literal("★ Game Selector").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true))
                         .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
                 List.of(
-                        Component.literal("9 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                        Component.literal("Bed Wars, SkyWars, Pillars, Makers Wars II, Arbalist,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                        Component.literal("FFA, The Pit, Advancement Hunters & Manhunt!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                        Component.literal("10 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                        Component.literal("Bed Wars, SkyWars, TNT Fall, Pillars, Makers Wars II,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("Arbalist, FFA, The Pit, Advancement Hunters & Manhunt!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                )
+        );
+    }
+
+    public static ItemStack createTntFallMapItem(io.github.landrcy.finlandia.tntfall.TntFallMapSize size) {
+        io.github.landrcy.finlandia.tntfall.TntFallMapSize effective = size != null
+                ? size
+                : io.github.landrcy.finlandia.tntfall.TntFallMapSize.DEFAULT;
+        return tagged(
+                Items.MAP,
+                ID_GAME_CONFIG,
+                Component.literal("Map: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED).withBold(true))
+                        .append(Component.literal(effective.getMapName() + " (" + effective.getScaleLabel() + ")")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)))
+                        .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
+                List.of(
+                        Component.literal("Choose TNT Fall Gravity Map (3 Maps):").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("Desert Dunes (4P) • Volcanic Ash (8P) • Rainbow Powder (12P)")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
                 )
         );
     }

@@ -34,6 +34,7 @@ public final class FinlandiaWorlds {
     public static final ResourceKey<Level> ISLAND_FALL_DIMENSION = dim("island_fall");
     public static final ResourceKey<Level> PILLARS_OF_FORTUNE_DIMENSION = dim("pillars_of_fortune");
     public static final ResourceKey<Level> SKYWARS_DIMENSION = dim("skywars");
+    public static final ResourceKey<Level> TNT_FALL_DIMENSION = dim("tnt_fall");
     public static final ResourceKey<Level> FFA_DIMENSION = dim("ffa");
     public static final ResourceKey<Level> FFA_SOURCE_DIMENSION = dim("ffa_source");
     public static final ResourceKey<Level> THE_PIT_DIMENSION = dim("the_pit");

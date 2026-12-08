@@ -29,8 +29,8 @@ import java.util.Map;
  */
 public final class GameSelectorMenu extends ChestMenu {
 
-    // 9 symmetric showcase slots (Bed Wars, Makers Wars II, Pillars, SkyWars, Arbalist, FFA, The Pit, Adv. Hunters, Manhunt)
-    private static final int[] GAME_SLOTS = {10, 12, 14, 16, 29, 31, 33, 27, 35};
+    // 10 showcase slots (Bed Wars, Makers Wars II, Pillars, SkyWars, Arbalist, FFA, The Pit, Adv. Hunters, Manhunt + center TNT Fall!)
+    private static final int[] GAME_SLOTS = {10, 12, 14, 16, 29, 31, 33, 27, 35, 22};
     private static final int SLOT_SURVIVAL = 47;
     private static final int SLOT_WARP_HUB = 49;
     private static final int SLOT_LEAVE_GAME = 51;
@@ -51,7 +51,7 @@ public final class GameSelectorMenu extends ChestMenu {
     public static void open(ServerPlayer player, FinlandiaArcadeManager arcade) {
         player.openMenu(new SimpleMenuProvider(
                 (syncId, inv, p) -> new GameSelectorMenu(syncId, inv, new SimpleContainer(54), player, arcade),
-                Component.literal("• finlandia • Game Selector (9 Games)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                Component.literal("• finlandia • Game Selector (10 Games)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
         ));
     }
 

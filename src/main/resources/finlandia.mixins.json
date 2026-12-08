@@ -28,7 +28,8 @@
     "MinecraftServerLevelsAccessor",
     "NetherPortalBlockMixin",
     "ProtectedDropMixin",
-    "ServerEntityInvisibleArmorMixin"
+    "ServerEntityInvisibleArmorMixin",
+    "TntFallArrowMixin"
   ],
   "injectors": {
     "defaultRequire": 1

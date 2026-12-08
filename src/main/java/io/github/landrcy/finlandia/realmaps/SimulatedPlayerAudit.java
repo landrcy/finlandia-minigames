@@ -198,6 +198,7 @@ public final class SimulatedPlayerAudit {
         ADV_HUNTERS_JOIN,
         MANHUNT_JOIN,
         MANHUNT_MATCH2,
+        TNT_FALL_JOIN,
         SURVIVAL_JOIN,
         RETURN_HUB,
         DONE
@@ -368,16 +369,17 @@ public final class SimulatedPlayerAudit {
                     // Verify forced thunderstorm was automatically cleared & rain/thunder are false everywhere!
                     boolean clearWeather = !vl.isRaining() && !vl.isThundering()
                             && !server.overworld().isRaining() && !server.overworld().isThundering();
-                    // Verify ALL 9 games are registered in the active roster!
+                    // Verify ALL 10 games are registered in the active roster!
                     var arcadeMgr = FinlandiaMod.getArcadeManager();
                     boolean arbalistRegistered = arcadeMgr.getGame("arbalist").isPresent();
                     boolean ffaRegistered = arcadeMgr.getGame("ffa").isPresent();
                     boolean pitRegistered = arcadeMgr.getGame("pit").isPresent();
                     boolean advHuntRegistered = arcadeMgr.getGame("advancementhunters").isPresent();
                     boolean manhuntRegistered = arcadeMgr.getGame("manhunt").isPresent();
-                    boolean nineGamesOk = arcadeMgr.getGames().size() == 9;
+                    boolean tntFallRegistered = arcadeMgr.getGame("tntfall").isPresent();
+                    boolean tenGamesOk = arcadeMgr.getGames().size() == 10;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, totalGames={}, encodeErrs={}",
+                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, tntFallLive={}, totalGames={}, encodeErrs={}",
                             simPlayer.level().dimension().identifier(),
                             String.format("%.1f", simPlayer.getX()),
                             String.format("%.1f", simPlayer.getY()),
@@ -394,11 +396,12 @@ public final class SimulatedPlayerAudit {
                             pitRegistered,
                             advHuntRegistered,
                             manhuntRegistered,
+                            tntFallRegistered,
                             arcadeMgr.getGames().size(),
                             conn.encodeErrors);
                     if (simPlayer.level() != vl || !hasSpeed || !hasJump || !bbsCured || !clearWeather
                             || !arbalistRegistered || !ffaRegistered || !pitRegistered
-                            || !advHuntRegistered || !manhuntRegistered || !nineGamesOk
+                            || !advHuntRegistered || !manhuntRegistered || !tntFallRegistered || !tenGamesOk
                             || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
@@ -2435,6 +2438,172 @@ public final class SimulatedPlayerAudit {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] MANHUNT LIVE Match #2 verification failed!");
                         failedChecks++;
                     }
+                    clickMenuSlot(server, "tntfall", 22);
+                    transition(Stage.TNT_FALL_JOIN);
+                }
+            }
+            case TNT_FALL_JOIN -> {
+                ServerLevel tfLvl = server.getLevel(FinlandiaWorlds.TNT_FALL_DIMENSION);
+                ChunkPos sp = chunkOf(io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN);
+                if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("TNT Fall", tfLvl, sp);
+                    var tf = FinlandiaMod.getArcadeManager().getTntFallGame();
+
+                    // 1. Cycle all 3 multi-layered gravity maps (Desert Dunes 4P -> Rainbow Powder 12P -> Volcanic Ash 8P)!
+                    tf.selectMapSize(io.github.landrcy.finlandia.tntfall.TntFallMapSize.SMALL_DUNES, simPlayer, server);
+                    boolean dunesOk = tf.getMapSize() == io.github.landrcy.finlandia.tntfall.TntFallMapSize.SMALL_DUNES
+                            && tf.getBuiltArena() != null
+                            && tf.getBuiltArena().cageSpawns().size() == 4
+                            && tf.getBuiltArena().collapseOrderSupports().size() > 200;
+                    tf.selectMapSize(io.github.landrcy.finlandia.tntfall.TntFallMapSize.MEGA_RAINBOW, simPlayer, server);
+                    boolean rainbowOk = tf.getMapSize() == io.github.landrcy.finlandia.tntfall.TntFallMapSize.MEGA_RAINBOW
+                            && tf.getBuiltArena() != null
+                            && tf.getBuiltArena().cageSpawns().size() == 12
+                            && tf.getBuiltArena().chests().size() >= 40;
+                    tf.selectMapSize(io.github.landrcy.finlandia.tntfall.TntFallMapSize.CLASSIC_VOLCANIC, simPlayer, server);
+                    boolean volcanicOk = tf.getMapSize() == io.github.landrcy.finlandia.tntfall.TntFallMapSize.CLASSIC_VOLCANIC
+                            && tf.getBuiltArena() != null
+                            && tf.getBuiltArena().cageSpawns().size() == 8;
+                    boolean all3MapsOk = dunesOk && rainbowOk && volcanicOk;
+
+                    // Verify hidden fragile Tinted Glass support under a real FallingBlock gravity deck!
+                    BlockPos sampleSup = tf.getBuiltArena().collapseOrderSupports().getFirst();
+                    boolean gravityAndSupportOk = tfLvl.getBlockState(sampleSup).is(Blocks.TINTED_GLASS)
+                            && io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.isGravityBlock(tfLvl.getBlockState(sampleSup.above()));
+
+                    // 2. Force-start match, drop cages -> verify ACTIVE + starter kit (64 Leaves, 2 Auto-Lit TNT, Pickaxe, Chestplate)!
+                    tf.forceStartMatch(server);
+                    for (int t = 0; t < 65; t++) {
+                        tf.tick(server);
+                    }
+                    boolean activeStartedOk = tf.getState() == io.github.landrcy.finlandia.tntfall.TntFallGame.State.ACTIVE
+                            && io.github.landrcy.finlandia.tntfall.TntFallItems.ID_LEAF_BRIDGE
+                                    .equals(io.github.landrcy.finlandia.tntfall.TntFallItems.getItemId(simPlayer.getInventory().getItem(0)))
+                            && simPlayer.getInventory().getItem(0).getCount() == 64
+                            && io.github.landrcy.finlandia.tntfall.TntFallItems.ID_AUTO_TNT
+                                    .equals(io.github.landrcy.finlandia.tntfall.TntFallItems.getItemId(simPlayer.getInventory().getItem(1)))
+                            && simPlayer.getInventory().getItem(1).getCount() == 2
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE);
+
+                    // Stand safely on Mid Deck 0 rim for live mechanics verification!
+                    BlockPos midDeck = io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN.offset(7, 2, 0);
+                    simPlayer.setPos(midDeck.getX() + 0.5, midDeck.getY() + 1.0, midDeck.getZ() + 0.5);
+                    simPlayer.setHealth(simPlayer.getMaxHealth());
+
+                    // 3. Leaf-only bridging + 8-10s decay with progressive block-crack packets!
+                    BlockPos clickBase = midDeck.offset(2, 0, 0);
+                    var hitUp = new net.minecraft.world.phys.BlockHitResult(
+                            Vec3.atCenterOf(clickBase), net.minecraft.core.Direction.UP, clickBase, false);
+                    simPlayer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SAND, 4));
+                    boolean nonLeafBlocked = tf.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, hitUp)
+                            == net.minecraft.world.InteractionResult.FAIL;
+
+                    simPlayer.setItemInHand(InteractionHand.MAIN_HAND,
+                            io.github.landrcy.finlandia.tntfall.TntFallItems.createLeafBridge(Items.OAK_LEAVES, 16));
+                    int cracksBefore = conn.blockDestructionPackets;
+                    boolean leafPlaced = tf.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, hitUp)
+                            == net.minecraft.world.InteractionResult.SUCCESS
+                            && tfLvl.getBlockState(clickBase.above()).is(Blocks.OAK_LEAVES)
+                            && tf.getActiveLeafBridgeCount() >= 1;
+                    for (int t = 0; t < 205; t++) {
+                        tf.tick(server);
+                    }
+                    boolean leafDecayedOk = nonLeafBlocked && leafPlaced
+                            && tfLvl.getBlockState(clickBase.above()).isAir()
+                            && (conn.blockDestructionPackets - cracksBefore) >= 4;
+
+                    // 4. Test Auto-Lit TNT + ALL 8 Custom Explosives live!
+                    int expBefore = tf.getTotalExplosionsTriggered();
+                    // 4a. Auto-Lit TNT on block (2.0s = 40t fuse)
+                    BlockPos blastAnchor = io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN.offset(-8, 2, 0);
+                    var hitBlast = new net.minecraft.world.phys.BlockHitResult(
+                            Vec3.atCenterOf(blastAnchor), net.minecraft.core.Direction.UP, blastAnchor, false);
+                    simPlayer.setItemInHand(InteractionHand.MAIN_HAND, io.github.landrcy.finlandia.tntfall.TntFallItems.createAutoTnt(2));
+                    boolean autoLitSpawned = tf.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, hitBlast)
+                            == net.minecraft.world.InteractionResult.SUCCESS && tf.getActiveTntCount() >= 1;
+
+                    // 4b. Throwable TNT
+                    simPlayer.setItemInHand(InteractionHand.MAIN_HAND, io.github.landrcy.finlandia.tntfall.TntFallItems.createThrowableTnt(2));
+                    boolean throwableOk = tf.onUseItem(simPlayer, InteractionHand.MAIN_HAND) == net.minecraft.world.InteractionResult.SUCCESS;
+
+                    // 4c. Cluster TNT (detonates & spawns 5 mini-TNTs -> +6 total explosions!)
+                    simPlayer.setItemInHand(InteractionHand.MAIN_HAND, io.github.landrcy.finlandia.tntfall.TntFallItems.createClusterTnt(2));
+                    boolean clusterSpawned = tf.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, hitBlast) == net.minecraft.world.InteractionResult.SUCCESS;
+
+                    // 4d. Launch / Bouncy TNT (capped self-damage <= 1.5 HP + strong jump!)
+                    simPlayer.setPos(midDeck.getX() + 0.5, midDeck.getY() + 1.0, midDeck.getZ() + 0.5);
+                    simPlayer.setHealth(simPlayer.getMaxHealth());
+                    float hpBeforeLaunch = simPlayer.getHealth();
+                    tf.detonateCustomExplosion(server, tfLvl, simPlayer.position(), simPlayer.getUUID(),
+                            io.github.landrcy.finlandia.tntfall.TntFallGame.TntType.LAUNCH);
+                    float launchSelfDmg = hpBeforeLaunch - simPlayer.getHealth();
+                    boolean launchTntOk = launchSelfDmg <= io.github.landrcy.finlandia.tntfall.TntFallGame.LAUNCH_TNT_MAX_SELF_DAMAGE + 0.05f
+                            && simPlayer.getDeltaMovement().y >= 1.15;
+
+                    // 4e. TNT Bow arrow impact via TntFallArrowMixin
+                    int expBeforeBow = tf.getTotalExplosionsTriggered();
+                    var bowArrow = new net.minecraft.world.entity.projectile.arrow.Arrow(
+                            tfLvl, simPlayer, new ItemStack(Items.ARROW), io.github.landrcy.finlandia.tntfall.TntFallItems.createTntBow());
+                    bowArrow.setPos(blastAnchor.getX() + 0.5, blastAnchor.getY() + 2.0, blastAnchor.getZ() + 0.5);
+                    bowArrow.setDeltaMovement(0.0, -2.5, 0.0);
+                    tfLvl.addFreshEntity(bowArrow);
+                    for (int t = 0; t < 4 && !bowArrow.isRemoved(); t++) {
+                        bowArrow.tick();
+                    }
+                    boolean tntBowOk = tf.getTotalExplosionsTriggered() > expBeforeBow;
+
+                    // 4f. Mega Nuke TNT + Black-Hole TNT + Landmine + Airstrike Beacon
+                    simPlayer.setPos(midDeck.getX() + 0.5, midDeck.getY() + 25.0, midDeck.getZ() + 0.5); // stay safe above blast!
+                    simPlayer.setHealth(simPlayer.getMaxHealth());
+                    simPlayer.setItemInHand(InteractionHand.MAIN_HAND, io.github.landrcy.finlandia.tntfall.TntFallItems.createLandmine(2));
+                    BlockPos mineBase = io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN.offset(0, 2, 8);
+                    boolean landminePlaced = tf.onUseBlock(simPlayer, InteractionHand.MAIN_HAND,
+                            new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(mineBase), net.minecraft.core.Direction.UP, mineBase, false))
+                            == net.minecraft.world.InteractionResult.SUCCESS && tf.getArmedLandmineCount() >= 1;
+
+                    tf.detonateCustomExplosion(server, tfLvl,
+                            new Vec3(io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN.getX() - 8.5,
+                                    io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN.getY() + 2.0,
+                                    io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN.getZ() + 0.5),
+                            simPlayer.getUUID(), io.github.landrcy.finlandia.tntfall.TntFallGame.TntType.NUKE);
+                    tf.detonateCustomExplosion(server, tfLvl,
+                            new Vec3(io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN.getX() + 0.5,
+                                    io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN.getY() + 2.0,
+                                    io.github.landrcy.finlandia.tntfall.TntFallArenaBuilder.ARENA_ORIGIN.getZ() - 8.5),
+                            simPlayer.getUUID(), io.github.landrcy.finlandia.tntfall.TntFallGame.TntType.BLACK_HOLE);
+                    for (int t = 0; t < 12; t++) {
+                        simPlayer.setPos(midDeck.getX() + 0.5, midDeck.getY() + 25.0, midDeck.getZ() + 0.5);
+                        tf.tick(server);
+                    }
+                    simPlayer.setItemInHand(InteractionHand.MAIN_HAND, io.github.landrcy.finlandia.tntfall.TntFallItems.createAirstrikeBeacon(1));
+                    boolean airstrikeFired = tf.onUseItem(simPlayer, InteractionHand.MAIN_HAND) == net.minecraft.world.InteractionResult.SUCCESS;
+
+                    // Tick 70 ticks so Auto-Lit TNT, Throwable TNT, Cluster + 5 Mini-TNTs, and Airstrike bombs detonate!
+                    for (int t = 0; t < 70; t++) {
+                        simPlayer.setPos(midDeck.getX() + 0.5, midDeck.getY() + 25.0, midDeck.getZ() + 0.5);
+                        tf.tick(server);
+                    }
+                    int totalExp = tf.getTotalExplosionsTriggered() - expBefore;
+                    boolean explosionsAndClusterOk = autoLitSpawned && throwableOk && clusterSpawned
+                            && launchTntOk && tntBowOk && landminePlaced && airstrikeFired && totalExp >= 10;
+
+                    // 5. Verify Chest Refill & Island Collapse Wave!
+                    int refilledChests = tf.refillAllSurvivingChests(server, tfLvl);
+                    int collapsedSupports = tf.triggerCollapseWave(server, tfLvl, 16, false);
+                    boolean refillAndCollapseOk = tf.isChestRefillDone() && refilledChests > 0 && collapsedSupports > 0;
+
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] TNT FALL LIVE => maps3(4P/8P/12P)={}, gravity+support={}, active+starter={}, leafOnly+8_10sDecay={}, explosives8(totalExp={},launchDmg={},bow={},mine={},airstrike={})={}, refill({})&collapse({})={}",
+                            all3MapsOk, gravityAndSupportOk, activeStartedOk, leafDecayedOk,
+                            totalExp, String.format(java.util.Locale.ROOT, "%.2f", launchSelfDmg),
+                            tntBowOk, landminePlaced, airstrikeFired, explosionsAndClusterOk,
+                            refilledChests, collapsedSupports, refillAndCollapseOk);
+                    if (!all3MapsOk || !gravityAndSupportOk || !activeStartedOk || !leafDecayedOk
+                            || !explosionsAndClusterOk || !refillAndCollapseOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] TNT FALL LIVE verification failed!");
+                        failedChecks++;
+                    }
+                    tf.adminResetMatch(server);
                     clickMenuSlot(server, "survival", 47);
                     transition(Stage.SURVIVAL_JOIN);
                 }
@@ -2494,7 +2663,7 @@ public final class SimulatedPlayerAudit {
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 9-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt) + Secret Admin Panel + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 10-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt + TNT Fall) + Secret 11-Tab Admin Panel + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }
@@ -2505,13 +2674,13 @@ public final class SimulatedPlayerAudit {
     private void runSecretAdminPanelAudit(MinecraftServer server) {
         var arcade = FinlandiaMod.getArcadeManager();
 
-        // 1. Confirm simPlayer is NON-OP, has NO /fadmin chat command (P-key ONLY!), and IS authorized for all 10 tabs!
+        // 1. Confirm simPlayer is NON-OP, has NO /fadmin chat command (P-key ONLY!), and IS authorized for all 11 tabs!
         boolean isNonOp = !simPlayer.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
         boolean noCommandShortcut = server.getCommands().getDispatcher().getRoot().getChild("fadmin") == null;
         boolean allPlayerAllowed = io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server);
         String hubScope = io.github.landrcy.finlandia.admin.AdminPanelService.resolveCurrentScope(simPlayer, arcade);
 
-        // 2. Verify live execution AS A NON-OP PLAYER across Global + ALL 9 minigames!
+        // 2. Verify live execution AS A NON-OP PLAYER across Global + ALL 10 minigames!
         boolean globalOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "heal_full", "")
                 && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "toggle_flight", "")
                 && simPlayer.getAbilities().mayfly
@@ -2551,13 +2720,19 @@ public final class SimulatedPlayerAudit {
                 && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "advancementhunters", "cycle_dim", "");
         boolean mhOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "manhunt", "give_compass", "")
                 && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "manhunt", "cycle_headstart", "");
+        boolean tntFallOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "tntfall", "cycle_map", "")
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "tntfall", "give_all_tnts", "")
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "tntfall", "toggle_tnt_rain", "")
+                && arcade.getTntFallGame().isAdminTntRainChaos()
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "tntfall", "toggle_tnt_rain", "")
+                && !arcade.getTntFallGame().isAdminTntRainChaos();
 
         FinlandiaMod.LOGGER.info(
-                "[VERIFY-SIM] SECRET ADMIN PANEL (P-ONLY, ALL PLAYERS) LIVE => isNonOp={}, pKeyOnlyNoCmd={}, allPlayerAllowed={}, hubScope={}, global={}, bedwars={}, skywars={}, pillars={}, ffa={}, pit={}, arbalist={}, makerswars={}, advHunt={}, manhunt={}",
-                isNonOp, noCommandShortcut, allPlayerAllowed, hubScope, globalOk, bwOk, swOk, pillarsOk, ffaOk, pitOk, arbalistOk, mwOk, advOk, mhOk);
+                "[VERIFY-SIM] SECRET ADMIN PANEL (P-ONLY, ALL PLAYERS, 11 TABS) LIVE => isNonOp={}, pKeyOnlyNoCmd={}, allPlayerAllowed={}, hubScope={}, global={}, bedwars={}, skywars={}, pillars={}, ffa={}, pit={}, arbalist={}, makerswars={}, advHunt={}, manhunt={}, tntfall={}",
+                isNonOp, noCommandShortcut, allPlayerAllowed, hubScope, globalOk, bwOk, swOk, pillarsOk, ffaOk, pitOk, arbalistOk, mwOk, advOk, mhOk, tntFallOk);
 
         if (!isNonOp || !noCommandShortcut || !allPlayerAllowed || !"global".equals(hubScope) || !globalOk || !bwOk || !swOk
-                || !pillarsOk || !ffaOk || !pitOk || !arbalistOk || !mwOk || !advOk || !mhOk) {
+                || !pillarsOk || !ffaOk || !pitOk || !arbalistOk || !mwOk || !advOk || !mhOk || !tntFallOk) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Secret Admin Panel LIVE verification failed!");
             failedChecks++;
         }

@@ -65,7 +65,8 @@ public final class AdminPanelService {
             "arbalist",
             "makerswars",
             "advancementhunters",
-            "manhunt"
+            "manhunt",
+            "tntfall"
     );
 
     private AdminPanelService() {}
@@ -96,6 +97,7 @@ public final class AdminPanelService {
         if (dim.equals(FinlandiaWorlds.THE_PIT_DIMENSION)) return "pit";
         if (dim.equals(FinlandiaWorlds.SKYWARS_DIMENSION)) return "skywars";
         if (dim.equals(FinlandiaWorlds.PILLARS_OF_FORTUNE_DIMENSION)) return "pillars";
+        if (dim.equals(FinlandiaWorlds.TNT_FALL_DIMENSION)) return "tntfall";
         if (FinlandiaWorlds.isAdvancementHuntersDimension(dim)) return "advancementhunters";
         if (FinlandiaWorlds.isManhuntDimension(dim)) return "manhunt";
         return "global";
@@ -149,6 +151,7 @@ public final class AdminPanelService {
             case "makerswars" -> handleMakersWars(player, server, arcade, action, arg);
             case "advancementhunters" -> handleAdvancementHunters(player, server, arcade, action, arg);
             case "manhunt" -> handleManhunt(player, server, arcade, action, arg);
+            case "tntfall" -> handleTntFall(player, server, arcade, action, arg);
             default -> false;
         };
 
@@ -1058,6 +1061,85 @@ public final class AdminPanelService {
             }
             case "cycle_headstart" -> {
                 mh.cycleHeadStartSeconds(player, server);
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
+    // --- 11. TNT Fall ---
+
+    private static boolean handleTntFall(
+            ServerPlayer player,
+            MinecraftServer server,
+            FinlandiaArcadeManager arcade,
+            String action,
+            String arg
+    ) {
+        var tf = arcade.getTntFallGame();
+        return switch (action) {
+            case "join" -> {
+                arcade.joinGame(player, "tntfall", server);
+                feedback(player, "Warped to TNT Fall!");
+                yield true;
+            }
+            case "force_start" -> {
+                if (!tf.isParticipant(player.getUUID())) {
+                    arcade.joinGame(player, "tntfall", server);
+                }
+                if (tf.forceStartMatch(server)) {
+                    feedback(player, "Force-started TNT Fall on " + tf.getMapSize().getMapName() + "!");
+                } else {
+                    feedback(player, "TNT Fall match is already running.");
+                }
+                yield true;
+            }
+            case "force_stop" -> {
+                tf.adminResetMatch(server);
+                feedback(player, "Reset TNT Fall back to waiting lobby.");
+                yield true;
+            }
+            case "cycle_map" -> {
+                if (tf.isActive()) {
+                    feedback(player, "Reset the live match first to switch gravity maps.");
+                } else {
+                    tf.selectMapSize(tf.getMapSize().next(), player, server);
+                }
+                yield true;
+            }
+            case "refill_chests" -> {
+                ServerLevel lvl = tf.resolveLevel(server);
+                int count = tf.refillAllSurvivingChests(server, lvl);
+                feedback(player, "Refilled " + count + " surviving TNT Fall chests!");
+                yield true;
+            }
+            case "trigger_collapse" -> {
+                ServerLevel lvl = tf.resolveLevel(server);
+                int broken = tf.triggerCollapseWave(server, lvl, 24, true);
+                feedback(player, "Triggered Island Collapse wave (" + broken + " supports shattered)!");
+                yield true;
+            }
+            case "give_all_tnts" -> {
+                io.github.landrcy.finlandia.tntfall.TntFallItems.giveAllCustomTnts(player);
+                feedback(player, "Granted ALL 8 Custom TNTs + Auto-Lit TNT + Leaves + Arrows!");
+                yield true;
+            }
+            case "give_leaves" -> {
+                player.getInventory().add(io.github.landrcy.finlandia.tntfall.TntFallItems.createLeafBridge(Items.OAK_LEAVES, 64));
+                player.containerMenu.broadcastChanges();
+                feedback(player, "Granted 64× Decaying Bridge Leaves (8–10s decay)!");
+                yield true;
+            }
+            case "toggle_tnt_rain" -> {
+                boolean enabled = tf.toggleAdminTntRainChaos();
+                feedback(player, "TNT Rain Chaos " + (enabled ? "ENABLED!" : "DISABLED."));
+                yield true;
+            }
+            case "give_tnt_bow" -> {
+                player.getInventory().add(io.github.landrcy.finlandia.tntfall.TntFallItems.createTntBow());
+                player.getInventory().add(new ItemStack(Items.ARROW, 32));
+                player.containerMenu.broadcastChanges();
+                feedback(player, "Granted TNT Bow + 32 Explosive Arrows!");
                 yield true;
             }
             default -> false;

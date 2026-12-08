@@ -1,11 +1,27 @@
-# • finlandia • Minigames Mod (`v5.5.7`)
+# • finlandia • Minigames Mod (`v5.6.0`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **9 Active Minigames** on the redesigned **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **10 bespoke outer realm islands at `d = 88`**, **20 grounded Slime Launch Pads**, sculpted `9×9` Gothic portals & colossal 3D Sky Icons), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 10-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 9 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including brand-new **TNT Fall**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **10 bespoke outer realm islands at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.6` → **`5.5.7`**).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.4.1` → `5.5.0`).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.6` → `5.5.7`).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → **`5.6.0`**).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.0`
+- **Brand-New 10th Minigame — *TNT Fall* (`finlandia:tnt_fall`, center slot in `★ Game Selector` & `/play tntfall`) ([`TntFallGame`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallGame.java), [`TntFallArenaBuilder`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallArenaBuilder.java), [`TntFallItems`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallItems.java), [`TntFallLootTable`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallLootTable.java), [`TntFallArrowMixin`](src/main/java/io/github/landrcy/finlandia/mixin/TntFallArrowMixin.java))**:
+  - **3 Multi-Layered Gravity-Block Maps**: **Desert Dunes (Small · 4P)**, **Volcanic Ash (Classic · 8P)**, and **Rainbow Powder (Mega · 12P)** — every starter island has **2–3 stacked gravity decks** (`SAND`, `RED_SAND`, `GRAVEL`, `CONCRETE_POWDER`) and a colossal **3-deck Mid Crater** resting on hidden fragile `TINTED_GLASS` supports so blasts shatter supports and trigger real cascading avalanches + flung gravity debris!
+  - **Decaying Leaf-Only Bridges (`8–10s`)**: Leaves are strictly the ONLY bridging block; every placed leaf decays in `8–10` seconds with progressive block-crack warnings and leaf particles! Players spawn with `64× Leaves`, `2× Auto-Lit TNT`, unbreakable Wood Pickaxe & Leather Chestplate.
+  - **Auto-Lit TNT (`2.0s` snappy fuse) + ALL 8 Custom Explosive Items (with custom pixel-art sprites!)**:
+    1. **Throwable TNT** — right-click to chuck live TNT straight across islands (early impact detonation!)
+    2. **Cluster TNT** — splits into 5 bouncing mini-TNTs on detonation
+    3. **Launch / Bouncy TNT** — 1.2s fuse, max `0.75♥` self-damage & massive jump velocity for TNT-jumping across the void
+    4. **TNT Bow** — fires flaming Explosive Arrows that detonate on impact to knock players & collapse decks
+    5. **☢ Mega Nuke TNT** — 3.0s warning alarm siren → massive `7.5`-block blast & `9.5`-block avalanche shatter
+    6. **✦ Black-Hole TNT** — pulls nearby players (`11b`) & falling blocks inward, then implodes & flings everyone sky-high
+    7. **TNT Landmine** — arms in `1.0s`, detonates instantly (`0` fuse) when an enemy steps near
+    8. **☄ TNT Rain Airstrike Beacon** — throws a red targeting flare & rains 10 lit TNTs from the sky!
+  - **Explosive PvP Pacing**: `50%` reduced self-TNT damage, **`60s` Chest Refill** (restocking Nukes, Black-Holes & Airstrikes), and **Escalating Island Collapse Timer** (Phase 1 at `35s`, Hyper-Collapse at `90s`).
+- **11th Tab in the `P` Secret Admin Panel ([`AdminPanelService`](src/main/java/io/github/landrcy/finlandia/admin/AdminPanelService.java), [`AdminPanelScreen`](src/client/java/io/github/landrcy/finlandia/client/AdminPanelScreen.java))**: Dedicated **TNT Fall** controls (Join, Force Start, Reset, Cycle 3 Maps, Refill Chests, Trigger Collapse Wave, Give All 8 Custom TNTs, Give Leaves, Toggle TNT Rain Chaos, Give TNT Bow).
 
 ## What's New in `v5.5.7`
 - **Brand-New Organic Alpine Sakura Sky-Hub Center Island ([`AlpineSakuraHubCenter`](src/main/java/io/github/landrcy/finlandia/hub/AlpineSakuraHubCenter.java), [`HubBuilder`](src/main/java/io/github/landrcy/finlandia/hub/HubBuilder.java))**:
