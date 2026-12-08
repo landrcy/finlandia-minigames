@@ -133,13 +133,13 @@ public final class RealMapInstaller {
         rules.set(GameRules.SEND_COMMAND_FEEDBACK, false, server);
         rules.set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, server);
 
-        // Force-load 3x3 Hub spawn chunks in finlandia:void_arena so /hub and initial spawn are always instant!
+        // Force-load 5x5 Hub chunks in finlandia:void_arena so central plaza & outbound Launch Pads are always instant!
         ServerLevel hubLevel = io.github.landrcy.finlandia.core.FinlandiaWorlds.getVoidLevel(server);
         if (hubLevel != null) {
             int hcx = io.github.landrcy.finlandia.core.FinlandiaWorlds.HUB_CENTER.getX() >> 4;
             int hcz = io.github.landrcy.finlandia.core.FinlandiaWorlds.HUB_CENTER.getZ() >> 4;
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
                     hubLevel.setChunkForced(hcx + dx, hcz + dz, true);
                     hubLevel.getChunk(hcx + dx, hcz + dz, ChunkStatus.FULL, true);
                 }

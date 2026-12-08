@@ -60,9 +60,9 @@ public final class FinlandiaArcadeManager {
     private static final long PORTAL_COOLDOWN_TICKS = 50L;
     private static final long HUB_ITEM_COOLDOWN_TICKS = 10L;
     private static final int HUB_BUFF_DURATION_TICKS = 80;
-    private static final int LAUNCH_DURATION_TICKS = 34; // 1.7s silky-smooth parabolic arc (zero flying-kick risk!)
+    private static final int LAUNCH_DURATION_TICKS = 26; // 1.3s snappy parabolic arc for closer d=68 realms!
     private static final long LAUNCH_COOLDOWN_TICKS = 30L;
-    private static final int HUB_SAFE_RADIUS = 155;
+    private static final int HUB_SAFE_RADIUS = 120;
 
     private static final class ActiveLaunch {
         final HubBuilder.LaunchPad pad;
@@ -651,6 +651,7 @@ public final class FinlandiaArcadeManager {
         }
         int totalOnline = server.getPlayerList().getPlayerCount();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            io.github.landrcy.finlandia.admin.AdminPanelService.syncToPlayer(player, server, this, false);
             if (!ServerPlayNetworking.canSend(player, ServerHudSyncPayload.TYPE)) {
                 continue;
             }
@@ -839,7 +840,7 @@ public final class FinlandiaArcadeManager {
         HubBuilder.markNeedsRebuild();
     }
 
-    private FinlandiaGame resolveGameFor(UUID playerId) {
+    public FinlandiaGame resolveGameFor(UUID playerId) {
         FinlandiaGame tracked = playerGames.get(playerId);
         if (tracked != null && tracked.isParticipant(playerId)) {
             return tracked;

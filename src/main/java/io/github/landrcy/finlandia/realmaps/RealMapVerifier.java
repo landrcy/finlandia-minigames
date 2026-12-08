@@ -206,14 +206,14 @@ public final class RealMapVerifier {
         // 4. LIVE REAL HYPIXEL BED WARS MAPS VERIFICATION (Dreamgrove, Eastwood, Aquarium)!
         totalFailed += verifyBedWarsRealMaps(server);
 
-        // 5. Verify 8-Realm Grand Realms Sky Hub + Underground Beacon + 16 Grounded Slime Launch Pads + Clean Sky!
+        // 5. Verify 8-Realm Grand Realms Sky Hub + Underground Beacon + 16 Grounded Slime Launch Pads + Closer Layout + Clean Sky!
         int hubPortals = HubBuilder.getPortals().size();
         int hubLaunchPads = HubBuilder.getLaunchPads().size();
         ServerLevel hubLvl = FinlandiaWorlds.getVoidLevel(server);
         BlockPos hc = FinlandiaWorlds.HUB_CENTER;
         boolean beaconOk = hubLvl.getBlockState(hc.offset(0, -2, 0)).is(Blocks.BEACON)
                 && hubLvl.getBlockState(hc.offset(0, -3, 0)).is(Blocks.EMERALD_BLOCK)
-                && hubLvl.getBlockState(hc.offset(0, -4, 0)).is(Blocks.CUT_COPPER.waxed().oxidized())
+                && hubLvl.getBlockState(hc.offset(0, -4, 0)).is(Blocks.CHISELED_COPPER.waxed().oxidized())
                 && hubLvl.getBlockState(hc).is(Blocks.STAINED_GLASS.lightBlue())
                 && hubLvl.getBlockState(hc.offset(0, 1, 0)).isAir();
         boolean launchPadsOk = hubLaunchPads == 16;
@@ -225,17 +225,43 @@ public final class RealMapVerifier {
                 launchPadsOk = false;
             }
         }
+        int exposedDirtWalkway = 0;
+        for (int dx = -18; dx <= 18; dx++) {
+            for (int dz = -18; dz <= 18; dz++) {
+                if (dx * dx + dz * dz <= 18 * 18) {
+                    if (hubLvl.getBlockState(hc.offset(dx, 0, dz)).is(Blocks.DIRT)
+                            && hubLvl.getBlockState(hc.offset(dx, 1, dz)).isAir()) {
+                        exposedDirtWalkway++;
+                    }
+                }
+            }
+        }
+        int intactSpires = 0;
+        for (int i : new int[]{0, 2, 4, 6}) {
+            double midAng = Math.toRadians((i + 0.5) * 45.0);
+            int sx = hc.getX() + (int) Math.round(Math.sin(midAng) * 15.0);
+            int sz = hc.getZ() + (int) Math.round(-Math.cos(midAng) * 15.0);
+            boolean wallsIntact = !hubLvl.getBlockState(new BlockPos(sx + 2, hc.getY() + 4, sz)).isAir()
+                    && !hubLvl.getBlockState(new BlockPos(sx - 2, hc.getY() + 4, sz)).isAir()
+                    && !hubLvl.getBlockState(new BlockPos(sx, hc.getY() + 4, sz + 2)).isAir()
+                    && !hubLvl.getBlockState(new BlockPos(sx, hc.getY() + 4, sz - 2)).isAir();
+            if (wallsIntact) {
+                intactSpires++;
+            }
+        }
+        boolean closerDistOk = HubBuilder.SATELLITE_DIST == 68;
         AABB hubMobBox = new AABB(hc.getX() - 165, hc.getY() - 40, hc.getZ() - 165,
                 hc.getX() + 165, hc.getY() + 175, hc.getZ() + 165);
         long strayHubMobs = hubLvl.getEntities((net.minecraft.world.entity.Entity) null, hubMobBox,
                 e -> e instanceof net.minecraft.world.entity.Mob && !e.entityTags().contains("finlandia_hub_entity")).size();
-        if (hubPortals != 8 || !beaconOk || !launchPadsOk || strayHubMobs > 0) {
-            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Grand Realms Sky Hub check failed: portals={}, launchPads={} (ok={}), undergroundBeacon={}, strayMobs={}!",
-                    hubPortals, hubLaunchPads, launchPadsOk, beaconOk, strayHubMobs);
+        if (hubPortals != 8 || !beaconOk || !launchPadsOk || strayHubMobs > 0
+                || exposedDirtWalkway > 0 || intactSpires != 4 || !closerDistOk) {
+            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Grand Realms Sky Hub check failed: portals={}, launchPads={} (ok={}), undergroundBeacon={}, strayMobs={}, exposedDirt={}, intactSpires={}/4, closerDistOk={}!",
+                    hubPortals, hubLaunchPads, launchPadsOk, beaconOk, strayHubMobs, exposedDirtWalkway, intactSpires, closerDistOk);
             totalFailed++;
         } else {
-            FinlandiaMod.LOGGER.info("[VERIFY] Grand Realms Sky Hub v{} verified: {} bespoke realms (r={}), central citadel (r={}), {} grounded Slime Launch Pads, underground beacon flush, 0 stray sky mobs.",
-                    FinlandiaMod.getModVersion(), hubPortals, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS, hubLaunchPads);
+            FinlandiaMod.LOGGER.info("[VERIFY] Grand Realms Sky Hub v{} verified: {} bespoke realms (d={}, r={}), central citadel (r={}), {} grounded Launch Pads, 4/4 intact spires, 0 exposed dirt, 0 stray mobs.",
+                    FinlandiaMod.getModVersion(), hubPortals, HubBuilder.SATELLITE_DIST, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS, hubLaunchPads);
         }
 
         // 5b. Verify standalone The Pit (Gladiator Ring) dimension & Sky-Dome Sanctuary geometry!

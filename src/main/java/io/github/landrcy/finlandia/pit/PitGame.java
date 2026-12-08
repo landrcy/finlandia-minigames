@@ -495,6 +495,51 @@ public final class PitGame implements FinlandiaGame {
         applyKillRewards(killer, "GladiatorBot", victimBounty, killer.level().getServer());
     }
 
+    public void adminAddGold(ServerPlayer player, int amount) {
+        PitProfile profile = getOrCreateProfile(player.getUUID());
+        profile.gold = Math.max(0, profile.gold + amount);
+    }
+
+    public void adminAddXp(ServerPlayer player, int amount) {
+        PitProfile profile = getOrCreateProfile(player.getUUID());
+        profile.xp = Math.max(0, profile.xp + amount);
+    }
+
+    public void adminBoostStreak(ServerPlayer player, int delta) {
+        PitProfile profile = getOrCreateProfile(player.getUUID());
+        profile.currentStreak = Math.max(0, profile.currentStreak + delta);
+        if (profile.currentStreak > profile.bestStreak) {
+            profile.bestStreak = profile.currentStreak;
+        }
+        profile.bounty = Math.max(profile.bounty, bountyForStreak(profile.currentStreak));
+    }
+
+    public void adminUnlockAllPerks(ServerPlayer player) {
+        PitProfile profile = getOrCreateProfile(player.getUUID());
+        profile.unlockedPerks.addAll(java.util.EnumSet.allOf(PitPerk.class));
+    }
+
+    public void adminGiveDiamondKit(ServerPlayer player) {
+        player.setItemSlot(EquipmentSlot.HEAD, PitShopMenu.makeUnbreakable(Items.DIAMOND_HELMET, 1));
+        player.setItemSlot(EquipmentSlot.CHEST, PitShopMenu.makeUnbreakable(Items.DIAMOND_CHESTPLATE, 1));
+        player.setItemSlot(EquipmentSlot.LEGS, PitShopMenu.makeUnbreakable(Items.DIAMOND_LEGGINGS, 1));
+        player.setItemSlot(EquipmentSlot.FEET, PitShopMenu.makeUnbreakable(Items.DIAMOND_BOOTS, 1));
+        player.getInventory().setItem(0, PitShopMenu.makeUnbreakable(Items.DIAMOND_SWORD, 1));
+        player.getInventory().add(createGoldenHead());
+        player.getInventory().add(createGoldenHead());
+        player.containerMenu.sendAllDataToRemote();
+    }
+
+    public boolean adminTeleportSkyDome(ServerPlayer player, MinecraftServer server) {
+        ActivePitPlayer ap = activePlayers.get(player.getUUID());
+        ServerLevel level = resolveLevel(server);
+        if (ap == null || level == null) {
+            return false;
+        }
+        respawnInSkyDome(player, level, ap);
+        return true;
+    }
+
     // --- Tick Loop ---
 
     @Override

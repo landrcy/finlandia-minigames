@@ -528,6 +528,61 @@ public final class BedWarsSession {
         resetNow();
     }
 
+    public boolean adminMaxAllUpgrades() {
+        if (state != State.ACTIVE) {
+            return false;
+        }
+        for (BedWarsTeamColor color : arena.getMapSize().getTeams()) {
+            BedWarsTeamState ts = teamStates.get(color);
+            if (ts == null) continue;
+            ts.setSharpnessLevel(1);
+            ts.setProtectionLevel(4);
+            ts.setHasteLevel(2);
+            ts.setForgeLevel(4);
+            ts.setHealPool(true);
+            ts.setBaseSpeed(true);
+            ts.setBaseHaste(true);
+            applyTeamUpgradesToOnlineMembers(color);
+        }
+        broadcast(Component.literal("⚡ Admin maximized ALL team upgrades!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        return true;
+    }
+
+    public boolean adminDestroyAllBeds() {
+        if (state != State.ACTIVE) {
+            return false;
+        }
+        ServerLevel level = getLevel();
+        bedsAutoDestroyed = true;
+        for (BedWarsTeamColor color : arena.getMapSize().getTeams()) {
+            BedWarsTeamState ts = teamStates.get(color);
+            if (ts != null && ts.isBedAlive()) {
+                ts.setBedAlive(false);
+                BedWarsArena.TeamBase base = arena.getBase(color);
+                if (base != null && level != null) {
+                    level.setBlock(base.bedFootPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    level.setBlock(base.bedHeadPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+        broadcast(Component.literal("💥 ALL BEDS DESTROYED BY ADMIN! Sudden Death active!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+        SoundHelper.playAll(getOnlineParticipants(), SoundEvents.ENDER_DRAGON_GROWL, 0.9f, 1.0f);
+        return true;
+    }
+
+    public boolean adminMaxGenTiers() {
+        if (state != State.ACTIVE) {
+            return false;
+        }
+        ServerLevel level = getLevel();
+        if (level == null) {
+            return false;
+        }
+        upgradeGenerators(level, BedWarsGenerator.TieredGenerator.Kind.DIAMOND, 3);
+        upgradeGenerators(level, BedWarsGenerator.TieredGenerator.Kind.EMERALD, 3);
+        return true;
+    }
+
     private void beginCountdown() {
         state = State.STARTING;
         countdownSeconds = COUNTDOWN_SECONDS;

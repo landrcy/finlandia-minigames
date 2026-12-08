@@ -507,6 +507,33 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         ticksUntilNextItem = ITEM_INTERVAL_MAX_TICKS;
     }
 
+    public boolean adminForceStart(MinecraftServer server) {
+        if (state != State.WAITING || participants.isEmpty()) {
+            return false;
+        }
+        beginPillarCountdown(server);
+        return true;
+    }
+
+    public boolean adminDropRandomItemNow(MinecraftServer server, int count) {
+        if (state != State.ACTIVE) {
+            return false;
+        }
+        ServerLevel level = getLevel(server);
+        if (level == null) {
+            return false;
+        }
+        int drops = Math.max(1, Math.min(10, count));
+        for (int i = 0; i < drops; i++) {
+            distributeRandomItemWave(server, level, false);
+        }
+        return true;
+    }
+
+    public void adminResetMatch(MinecraftServer server) {
+        resetToWaiting(server, true);
+    }
+
     // --- Match Lifecycle ---
 
     private void beginPillarCountdown(MinecraftServer server) {

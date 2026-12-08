@@ -773,6 +773,55 @@ public final class FfaGame implements FinlandiaGame {
         return true;
     }
 
+    public void adminResetRotationTimer() {
+        ticksUntilRotation = ROTATION_INTERVAL_TICKS;
+        updateBossBar();
+    }
+
+    public int adminClearVoidBlocks(MinecraftServer server) {
+        ServerLevel arenaLevel = resolveArenaLevel(server);
+        int cleared = voidPlacedBlocks.size();
+        if (arenaLevel != null && !voidPlacedBlocks.isEmpty()) {
+            for (BlockPos bp : voidPlacedBlocks) {
+                arenaLevel.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            voidPlacedBlocks.clear();
+        }
+        return cleared;
+    }
+
+    public void adminGiveOpKit(ServerPlayer player) {
+        FfaKitSanitizer.KitSnapshot opKit = FfaKitSanitizer.createDefaultKit();
+        FfaKitSanitizer.applyKit(player, opKit);
+        // Upgrade armor & sword to unbreakable Netherite + bonus infinite Wind Charges & Totem!
+        ItemStack helm = new ItemStack(Items.NETHERITE_HELMET);
+        ItemStack chest = new ItemStack(Items.NETHERITE_CHESTPLATE);
+        ItemStack legs = new ItemStack(Items.NETHERITE_LEGGINGS);
+        ItemStack boots = new ItemStack(Items.NETHERITE_BOOTS);
+        ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+        FfaKitSanitizer.makeUnbreakableIfDamageable(helm);
+        FfaKitSanitizer.makeUnbreakableIfDamageable(chest);
+        FfaKitSanitizer.makeUnbreakableIfDamageable(legs);
+        FfaKitSanitizer.makeUnbreakableIfDamageable(boots);
+        FfaKitSanitizer.makeUnbreakableIfDamageable(sword);
+        player.setItemSlot(EquipmentSlot.HEAD, helm);
+        player.setItemSlot(EquipmentSlot.CHEST, chest);
+        player.setItemSlot(EquipmentSlot.LEGS, legs);
+        player.setItemSlot(EquipmentSlot.FEET, boots);
+        player.getInventory().setItem(0, sword);
+        player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+        player.getInventory().add(new ItemStack(Items.WIND_CHARGE, 64));
+        player.getInventory().add(new ItemStack(Items.ENDER_PEARL, 16));
+        player.getInventory().add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 8));
+        FfaPlayerState st = playerStates.get(player.getUUID());
+        if (st != null) {
+            FfaKitSanitizer.KitSnapshot snap = FfaKitSanitizer.snapshotKit(player);
+            st.savedKit = snap;
+            persistentKits.put(player.getUUID(), snap);
+        }
+        player.containerMenu.sendAllDataToRemote();
+    }
+
     /**
      * Picks a brand-new random <b>16×16 chunk (256 chunks = 256×256 blocks)</b> slice from
      * {@code finlandia:ffa_source}, copies every chunk's blocks, biomes, heightmaps, and sky/block

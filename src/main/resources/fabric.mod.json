@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.4.0 (MC 26.3) — Standalone The Pit (Gladiator Ring Colosseum + Y+35 Sky-Dome + Slow-Falling Drop + Gold, Streaks, Bounties, Golden Heads, Shop & 6 Perks), 8-Island Grand Realms Sky Hub (16 grounded Slime Launch Pads), Pure Open-Void FFA (NO walls, 50-block void buffer + 2s Wither warning zone, Unbreakable gear, infinite Wind Charges/consumables, kill-only Totem refresh), 3 New 1v1 Bed Wars Maps (Lighthouse, Temple, Sakura — 7 total!), 3 New SkyWars Size Maps (Cherry Shrine Small, Frostspire Medium, Magma Forge Large), Dungeon of the Arbalist, Pillars of Fortune, Makers Wars II, and Survival Overworld.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.4.1 (MC 26.3) — Secret OP/Host Tabbed Admin Panel (P key) for ALL 7 games + Global/Hub, Closer & Bug-Fixed 8-Island Grand Realms Sky Hub (d=68, 16 grounded Slime Launch Pads, intact Gothic Spires & 0 exposed dirt), Standalone The Pit (Gladiator Ring Colosseum), Pure Open-Void 16x16 FFA, 7 Bed Wars Maps, 3 SkyWars Maps, Dungeon of the Arbalist, Pillars of Fortune, Makers Wars II, and Survival Overworld.",
   "authors": [
     "landrcy"
   ],

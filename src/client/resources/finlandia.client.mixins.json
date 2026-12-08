@@ -3,6 +3,7 @@
   "package": "io.github.landrcy.finlandia.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "AdminPanelKeybindMixin",
     "GuiGraphicsExtractorCostBadgeMixin",
     "InvisiblePlayerArmorLayerMixin",
     "InvisiblePlayerWingsLayerMixin"

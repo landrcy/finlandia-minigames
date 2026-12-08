@@ -246,6 +246,17 @@ public final class FinlandiaCommands {
                 .then(buildSkyWarsTree("sw", arcade, skyWars, swMapSuggestions))
                 .then(buildPitTree("pit", arcade, pit))
                 .then(buildFfaTree("ffa", buildContext, arcade, ffa)));
+
+        // Hidden OP / Singleplayer-Host secret Admin Panel command fallback (also opened via P key!)
+        dispatcher.register(Commands.literal("fadmin")
+                .requires(src -> src.getEntity() instanceof ServerPlayer sp
+                        && io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(sp, src.getServer()))
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    io.github.landrcy.finlandia.admin.AdminPanelService.syncToPlayer(
+                            player, ctx.getSource().getServer(), arcade, true);
+                    return Command.SINGLE_SUCCESS;
+                }));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildSkyWarsTree(

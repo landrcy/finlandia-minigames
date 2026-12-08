@@ -578,6 +578,31 @@ public final class SkyWarsGame implements FinlandiaGame {
         elapsedMatchSeconds = 0;
     }
 
+    public boolean adminForceStart(MinecraftServer server) {
+        if (state != State.WAITING || participants.isEmpty()) {
+            return false;
+        }
+        beginCageCountdown(server);
+        return true;
+    }
+
+    public boolean adminRefillAllChests(MinecraftServer server) {
+        if (state != State.ACTIVE && state != State.CAGE_COUNTDOWN) {
+            return false;
+        }
+        ServerLevel level = getLevel(server);
+        if (level == null) {
+            return false;
+        }
+        initializeAllChests(level, server);
+        broadcast(server, Component.literal("📦 ALL SkyWars chests have been refilled!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        return true;
+    }
+
+    public void adminResetMatch(MinecraftServer server) {
+        resetToWaiting(server, true);
+    }
+
     // --- Match Lifecycle & Per-Chest Locked Tiers / Open-Triggered Restock Timers ---
 
     private void beginCageCountdown(MinecraftServer server) {

@@ -1768,16 +1768,81 @@ public final class SimulatedPlayerAudit {
                                 hasSpeed, hasJump);
                         failedChecks++;
                     }
+                    // Live Secret Admin Panel audit (non-OP denied, OP authorized across Global + all 7 minigames, clean deop)
+                    runSecretAdminPanelAudit(server);
                     // Clean disconnect
                     FinlandiaMod.getArcadeManager().onPlayerDisconnect(simPlayer, server);
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 7-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit) + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 7-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit) + Secret Admin Panel + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }
             default -> {}
+        }
+    }
+
+    private void runSecretAdminPanelAudit(MinecraftServer server) {
+        var arcade = FinlandiaMod.getArcadeManager();
+        var profile = new net.minecraft.server.players.NameAndId(simPlayer.getGameProfile());
+
+        // 1. Non-OP player MUST be denied completely
+        boolean nonOpDenied = !io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server)
+                && !io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "toggle_flight", "")
+                && !io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pit", "add_gold_500", "");
+
+        // 2. Grant OP -> verify authorization & real execution across Global + all 7 games
+        server.getPlayerList().op(profile);
+        boolean opGranted = io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server);
+        String hubScope = io.github.landrcy.finlandia.admin.AdminPanelService.resolveCurrentScope(simPlayer, arcade);
+
+        boolean globalOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "heal_full", "")
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "toggle_flight", "")
+                && simPlayer.getAbilities().mayfly
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "toggle_flight", "")
+                && !simPlayer.getAbilities().mayfly
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "set_day", "");
+
+        int pitGoldBefore = arcade.getPitGame().getGold(simPlayer.getUUID());
+        int pitLvBefore = arcade.getPitGame().getLevel(simPlayer.getUUID());
+        boolean pitOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pit", "add_gold_500", "")
+                && arcade.getPitGame().getGold(simPlayer.getUUID()) == pitGoldBefore + 500
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pit", "add_xp_250", "")
+                && arcade.getPitGame().getLevel(simPlayer.getUUID()) > pitLvBefore
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pit", "unlock_perks", "")
+                && arcade.getPitGame().hasUnlockedPerk(simPlayer.getUUID(), io.github.landrcy.finlandia.pit.PitPerk.VAMPIRE);
+
+        boolean ffaOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "ffa", "give_op_kit", "")
+                && simPlayer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(net.minecraft.world.item.Items.NETHERITE_HELMET)
+                && simPlayer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).has(net.minecraft.core.component.DataComponents.UNBREAKABLE)
+                && simPlayer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "ffa", "reset_timer", "");
+
+        boolean bwOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "bedwars", "give_resources", "")
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "bedwars", "give_sonic", "");
+
+        boolean swOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_large", "")
+                && arcade.getSkyWarsGame().getMapSize() == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.LARGE
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_medium", "");
+
+        boolean pillarsOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pillars", "give_chaos", "");
+        boolean arbalistOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "arbalist", "add_treasure", "")
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "arbalist", "give_speed", "");
+        boolean mwOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "makerswars", "give_blocks", "");
+
+        // 3. Revoke OP and confirm denial restored cleanly
+        server.getPlayerList().deop(profile);
+        boolean deopRestored = !io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server);
+
+        FinlandiaMod.LOGGER.info(
+                "[VERIFY-SIM] SECRET ADMIN PANEL (P) LIVE => nonOpDenied={}, opGranted={}, hubScope={}, global={}, bedwars={}, skywars={}, pillars={}, ffa={}, pit={}, arbalist={}, makerswars={}, deopRestored={}",
+                nonOpDenied, opGranted, hubScope, globalOk, bwOk, swOk, pillarsOk, ffaOk, pitOk, arbalistOk, mwOk, deopRestored);
+
+        if (!nonOpDenied || !opGranted || !"global".equals(hubScope) || !globalOk || !bwOk || !swOk
+                || !pillarsOk || !ffaOk || !pitOk || !arbalistOk || !mwOk || !deopRestored) {
+            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Secret Admin Panel LIVE verification failed!");
+            failedChecks++;
         }
     }
 

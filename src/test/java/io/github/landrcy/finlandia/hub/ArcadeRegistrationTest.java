@@ -66,7 +66,8 @@ class ArcadeRegistrationTest {
             assertTrue(spec.minForcedChunkZ() <= spec.maxForcedChunkZ(), spec.id() + " invalid forced chunk Z range");
         }
         assertEquals(8, HubBuilder.getIslandCount());
-        assertTrue(HubBuilder.MAIN_RADIUS >= 24, "Main Sky Hub island should be spacious (r >= 24)");
-        assertTrue(HubBuilder.SATELLITE_RADIUS >= 16, "Game islands should be much bigger (r >= 16)");
+        assertEquals(24, HubBuilder.MAIN_RADIUS, "Main Sky Hub island should be r=24");
+        assertEquals(19, HubBuilder.SATELLITE_RADIUS, "Satellite realm islands should be r=19");
+        assertEquals(68, HubBuilder.SATELLITE_DIST, "Satellite realms should sit closer at d=68 (25b sky gap)");
     }
 }
