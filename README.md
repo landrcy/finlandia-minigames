@@ -1,11 +1,14 @@
-# • finlandia • Minigames Mod (`v5.6.11`)
+# • finlandia • Minigames Mod (`v5.6.12`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** & **13 SkyWars Maps** (now featuring **10 Brand-New Crazy Arena Maps** — **Shattered Earth / Orbital Crucible** with **18 working parabolic Slime Launch Pads**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**), plus an **11-Tab Admin Panel (`P` key)** covering **Global/Hub + ALL 10 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth / Orbital Crucible** with **18 working parabolic Slime Launch Pads**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.10` → **`5.6.11`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.11` → **`5.6.12`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.12`
+- **Removed All Admin Panels**: Completely stripped all admin panel screens, `P`-key keybind mixin, client/server networking payloads, and `AdminPanelService` across the entire mod while keeping all 10 minigames (including Bed Wars and The Pit) untouched and playable.
 
 ## What's New in `v5.6.11`
 - **10 Brand-New Crazy Arena Maps — 5 Epic Themes × 2 Modes ([`CrazyArenaMaps`](src/main/java/io/github/landrcy/finlandia/core/CrazyArenaMaps.java), [`ArenaLaunchPad`](src/main/java/io/github/landrcy/finlandia/core/ArenaLaunchPad.java), [`ArenaLaunchController`](src/main/java/io/github/landrcy/finlandia/core/ArenaLaunchController.java))**:

@@ -805,7 +805,6 @@ public final class FinlandiaArcadeManager {
         }
         int totalOnline = server.getPlayerList().getPlayerCount();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            io.github.landrcy.finlandia.admin.AdminPanelService.syncToPlayer(player, server, this, false);
             if (!ServerPlayNetworking.canSend(player, ServerHudSyncPayload.TYPE)) {
                 continue;
             }

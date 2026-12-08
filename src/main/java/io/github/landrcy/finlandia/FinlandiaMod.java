@@ -1,11 +1,8 @@
 package io.github.landrcy.finlandia;
 
-import io.github.landrcy.finlandia.admin.AdminPanelService;
 import io.github.landrcy.finlandia.block.FinlandiaBlocks;
 import io.github.landrcy.finlandia.command.FinlandiaCommands;
 import io.github.landrcy.finlandia.hub.FinlandiaArcadeManager;
-import io.github.landrcy.finlandia.network.AdminPanelActionPayload;
-import io.github.landrcy.finlandia.network.AdminPanelSyncPayload;
 import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
 import io.github.landrcy.finlandia.realmaps.RealMapInstaller;
 import io.github.landrcy.finlandia.realmaps.RealMapVerifier;
@@ -22,7 +19,6 @@ import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -34,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.6.11 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.6.12 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -48,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.6.11");
+                .orElse("5.6.12");
     }
 
     public static Identifier id(String path) {
@@ -79,19 +75,8 @@ public final class FinlandiaMod implements ModInitializer {
         // 0. Register Custom Blocks & Items (Nothing Block border + Lucky Block)
         FinlandiaBlocks.register();
 
-        // 1. Register Server <-> Client Networking Payloads (HUD Sync + Secret Admin Panel)
+        // 1. Register Server -> Client Networking Payload (HUD Sync)
         PayloadTypeRegistry.clientboundPlay().register(ServerHudSyncPayload.TYPE, ServerHudSyncPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(AdminPanelSyncPayload.TYPE, AdminPanelSyncPayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(AdminPanelActionPayload.TYPE, AdminPanelActionPayload.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(AdminPanelActionPayload.TYPE, (payload, context) ->
-                context.server().execute(() -> AdminPanelService.executeAction(
-                        context.player(),
-                        context.server(),
-                        ARCADE,
-                        payload.scope(),
-                        payload.action(),
-                        payload.arg()
-                )));
 
         // 2. Register Brigadier Commands (/hub, /lobby, /survival, /menu, /play, /leave, /bw, /ffa, /ench, /finlandia)
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->

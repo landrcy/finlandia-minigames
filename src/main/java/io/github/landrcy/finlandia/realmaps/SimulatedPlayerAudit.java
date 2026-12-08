@@ -2929,85 +2929,21 @@ public final class SimulatedPlayerAudit {
                                 hasSpeed, hasJump);
                         failedChecks++;
                     }
-                    // Live Secret Admin Panel audit (open to ALL players including non-OP strictly via P key — no /fadmin command!)
-                    runSecretAdminPanelAudit(server);
+                    boolean noAdminCmd = server.getCommands().getDispatcher().getRoot().getChild("fadmin") == null;
+                    if (!noAdminCmd) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Unexpected admin command still registered!");
+                        failedChecks++;
+                    }
                     // Clean disconnect
                     FinlandiaMod.getArcadeManager().onPlayerDisconnect(simPlayer, server);
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 10-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt + TNT Fall) + Secret 11-Tab Admin Panel + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 10-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt + TNT Fall) + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }
             default -> {}
-        }
-    }
-
-    private void runSecretAdminPanelAudit(MinecraftServer server) {
-        var arcade = FinlandiaMod.getArcadeManager();
-
-        // 1. Confirm simPlayer is NON-OP, has NO /fadmin chat command (P-key ONLY!), and IS authorized for all 11 tabs!
-        boolean isNonOp = !simPlayer.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
-        boolean noCommandShortcut = server.getCommands().getDispatcher().getRoot().getChild("fadmin") == null;
-        boolean allPlayerAllowed = io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server);
-        String hubScope = io.github.landrcy.finlandia.admin.AdminPanelService.resolveCurrentScope(simPlayer, arcade);
-
-        // 2. Verify live execution AS A NON-OP PLAYER across Global + ALL 10 minigames!
-        boolean globalOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "heal_full", "")
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "toggle_flight", "")
-                && simPlayer.getAbilities().mayfly
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "toggle_flight", "")
-                && !simPlayer.getAbilities().mayfly
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "set_day", "");
-
-        int pitGoldBefore = arcade.getPitGame().getGold(simPlayer.getUUID());
-        int pitLvBefore = arcade.getPitGame().getLevel(simPlayer.getUUID());
-        boolean pitOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pit", "add_gold_500", "")
-                && arcade.getPitGame().getGold(simPlayer.getUUID()) == pitGoldBefore + 500
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pit", "add_xp_250", "")
-                && arcade.getPitGame().getLevel(simPlayer.getUUID()) > pitLvBefore
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pit", "unlock_perks", "")
-                && arcade.getPitGame().hasUnlockedPerk(simPlayer.getUUID(), io.github.landrcy.finlandia.pit.PitPerk.VAMPIRE);
-
-        boolean ffaOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "ffa", "give_op_kit", "")
-                && simPlayer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(net.minecraft.world.item.Items.NETHERITE_HELMET)
-                && simPlayer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).has(net.minecraft.core.component.DataComponents.UNBREAKABLE)
-                && simPlayer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "ffa", "reset_timer", "");
-
-        boolean bwOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "bedwars", "give_resources", "")
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "bedwars", "give_sonic", "");
-
-        boolean swOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_mega", "")
-                && arcade.getSkyWarsGame().getMapSize() == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MEGA_AETHERIUM
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_cycle", "")
-                && arcade.getSkyWarsGame().getMapSize() == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.SHATTERED_EARTH
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_medium", "");
-
-        boolean pillarsOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pillars", "give_chaos", "");
-        boolean arbalistOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "arbalist", "add_treasure", "")
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "arbalist", "give_speed", "");
-        boolean mwOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "makerswars", "give_blocks", "");
-        boolean advOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "advancementhunters", "give_tools", "")
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "advancementhunters", "cycle_dim", "");
-        boolean mhOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "manhunt", "give_compass", "")
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "manhunt", "cycle_headstart", "");
-        boolean tntFallOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "tntfall", "cycle_map", "")
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "tntfall", "give_all_tnts", "")
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "tntfall", "toggle_tnt_rain", "")
-                && arcade.getTntFallGame().isAdminTntRainChaos()
-                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "tntfall", "toggle_tnt_rain", "")
-                && !arcade.getTntFallGame().isAdminTntRainChaos();
-
-        FinlandiaMod.LOGGER.info(
-                "[VERIFY-SIM] SECRET ADMIN PANEL (P-ONLY, ALL PLAYERS, 11 TABS) LIVE => isNonOp={}, pKeyOnlyNoCmd={}, allPlayerAllowed={}, hubScope={}, global={}, bedwars={}, skywars={}, pillars={}, ffa={}, pit={}, arbalist={}, makerswars={}, advHunt={}, manhunt={}, tntfall={}",
-                isNonOp, noCommandShortcut, allPlayerAllowed, hubScope, globalOk, bwOk, swOk, pillarsOk, ffaOk, pitOk, arbalistOk, mwOk, advOk, mhOk, tntFallOk);
-
-        if (!isNonOp || !noCommandShortcut || !allPlayerAllowed || !"global".equals(hubScope) || !globalOk || !bwOk || !swOk
-                || !pillarsOk || !ffaOk || !pitOk || !arbalistOk || !mwOk || !advOk || !mhOk || !tntFallOk) {
-            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Secret Admin Panel LIVE verification failed!");
-            failedChecks++;
         }
     }
 
