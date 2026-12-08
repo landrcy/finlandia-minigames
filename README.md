@@ -1,11 +1,21 @@
-# • finlandia • Minigames Mod (`v5.6.9`)
+# • finlandia • Minigames Mod (`v5.6.10`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **Bed Wars** with the permanent rainbow **Master Tool**, block-only **Maniac Miner & Haste Pool**, balanced **-3 damage Axes**, crisp **4×4 pixel-art shop currency icons**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, and **TNT Fall** with **98%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **11-Tab Admin Panel (`P` key)** covering **Global/Hub + ALL 10 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, **Bed Wars** with the vanilla-authentic **Rainbow Master Tool**, block-only **Maniac Miner & Haste Pool**, balanced **-3 damage Axes**, crisp **4×4 pixel-art shop currency icons**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, and **TNT Fall** with **98%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus an **11-Tab Admin Panel (`P` key)** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.8` → **`5.6.9`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.9` → **`5.6.10`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.10`
+- **The Pit — 14 Combat Perks ([`PitPerk`](src/main/java/io/github/landrcy/finlandia/pit/PitPerk.java), [`PitPerksMenu`](src/main/java/io/github/landrcy/finlandia/pit/PitPerksMenu.java), [`PitGame`](src/main/java/io/github/landrcy/finlandia/pit/PitGame.java))**:
+  - Upgraded the Perks menu to a clean **45-slot GUI** with a quick Pit Shop shortcut and added **8 new live-working perks** (14 total, equip up to 3): **Bounty Hunter**, **Trickle-Down**, **Endless Quiver**, **First Strike**, **Dirty**, **Fireproof**, **Juggernaut**, and **Overheal**.
+- **The Pit — 26-Item Expanded Shop ([`PitShopMenu`](src/main/java/io/github/landrcy/finlandia/pit/PitShopMenu.java), [`PitGame`](src/main/java/io/github/landrcy/finlandia/pit/PitGame.java))**:
+  - Upgraded the Shop to a **54-slot GUI** with a quick Perks shortcut and added **14 new items**: **Gladiator's Blade** (Sharpness I Diamond Sword), **Aegis Chestplate** (Protection I Diamond Chestplate), **Gladiator Shield**, **Marksman Bow** (Power I), **Rapid Crossbow** (Quick Charge II), **Ravine Stick** (Knockback II), **1-Use Mace**, **Ender Pearls**, **Pit Fireballs** (arena-safe blasts), plus **Swiftness, Leaping, Magma, Mending Splash & Berserk Brews**!
+- **The Pit — `/pit spawn` 10-Second Stand-Still Warp Keeping All Gear ([`PitGame`](src/main/java/io/github/landrcy/finlandia/pit/PitGame.java))**:
+  - Running `/pit spawn` down in the Pit begins a **10-second stand-still warp** with portal particles and countdown; moving or getting hit cancels it immediately, while standing still unhit teleports you safely back up to the Sky-Dome **keeping all of your purchased gear, armor, potions, and inventory**!
+- **Redesigned Vanilla-Authentic Rainbow `Master Tool` Sprite (`assets/finlandia/textures/item/master_tool.png`)**:
+  - Redrew the 16×16 **Master Tool** texture directly against vanilla Minecraft Jappa `iron_pickaxe`, `iron_axe`, and `iron_shovel` references — exact diagonal oak handle, clean 1px dark hue-shifted Jappa borders, crisp bevel highlights, axe blade + shovel crown + pickaxe point silhouette that blends natively into the Minecraft hotbar!
 
 ## What's New in `v5.6.9`
 - **Reverted Custom Animated Tooltips**: Removed the custom animated cube/octagon/particle tooltip override so Minecraft uses crisp vanilla tooltips everywhere (while keeping the crisp **4×4 Bed Wars shop cost icons**).

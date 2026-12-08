@@ -2308,15 +2308,85 @@ public final class SimulatedPlayerAudit {
                             && pit.hasUnlockedPerk(uid, io.github.landrcy.finlandia.pit.PitPerk.SAFETY_FIRST)
                             && pit.hasActivePerk(uid, io.github.landrcy.finlandia.pit.PitPerk.SAFETY_FIRST);
 
+                    // v5.6.10: Expanded Shop (26 offers) + 14 Perks + /pit spawn 10s stand-still warp keeping all gear!
+                    boolean catalogExpandedOk = io.github.landrcy.finlandia.pit.PitPerk.values().length == 14
+                            && io.github.landrcy.finlandia.pit.PitShopMenu.OFFERS.size() == 26;
+                    pit.adminAddGold(simPlayer, 1500);
+                    var sharpOffer = io.github.landrcy.finlandia.pit.PitShopMenu.OFFERS.stream()
+                            .filter(o -> "sharp_diamond_sword".equals(o.id())).findFirst().orElseThrow();
+                    var pearlOffer = io.github.landrcy.finlandia.pit.PitShopMenu.OFFERS.stream()
+                            .filter(o -> "ender_pearl".equals(o.id())).findFirst().orElseThrow();
+                    var speedPotOffer = io.github.landrcy.finlandia.pit.PitShopMenu.OFFERS.stream()
+                            .filter(o -> "speed_pot".equals(o.id())).findFirst().orElseThrow();
+                    var sharpReg = pitLevel.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                    boolean newShopBuysOk = pit.purchaseShopOffer(simPlayer, sharpOffer)
+                            && pit.purchaseShopOffer(simPlayer, pearlOffer)
+                            && pit.purchaseShopOffer(simPlayer, speedPotOffer)
+                            && simPlayer.getInventory().getItem(0).is(Items.DIAMOND_SWORD)
+                            && simPlayer.getInventory().getItem(0).getEnchantments().getLevel(
+                                    sharpReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS)) == 1;
+
+                    // Test 1: /pit spawn cancels immediately on movement (> 0.35 blocks)
+                    simPlayer.setPos(pc.getX() + 0.5, pc.getY() + 1.0, pc.getZ() + 0.5);
+                    boolean startedSpawn1 = pit.respawnCommand(simPlayer, server) && pit.isSpawnChanneling(uid);
+                    simPlayer.setPos(pc.getX() + 2.0, pc.getY() + 1.0, pc.getZ() + 0.5);
+                    pit.tick(server);
+                    boolean spawnCancelOnMoveOk = startedSpawn1 && !pit.isSpawnChanneling(uid) && !pit.isInSkyDome(uid);
+
+                    // Test 2: /pit spawn cancels immediately when hit/damaged
+                    boolean startedSpawn2 = pit.respawnCommand(simPlayer, server) && pit.isSpawnChanneling(uid);
+                    pit.onAllowDamage(simPlayer, pitLevel.damageSources().generic(), 2.0f);
+                    boolean spawnCancelOnHitOk = startedSpawn2 && !pit.isSpawnChanneling(uid) && !pit.isInSkyDome(uid);
+
+                    // Test 3: /pit spawn succeeds after 200 stationary unhit ticks & KEEPS ALL PURCHASED GEAR!
+                    boolean startedSpawn3 = pit.respawnCommand(simPlayer, server)
+                            && pit.getSpawnChannelTicks(uid) == io.github.landrcy.finlandia.pit.PitGame.SPAWN_CHANNEL_TICKS;
+                    for (int t = 0; t < io.github.landrcy.finlandia.pit.PitGame.SPAWN_CHANNEL_TICKS; t++) {
+                        pit.tick(server);
+                    }
+                    boolean hasPearlsAfterSpawn = false;
+                    for (int i = 0; i < simPlayer.getInventory().getContainerSize(); i++) {
+                        if (simPlayer.getInventory().getItem(i).is(Items.ENDER_PEARL)) {
+                            hasPearlsAfterSpawn = true;
+                            break;
+                        }
+                    }
+                    boolean spawnKeepsGearOk = startedSpawn3
+                            && pit.isInSkyDome(uid)
+                            && !pit.isSpawnChanneling(uid)
+                            && simPlayer.getInventory().getItem(0).is(Items.DIAMOND_SWORD)
+                            && simPlayer.getInventory().getItem(0).getEnchantments().getLevel(
+                                    sharpReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS)) == 1
+                            && hasPearlsAfterSpawn;
+
+                    // Test 4: New perks live effects (Juggernaut +4 Max HP, Fireproof Fire Resistance, Bounty Hunter + Dirty)
+                    pit.toggleOrUnlockPerk(simPlayer, io.github.landrcy.finlandia.pit.PitPerk.GOLDEN_HEADS); // unequip 1
+                    pit.toggleOrUnlockPerk(simPlayer, io.github.landrcy.finlandia.pit.PitPerk.SAFETY_FIRST); // unequip 2
+                    boolean juggOk = pit.toggleOrUnlockPerk(simPlayer, io.github.landrcy.finlandia.pit.PitPerk.JUGGERNAUT)
+                            && simPlayer.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH) != null
+                            && Math.abs(simPlayer.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getBaseValue() - 24.0) < 0.01;
+                    boolean fireproofUnlock = pit.toggleOrUnlockPerk(simPlayer, io.github.landrcy.finlandia.pit.PitPerk.FIREPROOF);
+                    boolean dirtyUnlock = pit.toggleOrUnlockPerk(simPlayer, io.github.landrcy.finlandia.pit.PitPerk.DIRTY);
+                    for (int t = 0; t < 20; t++) {
+                        pit.tick(server);
+                    }
+                    boolean fireproofOk = fireproofUnlock && simPlayer.hasEffect(MobEffects.FIRE_RESISTANCE);
+                    pit.grantKillRewardForTest(simPlayer, 0);
+                    boolean dirtyOk = dirtyUnlock && simPlayer.hasEffect(MobEffects.RESISTANCE);
+
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] THE PIT (Gladiator Ring) LIVE => dim={}, skyDomeSafe={}, npcs(shop={},perks={},menu={},clicks={})={}, unbreakableStarter={}, slowFallDrop={}, landedPit={}, kill+bountyGold={}, goldenHeadEat={}, shopBuy={}, perkUnlock={}",
+                            "[VERIFY-SIM] THE PIT (Gladiator Ring) LIVE => dim={}, skyDomeSafe={}, npcs(shop={},perks={},menu={},clicks={})={}, unbreakableStarter={}, slowFallDrop={}, landedPit={}, kill+bountyGold={}, goldenHeadEat={}, shopBuy={}, perkUnlock={}, expanded14x26={}, newShopBuys={}, spawnMoveCancel={}, spawnHitCancel={}, spawnKeepGear={}, jugg24hp={}, fireproof={}, dirtyRes={}",
                             pitLevel.dimension().identifier(), (inSkyDome && skyDomeSafe),
                             shopNpcs.size(), perkNpcs.size(), menuNpcs.size(), npcClicksOk, (npcsAliveOk && npcClicksOk),
-                            starterUnbreakable, slowFallOnDrop, landedInPit, killGoldOk, goldenHeadEatOk, shopPurchaseOk, perkUnlockOk);
+                            starterUnbreakable, slowFallOnDrop, landedInPit, killGoldOk, goldenHeadEatOk, shopPurchaseOk, perkUnlockOk,
+                            catalogExpandedOk, newShopBuysOk, spawnCancelOnMoveOk, spawnCancelOnHitOk, spawnKeepsGearOk,
+                            juggOk, fireproofOk, dirtyOk);
 
                     if (!inSkyDome || !skyDomeSafe || !npcsAliveOk || !npcClicksOk || !starterUnbreakable
                             || !slowFallOnDrop || !landedInPit || !killGoldOk || !goldenHeadEatOk
-                            || !shopPurchaseOk || !perkUnlockOk) {
+                            || !shopPurchaseOk || !perkUnlockOk || !catalogExpandedOk || !newShopBuysOk
+                            || !spawnCancelOnMoveOk || !spawnCancelOnHitOk || !spawnKeepsGearOk
+                            || !juggOk || !fireproofOk || !dirtyOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] THE PIT LIVE verification failed!");
                         failedChecks++;
                     }

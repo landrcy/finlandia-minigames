@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.6.9 (MC 26.3) — Clean Vanilla Tooltips, Bed Wars balance (Maniac Miner & Haste Pool boost block-breaking only without attack cooldown speedups, Axes deal 3 less damage, Rainbow Master Tool, Void Totem -1 heart container/save), Pillars of Fortune with ALL 34 custom Finlandia items at 3x weight, TNT Fall (98%+ pure-floating gravity islands), Organic Alpine Sakura Sky Hub + 9 Sculpted Outer Islands, and 10 Active Minigames.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.6.10 (MC 26.3) — Expanded The Pit (14 Combat Perks, 26-item 54-slot Shop with enchanted gear, potions, Mace, Fireballs & Ender Pearls, and 10s stand-still /pit spawn warp keeping all gear), Vanilla-Authentic Rainbow Master Tool sprite, Bed Wars balance (block-only Maniac Miner & Haste Pool, -3 Axe damage, Void Totem -1 heart container/save), Pillars of Fortune with ALL 34 custom Finlandia items at 3x weight, TNT Fall, Organic Alpine Sakura Sky Hub + 9 Sculpted Outer Islands, and 10 Active Minigames.",
   "authors": [
     "landrcy"
   ],

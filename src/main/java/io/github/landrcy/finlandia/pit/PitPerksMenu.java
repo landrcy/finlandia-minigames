@@ -21,19 +21,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 27-slot <b>The Pit Perks</b> GUI where players unlock permanent combat perks with Gold
+ * 45-slot <b>The Pit Perks</b> GUI where players unlock 14 permanent combat perks with Gold
  * and toggle up to {@link PitPerk#MAX_ACTIVE_PERKS} (3) active perks simultaneously!
  */
 public final class PitPerksMenu extends ChestMenu {
 
-    private static final int[] PERK_SLOTS = {10, 11, 12, 14, 15, 16};
+    public static final int CONTAINER_SIZE = 45;
+    private static final int SHOP_SHORTCUT_SLOT = 40;
+    private static final int[] PERK_SLOTS = {
+            10, 11, 12, 13, 14, 15, 16,
+            19, 20, 21, 22, 23, 24, 25
+    };
 
     private final SimpleContainer container;
     private final ServerPlayer viewer;
     private final PitGame game;
 
     private PitPerksMenu(int syncId, Inventory playerInv, SimpleContainer container, ServerPlayer viewer, PitGame game) {
-        super(MenuType.GENERIC_9x3, syncId, playerInv, container, 3);
+        super(MenuType.GENERIC_9x5, syncId, playerInv, container, 5);
         this.container = container;
         this.viewer = viewer;
         this.game = game;
@@ -42,7 +47,7 @@ public final class PitPerksMenu extends ChestMenu {
 
     public static void open(ServerPlayer player, PitGame game) {
         player.openMenu(new SimpleMenuProvider(
-                (syncId, inv, p) -> new PitPerksMenu(syncId, inv, new SimpleContainer(27), player, game),
+                (syncId, inv, p) -> new PitPerksMenu(syncId, inv, new SimpleContainer(CONTAINER_SIZE), player, game),
                 Component.literal("✦ The Pit Perks (Max " + PitPerk.MAX_ACTIVE_PERKS + " Active) ✦")
                         .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
         ));
@@ -52,7 +57,7 @@ public final class PitPerksMenu extends ChestMenu {
         container.clearContent();
         ItemStack filler = new ItemStack(Items.STAINED_GLASS_PANE.black());
         filler.set(DataComponents.CUSTOM_NAME, Component.literal(" ").withStyle(s -> s.withItalic(false)));
-        for (int i = 0; i < 27; i++) {
+        for (int i = 0; i < CONTAINER_SIZE; i++) {
             container.setItem(i, filler.copy());
         }
 
@@ -99,13 +104,28 @@ public final class PitPerksMenu extends ChestMenu {
             icon.set(DataComponents.LORE, new ItemLore(lore));
             container.setItem(PERK_SLOTS[i], icon);
         }
+
+        ItemStack shopBtn = new ItemStack(Items.GOLD_INGOT);
+        shopBtn.set(DataComponents.CUSTOM_NAME, Component.literal("⚔ Open Pit Shop")
+                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+        shopBtn.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Browse gear, weapons, brews & utilities.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        container.setItem(SHOP_SHORTCUT_SLOT, shopBtn);
+
         broadcastChanges();
     }
 
     @Override
     public void clicked(int slotId, int buttonNum, ContainerInput input, Player player) {
         if (slotId < 0) return;
-        if (slotId < 27) {
+        if (slotId < CONTAINER_SIZE) {
+            if (slotId == SHOP_SHORTCUT_SLOT) {
+                SoundHelper.play(viewer, SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.15f);
+                game.openShop(viewer);
+                return;
+            }
             PitPerk[] perks = PitPerk.values();
             for (int i = 0; i < Math.min(perks.length, PERK_SLOTS.length); i++) {
                 if (PERK_SLOTS[i] == slotId) {

@@ -12,42 +12,98 @@ public enum PitPerk {
             "Golden Heads",
             0,
             Items.GOLDEN_APPLE,
-            "Kills grant an instant-use Golden Head (Regen II + Absorption II + Speed I)!"
+            "Kills drop an instant-eat Golden Head."
     ),
     SAFETY_FIRST(
             "safety_first",
             "Safety First",
             120,
             Items.CHAINMAIL_HELMET,
-            "Always spawn with an Unbreakable Chainmail Helmet!"
+            "Always spawn wearing a Chainmail Helmet."
     ),
     VAMPIRE(
             "vampire",
             "Vampire",
             150,
             Items.FERMENTED_SPIDER_EYE,
-            "Melee hits heal +1.5 HP and kills grant Regeneration I!"
+            "Melee hits heal you and kills grant Regeneration."
     ),
     SPEEDSTER(
             "speedster",
             "Speedster",
             150,
             Items.SUGAR,
-            "Scoring a kill grants Speed II for 8 seconds!"
+            "Scoring a kill grants a burst of Speed."
     ),
     STRENGTH_CHAINING(
             "strength_chaining",
             "Strength-Chaining",
             200,
             Items.REDSTONE,
-            "Kills grant Strength I (8s) for chaining multi-kills in the Pit!"
+            "Kills grant Strength for chaining multi-kills."
     ),
     GLADIATOR(
             "gladiator",
             "Gladiator",
             250,
             Items.SHIELD,
-            "Gain Resistance I while fighting in the Sandy Pit near enemies!"
+            "Gain Resistance while fighting near enemies in the Pit."
+    ),
+    BOUNTY_HUNTER(
+            "bounty_hunter",
+            "Bounty Hunter",
+            180,
+            Items.GOLD_INGOT,
+            "Earn bonus Gold on every kill and bigger bounty payouts."
+    ),
+    TRICKLE_DOWN(
+            "trickle_down",
+            "Trickle-Down",
+            160,
+            Items.EMERALD,
+            "Earn bonus XP on kills to level up faster."
+    ),
+    ENDLESS_QUIVER(
+            "endless_quiver",
+            "Endless Quiver",
+            120,
+            Items.ARROW,
+            "Landing bow shots replenishes your arrows."
+    ),
+    FIRST_STRIKE(
+            "first_strike",
+            "First Strike",
+            220,
+            Items.IRON_SWORD,
+            "Your opening strike on a fresh foe hits harder and speeds you up."
+    ),
+    DIRTY(
+            "dirty",
+            "Dirty",
+            240,
+            Items.PODZOL,
+            "Scoring a kill briefly grants heavy Resistance against cleanups."
+    ),
+    FIREPROOF(
+            "fireproof",
+            "Fireproof",
+            140,
+            Items.MAGMA_CREAM,
+            "Permanent Fire Resistance against the Lava Ravines."
+    ),
+    JUGGERNAUT(
+            "juggernaut",
+            "Juggernaut",
+            300,
+            Items.GOLDEN_CHESTPLATE,
+            "Boosts your maximum health while fighting in the Pit."
+    ),
+    OVERHEAL(
+            "overheal",
+            "Overheal",
+            260,
+            Items.GLISTERING_MELON_SLICE,
+            "Golden Heads and Golden Apples grant a stronger shield."
     );
 
     public static final int MAX_ACTIVE_PERKS = 3;
