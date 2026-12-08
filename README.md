@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.6.1`)
+# • finlandia • Minigames Mod (`v5.6.2`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **TNT Fall** with **TNT Sword**, **Explosive Mace**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **10 bespoke outer realm islands at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.0` → **`5.6.1`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.1` → **`5.6.2`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.2`
+- **Complete Jappa-Style 16×16 Pixel-Art Sprite Overhaul for ALL 10 TNT Fall Items (`assets/finlandia/textures/item/tntfall_*.png`)**:
+  - **TNT Sword**: Redrawn on vanilla's 5-pixel beveled diagonal broadsword silhouette with a gleaming forged steel tip, hue-shifted coral-crimson TNT blade, crisp perpendicular white `"TNT"` paper wrap, armored iron/gold blast guard with glowing ember core, oak grip & brass pommel!
+  - **Explosive Mace**: Rebuilt on vanilla `mace.png`'s iconic **45° tilted Heavy Core warhead** (`minecraft:item/handheld_mace` parent!) housing an embedded crimson + white TNT core, molten flank blast vent, blazing apex fuse spark, and sleek forged steel shaft with gold collar!
+  - **All 8 Custom Explosive Items Upgraded**: 3D cylindrical 3-stick **Throwable TNT**, 5-stick brass-strapped **Cluster TNT**, emerald slime-pad + swirling wind-charge **Launch TNT**, vanilla curved-stave **TNT Bow** (`minecraft:item/bow` parent!) with nocked dynamite arrow, Fat-Man steel warhead **Mega Nuke TNT**, Gargantua accretion-disk **Black-Hole TNT**, 3D beveled steel **TNT Landmine**, and tilted red signal flare + smoke plume **Airstrike Beacon**!
 
 ## What's New in `v5.6.1`
 - **TNT Fall Explosive Melee Weapons (custom 16×16 handheld pixel-art sprites!) ([`TntFallItems`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallItems.java), [`TntFallGame`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallGame.java), [`TntFallLootTable`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallLootTable.java))**:
