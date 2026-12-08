@@ -271,7 +271,7 @@ public final class FinlandiaCommands {
             String raw = StringArgumentType.getString(ctx, "size");
             Optional<SkyWarsMapSize> sizeOpt = SkyWarsMapSize.fromName(raw);
             if (sizeOpt.isEmpty()) {
-                player.sendSystemMessage(Component.literal("Valid SkyWars maps: small (cherry_shrine), medium (frostspire), large (magma_forge)")
+                player.sendSystemMessage(Component.literal("Valid SkyWars maps (8): clockwork (4P), small (cherry), aqueduct (8P), medium (frostspire), citadel (8P), large (magma), jade (12P), mega (aetherium 16P)")
                         .withStyle(ChatFormatting.RED));
                 return 0;
             }
@@ -968,8 +968,8 @@ public final class FinlandiaCommands {
                 .append(Component.literal(" - Open the Game Selector menu (7 games)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /pit | /pit shop | /pit perks | /pit spawn").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(" - The Pit (Gladiator Ring): Sky-Dome Slow-Falling PvP, Gold & Perks!").withStyle(ChatFormatting.GRAY)), false);
-        source.sendSuccess(() -> Component.literal("  /sw | /sw size <small|medium|large>").withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(" - SkyWars: Cherry Shrine (Small), Frostspire (Med), Magma Forge (Large)!").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /sw | /sw map <clockwork|small|aqueduct|medium|citadel|large|jade|mega>").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(" - SkyWars: 8 Custom Maps across 5 Scales (Mini 4P → Mega 16P)!").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /ffa | /ffa drop | /enchant <name> [lvl]").withStyle(ChatFormatting.LIGHT_PURPLE)
                 .append(Component.literal(" - 16×16 Open-Void FFA: Unbreakable Kits, Infinite Stacks & Kill-Refresh Totems!").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /party (or /p)").withStyle(ChatFormatting.YELLOW)

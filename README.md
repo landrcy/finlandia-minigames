@@ -1,11 +1,20 @@
-# • finlandia • Minigames Mod (`v5.5.1`)
+# • finlandia • Minigames Mod (`v5.5.2`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **9 Active Minigames** on a **10-Island Grand Realms Sky Hub** (`d = 72`, **20 working grounded Slime Launch Pads**, sculpted `9×9` Gothic portals & colossal 3D Sky Icons), plus a **Secret 10-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 9 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **9 Active Minigames** on a **10-Island Grand Realms Sky Hub** (`d = 72`, **20 working grounded Slime Launch Pads**, sculpted `9×9` Gothic portals & colossal 3D Sky Icons), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 10-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 9 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.0` → **`5.5.1`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.1` → **`5.5.2`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.4.1` → `5.5.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.5.2`
+- **5 Brand-New Custom SkyWars Maps (8 Total Maps Across 5 Scales: Mini 4P → Mega 16P!) ([`SkyWarsMapSize`](src/main/java/io/github/landrcy/finlandia/skywars/SkyWarsMapSize.java), [`SkyWarsExpandedMaps`](src/main/java/io/github/landrcy/finlandia/skywars/SkyWarsExpandedMaps.java), [`SkyWarsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/skywars/SkyWarsArenaBuilder.java), [`SkyWarsMapSizeMenu`](src/main/java/io/github/landrcy/finlandia/skywars/SkyWarsMapSizeMenu.java))**:
+  - **Mini · 4P — *Clockwork Observatory*** (`clockwork`, `d = 41`, `20` chests: 12 starter + 8 mid): `34×34` Brass & Copper Astrolabe Mid with inlaid compass dial, sunken Enchanting Pit, elevated cross-catwalks & open overhead Armillary Rings!
+  - **Small · 8P — *Sunken Aqueduct*** (`aqueduct`, `d = 52`, `36` chests: 24 starter + 12 mid): `46×46` flooded Roman Cistern Plaza with sunken water channels, 8-pillar Triumphal Rotunda, 4 elevated aqueduct viaducts & 4 Semi-Mid bridgehead ruins!
+  - **Medium · 8P — *Shattered Citadel*** (`citadel`, `d = 64`, `36` chests: 24 starter + 12 mid): `58×58` 3-Level Fractured Fortress with Underground Vault Crypt, Ruined Cathedral Keep, Belfry Overlook, 4 outer bastions (low drawbridges + high sky-arches) & 4 diagonal outposts!
+  - **Large · 12P — *Jade Pagoda Gorge*** (`jade`, `d = 76`, `50` chests: 36 starter + 14 mid): `68×68` Twin Gorge split by a turquoise Koi River & void waterfalls, Underground Jade Cavern, twin crimson bridges, 3-tier open-air Jade Pagoda & 4 Lantern Shrines!
+  - **Mega · 16P — *Aetherium Colossus*** (`mega`, `d = 94`, `76` chests: 48 starter + 28 mid): `84×84` colossal 16-player multi-deck Sky-Shipyard with Octagonal Sky-Dock Ring, 4 Sky-Ramps to the Sanctuary Crown, 4 Obelisk Pylons with Amethyst Energy Beams, chain-suspended Reactor Undercroft, Hovering Crystal Spire & 8 Ring Sanctums!
+  - **All 3 Original Maps Kept & Dynamic Per-Map Scaling**: *Cherry Shrine* (`Small 8P`), *Frostspire* (`Medium 8P`, default), and *Magma Forge* (`Large 8P`) all stay playable alongside the 5 new maps — with an upgraded **36-slot 8-Map Selector GUI** (lobby slot `2`), `/sw map <name>` tab-completion, `P`-key Admin Panel **Cycle All 8 Maps** + quick-pick buttons, dynamic `4P / 8P / 12P / 16P` lobby caps & spawn spacing, and clean dynamic chunk-wipe resets when switching between Mega 16P and smaller scales!
 
 ## What's New in `v5.5.1`
 - **Secret `P`-Key Admin Panel Now Open to ALL Players (Strictly via `P` Key!)**:

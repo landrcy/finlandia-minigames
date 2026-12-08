@@ -658,12 +658,20 @@ public final class SimulatedPlayerAudit {
                     checkChunkDelivery("SkyWars", sw, sp);
                     var arcadeMgr = FinlandiaMod.getArcadeManager();
                     var skyWarsGame = arcadeMgr.getSkyWarsGame();
-                    boolean all3SkyMapsOk = true;
+                    boolean all8SkyMapsOk = true;
+                    BlockPos megaOuterIslandBlock = null;
                     for (var swSize : List.of(
+                            io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MINI_CLOCKWORK,
                             io.github.landrcy.finlandia.skywars.SkyWarsMapSize.SMALL,
+                            io.github.landrcy.finlandia.skywars.SkyWarsMapSize.SMALL_AQUEDUCT,
+                            io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MEDIUM_CITADEL,
                             io.github.landrcy.finlandia.skywars.SkyWarsMapSize.LARGE,
+                            io.github.landrcy.finlandia.skywars.SkyWarsMapSize.LARGE_JADE,
+                            io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MEGA_AETHERIUM,
                             io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MEDIUM)) {
                         skyWarsGame.changeMapSize(simPlayer, swSize, server);
+                        int expectedSt = swSize.getExpectedStarterChestCount();
+                        int expectedMd = swSize.getMidChestCount();
                         int stCount = 0;
                         for (var anchor : SkyWarsArenaBuilder.getStarterChestAnchors(swSize)) {
                             if (sw.getBlockState(anchor.pos()).is(Blocks.CHEST)) stCount++;
@@ -672,11 +680,27 @@ public final class SimulatedPlayerAudit {
                         for (var anchor : SkyWarsArenaBuilder.getMainChestAnchors(swSize)) {
                             if (sw.getBlockState(anchor.pos()).is(Blocks.CHEST)) mdCount++;
                         }
-                        if (stCount != 24 || mdCount != 8 || skyWarsGame.getMapSize() != swSize) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars map '{}' ({}) chest count wrong: starter={}/24, main={}/8!",
-                                    swSize.getMapName(), swSize.getDisplayName(), stCount, mdCount);
-                            all3SkyMapsOk = false;
+                        int solidIslands = 0;
+                        for (int idx = 0; idx < swSize.getMaxPlayers(); idx++) {
+                            Vec3 spPos = SkyWarsArenaBuilder.getStarterSpawnPos(swSize, idx);
+                            BlockPos floorPos = new BlockPos((int) Math.floor(spPos.x), swSize.getStarterY(), (int) Math.floor(spPos.z));
+                            if (!sw.getBlockState(floorPos).isAir()) {
+                                solidIslands++;
+                            }
+                            if (swSize == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MEGA_AETHERIUM && idx == 0) {
+                                megaOuterIslandBlock = floorPos;
+                            }
                         }
+                        if (stCount != expectedSt || mdCount != expectedMd || solidIslands != swSize.getMaxPlayers() || skyWarsGame.getMapSize() != swSize) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars map '{}' ({}) failed: starter={}/{}, main={}/{}, solidIslands={}/{}!",
+                                    swSize.getMapName(), swSize.getDisplayName(), stCount, expectedSt, mdCount, expectedMd, solidIslands, swSize.getMaxPlayers());
+                            all8SkyMapsOk = false;
+                        }
+                    }
+                    boolean megaWipeClean = megaOuterIslandBlock != null && sw.getBlockState(megaOuterIslandBlock).isAir();
+                    if (!megaWipeClean) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Mega Aetherium outer island at {} was NOT wiped when switching back to Frostspire!", megaOuterIslandBlock);
+                        all8SkyMapsOk = false;
                     }
                     int starterChestsPresent = 0;
                     for (var anchor : SkyWarsArenaBuilder.getStarterChestAnchors()) {
@@ -703,11 +727,11 @@ public final class SimulatedPlayerAudit {
                     arcadeMgr.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, floorHit);
                     arcadeMgr.onUseItem(simPlayer, InteractionHand.MAIN_HAND);
                     boolean stayedReadyAfterDoubleFire = skyWarsGame.getState() == SkyWarsGame.State.STARTING;
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] SkyWars lobby (3 maps: Cherry Shrine / Frostspire / Magma Forge ok={}): starterChests={}/24, mainChests={}/8, bossBarPackets={}, doubleFireStayedReady={}",
-                            all3SkyMapsOk, starterChestsPresent, mainChestsPresent, conn.bossBarPackets, stayedReadyAfterDoubleFire);
-                    if (!all3SkyMapsOk || starterChestsPresent != 24 || mainChestsPresent != 8 || !bossBarSent || !stayedReadyAfterDoubleFire) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars lobby checks failed (all3SkyMapsOk={}, doubleFireStayedReady={})!",
-                                all3SkyMapsOk, stayedReadyAfterDoubleFire);
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] SkyWars lobby (ALL 8 maps Mini 4P -> Mega 16P ok={}, megaWipeClean={}): starterChests={}/24, mainChests={}/8, bossBarPackets={}, doubleFireStayedReady={}",
+                            all8SkyMapsOk, megaWipeClean, starterChestsPresent, mainChestsPresent, conn.bossBarPackets, stayedReadyAfterDoubleFire);
+                    if (!all8SkyMapsOk || starterChestsPresent != 24 || mainChestsPresent != 8 || !bossBarSent || !stayedReadyAfterDoubleFire) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars lobby checks failed (all8SkyMapsOk={}, megaWipeClean={}, doubleFireStayedReady={})!",
+                                all8SkyMapsOk, megaWipeClean, stayedReadyAfterDoubleFire);
                         failedChecks++;
                     }
                     transition(Stage.SKYWARS_SOLO_ACTIVE);
@@ -2059,8 +2083,10 @@ public final class SimulatedPlayerAudit {
         boolean bwOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "bedwars", "give_resources", "")
                 && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "bedwars", "give_sonic", "");
 
-        boolean swOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_large", "")
-                && arcade.getSkyWarsGame().getMapSize() == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.LARGE
+        boolean swOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_mega", "")
+                && arcade.getSkyWarsGame().getMapSize() == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MEGA_AETHERIUM
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_cycle", "")
+                && arcade.getSkyWarsGame().getMapSize() == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MINI_CLOCKWORK
                 && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_medium", "");
 
         boolean pillarsOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pillars", "give_chaos", "");

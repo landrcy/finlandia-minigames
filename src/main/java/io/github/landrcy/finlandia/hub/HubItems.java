@@ -108,9 +108,9 @@ public final class HubItems {
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)))
                         .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
                 List.of(
-                        Component.literal("Choose SkyWars Archipelago (3 Scales):")
+                        Component.literal("Choose SkyWars Map (8 Maps • Mini 4P → Mega 16P):")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                        Component.literal("Small: Cherry Shrine • Medium: Frostspire • Large: Magma Forge")
+                        Component.literal("Clockwork • Cherry • Aqueduct • Frostspire • Citadel • Magma • Jade • Aetherium")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
                 )
         );

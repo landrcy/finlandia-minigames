@@ -26,19 +26,22 @@ import java.util.Map;
 import static io.github.landrcy.finlandia.core.GalleryVoxelKit.*;
 
 /**
- * Procedural builder &amp; fast resetter for Finlandia's 3 custom 8-player <b>SkyWars</b> maps
- * faithfully ported from {@code finlandia_map_gallery.html} inside {@code finlandia:skywars}:
+ * Procedural builder &amp; fast resetter for Finlandia's 8 custom <b>SkyWars</b> maps across 5 scales
+ * (Mini 4P → Small 8P → Medium 8P → Large 12P → Mega 16P) inside {@code finlandia:skywars}:
  * <ul>
- *   <li><b>Small — Cherry Shrine</b> ({@code d=24, midR=11}): Fast-rush Pagoda Mid, Koi Moat, 4 Torii Gates &amp; 8 Cherry islets</li>
- *   <li><b>Medium — Frostspire</b> ({@code d=35, midR=15}, default): Blue-Ice Glacier Mid, 4 curved ice spires, 4 void waterfalls &amp; 8 Snow Pine crags</li>
- *   <li><b>Large — Magma Forge</b> ({@code d=46, midR=19}): Arched Foundry Dome, sunken lava caldera, 4 tactical sub-islands &amp; 8 Volcanic crags</li>
+ *   <li><b>Mini · 4P — Clockwork Observatory</b>: 34×34 Brass Astrolabe Mid, sunken Enchanting Pit &amp; overhead Armillary Rings</li>
+ *   <li><b>Small · 8P — Cherry Shrine</b>: Fast-rush Pagoda Mid, Koi Moat, 4 Torii Gates &amp; 8 Cherry islets</li>
+ *   <li><b>Small · 8P — Sunken Aqueduct</b>: 46×46 Roman Cistern, Triumphal Rotunda, 4 elevated Viaducts &amp; 4 Semi-Mid Ruins</li>
+ *   <li><b>Medium · 8P — Frostspire</b> (default): Blue-Ice Glacier Mid, 4 curved ice spires &amp; 8 Snow Pine crags</li>
+ *   <li><b>Medium · 8P — Shattered Citadel</b>: 58×58 3-Level Fractured Fortress, Vault Crypt, Sky-Arches &amp; 4 Outposts</li>
+ *   <li><b>Large · 8P — Magma Forge</b>: Arched Foundry Dome, sunken lava caldera, 4 sub-islands &amp; 8 Volcanic crags</li>
+ *   <li><b>Large · 12P — Jade Pagoda Gorge</b>: 68×68 Twin Gorge, Koi River, 3-Tier Open Jade Pagoda &amp; 4 Lantern Shrines</li>
+ *   <li><b>Mega · 16P — Aetherium Colossus</b>: 84×84 Multi-Deck Sky-Shipyard, Reactor Undercroft &amp; 8 Ring Sanctums</li>
  * </ul>
- * Every map size features <b>8 Starter Islands (3 chests each = 24 starter chests)</b> +
- * <b>8 Mid Chests</b> = <b>32 total chests</b>, color-matched drop cages, and an elevated Glass Sky Lobby at Y=148!
  */
 public final class SkyWarsArenaBuilder {
 
-    public static final int MAX_PLAYERS = 8;
+    public static final int MAX_PLAYERS = 16;
     public static final int CHESTS_PER_STARTER_ISLAND = 3;
     public static final int MAIN_ISLAND_CHEST_COUNT = 8;
 
@@ -49,15 +52,19 @@ public final class SkyWarsArenaBuilder {
     public static final int VOID_Y = 52;
     public static final int BUILD_MIN_Y = 58;
     public static final int BUILD_MAX_Y = 164;
-    public static final int ARENA_HORIZONTAL_LIMIT = 86;
+    public static final int ARENA_HORIZONTAL_LIMIT = 120;
 
     public static final int LOBBY_Y = 148;
     public static final int LOBBY_HALF_SIZE = 7;
 
     public static final Vec3 LOBBY_SPAWN = new Vec3(0.5, LOBBY_Y + 1.0, 0.5);
 
-    /** Maximally spaced assignment order: 2 players spawn opposite, 4 at cardinals, up to 8 around the ring. */
+    /** Default 8-player maximally spaced assignment order (kept for backward compatibility). */
     public static final int[] SPAWN_ASSIGNMENT_ORDER = {0, 4, 2, 6, 1, 5, 3, 7};
+    private static final int[] SPAWN_ORDER_4 = {0, 2, 1, 3};
+    private static final int[] SPAWN_ORDER_8 = {0, 4, 2, 6, 1, 5, 3, 7};
+    private static final int[] SPAWN_ORDER_12 = {0, 6, 3, 9, 1, 7, 4, 10, 2, 8, 5, 11};
+    private static final int[] SPAWN_ORDER_16 = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15};
 
     public static final DyeColor[] ISLAND_COLORS = {
             DyeColor.RED,
@@ -67,25 +74,51 @@ public final class SkyWarsArenaBuilder {
             DyeColor.CYAN,
             DyeColor.BLUE,
             DyeColor.PURPLE,
-            DyeColor.MAGENTA
+            DyeColor.MAGENTA,
+            DyeColor.PINK,
+            DyeColor.LIGHT_BLUE,
+            DyeColor.GREEN,
+            DyeColor.WHITE,
+            DyeColor.LIGHT_GRAY,
+            DyeColor.BROWN,
+            DyeColor.GRAY,
+            DyeColor.BLACK
     };
 
     public record ChestAnchor(BlockPos pos, Direction facing, boolean isMainChest, int islandIndex) {}
 
     private static final Map<SkyWarsMapSize, int[][]> STARTER_COORDS_BY_SIZE = computeAllStarterCoords();
     private static final Map<SkyWarsMapSize, List<ChestAnchor>> CHEST_ANCHORS_BY_SIZE = computeAllChestAnchorsBySize();
+    private static int lastBuiltHorizontalExtent = ARENA_HORIZONTAL_LIMIT;
 
     private SkyWarsArenaBuilder() {}
+
+    public static int[] getSpawnAssignmentOrder(SkyWarsMapSize size) {
+        int cap = size != null ? size.getMaxPlayers() : SkyWarsMapSize.DEFAULT.getMaxPlayers();
+        return switch (cap) {
+            case 4 -> SPAWN_ORDER_4;
+            case 12 -> SPAWN_ORDER_12;
+            case 16 -> SPAWN_ORDER_16;
+            default -> SPAWN_ORDER_8;
+        };
+    }
 
     private static Map<SkyWarsMapSize, int[][]> computeAllStarterCoords() {
         Map<SkyWarsMapSize, int[][]> map = new EnumMap<>(SkyWarsMapSize.class);
         for (SkyWarsMapSize size : SkyWarsMapSize.values()) {
-            int[][] coords = new int[MAX_PLAYERS][2];
+            int n = size.getMaxPlayers();
+            int[][] coords = new int[n][2];
             int dist = size.getStarterDist();
-            for (int i = 0; i < MAX_PLAYERS; i++) {
-                double a = (i / (double) MAX_PLAYERS) * Math.PI * 2.0;
-                coords[i][0] = (int) Math.round(Math.sin(a) * dist);
-                coords[i][1] = (int) Math.round(-Math.cos(a) * dist);
+            double off = size.getStarterAngleOffset();
+            for (int i = 0; i < n; i++) {
+                double a = (i / (double) n) * Math.PI * 2.0 + off;
+                if (size.isExpandedPack()) {
+                    coords[i][0] = (int) Math.round(Math.cos(a) * dist);
+                    coords[i][1] = (int) Math.round(Math.sin(a) * dist);
+                } else {
+                    coords[i][0] = (int) Math.round(Math.sin(a) * dist);
+                    coords[i][1] = (int) Math.round(-Math.cos(a) * dist);
+                }
             }
             map.put(size, coords);
         }
@@ -95,71 +128,184 @@ public final class SkyWarsArenaBuilder {
     private static Map<SkyWarsMapSize, List<ChestAnchor>> computeAllChestAnchorsBySize() {
         Map<SkyWarsMapSize, List<ChestAnchor>> map = new EnumMap<>(SkyWarsMapSize.class);
         for (SkyWarsMapSize size : SkyWarsMapSize.values()) {
-            List<ChestAnchor> anchors = new ArrayList<>(32);
+            int n = size.getMaxPlayers();
+            List<ChestAnchor> anchors = new ArrayList<>(size.getExpectedTotalChestCount());
             int[][] coords = STARTER_COORDS_BY_SIZE.get(size);
             int sy = size.getStarterY();
-            double sideOff = switch (size) {
-                case SMALL -> 2.2;
-                case MEDIUM -> 2.6;
-                case LARGE -> 3.0;
-            };
-            double frontOff = switch (size) {
-                case SMALL -> 2.0;
-                case MEDIUM -> 2.8;
-                case LARGE -> 3.0;
-            };
 
-            // 1. 24 Starter Island Chests (EXACTLY 3 per island)
-            for (int i = 0; i < MAX_PLAYERS; i++) {
-                double a = (i / (double) MAX_PLAYERS) * Math.PI * 2.0;
-                int sx = coords[i][0];
-                int sz = coords[i][1];
-                double dirX = -Math.sin(a);
-                double dirZ = Math.cos(a);
-                double px = -dirZ;
-                double pz = dirX;
-                Direction towardMid = facingTowardOrigin(sx, sz);
-                Direction perp = towardMid.getClockWise();
+            // 1. Starter Island Chests (EXACTLY 3 per starter island!)
+            if (size.isExpandedPack()) {
+                double off = size.getStarterAngleOffset();
+                double frontOff = (size == SkyWarsMapSize.MINI_CLOCKWORK) ? 2.0 : 2.5;
+                double sideOff = (size == SkyWarsMapSize.SMALL_AQUEDUCT || size == SkyWarsMapSize.MEGA_AETHERIUM) ? 2.5 : 3.0;
+                for (int i = 0; i < n; i++) {
+                    double a = (i / (double) n) * Math.PI * 2.0 + off;
+                    int ix = coords[i][0];
+                    int iz = coords[i][1];
+                    double dirOutX = Math.cos(a);
+                    double dirOutZ = Math.sin(a);
+                    Direction towardMid = facingTowardOrigin(ix, iz);
+                    Direction perp = towardMid.getClockWise();
 
-                BlockPos c1 = new BlockPos(sx + (int) Math.round(px * sideOff), sy + 1, sz + (int) Math.round(pz * sideOff));
-                BlockPos c2 = new BlockPos(sx - (int) Math.round(px * sideOff), sy + 1, sz - (int) Math.round(pz * sideOff));
-                BlockPos c3 = new BlockPos(sx + (int) Math.round(dirX * frontOff), sy + 1, sz + (int) Math.round(dirZ * frontOff));
-                anchors.add(new ChestAnchor(c1, perp.getOpposite(), false, i));
-                anchors.add(new ChestAnchor(c2, perp, false, i));
-                anchors.add(new ChestAnchor(c3, towardMid.getOpposite(), false, i));
+                    BlockPos c1 = new BlockPos(ix - (int) Math.round(dirOutX * frontOff), sy + 1, iz - (int) Math.round(dirOutZ * frontOff));
+                    BlockPos c2 = new BlockPos(ix + (int) Math.round(dirOutZ * sideOff), sy + 1, iz - (int) Math.round(dirOutX * sideOff));
+                    BlockPos c3 = new BlockPos(ix, sy + 1, iz);
+                    anchors.add(new ChestAnchor(c1, towardMid.getOpposite(), false, i));
+                    anchors.add(new ChestAnchor(c2, perp, false, i));
+                    anchors.add(new ChestAnchor(c3, towardMid, false, i));
+                }
+            } else {
+                double sideOff = switch (size) {
+                    case SMALL -> 2.2;
+                    case MEDIUM -> 2.6;
+                    default -> 3.0;
+                };
+                double frontOff = switch (size) {
+                    case SMALL -> 2.0;
+                    case MEDIUM -> 2.8;
+                    default -> 3.0;
+                };
+                for (int i = 0; i < n; i++) {
+                    double a = (i / (double) n) * Math.PI * 2.0;
+                    int sx = coords[i][0];
+                    int sz = coords[i][1];
+                    double dirX = -Math.sin(a);
+                    double dirZ = Math.cos(a);
+                    double px = -dirZ;
+                    double pz = dirX;
+                    Direction towardMid = facingTowardOrigin(sx, sz);
+                    Direction perp = towardMid.getClockWise();
+
+                    BlockPos c1 = new BlockPos(sx + (int) Math.round(px * sideOff), sy + 1, sz + (int) Math.round(pz * sideOff));
+                    BlockPos c2 = new BlockPos(sx - (int) Math.round(px * sideOff), sy + 1, sz - (int) Math.round(pz * sideOff));
+                    BlockPos c3 = new BlockPos(sx + (int) Math.round(dirX * frontOff), sy + 1, sz + (int) Math.round(dirZ * frontOff));
+                    anchors.add(new ChestAnchor(c1, perp.getOpposite(), false, i));
+                    anchors.add(new ChestAnchor(c2, perp, false, i));
+                    anchors.add(new ChestAnchor(c3, towardMid.getOpposite(), false, i));
+                }
             }
 
-            // 2. 8 Main (Mid) Chests tailored to each gallery map!
+            // 2. Main (Mid) & Semi-Mid Chests tailored to each of the 8 maps!
+            int Y = MAIN_ISLAND_Y;
             switch (size) {
+                case MINI_CLOCKWORK -> {
+                    // 4 Elevated Catwalk Chests + 4 Lower Gear Ring Quadrant Chests = 8 Mid Chests
+                    for (int sx : new int[]{-2, 2}) {
+                        for (int sz : new int[]{-2, 2}) {
+                            anchors.add(new ChestAnchor(new BlockPos(sx, Y + 6, sz), facingTowardOrigin(sx, sz), true, -1));
+                        }
+                    }
+                    for (int sx : new int[]{-9, 9}) {
+                        for (int sz : new int[]{-9, 9}) {
+                            anchors.add(new ChestAnchor(new BlockPos(sx, Y + 1, sz), facingTowardOrigin(sx, sz), true, -1));
+                        }
+                    }
+                }
                 case SMALL -> {
                     int[][] inner = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
                     for (int[] c : inner) {
-                        anchors.add(new ChestAnchor(new BlockPos(c[0], MAIN_ISLAND_Y + 1, c[1]),
-                                facingTowardOrigin(c[0], c[1]), true, -1));
+                        anchors.add(new ChestAnchor(new BlockPos(c[0], Y + 1, c[1]), facingTowardOrigin(c[0], c[1]), true, -1));
                     }
                     int[][] outer = {{0, -8}, {0, 8}, {-8, 0}, {8, 0}};
                     for (int[] c : outer) {
-                        anchors.add(new ChestAnchor(new BlockPos(c[0], MAIN_ISLAND_Y + 1, c[1]),
-                                facingTowardOrigin(c[0], c[1]), true, -1));
+                        anchors.add(new ChestAnchor(new BlockPos(c[0], Y + 1, c[1]), facingTowardOrigin(c[0], c[1]), true, -1));
+                    }
+                }
+                case SMALL_AQUEDUCT -> {
+                    // 4 Elevated Aqueduct Viaducts + 4 Courtyard Fountain + 4 Semi-Mid Ruins = 12 Mid Chests
+                    for (int q = 0; q < 4; q++) {
+                        double a = (q * Math.PI / 2.0) + Math.PI / 4.0;
+                        int vx = (int) Math.round(Math.cos(a) * 14.0);
+                        int vz = (int) Math.round(Math.sin(a) * 14.0);
+                        anchors.add(new ChestAnchor(new BlockPos(vx, Y + 7, vz), facingTowardOrigin(vx, vz), true, -1));
+                        int gx = (int) Math.round(Math.cos(a) * 10.0);
+                        int gz = (int) Math.round(Math.sin(a) * 10.0);
+                        anchors.add(new ChestAnchor(new BlockPos(gx, Y + 1, gz), facingTowardOrigin(gx, gz), true, -1));
+                    }
+                    for (int i = 0; i < 4; i++) {
+                        double a = i * Math.PI / 2.0;
+                        int rx = (int) Math.round(Math.cos(a) * 34.0);
+                        int rz = (int) Math.round(Math.sin(a) * 34.0);
+                        anchors.add(new ChestAnchor(new BlockPos(rx, Y + 2, rz), facingTowardOrigin(rx, rz), true, -1));
                     }
                 }
                 case MEDIUM -> {
                     int[][] midChests = {{-3, 0}, {3, 0}, {0, -3}, {0, 3}, {-10, 0}, {10, 0}, {0, -10}, {0, 10}};
                     for (int[] c : midChests) {
-                        anchors.add(new ChestAnchor(new BlockPos(c[0], MAIN_ISLAND_Y + 1, c[1]),
-                                facingTowardOrigin(c[0], c[1]), true, -1));
+                        anchors.add(new ChestAnchor(new BlockPos(c[0], Y + 1, c[1]), facingTowardOrigin(c[0], c[1]), true, -1));
+                    }
+                }
+                case MEDIUM_CITADEL -> {
+                    // 2 Crypt + 2 Belfry + 4 Outer Bastions + 4 Diagonal Watchtower Outposts = 12 Mid Chests
+                    anchors.add(new ChestAnchor(new BlockPos(0, Y - 4, 3), Direction.NORTH, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(0, Y - 4, -3), Direction.SOUTH, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(4, Y + 12, 0), Direction.WEST, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(-4, Y + 12, 0), Direction.EAST, true, -1));
+                    int[][] cardinals = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+                    for (int[] d : cardinals) {
+                        int bx = d[0] * 25 + (-d[1]) * 4;
+                        int bz = d[1] * 25 + d[0] * 4;
+                        anchors.add(new ChestAnchor(new BlockPos(bx, Y + 1, bz), facingTowardOrigin(bx, bz), true, -1));
+                    }
+                    for (int i = 0; i < 4; i++) {
+                        double a = (i * Math.PI / 2.0) + Math.PI / 4.0;
+                        int ox = (int) Math.round(Math.cos(a) * 43.0);
+                        int oz = (int) Math.round(Math.sin(a) * 43.0);
+                        anchors.add(new ChestAnchor(new BlockPos(ox, Y + 2, oz), facingTowardOrigin(ox, oz), true, -1));
                     }
                 }
                 case LARGE -> {
                     int[][] deckChests = {{-2, 0}, {2, 0}, {0, -2}, {0, 2}};
                     for (int[] c : deckChests) {
-                        anchors.add(new ChestAnchor(new BlockPos(c[0], MAIN_ISLAND_Y + 4, c[1]),
-                                facingTowardOrigin(c[0], c[1]), true, -1));
+                        anchors.add(new ChestAnchor(new BlockPos(c[0], Y + 4, c[1]), facingTowardOrigin(c[0], c[1]), true, -1));
                     }
                     int[][] outerChests = {{-13, 0}, {13, 0}, {0, -13}, {0, 13}};
                     for (int[] c : outerChests) {
-                        anchors.add(new ChestAnchor(new BlockPos(c[0], MAIN_ISLAND_Y + 1, c[1]),
-                                facingTowardOrigin(c[0], c[1]), true, -1));
+                        anchors.add(new ChestAnchor(new BlockPos(c[0], Y + 1, c[1]), facingTowardOrigin(c[0], c[1]), true, -1));
+                    }
+                }
+                case LARGE_JADE -> {
+                    // 2 Arched Crimson Bridges + 2 Twin Highlands + 6 across 3-Tier Jade Pagoda + 4 Lantern Shrines = 14 Mid Chests
+                    anchors.add(new ChestAnchor(new BlockPos(0, Y + 6, -19), Direction.SOUTH, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(0, Y + 6, 19), Direction.NORTH, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(-21, Y + 6, 0), Direction.EAST, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(21, Y + 6, 0), Direction.WEST, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(0, Y + 3, 4), Direction.NORTH, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(0, Y + 3, -4), Direction.SOUTH, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(4, Y + 3, 0), Direction.WEST, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(-4, Y + 3, 0), Direction.EAST, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(0, Y + 11, 0), Direction.SOUTH, true, -1));
+                    anchors.add(new ChestAnchor(new BlockPos(0, Y + 18, 0), Direction.SOUTH, true, -1));
+                    for (int i = 0; i < 4; i++) {
+                        double a = (i * Math.PI / 2.0) + Math.PI / 4.0;
+                        int sx = (int) Math.round(Math.cos(a) * 50.0);
+                        int sz = (int) Math.round(Math.sin(a) * 50.0);
+                        anchors.add(new ChestAnchor(new BlockPos(sx, Y + 3, sz), facingTowardOrigin(sx, sz), true, -1));
+                    }
+                }
+                case MEGA_AETHERIUM -> {
+                    // 8 Outer Sky-Dock + 4 Sanctuary Crown + 4 Reactor Undercroft + 4 Central Plaza + 8 Ring Sanctums = 28 Mid Chests
+                    for (int i = 0; i < 8; i++) {
+                        double a = (i / 8.0) * Math.PI * 2.0;
+                        int dx = (int) Math.round(Math.cos(a) * 35.0);
+                        int dz = (int) Math.round(Math.sin(a) * 35.0);
+                        anchors.add(new ChestAnchor(new BlockPos(dx, Y + 1, dz), facingTowardOrigin(dx, dz), true, -1));
+                        int sx = (int) Math.round(Math.cos(a) * 63.0);
+                        int sz = (int) Math.round(Math.sin(a) * 63.0);
+                        anchors.add(new ChestAnchor(new BlockPos(sx, Y + 2, sz), facingTowardOrigin(sx, sz), true, -1));
+                    }
+                    for (int i = 0; i < 4; i++) {
+                        double a = (i * Math.PI / 2.0) + Math.PI / 4.0;
+                        int cx = (int) Math.round(Math.cos(a) * 19.5);
+                        int cz = (int) Math.round(Math.sin(a) * 19.5);
+                        anchors.add(new ChestAnchor(new BlockPos(cx, Y + 10, cz), facingTowardOrigin(cx, cz), true, -1));
+                        int ux = (int) Math.round(Math.cos(a) * 7.0);
+                        int uz = (int) Math.round(Math.sin(a) * 7.0);
+                        anchors.add(new ChestAnchor(new BlockPos(ux, Y - 7, uz), facingTowardOrigin(ux, uz), true, -1));
+                    }
+                    int[][] plaza = {{6, 0}, {-6, 0}, {0, 6}, {0, -6}};
+                    for (int[] c : plaza) {
+                        anchors.add(new ChestAnchor(new BlockPos(c[0], Y + 3, c[1]), facingTowardOrigin(c[0], c[1]), true, -1));
                     }
                 }
             }
@@ -205,8 +351,8 @@ public final class SkyWarsArenaBuilder {
 
     public static Vec3 getStarterSpawnPos(SkyWarsMapSize size, int islandIndex) {
         SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
-        int idx = Math.floorMod(islandIndex, MAX_PLAYERS);
         int[][] coords = STARTER_COORDS_BY_SIZE.get(effective);
+        int idx = Math.floorMod(islandIndex, coords.length);
         return new Vec3(coords[idx][0] + 0.5, effective.getCageFloorY() + 1.0, coords[idx][1] + 0.5);
     }
 
@@ -216,15 +362,15 @@ public final class SkyWarsArenaBuilder {
 
     public static float getStarterSpawnYaw(SkyWarsMapSize size, int islandIndex) {
         SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
-        int idx = Math.floorMod(islandIndex, MAX_PLAYERS);
         int[][] coords = STARTER_COORDS_BY_SIZE.get(effective);
+        int idx = Math.floorMod(islandIndex, coords.length);
         double dx = -coords[idx][0];
         double dz = -coords[idx][1];
         return (float) (Math.toDegrees(Math.atan2(-dx, dz)));
     }
 
     public static DyeColor getIslandColor(int islandIndex) {
-        return ISLAND_COLORS[Math.floorMod(islandIndex, MAX_PLAYERS)];
+        return ISLAND_COLORS[Math.floorMod(islandIndex, ISLAND_COLORS.length)];
     }
 
     public static boolean isWithinBuildBounds(BlockPos pos) {
@@ -234,7 +380,7 @@ public final class SkyWarsArenaBuilder {
                 && pos.getY() <= BUILD_MAX_Y;
     }
 
-    /** Force-loads chunks covering all 3 SkyWars scales (-4..4 = -64..+79) and builds the active archipelago + lobby. */
+    /** Force-loads chunks covering the active SkyWars scale and builds the active archipelago + lobby. */
     public static void ensureArenaAndLobbyBuilt(ServerLevel level) {
         ensureArenaAndLobbyBuilt(level, SkyWarsMapSize.DEFAULT);
     }
@@ -243,14 +389,19 @@ public final class SkyWarsArenaBuilder {
         if (level == null) {
             return;
         }
-        for (int cx = -4; cx <= 4; cx++) {
-            for (int cz = -4; cz <= 4; cz++) {
+        SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
+        int extent = Math.max(64, effective.getArenaHalfSpan() + 8);
+        int minChunk = (-extent) >> 4;
+        int maxChunk = extent >> 4;
+        for (int cx = minChunk; cx <= maxChunk; cx++) {
+            for (int cz = minChunk; cz <= maxChunk; cz++) {
                 level.setChunkForced(cx, cz, true);
                 level.getChunk(cx, cz, ChunkStatus.FULL, true);
             }
         }
-        buildAllIslandsAndChests(level, size);
+        buildAllIslandsAndChests(level, effective);
         buildWaitingLobby(level);
+        lastBuiltHorizontalExtent = Math.max(lastBuiltHorizontalExtent, effective.getArenaHalfSpan());
     }
 
     public static void buildAllIslandsAndChests(ServerLevel level) {
@@ -260,9 +411,14 @@ public final class SkyWarsArenaBuilder {
     public static void buildAllIslandsAndChests(ServerLevel level, SkyWarsMapSize size) {
         SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
         switch (effective) {
+            case MINI_CLOCKWORK -> SkyWarsExpandedMaps.buildMiniClockwork(level);
             case SMALL -> buildCherryShrine(level);
+            case SMALL_AQUEDUCT -> SkyWarsExpandedMaps.buildSmallAqueduct(level);
             case MEDIUM -> buildFrostspire(level);
+            case MEDIUM_CITADEL -> SkyWarsExpandedMaps.buildMediumCitadel(level);
             case LARGE -> buildMagmaForge(level);
+            case LARGE_JADE -> SkyWarsExpandedMaps.buildLargeJadeGorge(level);
+            case MEGA_AETHERIUM -> SkyWarsExpandedMaps.buildMegaAetherium(level);
         }
         placeAllChestBlocks(level, effective);
     }
@@ -378,9 +534,9 @@ public final class SkyWarsArenaBuilder {
         // 8 Starter Floating Cherry Islands
         int sy = SkyWarsMapSize.SMALL.getStarterY();
         int[][] coords = STARTER_COORDS_BY_SIZE.get(SkyWarsMapSize.SMALL);
-        for (int i = 0; i < MAX_PLAYERS; i++) {
+        for (int i = 0; i < coords.length; i++) {
             final int idx = i;
-            double a = (i / (double) MAX_PLAYERS) * Math.PI * 2.0;
+            double a = (i / (double) coords.length) * Math.PI * 2.0;
             int sx = coords[i][0];
             int sz = coords[i][1];
             double dirX = -Math.sin(a);
@@ -478,9 +634,9 @@ public final class SkyWarsArenaBuilder {
         // 8 Starter Snow & Pine Crags
         int sy = SkyWarsMapSize.MEDIUM.getStarterY();
         int[][] coords = STARTER_COORDS_BY_SIZE.get(SkyWarsMapSize.MEDIUM);
-        for (int i = 0; i < MAX_PLAYERS; i++) {
+        for (int i = 0; i < coords.length; i++) {
             final int idx = i;
-            double a = (i / (double) MAX_PLAYERS) * Math.PI * 2.0;
+            double a = (i / (double) coords.length) * Math.PI * 2.0;
             int sx = coords[i][0];
             int sz = coords[i][1];
             double dirX = -Math.sin(a);
@@ -606,9 +762,9 @@ public final class SkyWarsArenaBuilder {
         // 8 Large Volcanic Starter Crags
         int sy = SkyWarsMapSize.LARGE.getStarterY();
         int[][] coords = STARTER_COORDS_BY_SIZE.get(SkyWarsMapSize.LARGE);
-        for (int i = 0; i < MAX_PLAYERS; i++) {
+        for (int i = 0; i < coords.length; i++) {
             final int idx = i;
-            double a = (i / (double) MAX_PLAYERS) * Math.PI * 2.0;
+            double a = (i / (double) coords.length) * Math.PI * 2.0;
             int sx = coords[i][0];
             int sz = coords[i][1];
             double dirX = -Math.sin(a);
@@ -646,12 +802,12 @@ public final class SkyWarsArenaBuilder {
 
     public static void buildStartCage(ServerLevel level, SkyWarsMapSize size, int islandIndex) {
         SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
-        int idx = Math.floorMod(islandIndex, MAX_PLAYERS);
         int[][] coords = STARTER_COORDS_BY_SIZE.get(effective);
+        int idx = Math.floorMod(islandIndex, coords.length);
         int ix = coords[idx][0];
         int iz = coords[idx][1];
         int cageFloorY = effective.getCageFloorY();
-        BlockState glass = Blocks.STAINED_GLASS.pick(ISLAND_COLORS[idx]).defaultBlockState();
+        BlockState glass = Blocks.STAINED_GLASS.pick(ISLAND_COLORS[Math.floorMod(idx, ISLAND_COLORS.length)]).defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
 
         for (int dx = -1; dx <= 1; dx++) {
@@ -677,8 +833,8 @@ public final class SkyWarsArenaBuilder {
 
     public static void removeStartCage(ServerLevel level, SkyWarsMapSize size, int islandIndex) {
         SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
-        int idx = Math.floorMod(islandIndex, MAX_PLAYERS);
         int[][] coords = STARTER_COORDS_BY_SIZE.get(effective);
+        int idx = Math.floorMod(islandIndex, coords.length);
         int ix = coords[idx][0];
         int iz = coords[idx][1];
         int cageFloorY = effective.getCageFloorY();
@@ -737,29 +893,36 @@ public final class SkyWarsArenaBuilder {
     }
 
     /**
-     * Fast full arena reset: wipes all blocks in the play volume (Y=50..146), discards all
-     * non-player entities, and rebuilds the chosen {@link SkyWarsMapSize} archipelago, all 32 chests,
-     * and the Sky Lobby cleanly.
+     * Fast full arena reset: wipes all blocks in the play volume (Y=50..146) across both the previous
+     * and newly selected map extents, discards non-player entities, and rebuilds the chosen
+     * {@link SkyWarsMapSize} archipelago, all chests, and the Sky Lobby cleanly.
      */
     public static void resetArena(ServerLevel level, SkyWarsMapSize size) {
         if (level == null) {
             return;
         }
         SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
-        AABB box = new AABB(-ARENA_HORIZONTAL_LIMIT - 8, VOID_Y - 10, -ARENA_HORIZONTAL_LIMIT - 8,
-                ARENA_HORIZONTAL_LIMIT + 8, LOBBY_Y + 12, ARENA_HORIZONTAL_LIMIT + 8);
+        int wipeExtent = Math.min(ARENA_HORIZONTAL_LIMIT + 4, Math.max(lastBuiltHorizontalExtent, effective.getArenaHalfSpan()) + 8);
+        AABB box = new AABB(-wipeExtent - 4, VOID_Y - 10, -wipeExtent - 4,
+                wipeExtent + 4, LOBBY_Y + 12, wipeExtent + 4);
         for (Entity e : level.getEntities((Entity) null, box, ent -> !(ent instanceof Player))) {
             e.discard();
         }
 
-        int minChunk = (-ARENA_HORIZONTAL_LIMIT - 4) >> 4;
-        int maxChunk = (ARENA_HORIZONTAL_LIMIT + 4) >> 4;
+        int minChunk = (-wipeExtent) >> 4;
+        int maxChunk = wipeExtent >> 4;
+        int keepExtent = Math.max(64, effective.getArenaHalfSpan() + 8);
+        int keepMinChunk = (-keepExtent) >> 4;
+        int keepMaxChunk = keepExtent >> 4;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
 
         for (int cx = minChunk; cx <= maxChunk; cx++) {
             for (int cz = minChunk; cz <= maxChunk; cz++) {
-                LevelChunk chunk = level.getChunk(cx, cz);
+                if (cx >= keepMinChunk && cx <= keepMaxChunk && cz >= keepMinChunk && cz <= keepMaxChunk) {
+                    level.setChunkForced(cx, cz, true);
+                }
+                LevelChunk chunk = (LevelChunk) level.getChunk(cx, cz, ChunkStatus.FULL, true);
                 LevelChunkSection[] sections = chunk.getSections();
                 int chunkMinY = chunk.getMinY();
                 int baseX = cx << 4;
@@ -792,5 +955,6 @@ public final class SkyWarsArenaBuilder {
 
         buildAllIslandsAndChests(level, effective);
         buildWaitingLobby(level);
+        lastBuiltHorizontalExtent = effective.getArenaHalfSpan();
     }
 }

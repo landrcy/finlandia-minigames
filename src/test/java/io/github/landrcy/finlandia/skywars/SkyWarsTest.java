@@ -81,33 +81,66 @@ class SkyWarsTest {
     }
 
     @Test
-    void arenaHasThreeChestsPerStarterIslandAndMoreOnMainIslandAcrossAllThreeSizes() {
-        assertEquals(3, SkyWarsMapSize.values().length);
+    void arenaHasThreeChestsPerStarterIslandAndMoreOnMainIslandAcrossAllEightMaps() {
+        assertEquals(8, SkyWarsMapSize.values().length);
+        assertEquals(SkyWarsMapSize.MINI_CLOCKWORK, SkyWarsMapSize.fromName("clockwork").orElseThrow());
+        assertEquals(SkyWarsMapSize.MINI_CLOCKWORK, SkyWarsMapSize.fromName("mini").orElseThrow());
         assertEquals(SkyWarsMapSize.SMALL, SkyWarsMapSize.fromName("small").orElseThrow());
         assertEquals(SkyWarsMapSize.SMALL, SkyWarsMapSize.fromName("cherry").orElseThrow());
+        assertEquals(SkyWarsMapSize.SMALL_AQUEDUCT, SkyWarsMapSize.fromName("aqueduct").orElseThrow());
+        assertEquals(SkyWarsMapSize.SMALL_AQUEDUCT, SkyWarsMapSize.fromName("sunken_aqueduct").orElseThrow());
         assertEquals(SkyWarsMapSize.MEDIUM, SkyWarsMapSize.fromName("medium").orElseThrow());
         assertEquals(SkyWarsMapSize.MEDIUM, SkyWarsMapSize.fromName("frostspire").orElseThrow());
+        assertEquals(SkyWarsMapSize.MEDIUM_CITADEL, SkyWarsMapSize.fromName("citadel").orElseThrow());
+        assertEquals(SkyWarsMapSize.MEDIUM_CITADEL, SkyWarsMapSize.fromName("shattered_citadel").orElseThrow());
         assertEquals(SkyWarsMapSize.LARGE, SkyWarsMapSize.fromName("large").orElseThrow());
         assertEquals(SkyWarsMapSize.LARGE, SkyWarsMapSize.fromName("magma").orElseThrow());
+        assertEquals(SkyWarsMapSize.LARGE_JADE, SkyWarsMapSize.fromName("jade").orElseThrow());
+        assertEquals(SkyWarsMapSize.LARGE_JADE, SkyWarsMapSize.fromName("jade_pagoda_gorge").orElseThrow());
+        assertEquals(SkyWarsMapSize.MEGA_AETHERIUM, SkyWarsMapSize.fromName("mega").orElseThrow());
+        assertEquals(SkyWarsMapSize.MEGA_AETHERIUM, SkyWarsMapSize.fromName("aetherium").orElseThrow());
         assertTrue(SkyWarsMapSize.fromName("invalid").isEmpty());
+
+        assertEquals(4, SkyWarsMapSize.MINI_CLOCKWORK.getMaxPlayers());
+        assertEquals(8, SkyWarsMapSize.SMALL.getMaxPlayers());
+        assertEquals(8, SkyWarsMapSize.SMALL_AQUEDUCT.getMaxPlayers());
+        assertEquals(8, SkyWarsMapSize.MEDIUM.getMaxPlayers());
+        assertEquals(8, SkyWarsMapSize.MEDIUM_CITADEL.getMaxPlayers());
+        assertEquals(8, SkyWarsMapSize.LARGE.getMaxPlayers());
+        assertEquals(12, SkyWarsMapSize.LARGE_JADE.getMaxPlayers());
+        assertEquals(16, SkyWarsMapSize.MEGA_AETHERIUM.getMaxPlayers());
 
         assertTrue(SkyWarsMapSize.SMALL.getStarterDist() < SkyWarsMapSize.MEDIUM.getStarterDist());
         assertTrue(SkyWarsMapSize.MEDIUM.getStarterDist() < SkyWarsMapSize.LARGE.getStarterDist());
+        assertTrue(SkyWarsMapSize.MINI_CLOCKWORK.getStarterDist() < SkyWarsMapSize.SMALL_AQUEDUCT.getStarterDist());
+        assertTrue(SkyWarsMapSize.SMALL_AQUEDUCT.getStarterDist() < SkyWarsMapSize.MEDIUM_CITADEL.getStarterDist());
+        assertTrue(SkyWarsMapSize.MEDIUM_CITADEL.getStarterDist() < SkyWarsMapSize.LARGE_JADE.getStarterDist());
+        assertTrue(SkyWarsMapSize.LARGE_JADE.getStarterDist() < SkyWarsMapSize.MEGA_AETHERIUM.getStarterDist());
+
+        assertEquals(16, SkyWarsArenaBuilder.MAX_PLAYERS);
+        assertEquals(3, SkyWarsArenaBuilder.CHESTS_PER_STARTER_ISLAND);
 
         for (SkyWarsMapSize size : SkyWarsMapSize.values()) {
             List<SkyWarsArenaBuilder.ChestAnchor> starter = SkyWarsArenaBuilder.getStarterChestAnchors(size);
             List<SkyWarsArenaBuilder.ChestAnchor> main = SkyWarsArenaBuilder.getMainChestAnchors(size);
             List<SkyWarsArenaBuilder.ChestAnchor> all = SkyWarsArenaBuilder.getAllChestAnchors(size);
 
-            assertEquals(8, SkyWarsArenaBuilder.MAX_PLAYERS);
-            assertEquals(3, SkyWarsArenaBuilder.CHESTS_PER_STARTER_ISLAND);
-            assertEquals(24, starter.size(), size + " must have 24 starter chests");
-            assertEquals(8, main.size(), size + " must have 8 mid chests");
+            assertEquals(size.getExpectedStarterChestCount(), starter.size(), size + " starter chest count mismatch");
+            assertEquals(size.getMidChestCount(), main.size(), size + " mid chest count mismatch");
             assertTrue(main.size() > SkyWarsArenaBuilder.CHESTS_PER_STARTER_ISLAND,
                     size + ": Main island must have more chests than each starter island");
-            assertEquals(32, all.size(), size + " must have 32 total chests");
+            assertEquals(size.getExpectedTotalChestCount(), all.size(), size + " total chest count mismatch");
 
-            // Verify EXACTLY 3 starter chests per starter island (0..7) and all 32 coordinates are distinct
+            // Verify spawn assignment order covers every island 0..maxPlayers-1 exactly once
+            int[] spawnOrder = SkyWarsArenaBuilder.getSpawnAssignmentOrder(size);
+            assertEquals(size.getMaxPlayers(), spawnOrder.length, size + ": spawn order length mismatch");
+            Set<Integer> seenIslands = new HashSet<>();
+            for (int idx : spawnOrder) {
+                assertTrue(idx >= 0 && idx < size.getMaxPlayers(), size + ": invalid spawn index " + idx);
+                assertTrue(seenIslands.add(idx), size + ": duplicate spawn index " + idx);
+            }
+
+            // Verify EXACTLY 3 starter chests per starter island (0..maxPlayers-1) and all coordinates are distinct
             Map<Integer, Integer> perIsland = new HashMap<>();
             Set<BlockPos> uniquePos = new HashSet<>();
             for (SkyWarsArenaBuilder.ChestAnchor anchor : all) {
@@ -117,8 +150,8 @@ class SkyWarsTest {
                     perIsland.merge(anchor.islandIndex(), 1, Integer::sum);
                 }
             }
-            assertEquals(8, perIsland.size(), size + ": Expected 8 starter islands");
-            for (int i = 0; i < 8; i++) {
+            assertEquals(size.getMaxPlayers(), perIsland.size(), size + ": Expected " + size.getMaxPlayers() + " starter islands");
+            for (int i = 0; i < size.getMaxPlayers(); i++) {
                 assertEquals(3, perIsland.get(i), size + ": Starter island " + i + " must have exactly 3 chests");
             }
         }

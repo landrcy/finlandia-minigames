@@ -386,19 +386,53 @@ public final class AdminPanelService {
                 }
                 yield true;
             }
+            case "map_cycle" -> {
+                if (sw.cycleMapSize(player, server)) {
+                    SkyWarsMapSize cur = sw.getMapSize();
+                    feedback(player, "SkyWars map switched to " + cur.getMapName() + " (" + cur.getDisplayName() + ").");
+                } else {
+                    feedback(player, "Switch SkyWars maps while in the waiting lobby.");
+                }
+                yield true;
+            }
+            case "map_clockwork" -> {
+                sw.changeMapSize(player, SkyWarsMapSize.MINI_CLOCKWORK, server);
+                feedback(player, "SkyWars map set to Clockwork Observatory (Mini 4P).");
+                yield true;
+            }
             case "map_small" -> {
                 sw.changeMapSize(player, SkyWarsMapSize.SMALL, server);
-                feedback(player, "SkyWars map set to Cherry Shrine (Small).");
+                feedback(player, "SkyWars map set to Cherry Shrine (Small 8P).");
+                yield true;
+            }
+            case "map_aqueduct" -> {
+                sw.changeMapSize(player, SkyWarsMapSize.SMALL_AQUEDUCT, server);
+                feedback(player, "SkyWars map set to Sunken Aqueduct (Small 8P).");
                 yield true;
             }
             case "map_medium" -> {
                 sw.changeMapSize(player, SkyWarsMapSize.MEDIUM, server);
-                feedback(player, "SkyWars map set to Frostspire (Medium).");
+                feedback(player, "SkyWars map set to Frostspire (Medium 8P).");
+                yield true;
+            }
+            case "map_citadel" -> {
+                sw.changeMapSize(player, SkyWarsMapSize.MEDIUM_CITADEL, server);
+                feedback(player, "SkyWars map set to Shattered Citadel (Medium 8P).");
                 yield true;
             }
             case "map_large" -> {
                 sw.changeMapSize(player, SkyWarsMapSize.LARGE, server);
-                feedback(player, "SkyWars map set to Magma Forge (Large).");
+                feedback(player, "SkyWars map set to Magma Forge (Large 8P).");
+                yield true;
+            }
+            case "map_jade" -> {
+                sw.changeMapSize(player, SkyWarsMapSize.LARGE_JADE, server);
+                feedback(player, "SkyWars map set to Jade Pagoda Gorge (Large 12P).");
+                yield true;
+            }
+            case "map_mega" -> {
+                sw.changeMapSize(player, SkyWarsMapSize.MEGA_AETHERIUM, server);
+                feedback(player, "SkyWars map set to Aetherium Colossus (Mega 16P).");
                 yield true;
             }
             case "give_mid_gear" -> {

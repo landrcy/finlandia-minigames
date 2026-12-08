@@ -63,9 +63,9 @@ public final class AdminPanelScreen extends Screen {
                     new ActionDef("force_start", "▶ Force Start Match", true),
                     new ActionDef("force_stop", "⏹ Reset to Lobby", false),
                     new ActionDef("refill_chests", "📦 Refill All Chests", false),
-                    new ActionDef("map_small", "🌸 Map: Cherry Shrine", false),
-                    new ActionDef("map_medium", "❄ Map: Frostspire", false),
-                    new ActionDef("map_large", "🔥 Map: Magma Forge", false),
+                    new ActionDef("map_cycle", "🗺 Cycle All 8 Maps", false),
+                    new ActionDef("map_medium", "❄ Map: Frostspire (8P)", false),
+                    new ActionDef("map_mega", "✨ Map: Aetherium (16P)", false),
                     new ActionDef("give_mid_gear", "⚔ Mid Diamond Kit", false),
                     new ActionDef("give_pearls", "🟣 +16 Pearls & Stone", false),
                     new ActionDef("give_wind", "💨 +32 Wind Charges & Bow", false)

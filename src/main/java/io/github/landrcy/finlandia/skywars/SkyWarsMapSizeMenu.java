@@ -25,14 +25,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 27-slot SkyWars waiting-lobby GUI allowing players to choose between Small (<b>Cherry Shrine</b>),
- * Medium (<b>Frostspire</b>), and Large (<b>Magma Forge</b>) floating archipelagos!
+ * 36-slot ({@code GENERIC_9x4}) SkyWars waiting-lobby GUI presenting all <b>8 SkyWars maps</b>
+ * across 5 distinct scales: Mini 4P, Small 8P, Medium 8P, Large 8P/12P, and Mega 16P!
  */
 public final class SkyWarsMapSizeMenu extends ChestMenu {
 
-    private static final int SLOT_SMALL = 11;
-    private static final int SLOT_MEDIUM = 13;
-    private static final int SLOT_LARGE = 15;
+    private static final int SLOT_CLOCKWORK = 10;
+    private static final int SLOT_CHERRY = 12;
+    private static final int SLOT_AQUEDUCT = 14;
+    private static final int SLOT_FROSTSPIRE = 16;
+
+    private static final int SLOT_CITADEL = 19;
+    private static final int SLOT_MAGMA = 21;
+    private static final int SLOT_JADE = 23;
+    private static final int SLOT_AETHERIUM = 25;
+
+    private static final int CONTAINER_SIZE = 36;
 
     private final SimpleContainer container;
     private final ServerPlayer viewer;
@@ -49,7 +57,7 @@ public final class SkyWarsMapSizeMenu extends ChestMenu {
             MinecraftServer server,
             FinlandiaArcadeManager arcade
     ) {
-        super(MenuType.GENERIC_9x3, syncId, playerInv, container, 3);
+        super(MenuType.GENERIC_9x4, syncId, playerInv, container, 4);
         this.container = container;
         this.viewer = viewer;
         this.game = game;
@@ -60,8 +68,8 @@ public final class SkyWarsMapSizeMenu extends ChestMenu {
 
     public static void open(ServerPlayer player, SkyWarsGame game, MinecraftServer server, FinlandiaArcadeManager arcade) {
         player.openMenu(new SimpleMenuProvider(
-                (syncId, inv, p) -> new SkyWarsMapSizeMenu(syncId, inv, new SimpleContainer(27), player, game, server, arcade),
-                Component.literal("• SkyWars Map Selector (3 Maps) •").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                (syncId, inv, p) -> new SkyWarsMapSizeMenu(syncId, inv, new SimpleContainer(CONTAINER_SIZE), player, game, server, arcade),
+                Component.literal("• SkyWars Map Selector (8 Maps) •").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
         ));
     }
 
@@ -69,14 +77,22 @@ public final class SkyWarsMapSizeMenu extends ChestMenu {
         container.clearContent();
         ItemStack filler = new ItemStack(Items.STAINED_GLASS_PANE.black());
         filler.set(DataComponents.CUSTOM_NAME, Component.literal(" ").withStyle(s -> s.withItalic(false)));
-        for (int i = 0; i < 27; i++) {
+        for (int i = 0; i < CONTAINER_SIZE; i++) {
             container.setItem(i, filler.copy());
         }
 
         SkyWarsMapSize current = game.getMapSize();
-        placeOption(SLOT_SMALL, SkyWarsMapSize.SMALL, Items.CHERRY_SAPLING, ChatFormatting.LIGHT_PURPLE, current == SkyWarsMapSize.SMALL);
-        placeOption(SLOT_MEDIUM, SkyWarsMapSize.MEDIUM, Items.BLUE_ICE, ChatFormatting.AQUA, current == SkyWarsMapSize.MEDIUM);
-        placeOption(SLOT_LARGE, SkyWarsMapSize.LARGE, Items.MAGMA_BLOCK, ChatFormatting.GOLD, current == SkyWarsMapSize.LARGE);
+        // Row 2 (Mini 4P → Small 8P → Medium 8P)
+        placeOption(SLOT_CLOCKWORK, SkyWarsMapSize.MINI_CLOCKWORK, Items.CLOCK, ChatFormatting.GOLD, current == SkyWarsMapSize.MINI_CLOCKWORK);
+        placeOption(SLOT_CHERRY, SkyWarsMapSize.SMALL, Items.CHERRY_SAPLING, ChatFormatting.LIGHT_PURPLE, current == SkyWarsMapSize.SMALL);
+        placeOption(SLOT_AQUEDUCT, SkyWarsMapSize.SMALL_AQUEDUCT, Items.PRISMARINE_BRICKS, ChatFormatting.AQUA, current == SkyWarsMapSize.SMALL_AQUEDUCT);
+        placeOption(SLOT_FROSTSPIRE, SkyWarsMapSize.MEDIUM, Items.BLUE_ICE, ChatFormatting.AQUA, current == SkyWarsMapSize.MEDIUM);
+
+        // Row 3 (Medium 8P → Large 8P/12P → Mega 16P)
+        placeOption(SLOT_CITADEL, SkyWarsMapSize.MEDIUM_CITADEL, Items.DEEPSLATE_BRICKS, ChatFormatting.DARK_PURPLE, current == SkyWarsMapSize.MEDIUM_CITADEL);
+        placeOption(SLOT_MAGMA, SkyWarsMapSize.LARGE, Items.MAGMA_BLOCK, ChatFormatting.GOLD, current == SkyWarsMapSize.LARGE);
+        placeOption(SLOT_JADE, SkyWarsMapSize.LARGE_JADE, Items.EMERALD, ChatFormatting.GREEN, current == SkyWarsMapSize.LARGE_JADE);
+        placeOption(SLOT_AETHERIUM, SkyWarsMapSize.MEGA_AETHERIUM, Items.AMETHYST_CLUSTER, ChatFormatting.LIGHT_PURPLE, current == SkyWarsMapSize.MEGA_AETHERIUM);
 
         broadcastChanges();
     }
@@ -90,15 +106,19 @@ public final class SkyWarsMapSizeMenu extends ChestMenu {
         }
 
         List<Component> lore = new ArrayList<>();
-        for (String line : BedWarsShopCatalog.wrapDescription(size.getDescription(), 34)) {
+        for (String line : BedWarsShopCatalog.wrapDescription(size.getDescription(), 36)) {
             lore.add(Component.literal(line).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
         }
         lore.add(Component.empty());
+        lore.add(Component.literal("• Players: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                .append(Component.literal("Solo or up to " + size.getMaxPlayers() + " Players")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD))));
         lore.add(Component.literal("• Scale: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 .append(Component.literal(size.getRushTag() + " (d=" + size.getStarterDist() + "b)")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))));
         lore.add(Component.literal("• Chests: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal("24 Starter (3/island) + 8 Mid = 32")
+                .append(Component.literal(size.getExpectedStarterChestCount() + " Starter + "
+                                + size.getMidChestCount() + " Mid = " + size.getExpectedTotalChestCount())
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))));
         lore.add(Component.empty());
         if (selected) {
@@ -117,11 +137,16 @@ public final class SkyWarsMapSizeMenu extends ChestMenu {
         if (slotId < 0) {
             return;
         }
-        if (slotId < 27) {
+        if (slotId < CONTAINER_SIZE) {
             SkyWarsMapSize chosen = switch (slotId) {
-                case SLOT_SMALL -> SkyWarsMapSize.SMALL;
-                case SLOT_MEDIUM -> SkyWarsMapSize.MEDIUM;
-                case SLOT_LARGE -> SkyWarsMapSize.LARGE;
+                case SLOT_CLOCKWORK -> SkyWarsMapSize.MINI_CLOCKWORK;
+                case SLOT_CHERRY -> SkyWarsMapSize.SMALL;
+                case SLOT_AQUEDUCT -> SkyWarsMapSize.SMALL_AQUEDUCT;
+                case SLOT_FROSTSPIRE -> SkyWarsMapSize.MEDIUM;
+                case SLOT_CITADEL -> SkyWarsMapSize.MEDIUM_CITADEL;
+                case SLOT_MAGMA -> SkyWarsMapSize.LARGE;
+                case SLOT_JADE -> SkyWarsMapSize.LARGE_JADE;
+                case SLOT_AETHERIUM -> SkyWarsMapSize.MEGA_AETHERIUM;
                 default -> null;
             };
             if (chosen != null) {

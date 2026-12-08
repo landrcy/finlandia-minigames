@@ -224,16 +224,16 @@ public final class SkyWarsGame implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "3 Scales (Cherry Shrine, Frostspire, Magma Forge) • 32 Chests & Sky PvP!";
+        return "8 Maps (Mini 4P → Mega 16P) • Floating Sky Islands, Restock Chests & Sky PvP!";
     }
 
     @Override
     public List<String> menuLore() {
         return List.of(
-                "3 Custom Scales: Cherry Shrine (Small), Frostspire (Med), Magma Forge (Large)",
-                "8 Starter Islands (3 chests each) + 8 Mid Chests • Full Leather & 32 Stone!",
-                "Opened chests show a 1:00 timer & restock (+10s each time) • No Axes!",
-                "Swords, Spears, Pearls, Wind Charges, Fireworks & Maces • Solo or 8 Players!"
+                "8 Custom Maps across 5 Scales: Mini 4P, Small/Med 8P, Large 12P & Mega 16P",
+                "Clockwork, Cherry, Aqueduct, Frostspire, Citadel, Magma, Jade & Aetherium!",
+                "Full Leather + Stone Tools & 32 Stone • Opened chests restock 1:00 (+10s)",
+                "Swords, Spears, Pearls, Wind Charges, Fireworks & Maces • No Axes!"
         );
     }
 
@@ -250,7 +250,7 @@ public final class SkyWarsGame implements FinlandiaGame {
     @Override
     public String getStatusBadge() {
         return switch (state) {
-            case WAITING -> currentMapSize.getMapName() + " (" + participants.size() + "/" + MAX_PLAYERS + ")";
+            case WAITING -> currentMapSize.getMapName() + " (" + participants.size() + "/" + currentMapSize.getMaxPlayers() + ")";
             case STARTING -> "Starting (" + countdownSeconds + "s)";
             case CAGE_COUNTDOWN -> "Dropping Cages...";
             case ACTIVE -> soloMode
@@ -297,8 +297,9 @@ public final class SkyWarsGame implements FinlandiaGame {
         if (participants.contains(player.getUUID())) {
             return true;
         }
-        if ((state == State.WAITING || state == State.STARTING) && participants.size() >= MAX_PLAYERS) {
-            player.sendSystemMessage(Component.literal("SkyWars is full (" + MAX_PLAYERS + "/" + MAX_PLAYERS + " players)!")
+        int mapMax = currentMapSize.getMaxPlayers();
+        if ((state == State.WAITING || state == State.STARTING) && participants.size() >= mapMax) {
+            player.sendSystemMessage(Component.literal("SkyWars (" + currentMapSize.getMapName() + ") is full (" + mapMax + "/" + mapMax + " players)!")
                     .withStyle(ChatFormatting.RED));
             SoundHelper.play(player, SoundEvents.VILLAGER_NO, 0.8f, 1.0f);
             return false;
@@ -331,13 +332,13 @@ public final class SkyWarsGame implements FinlandiaGame {
             sendToWaitingLobby(player, level);
             broadcast(server, Component.literal(player.getName().getString()).withStyle(ChatFormatting.YELLOW)
                     .append(Component.literal(" joined SkyWars! ").withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal("(" + participants.size() + "/" + MAX_PLAYERS + ")").withStyle(ChatFormatting.AQUA)));
+                    .append(Component.literal("(" + participants.size() + "/" + mapMax + ")").withStyle(ChatFormatting.AQUA)));
             player.sendSystemMessage(Component.literal("Right-click ")
                     .withStyle(ChatFormatting.GRAY)
                     .append(Component.literal("★ Ready Up").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
                     .append(Component.literal(" (or run ").withStyle(ChatFormatting.GRAY))
                     .append(Component.literal("/ready").withStyle(ChatFormatting.GREEN))
-                    .append(Component.literal(") to launch — Solo or up to 8 players!").withStyle(ChatFormatting.GRAY)));
+                    .append(Component.literal(") to launch — Solo or up to " + mapMax + " players on " + currentMapSize.getMapName() + "!").withStyle(ChatFormatting.GRAY)));
         }
 
         updateBossBar(server);
@@ -505,8 +506,8 @@ public final class SkyWarsGame implements FinlandiaGame {
     }
 
     /**
-     * Switches the active SkyWars archipelago ({@code Cherry Shrine} Small, {@code Frostspire} Medium,
-     * {@code Magma Forge} Large) in-place while in lobby!
+     * Switches the active SkyWars archipelago across all 8 maps (Mini 4P → Small/Medium 8P →
+     * Large 8P/12P → Mega 16P) in-place while in the waiting lobby!
      */
     public boolean changeMapSize(ServerPlayer requester, SkyWarsMapSize newSize, MinecraftServer server) {
         if (newSize == null) {
@@ -515,6 +516,14 @@ public final class SkyWarsGame implements FinlandiaGame {
         if (state != State.WAITING && state != State.STARTING) {
             if (requester != null) {
                 requester.sendSystemMessage(Component.literal("You can only change the SkyWars map before the match starts!")
+                        .withStyle(ChatFormatting.RED));
+            }
+            return false;
+        }
+        if (participants.size() > newSize.getMaxPlayers()) {
+            if (requester != null) {
+                requester.sendSystemMessage(Component.literal("Too many players in lobby (" + participants.size() + ") for "
+                                + newSize.getMapName() + " (" + newSize.getDisplayName() + ")!")
                         .withStyle(ChatFormatting.RED));
             }
             return false;
@@ -549,6 +558,19 @@ public final class SkyWarsGame implements FinlandiaGame {
         SoundHelper.playAll(getOnlineParticipants(server), SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.25f);
         updateBossBar(server);
         return true;
+    }
+
+    /** Cycles cleanly through all 8 SkyWars maps, skipping any map smaller than the current lobby size. */
+    public boolean cycleMapSize(ServerPlayer requester, MinecraftServer server) {
+        SkyWarsMapSize candidate = currentMapSize.next();
+        int tries = SkyWarsMapSize.values().length;
+        while (tries-- > 0 && candidate != currentMapSize) {
+            if (participants.size() <= candidate.getMaxPlayers()) {
+                return changeMapSize(requester, candidate, server);
+            }
+            candidate = candidate.next();
+        }
+        return false;
     }
 
     @Override
@@ -623,7 +645,9 @@ public final class SkyWarsGame implements FinlandiaGame {
         spectatorGhosts.clear();
         readyPlayers.clear();
 
-        int count = Math.min(online.size(), MAX_PLAYERS);
+        int mapMax = currentMapSize.getMaxPlayers();
+        int count = Math.min(online.size(), mapMax);
+        int[] spawnOrder = SkyWarsArenaBuilder.getSpawnAssignmentOrder(currentMapSize);
         soloMode = (count == 1);
         initialPlayerCount = count;
         elapsedMatchSeconds = 0;
@@ -635,7 +659,7 @@ public final class SkyWarsGame implements FinlandiaGame {
 
         for (int i = 0; i < count; i++) {
             ServerPlayer sp = online.get(i);
-            int islandIdx = SkyWarsArenaBuilder.SPAWN_ASSIGNMENT_ORDER[i];
+            int islandIdx = spawnOrder[i];
             activePlayers.put(sp.getUUID(), new SkyPlayer(sp.getUUID(), islandIdx));
             SkyWarsArenaBuilder.buildStartCage(level, currentMapSize, islandIdx);
 
@@ -692,7 +716,8 @@ public final class SkyWarsGame implements FinlandiaGame {
         if (level == null) {
             return;
         }
-        for (int i = 0; i < MAX_PLAYERS; i++) {
+        int mapMax = currentMapSize.getMaxPlayers();
+        for (int i = 0; i < mapMax; i++) {
             SkyWarsArenaBuilder.removeStartCage(level, currentMapSize, i);
         }
 
@@ -978,7 +1003,8 @@ public final class SkyWarsGame implements FinlandiaGame {
         switch (state) {
             case WAITING -> {
                 int req = requiredReadyCount(participants.size());
-                bossBar.setName(Component.literal("✦ SkyWars • Waiting (" + participants.size() + "/" + MAX_PLAYERS
+                bossBar.setName(Component.literal("✦ SkyWars • " + currentMapSize.getMapName() + " ("
+                        + participants.size() + "/" + currentMapSize.getMaxPlayers()
                         + ") • Ready: " + readyPlayers.size() + "/" + req + " ✦")
                         .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
                 bossBar.setColor(BossEvent.BossBarColor.BLUE);
@@ -1326,7 +1352,7 @@ public final class SkyWarsGame implements FinlandiaGame {
     @Override
     public ServerHudSyncPayload buildHudPayload(ServerPlayer viewer, int totalOnline) {
         String phase = switch (state) {
-            case WAITING -> "Waiting (" + participants.size() + "/" + MAX_PLAYERS + ")";
+            case WAITING -> "Waiting (" + participants.size() + "/" + currentMapSize.getMaxPlayers() + ")";
             case STARTING -> "Starting in " + Math.max(0, countdownSeconds) + "s";
             case CAGE_COUNTDOWN -> "Cages Drop (" + Math.max(1, (cageCountdownTicks + 19) / 20) + "s)";
             case ACTIVE -> (soloMode ? "Solo • " : "") + formatClock(elapsedMatchSeconds);
@@ -1340,14 +1366,14 @@ public final class SkyWarsGame implements FinlandiaGame {
             extra = List.of(
                     r ? "§a✔ Ready: §f" + readyPlayers.size() + "/" + req : "§e★ Ready: §f" + readyPlayers.size() + "/" + req + " §7(/ready)",
                     "§7Map: §b" + currentMapSize.getMapName() + " §8(" + currentMapSize.getDisplayName() + ")",
-                    "§7Chests: §e1:00 restock §8(+10s/use)"
+                    "§7Chests: §e" + currentMapSize.getExpectedTotalChestCount() + " §8(1:00 +10s)"
             );
         } else {
             SkyPlayer mine = activePlayers.get(viewer.getUUID());
             int myKills = mine != null ? mine.kills : 0;
             extra = List.of(
                     soloMode ? "§bMode: §fSolo • " + currentMapSize.getMapName() : "§aAlive: §f" + countAlivePlayers() + "/" + Math.max(1, initialPlayerCount) + " §7| §eKills: §f" + myKills,
-                    "§7Map: §b" + currentMapSize.getMapName() + " §8• §f32 Chests",
+                    "§7Map: §b" + currentMapSize.getMapName() + " §8• §f" + currentMapSize.getExpectedTotalChestCount() + " Chests",
                     "§7Open chest → §e1:00+ §7restock"
             );
         }
