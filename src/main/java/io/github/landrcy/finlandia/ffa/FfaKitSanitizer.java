@@ -8,6 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Unit;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -27,6 +28,11 @@ import java.util.Set;
  * <p>Blocks ALL command blocks, structure/jigsaw/test blocks, barriers, lights, debug sticks,
  * bedrock, spawners, spawn eggs, knowledge books, Finlandia utility items, nested container
  * exploits (shulker boxes / bundles holding banned items), and custom block/entity NBT payloads.</p>
+ *
+ * <p>Also automatically marks all FFA armor, weapons, tools, bows, shields &amp; elytras as
+ * <b>Unbreakable</b>, keeps all non-totem consumables/throwables/blocks/ammo (Wind Charges,
+ * Ender Pearls, Arrows, Golden Apples, Blocks, Food, Potions, Buckets, etc.) at <b>infinite full
+ * stacks</b> during combat, and refreshes <b>Totems of Undying</b> exclusively when scoring a kill!</p>
  */
 public final class FfaKitSanitizer {
 
@@ -143,6 +149,37 @@ public final class FfaKitSanitizer {
     }
 
     /**
+     * Stamps {@link DataComponents#UNBREAKABLE} on any damageable armor, weapon, tool, bow,
+     * crossbow, trident, mace, spear, shield, or elytra so gear never breaks in FFA!
+     */
+    public static ItemStack makeUnbreakableIfDamageable(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isDamageableItem()) {
+            stack.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+            stack.setDamageValue(0);
+        }
+        return stack;
+    }
+
+    /**
+     * Returns true if {@code stack} qualifies for FFA infinite-stack auto-refill during combat
+     * (all throwables, wind charges, ender pearls, arrows, golden apples, food, blocks, potions,
+     * cobwebs, buckets, fireworks, end crystals, etc. — everything EXCEPT Totems of Undying and
+     * unbreakable damageable weapons/tools/armor!).
+     */
+    public static boolean isInfiniteRefillItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || isBannedItem(stack)) {
+            return false;
+        }
+        if (stack.is(Items.TOTEM_OF_UNDYING)) {
+            return false; // Totems refresh ONLY on kill!
+        }
+        return !stack.isDamageableItem();
+    }
+
+    /**
      * Scans a player's entire inventory, armor slots, offhand, and carried cursor item, stripping
      * any banned command/OP/exploit items immediately. Returns how many stacks were removed.
      */
@@ -179,15 +216,15 @@ public final class FfaKitSanitizer {
     }
 
     /**
-     * Captures the player's current sanitized 36 main slots + 4 armor slots + offhand as a Custom Kit.
+     * Captures the player's current sanitized 36 main slots + 4 armor slots + offhand as a Custom Kit,
+     * automatically making all armor, weapons, and tools Unbreakable!
      */
     public static KitSnapshot snapshotKit(ServerPlayer player) {
         sanitizePlayer(player, false);
         Inventory inv = player.getInventory();
         List<ItemStack> main = new ArrayList<>(36);
         for (int i = 0; i < 36; i++) {
-            ItemStack st = inv.getItem(i);
-            main.add(isBannedItem(st) ? ItemStack.EMPTY : st.copy());
+            main.add(cleanCopy(inv.getItem(i)));
         }
         return new KitSnapshot(
                 main,
@@ -201,54 +238,252 @@ public final class FfaKitSanitizer {
 
     /**
      * Balanced default PvP kit used if a player drops into FFA with a completely empty inventory
-     * or runs {@code /ffa starter}.
+     * or runs {@code /ffa starter}. All gear is Unbreakable!
      */
     public static KitSnapshot createDefaultKit() {
         List<ItemStack> main = new ArrayList<>(36);
         for (int i = 0; i < 36; i++) {
             main.add(ItemStack.EMPTY);
         }
-        main.set(0, new ItemStack(Items.DIAMOND_SWORD));
-        main.set(1, new ItemStack(Items.BOW));
-        main.set(2, new ItemStack(Items.DIAMOND_PICKAXE));
-        main.set(3, new ItemStack(Items.GOLDEN_APPLE, 6));
-        main.set(4, new ItemStack(Items.ENDER_PEARL, 4));
-        main.set(5, new ItemStack(Items.WIND_CHARGE, 16));
-        main.set(6, new ItemStack(Items.COOKED_BEEF, 32));
+        main.set(0, cleanCopy(new ItemStack(Items.DIAMOND_SWORD)));
+        main.set(1, cleanCopy(new ItemStack(Items.BOW)));
+        main.set(2, cleanCopy(new ItemStack(Items.DIAMOND_PICKAXE)));
+        main.set(3, new ItemStack(Items.GOLDEN_APPLE, 64));
+        main.set(4, new ItemStack(Items.ENDER_PEARL, 16));
+        main.set(5, new ItemStack(Items.WIND_CHARGE, 64));
+        main.set(6, new ItemStack(Items.COOKED_BEEF, 64));
         main.set(7, new ItemStack(Items.COBBLESTONE, 64));
         main.set(8, new ItemStack(Items.WATER_BUCKET));
-        main.set(9, new ItemStack(Items.ARROW, 48));
+        main.set(9, new ItemStack(Items.ARROW, 64));
 
         return new KitSnapshot(
                 main,
-                new ItemStack(Items.DIAMOND_HELMET),
-                new ItemStack(Items.DIAMOND_CHESTPLATE),
-                new ItemStack(Items.DIAMOND_LEGGINGS),
-                new ItemStack(Items.DIAMOND_BOOTS),
-                new ItemStack(Items.SHIELD)
+                cleanCopy(new ItemStack(Items.DIAMOND_HELMET)),
+                cleanCopy(new ItemStack(Items.DIAMOND_CHESTPLATE)),
+                cleanCopy(new ItemStack(Items.DIAMOND_LEGGINGS)),
+                cleanCopy(new ItemStack(Items.DIAMOND_BOOTS)),
+                cleanCopy(new ItemStack(Items.SHIELD))
         );
     }
 
     /**
-     * Applies a saved {@link KitSnapshot} cleanly to {@code player} (re-sanitizing every slot).
+     * Applies a saved {@link KitSnapshot} cleanly to {@code player} (re-sanitizing every slot,
+     * stamping Unbreakable on all gear, and filling infinite-stack consumables when {@code forCombat} is true).
      */
     public static void applyKit(ServerPlayer player, KitSnapshot kit) {
+        applyKit(player, kit, false);
+    }
+
+    public static void applyKit(ServerPlayer player, KitSnapshot kit, boolean forCombat) {
         KitSnapshot effective = (kit == null || kit.isEmpty()) ? createDefaultKit() : kit;
         Inventory inv = player.getInventory();
         inv.clearContent();
         for (int i = 0; i < Math.min(36, effective.mainSlots().size()); i++) {
-            inv.setItem(i, cleanCopy(effective.mainSlots().get(i)));
+            ItemStack copy = cleanCopy(effective.mainSlots().get(i));
+            if (forCombat && isInfiniteRefillItem(copy)) {
+                copy.setCount(copy.getMaxStackSize());
+            }
+            inv.setItem(i, copy);
         }
         player.setItemSlot(EquipmentSlot.HEAD, cleanCopy(effective.head()));
         player.setItemSlot(EquipmentSlot.CHEST, cleanCopy(effective.chest()));
         player.setItemSlot(EquipmentSlot.LEGS, cleanCopy(effective.legs()));
         player.setItemSlot(EquipmentSlot.FEET, cleanCopy(effective.feet()));
-        player.setItemSlot(EquipmentSlot.OFFHAND, cleanCopy(effective.offhand()));
+        ItemStack offhandCopy = cleanCopy(effective.offhand());
+        if (forCombat && isInfiniteRefillItem(offhandCopy)) {
+            offhandCopy.setCount(offhandCopy.getMaxStackSize());
+        }
+        player.setItemSlot(EquipmentSlot.OFFHAND, offhandCopy);
         inv.setSelectedSlot(0);
         player.containerMenu.sendAllDataToRemote();
     }
 
-    private static ItemStack cleanCopy(ItemStack stack) {
-        return (stack == null || stack.isEmpty() || isBannedItem(stack)) ? ItemStack.EMPTY : stack.copy();
+    /**
+     * Keeps all non-totem consumables, throwables, blocks, ammo, potions &amp; buckets in {@code kit}
+     * topped up to an infinite full stack while the player is fighting in FFA.
+     * Never refills {@link Items#TOTEM_OF_UNDYING} (which refresh ONLY on kill via {@link #refreshTotemsOnKill}).
+     *
+     * @return number of slots refilled or topped up.
+     */
+    public static int refillInfiniteKitItems(ServerPlayer player, KitSnapshot kit) {
+        if (player == null || kit == null || kit.isEmpty()) {
+            return 0;
+        }
+        int changed = 0;
+        Inventory inv = player.getInventory();
+
+        // 1. Main 36 inventory slots
+        for (int i = 0; i < Math.min(36, kit.mainSlots().size()); i++) {
+            ItemStack template = kit.mainSlots().get(i);
+            if (!isInfiniteRefillItem(template)) {
+                continue;
+            }
+            int targetCount = Math.max(1, template.getMaxStackSize());
+            ItemStack current = inv.getItem(i);
+            if (ItemStack.isSameItemSameComponents(current, template)) {
+                if (current.getCount() < targetCount) {
+                    current.setCount(targetCount);
+                    changed++;
+                }
+                continue;
+            }
+            if (isSpentContainerOf(current, template)) {
+                ItemStack refilled = cleanCopy(template);
+                refilled.setCount(targetCount);
+                inv.setItem(i, refilled);
+                changed++;
+                continue;
+            }
+            // Check if the player moved this item to another slot before refilling original slot
+            ItemStack moved = findMatchingStack(player, template);
+            if (moved != null) {
+                if (moved.getCount() < targetCount) {
+                    moved.setCount(targetCount);
+                    changed++;
+                }
+            } else if (current.isEmpty()) {
+                ItemStack refilled = cleanCopy(template);
+                refilled.setCount(targetCount);
+                inv.setItem(i, refilled);
+                changed++;
+            }
+        }
+
+        // 2. Offhand slot (e.g. blocks / golden apples / fireworks in offhand — NEVER Totems!)
+        ItemStack offTemplate = kit.offhand();
+        if (isInfiniteRefillItem(offTemplate)) {
+            int targetCount = Math.max(1, offTemplate.getMaxStackSize());
+            ItemStack currentOff = player.getItemBySlot(EquipmentSlot.OFFHAND);
+            if (ItemStack.isSameItemSameComponents(currentOff, offTemplate)) {
+                if (currentOff.getCount() < targetCount) {
+                    currentOff.setCount(targetCount);
+                    changed++;
+                }
+            } else if (isSpentContainerOf(currentOff, offTemplate)) {
+                ItemStack refilled = cleanCopy(offTemplate);
+                refilled.setCount(targetCount);
+                player.setItemSlot(EquipmentSlot.OFFHAND, refilled);
+                changed++;
+            } else {
+                ItemStack moved = findMatchingStack(player, offTemplate);
+                if (moved != null) {
+                    if (moved.getCount() < targetCount) {
+                        moved.setCount(targetCount);
+                        changed++;
+                    }
+                } else if (currentOff.isEmpty()) {
+                    ItemStack refilled = cleanCopy(offTemplate);
+                    refilled.setCount(targetCount);
+                    player.setItemSlot(EquipmentSlot.OFFHAND, refilled);
+                    changed++;
+                }
+            }
+        }
+
+        if (changed > 0) {
+            player.containerMenu.sendAllDataToRemote();
+        }
+        return changed;
+    }
+
+    /**
+     * Refreshes any used {@link Items#TOTEM_OF_UNDYING} slots from the player's saved {@code kit}
+     * back to their saved kit Totem count — called <b>ONLY when scoring a kill in FFA</b>!
+     *
+     * @return how many Totems were restored.
+     */
+    public static int refreshTotemsOnKill(ServerPlayer killer, KitSnapshot kit) {
+        if (killer == null || kit == null || kit.isEmpty()) {
+            return 0;
+        }
+        int savedTotems = 0;
+        if (kit.offhand().is(Items.TOTEM_OF_UNDYING)) {
+            savedTotems++;
+        }
+        for (ItemStack st : kit.mainSlots()) {
+            if (st.is(Items.TOTEM_OF_UNDYING)) {
+                savedTotems++;
+            }
+        }
+        if (savedTotems == 0) {
+            return 0;
+        }
+
+        Inventory inv = killer.getInventory();
+        int currentTotems = killer.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.TOTEM_OF_UNDYING) ? 1 : 0;
+        for (int i = 0; i < 36; i++) {
+            if (inv.getItem(i).is(Items.TOTEM_OF_UNDYING)) {
+                currentTotems++;
+            }
+        }
+        int missing = savedTotems - currentTotems;
+        if (missing <= 0) {
+            return 0;
+        }
+
+        int restored = 0;
+        // Restore offhand Totem first if offhand in kit held a Totem and offhand is currently empty
+        if (missing > 0 && kit.offhand().is(Items.TOTEM_OF_UNDYING)
+                && killer.getItemBySlot(EquipmentSlot.OFFHAND).isEmpty()) {
+            killer.setItemSlot(EquipmentSlot.OFFHAND, cleanCopy(kit.offhand()));
+            missing--;
+            restored++;
+        }
+        // Restore saved main-inventory Totem slots that are currently empty
+        for (int i = 0; i < Math.min(36, kit.mainSlots().size()) && missing > 0; i++) {
+            ItemStack st = kit.mainSlots().get(i);
+            if (st.is(Items.TOTEM_OF_UNDYING) && inv.getItem(i).isEmpty()) {
+                inv.setItem(i, cleanCopy(st));
+                missing--;
+                restored++;
+            }
+        }
+        // Fallback: place any remaining missing Totems into first available empty slots
+        for (int i = 0; i < 36 && missing > 0; i++) {
+            if (inv.getItem(i).isEmpty()) {
+                inv.setItem(i, new ItemStack(Items.TOTEM_OF_UNDYING));
+                missing--;
+                restored++;
+            }
+        }
+        if (restored > 0) {
+            killer.containerMenu.sendAllDataToRemote();
+        }
+        return restored;
+    }
+
+    private static ItemStack findMatchingStack(ServerPlayer player, ItemStack template) {
+        ItemStack off = player.getItemBySlot(EquipmentSlot.OFFHAND);
+        if (ItemStack.isSameItemSameComponents(off, template)) {
+            return off;
+        }
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            ItemStack st = inv.getItem(i);
+            if (ItemStack.isSameItemSameComponents(st, template)) {
+                return st;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isSpentContainerOf(ItemStack current, ItemStack template) {
+        if (current.isEmpty()) {
+            return false;
+        }
+        if (current.is(Items.BUCKET) && (template.is(Items.WATER_BUCKET)
+                || template.is(Items.LAVA_BUCKET)
+                || template.is(Items.MILK_BUCKET)
+                || template.is(Items.POWDER_SNOW_BUCKET))) {
+            return true;
+        }
+        return current.is(Items.GLASS_BOTTLE) && (template.is(Items.POTION) || template.is(Items.HONEY_BOTTLE));
+    }
+
+    public static ItemStack cleanCopy(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || isBannedItem(stack)) {
+            return ItemStack.EMPTY;
+        }
+        return makeUnbreakableIfDamageable(stack.copy());
     }
 }

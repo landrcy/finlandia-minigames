@@ -75,10 +75,16 @@ public final class BedWarsMapBuilder {
         // STEP 2: Build the complete 6-sided hollow Nothing Block border shell
         buildNothingBlockBorder(level, center, mapSize);
 
-        // STEP 3: Stamp the authentic Hypixel Bed Wars map template!
-        int pasted = pasteTemplate(level, center, mapSize);
-        FinlandiaMod.LOGGER.info("Stamped real Hypixel Bed Wars map '{}' ({}) at {} ({} blocks).",
-                mapSize.getMapName(), mapSize.getDisplayName(), center, pasted);
+        // STEP 3: Stamp authentic Hypixel template OR build procedural gallery 1v1 map!
+        if (mapSize.isProcedural()) {
+            BedWarsProceduralMaps.build(level, center, mapSize);
+            FinlandiaMod.LOGGER.info("Built procedural 1v1 Bed Wars map '{}' ({}) at {}.",
+                    mapSize.getMapName(), mapSize.getDisplayName(), center);
+        } else {
+            int pasted = pasteTemplate(level, center, mapSize);
+            FinlandiaMod.LOGGER.info("Stamped real Hypixel Bed Wars map '{}' ({}) at {} ({} blocks).",
+                    mapSize.getMapName(), mapSize.getDisplayName(), center, pasted);
+        }
 
         // STEP 4: Compute exact verified team bases, diamond & emerald generators, and place team beds
         Map<BedWarsTeamColor, BedWarsArena.TeamBase> bases = new EnumMap<>(BedWarsTeamColor.class);
@@ -87,7 +93,7 @@ public final class BedWarsMapBuilder {
 
         populateRealMapAnchors(center, mapSize, bases, diamondGens, emeraldGens);
 
-        // Place all 4 team-colored beds at their exact authentic pedestals
+        // Place all team-colored beds at their exact authentic pedestals
         for (BedWarsArena.TeamBase base : bases.values()) {
             placeBed(level, base.bedFootPos(), base.bedHeadPos(), base.bedFacing(), base.color().getBedBlock());
         }
@@ -115,7 +121,8 @@ public final class BedWarsMapBuilder {
 
     /**
      * Populates the exact verified team spawns, forges, shop villagers, beds, diamond generators,
-     * and emerald generators for Dreamgrove (Small), Eastwood (Medium), and Aquarium (Large).
+     * and emerald generators for all 7 Bed Wars maps (Ruins, Lighthouse, Temple, Sakura,
+     * Dreamgrove, Eastwood, and Aquarium).
      */
     private static void populateRealMapAnchors(
             BlockPos center,
@@ -159,6 +166,27 @@ public final class BedWarsMapBuilder {
                 diamondGens.add(center.offset(47, 0, 10));
                 emeraldGens.add(center.offset(-17, 0, 6));
                 emeraldGens.add(center.offset(17, 0, -6));
+            }
+            case LIGHTHOUSE -> {
+                populateSymmetric2TeamBase(center, bases, 42, 46, 43, 37, 36);
+                diamondGens.add(center.offset(-30, 0, 0));
+                diamondGens.add(center.offset(30, 0, 0));
+                emeraldGens.add(center.offset(-9, 0, 0));
+                emeraldGens.add(center.offset(9, 0, 0));
+            }
+            case TEMPLE -> {
+                populateSymmetric2TeamBase(center, bases, 46, 49, 47, 41, 40);
+                diamondGens.add(center.offset(-34, 1, 0));
+                diamondGens.add(center.offset(34, 1, 0));
+                emeraldGens.add(center.offset(-7, 4, 0));
+                emeraldGens.add(center.offset(7, 4, 0));
+            }
+            case SAKURA -> {
+                populateSymmetric2TeamBase(center, bases, 38, 41, 38, 33, 32);
+                diamondGens.add(center.offset(-28, 0, 0));
+                diamondGens.add(center.offset(28, 0, 0));
+                emeraldGens.add(center.offset(-8, 0, 0));
+                emeraldGens.add(center.offset(8, 0, 0));
             }
             case SMALL -> {
                 // DREAMGROVE: 4-fold rotational symmetry around (0, 0): RED -> BLUE -> GREEN -> YELLOW
@@ -262,6 +290,45 @@ public final class BedWarsMapBuilder {
                     emeraldGens.add(rotPos(center, 0, 0, -9, i));
                 }
             }
+        }
+    }
+
+    private static void populateSymmetric2TeamBase(
+            BlockPos center,
+            Map<BedWarsTeamColor, BedWarsArena.TeamBase> bases,
+            int baseD,
+            int forgeZ,
+            int shopZ,
+            int bedFootZ,
+            int bedHeadZ
+    ) {
+        BedWarsTeamColor[] order = {BedWarsTeamColor.RED, BedWarsTeamColor.BLUE};
+        int[] rotIndices = {0, 2};
+        Direction[] bedFacings = {Direction.NORTH, Direction.SOUTH};
+        for (int i = 0; i < 2; i++) {
+            BedWarsTeamColor team = order[i];
+            int r = rotIndices[i];
+            BlockPos islandCenter = rotPos(center, 0, 0, baseD, r);
+            BlockPos bedFoot = rotPos(center, 0, 1, bedFootZ, r);
+            BlockPos bedHead = rotPos(center, 0, 1, bedHeadZ, r);
+            BlockPos spawnBlk = rotPos(center, 0, 1, baseD, r);
+            BlockPos forgeBlk = rotPos(center, 0, 1, forgeZ, r);
+            BlockPos itemShopBlk = rotPos(center, -4, 1, shopZ, r);
+            BlockPos upgradeShopBlk = rotPos(center, 4, 1, shopZ, r);
+
+            Vec3 spawnPos = new Vec3(spawnBlk.getX() + 0.5, spawnBlk.getY() + 0.05, spawnBlk.getZ() + 0.5);
+            Vec3 forgePos = new Vec3(forgeBlk.getX() + 0.5, forgeBlk.getY() + 0.35, forgeBlk.getZ() + 0.5);
+            Vec3 itemShopPos = new Vec3(itemShopBlk.getX() + 0.5, itemShopBlk.getY(), itemShopBlk.getZ() + 0.5);
+            Vec3 upgradeShopPos = new Vec3(upgradeShopBlk.getX() + 0.5, upgradeShopBlk.getY(), upgradeShopBlk.getZ() + 0.5);
+
+            float spawnYaw = yawToward(spawnPos.x, spawnPos.z, center.getX() + 0.5, center.getZ() + 0.5);
+            float itemYaw = yawToward(itemShopPos.x, itemShopPos.z, spawnPos.x, spawnPos.z);
+            float upgradeYaw = yawToward(upgradeShopPos.x, upgradeShopPos.z, spawnPos.x, spawnPos.z);
+
+            bases.put(team, new BedWarsArena.TeamBase(
+                    team, islandCenter, spawnPos, spawnYaw, forgePos,
+                    bedFoot, bedHead, bedFacings[i], itemShopPos, itemYaw, upgradeShopPos, upgradeYaw
+            ));
         }
     }
 

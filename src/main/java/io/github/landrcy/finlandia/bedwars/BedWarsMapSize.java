@@ -4,13 +4,8 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Configurable real Hypixel Bed Wars maps across 1v1 Duel, Small, Medium, and Large scales:
- * <ul>
- *   <li>{@link #DUEL} — <b>Ruins</b> (2-team 1v1 duel! Red vs Blue stone ruins, 2 Diamond &amp; 2 Emerald gens)</li>
- *   <li>{@link #SMALL} — <b>Dreamgrove</b> (fast-rush enchanted forest &amp; diagonal stone terraces)</li>
- *   <li>{@link #MEDIUM} — <b>Eastwood</b> (iconic timber-canyon bridges &amp; fortified mesa Mid)</li>
- *   <li>{@link #LARGE} — <b>Aquarium</b> (grand glass fish-tank centerpiece &amp; coral sea-bridges)</li>
- * </ul>
+ * Configurable Bed Wars maps across 2-Team/1v1 Duel (<b>Ruins</b>, <b>Lighthouse</b>, <b>Temple</b>,
+ * <b>Sakura</b>) and 4-Team Small/Medium/Large scales (<b>Dreamgrove</b>, <b>Eastwood</b>, <b>Aquarium</b>).
  * Every map is enclosed inside a hollow {@link io.github.landrcy.finlandia.block.NothingBlock} border shell.
  */
 public enum BedWarsMapSize {
@@ -44,6 +39,99 @@ public enum BedWarsMapSize {
             8,
             15.0,
             13.0
+    ),
+    LIGHTHOUSE(
+            "lighthouse",
+            "1v1",
+            "Lighthouse",
+            null,
+            "Coastal harbor duel! Striped 26-block Lighthouse Mid, Prismarine Diamond Reefs & Harbor Dock bases",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE),
+            2,
+            2,
+            42,
+            30,
+            10,
+            10,
+            13,
+            14,
+            16,
+            6,
+            10,
+            false,
+            76,
+            74,
+            -28,
+            64,
+            -22,
+            52,
+            -24,
+            36,
+            8,
+            14.0,
+            12.0
+    ),
+    TEMPLE(
+            "temple",
+            "1v1",
+            "Temple",
+            null,
+            "Overgrown sandstone Ziggurat Pyramid Mid, Golden Sun Brazier, Obelisk Diamond Reefs & Jungle Temple bases",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE),
+            2,
+            2,
+            46,
+            34,
+            11,
+            11,
+            14,
+            15,
+            18,
+            6,
+            11,
+            false,
+            80,
+            78,
+            -28,
+            64,
+            -22,
+            52,
+            -24,
+            36,
+            8,
+            14.0,
+            12.0
+    ),
+    SAKURA(
+            "sakura",
+            "1v1",
+            "Sakura",
+            null,
+            "Fast-rush Japanese Zen Garden! Ancient Cherry Tree, Sunken Koi Stream, Torii Gates & Pagoda Teahouse bases",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE),
+            2,
+            2,
+            38,
+            28,
+            10,
+            10,
+            12,
+            14,
+            14,
+            6,
+            9,
+            false,
+            72,
+            70,
+            -28,
+            62,
+            -22,
+            50,
+            -24,
+            34,
+            8,
+            13.5,
+            12.0
     ),
     SMALL(
             "small",
@@ -249,6 +337,10 @@ public enum BedWarsMapSize {
         return templateResource;
     }
 
+    public boolean isProcedural() {
+        return templateResource == null || templateResource.isBlank();
+    }
+
     public String getDescription() {
         return description;
     }
@@ -266,7 +358,7 @@ public enum BedWarsMapSize {
     }
 
     public boolean isDuel1v1() {
-        return this == DUEL;
+        return teams.size() == 2;
     }
 
     public int getDiamondGeneratorCount() {
@@ -397,6 +489,9 @@ public enum BedWarsMapSize {
         String norm = raw.trim().toLowerCase(Locale.ROOT);
         return switch (norm) {
             case "1v1", "duel", "duels", "ruins", "2team", "1vs1" -> Optional.of(DUEL);
+            case "lighthouse", "lh", "harbor", "coastal" -> Optional.of(LIGHTHOUSE);
+            case "temple", "ziggurat", "jungle" -> Optional.of(TEMPLE);
+            case "sakura", "cherry", "zen" -> Optional.of(SAKURA);
             case "small", "sm", "s", "dreamgrove" -> Optional.of(SMALL);
             case "medium", "med", "m", "normal", "default", "eastwood" -> Optional.of(MEDIUM);
             case "large", "lg", "l", "big", "aquarium" -> Optional.of(LARGE);

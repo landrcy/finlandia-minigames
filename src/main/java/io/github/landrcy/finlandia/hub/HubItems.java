@@ -36,9 +36,9 @@ public final class HubItems {
                 Component.literal("★ Game Selector").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true))
                         .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
                 List.of(
-                        Component.literal("6 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                        Component.literal("Bed Wars, Makers Wars II, Pillars of Fortune,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                        Component.literal("SkyWars, Dungeon of the Arbalist & FFA!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                        Component.literal("7 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                        Component.literal("Bed Wars, Makers Wars II, Pillars, SkyWars,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("Dungeon of the Arbalist, FFA & The Pit!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 )
         );
     }
@@ -87,11 +87,30 @@ public final class HubItems {
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)))
                         .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
                 List.of(
-                        Component.literal("Choose Real Hypixel Bed Wars Map:")
-                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                        Component.literal("1v1: Ruins • Small: Dreamgrove")
+                        Component.literal("Choose Bed Wars Map (7 Maps):").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("1v1: Ruins • Lighthouse • Temple • Sakura")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                        Component.literal("Medium: Eastwood • Large: Aquarium")
+                        Component.literal("4-Team: Dreamgrove • Eastwood • Aquarium")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+                )
+        );
+    }
+
+    public static ItemStack createSkyWarsMapItem(io.github.landrcy.finlandia.skywars.SkyWarsMapSize size) {
+        io.github.landrcy.finlandia.skywars.SkyWarsMapSize effective = size != null
+                ? size
+                : io.github.landrcy.finlandia.skywars.SkyWarsMapSize.DEFAULT;
+        return tagged(
+                Items.MAP,
+                ID_GAME_CONFIG,
+                Component.literal("Map: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true))
+                        .append(Component.literal(effective.getMapName() + " (" + effective.getDisplayName() + ")")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)))
+                        .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
+                List.of(
+                        Component.literal("Choose SkyWars Archipelago (3 Scales):")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("Small: Cherry Shrine • Medium: Frostspire • Large: Magma Forge")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
                 )
         );

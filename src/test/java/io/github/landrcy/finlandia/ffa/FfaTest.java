@@ -162,5 +162,56 @@ class FfaTest {
         for (ItemStack st : def.mainSlots()) {
             assertFalse(FfaKitSanitizer.isBannedItem(st));
         }
+
+        // All damageable armor, weapons, tools & shields MUST be stamped Unbreakable!
+        assertTrue(def.mainSlots().get(0).has(DataComponents.UNBREAKABLE), "Diamond sword must be Unbreakable");
+        assertTrue(def.mainSlots().get(1).has(DataComponents.UNBREAKABLE), "Bow must be Unbreakable");
+        assertTrue(def.mainSlots().get(2).has(DataComponents.UNBREAKABLE), "Pickaxe must be Unbreakable");
+        assertTrue(def.head().has(DataComponents.UNBREAKABLE), "Helmet must be Unbreakable");
+        assertTrue(def.chest().has(DataComponents.UNBREAKABLE), "Chestplate must be Unbreakable");
+        assertTrue(def.legs().has(DataComponents.UNBREAKABLE), "Leggings must be Unbreakable");
+        assertTrue(def.feet().has(DataComponents.UNBREAKABLE), "Boots must be Unbreakable");
+        assertTrue(def.offhand().has(DataComponents.UNBREAKABLE), "Shield must be Unbreakable");
+        assertTrue(FfaKitSanitizer.cleanCopy(new ItemStack(Items.NETHERITE_AXE)).has(DataComponents.UNBREAKABLE));
+        assertTrue(FfaKitSanitizer.cleanCopy(new ItemStack(Items.ELYTRA)).has(DataComponents.UNBREAKABLE));
+        assertTrue(FfaKitSanitizer.cleanCopy(new ItemStack(Items.MACE)).has(DataComponents.UNBREAKABLE));
+    }
+
+    @Test
+    void ffaOpenVoidBufferIs50BlocksAndInfiniteRefillExcludesTotems() {
+        FfaArenaSlice slice = new FfaArenaSlice(1, 24, 24, 100, 100, 62, 84);
+        assertEquals(50, FfaArenaSlice.OUT_OF_BOUNDS_VOID_BUFFER);
+        assertEquals(50, FfaGame.OUT_OF_BOUNDS_VOID_BUFFER);
+        assertEquals(40, FfaGame.OUT_OF_BOUNDS_WITHER_TICKS, "Out-of-bounds Wither duration must be 2 seconds (40 ticks)!");
+
+        // Inside 16x16 chunk arena -> 0 outside distance, no Wither
+        assertEquals(0.0, slice.distanceOutsideArena(slice.centerX(), slice.centerZ()), 0.001);
+        assertFalse(slice.isInOutOfBoundsWitherZone(slice.centerX(), slice.centerZ()));
+
+        // 1 block outside -> pure open void, NO Wither yet
+        assertFalse(slice.isInOutOfBoundsWitherZone(slice.minBlockX() - 1.0, slice.centerZ()));
+        // Exactly 50 blocks outside -> still within 50-block buffer, NO Wither yet
+        assertFalse(slice.isInOutOfBoundsWitherZone(slice.minBlockX() - 50.0, slice.centerZ()));
+        // 51 blocks outside -> triggers Wither warning zone!
+        assertTrue(slice.isInOutOfBoundsWitherZone(slice.minBlockX() - 51.0, slice.centerZ()));
+        assertTrue(slice.isInOutOfBoundsWitherZone(slice.maxBlockX() + 52.0, slice.centerZ()));
+        assertTrue(slice.isInOutOfBoundsWitherZone(slice.centerX(), slice.minBlockZ() - 51.0));
+        assertTrue(slice.isInOutOfBoundsWitherZone(slice.centerX(), slice.maxBlockZ() + 52.0));
+
+        // Infinite stack classification: Wind Charges / Pearls / Arrows / Gapples / Blocks / Buckets YES, Totems & Gear NO!
+        assertTrue(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.WIND_CHARGE, 16)));
+        assertTrue(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.ENDER_PEARL, 4)));
+        assertTrue(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.ARROW, 32)));
+        assertTrue(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.GOLDEN_APPLE, 8)));
+        assertTrue(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.COBBLESTONE, 64)));
+        assertTrue(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.COBWEB, 16)));
+        assertTrue(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.WATER_BUCKET)));
+        assertTrue(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.FIREWORK_ROCKET, 16)));
+
+        assertFalse(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.TOTEM_OF_UNDYING)),
+                "Totems of Undying must NEVER auto-refill — they refresh ONLY on kill!");
+        assertFalse(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.DIAMOND_SWORD)));
+        assertFalse(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.DIAMOND_CHESTPLATE)));
+        assertFalse(FfaKitSanitizer.isInfiniteRefillItem(new ItemStack(Items.SHIELD)));
     }
 }

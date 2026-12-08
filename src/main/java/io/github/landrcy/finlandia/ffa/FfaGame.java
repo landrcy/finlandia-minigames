@@ -81,11 +81,15 @@ import java.util.concurrent.TimeUnit;
  * <ul>
  *   <li><b>16×16 Randomly Generated Chunks (256 chunks = 256×256 blocks)</b> copied cleanly from
  *       genuine Overworld terrain ({@code finlandia:ffa_source}) into a floating pure-void cutout,
- *       with <b>pure open void</b> right outside the invisible {@code NothingBlock} walls,
+ *       with <b>100% pure open void</b> immediately outside the chunks (no walls — going &gt;50
+ *       blocks into the void warns <i>"Please return to the arena!"</i> and applies 2s Wither!),
  *       automatically rotating every <b>10 minutes (600s)</b></li>
  *   <li><b>Creative Mode Kit-Builder Sky Lobby</b> where players freely design custom kits
  *       (strictly <b>NO</b> command blocks, barriers, spawn eggs, or OP/NBT exploit items!) and
  *       enchant held items via {@code /enchant <enchantment> [level]} (or {@code /ench}, {@code /ffa enchant})</li>
+ *   <li><b>Unbreakable Gear + Infinite Stacks + Kill-Refresh Totems</b>: all armor, tools &amp; weapons
+ *       are automatically Unbreakable; wind charges, pearls, arrows, blocks, gapples &amp; consumables
+ *       stay at infinite full stacks; Totems of Undying refresh exclusively on kills!</li>
  *   <li><b>Elytra Sky-Drop Spawn</b>: dropping into the arena spawns you high in the sky gliding
  *       down with an Elytra — <b>100% invincible while in the sky</b> — and instantly equips your
  *       saved Custom Kit the moment you land!</li>
@@ -110,6 +114,7 @@ public final class FfaGame implements FinlandiaGame {
         int killStreak = 0;
         UUID lastAttacker = null;
         long lastAttackedTick = -1000L;
+        long lastOobWarnTick = -1000L;
 
         FfaPlayerState(UUID uuid) {
             this.uuid = uuid;
@@ -118,6 +123,8 @@ public final class FfaGame implements FinlandiaGame {
 
     public static final int ROTATION_INTERVAL_SECONDS = 600; // 10 minutes!
     public static final int ROTATION_INTERVAL_TICKS = ROTATION_INTERVAL_SECONDS * 20; // 12,000 ticks
+    public static final int OUT_OF_BOUNDS_VOID_BUFFER = FfaArenaSlice.OUT_OF_BOUNDS_VOID_BUFFER; // 50 blocks
+    public static final int OUT_OF_BOUNDS_WITHER_TICKS = 40; // 2 seconds of Wither while out of bounds!
     public static final BlockPos LOBBY_CENTER = new BlockPos(0, 260, 0);
     public static final Vec3 LOBBY_SPAWN = new Vec3(0.5, 261.0, 4.5);
     private static final BlockPos FALLBACK_LOBBY_CENTER = new BlockPos(0, 260, 4000);
@@ -143,6 +150,7 @@ public final class FfaGame implements FinlandiaGame {
     private final Set<UUID> participants = new LinkedHashSet<>();
     private final Map<UUID, FfaPlayerState> playerStates = new LinkedHashMap<>();
     private final Map<UUID, FfaKitSanitizer.KitSnapshot> persistentKits = new HashMap<>();
+    private final Set<BlockPos> voidPlacedBlocks = new LinkedHashSet<>();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
@@ -152,7 +160,7 @@ public final class FfaGame implements FinlandiaGame {
     );
 
     private boolean lobbyBuilt = false;
-    private boolean perimeterBuilt = false;
+    private boolean legacyWallsCleared = false;
     private FfaArenaSlice currentArena = null;
     private int rotationCount = 0;
     private int ticksUntilRotation = ROTATION_INTERVAL_TICKS;
@@ -221,16 +229,16 @@ public final class FfaGame implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "16×16 Chunk Pure-Void PvP • Creative Custom Kits & Elytra Sky-Drop!";
+        return "16×16 Chunk Open-Void PvP • Unbreakable Kits, Infinite Stacks & Elytra Drop!";
     }
 
     @Override
     public List<String> menuLore() {
         return List.of(
-                "16x16 random world chunks (256x256) floating in pure void, rotating every 10 min!",
-                "Build custom kits in Creative Lobby (NO command items!)",
-                "Enchant held gear with /enchant <enchant> [level] (or /ench)",
-                "Spawn in the sky gliding with Elytra (invincible) -> Kit on landing!"
+                "16x16 random world chunks (256x256) in pure open void, rotating every 10 min!",
+                "Unbreakable armor & tools • Infinite wind charges, pearls & blocks!",
+                "Totems of Undying refresh on kill • >50b into void = Wither warning!",
+                "Build & /enchant custom kits in Creative -> Elytra Sky-Drop (invincible)!"
         );
     }
 
@@ -592,7 +600,7 @@ public final class FfaGame implements FinlandiaGame {
         player.stopFallFlying();
         player.fallDistance = 0.0;
 
-        FfaKitSanitizer.applyKit(player, pState.savedKit);
+        FfaKitSanitizer.applyKit(player, pState.savedKit, true);
         player.setHealth(player.getMaxHealth());
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(0.0f);
@@ -600,7 +608,7 @@ public final class FfaGame implements FinlandiaGame {
         SoundHelper.sendTitle(
                 player,
                 Component.literal("⚔ FIGHT! ⚔").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
-                Component.literal("Custom Kit Equipped • 16×16 Chunk FFA").withStyle(ChatFormatting.GOLD),
+                Component.literal("Unbreakable Kit • Infinite Stacks • Totems Refresh on Kill!").withStyle(ChatFormatting.GOLD),
                 0, 30, 8
         );
         SoundHelper.play(player, SoundEvents.ARMOR_EQUIP_DIAMOND.value(), 1.0f, 1.05f);
@@ -795,13 +803,22 @@ public final class FfaGame implements FinlandiaGame {
             srcOriginCZ = picked[1];
         }
 
-        // Sweep stray dropped items / arrows / non-player entities inside the previous arena box
+        // Clear any blocks players bridged out into the 50-block open-void zone during the previous rotation
+        if (!voidPlacedBlocks.isEmpty()) {
+            for (BlockPos bp : voidPlacedBlocks) {
+                arenaLevel.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            voidPlacedBlocks.clear();
+        }
+
+        // Sweep stray dropped items / arrows / non-player entities across the arena + 50-block void buffer
         int arenaMinX = dstOriginCX << 4;
         int arenaMaxX = ((dstOriginCX + FfaArenaSlice.CHUNKS_PER_SIDE) << 4) - 1;
         int arenaMinZ = dstOriginCZ << 4;
         int arenaMaxZ = ((dstOriginCZ + FfaArenaSlice.CHUNKS_PER_SIDE) << 4) - 1;
-        AABB arenaBox = new AABB(arenaMinX - 2, arenaLevel.getMinY(), arenaMinZ - 2,
-                arenaMaxX + 3, arenaLevel.getMaxY(), arenaMaxZ + 3);
+        int sweepPad = OUT_OF_BOUNDS_VOID_BUFFER + 16;
+        AABB arenaBox = new AABB(arenaMinX - sweepPad, arenaLevel.getMinY(), arenaMinZ - sweepPad,
+                arenaMaxX + sweepPad, arenaLevel.getMaxY(), arenaMaxZ + sweepPad);
         for (Entity e : arenaLevel.getEntities((Entity) null, arenaBox,
                 ent -> !(ent instanceof Player) && !ent.entityTags().contains(FFA_ENTITY_TAG))) {
             e.discard();
@@ -878,14 +895,14 @@ public final class FfaGame implements FinlandiaGame {
         currentArena = next;
         ticksUntilRotation = ROTATION_INTERVAL_TICKS;
 
-        // Build the 1-block NothingBlock void-edge perimeter wall ONCE around the fixed 16×16 cutout!
-        if (!perimeterBuilt) {
-            buildPerimeterBorderFast(arenaLevel, next);
-            perimeterBuilt = true;
+        // Pure open void immediately outside the 16×16 chunks! Remove any legacy NothingBlock walls on upgraded worlds.
+        if (!legacyWallsCleared) {
+            clearLegacyPerimeterBorderIfPresent(arenaLevel, next);
+            legacyWallsCleared = true;
         }
 
         long elapsedMs = System.currentTimeMillis() - t0;
-        FinlandiaMod.LOGGER.info("Generated FFA 16x16 (256-chunk) pure-void cutout #{} in {}ms: void chunks ({}..{}, {}..{}) <- source ({}..{}, {}..{}), skyDropY={}.",
+        FinlandiaMod.LOGGER.info("Generated FFA 16x16 (256-chunk) open-void cutout #{} in {}ms: void chunks ({}..{}, {}..{}) <- source ({}..{}, {}..{}), skyDropY={}.",
                 next.rotationNumber(), elapsedMs,
                 next.originChunkX(), next.originChunkX() + FfaArenaSlice.CHUNKS_PER_SIDE - 1,
                 next.originChunkZ(), next.originChunkZ() + FfaArenaSlice.CHUNKS_PER_SIDE - 1,
@@ -1006,44 +1023,44 @@ public final class FfaGame implements FinlandiaGame {
     }
 
     /**
-     * Builds the sleek 1-block invisible {@link FinlandiaBlocks#NOTHING_BLOCK} void-edge wall directly
-     * into the 68 bordering void chunks right outside the 16×16 cutout ({@code minBlockX - 1},
-     * {@code maxBlockX + 1}, {@code minBlockZ - 1}, {@code maxBlockZ + 1}).
-     * Every block immediately outside that 1-block wall stays <b>100% PURE VOID (AIR)</b>!
+     * Ensures the area immediately outside the 16×16 cutout is <b>100% PURE OPEN VOID</b>.
+     * On worlds upgraded from older builds that placed {@link FinlandiaBlocks#NOTHING_BLOCK} perimeter
+     * walls around the cutout, strips those legacy walls cleanly back to {@link Blocks#AIR}.
+     * On fresh worlds this is a single instant O(1) block check!
      */
-    private static void buildPerimeterBorderFast(ServerLevel level, FfaArenaSlice arena) {
-        BlockState border = FinlandiaBlocks.NOTHING_BLOCK.defaultBlockState();
+    private static void clearLegacyPerimeterBorderIfPresent(ServerLevel level, FfaArenaSlice arena) {
+        BlockPos probe = new BlockPos(arena.minBlockX() - 1, 80, arena.minBlockZ());
+        level.getChunk(probe.getX() >> 4, probe.getZ() >> 4, ChunkStatus.FULL, true);
+        if (!level.getBlockState(probe).is(FinlandiaBlocks.NOTHING_BLOCK)) {
+            return; // Already pure open void!
+        }
+
+        BlockState air = Blocks.AIR.defaultBlockState();
         int bottomY = level.getMinY();
         int topY = Math.min(level.getMaxY() - 1, 318);
-
         int origCX = arena.originChunkX();
         int origCZ = arena.originChunkZ();
         int side = FfaArenaSlice.CHUNKS_PER_SIDE;
         List<LevelChunk> touched = new ArrayList<>(side * 4 + 4);
 
-        // North wall (z = minZ -> lz = 15 in chunk origCZ - 1) & South wall (z = maxZ -> lz = 0 in chunk origCZ + side)
         for (int dx = 0; dx < side; dx++) {
             LevelChunk northChunk = (LevelChunk) level.getChunk(origCX + dx, origCZ - 1, ChunkStatus.FULL, true);
-            fillChunkWallSliceZ(northChunk, 15, bottomY, topY, border);
+            fillChunkWallSliceZ(northChunk, 15, bottomY, topY, air);
             touched.add(northChunk);
 
             LevelChunk southChunk = (LevelChunk) level.getChunk(origCX + dx, origCZ + side, ChunkStatus.FULL, true);
-            fillChunkWallSliceZ(southChunk, 0, bottomY, topY, border);
+            fillChunkWallSliceZ(southChunk, 0, bottomY, topY, air);
             touched.add(southChunk);
         }
-
-        // West wall (x = minX -> lx = 15 in chunk origCX - 1) & East wall (x = maxX -> lx = 0 in chunk origCX + side)
         for (int dz = 0; dz < side; dz++) {
             LevelChunk westChunk = (LevelChunk) level.getChunk(origCX - 1, origCZ + dz, ChunkStatus.FULL, true);
-            fillChunkWallSliceX(westChunk, 15, bottomY, topY, border);
+            fillChunkWallSliceX(westChunk, 15, bottomY, topY, air);
             touched.add(westChunk);
 
             LevelChunk eastChunk = (LevelChunk) level.getChunk(origCX + side, origCZ + dz, ChunkStatus.FULL, true);
-            fillChunkWallSliceX(eastChunk, 0, bottomY, topY, border);
+            fillChunkWallSliceX(eastChunk, 0, bottomY, topY, air);
             touched.add(eastChunk);
         }
-
-        // 4 exact 1×1 corner pillars sealing the diagonal seams
         int[][] corners = {
                 {origCX - 1, origCZ - 1, 15, 15},
                 {origCX + side, origCZ - 1, 0, 15},
@@ -1052,7 +1069,7 @@ public final class FfaGame implements FinlandiaGame {
         };
         for (int[] c : corners) {
             LevelChunk cc = (LevelChunk) level.getChunk(c[0], c[1], ChunkStatus.FULL, true);
-            fillChunkColumn(cc, c[2], c[3], bottomY, topY, border);
+            fillChunkColumn(cc, c[2], c[3], bottomY, topY, air);
             touched.add(cc);
         }
 
@@ -1079,6 +1096,7 @@ public final class FfaGame implements FinlandiaGame {
             }
         }
         light.tryScheduleUpdate();
+        FinlandiaMod.LOGGER.info("Cleared legacy FFA NothingBlock walls -> 100% pure open void outside 16x16 cutout.");
     }
 
     private static void fillChunkWallSliceZ(LevelChunk chunk, int lz, int bottomY, int topY, BlockState state) {
@@ -1223,7 +1241,7 @@ public final class FfaGame implements FinlandiaGame {
                         .append(Component.literal("\n"))
                         .append(Component.literal("Walk in to save your Kit & Sky-Drop with Elytra!").withStyle(ChatFormatting.YELLOW))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("Invincible in the sky • Pure void outside the walls!").withStyle(ChatFormatting.GREEN)));
+                        .append(Component.literal("Open Void Edge (>50b = Wither!) • Unbreakable & Infinite Stacks!").withStyle(ChatFormatting.GREEN)));
 
         // Hologram 2: Center Kit Builder Guide
         spawnLobbyHologram(level, cx + 0.5, cy + 4.5, cz - 0.5,
@@ -1235,7 +1253,7 @@ public final class FfaGame implements FinlandiaGame {
                         .append(Component.literal("/enchant <name> [level]").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD))
                         .append(Component.literal(" (or /ench)").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("16×16 Random Chunks (256×256) in Pure Void rotate every 10 min!").withStyle(ChatFormatting.AQUA)));
+                        .append(Component.literal("Unbreakable Gear • Infinite Wind Charges/Pearls • Totems Refresh on Kill!").withStyle(ChatFormatting.AQUA)));
     }
 
     private static void spawnLobbyNpc(ServerLevel level, double x, double y, double z, float yaw, Component name, String tag) {
@@ -1355,6 +1373,7 @@ public final class FfaGame implements FinlandiaGame {
 
         // 3. Per-player tick logic
         boolean sanitizeTick = (tickCount % 4L) == 0L;
+        boolean refillTick = (tickCount & 1L) == 0L;
         for (UUID uuid : List.copyOf(participants)) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
             FfaPlayerState st = playerStates.get(uuid);
@@ -1390,21 +1409,27 @@ public final class FfaGame implements FinlandiaGame {
                     player.fallDistance = 0.0;
                     player.getFoodData().setFoodLevel(20);
                     player.getFoodData().setSaturation(0.0f);
-                    clampInsideArena(player, level);
+                    boolean outOfBounds = enforceVoidOutOfBoundsWither(player, st);
 
                     // Keep Elytra glide engaged right after launch
                     if (st.skyTicks <= 5 && !player.onGround() && !player.isFallFlying()) {
                         player.startFallFlying();
                     }
 
-                    if ((tickCount % 10L) == 0L) {
+                    if (!outOfBounds && (tickCount % 10L) == 0L) {
                         SoundHelper.sendActionBar(player,
                                 Component.literal("✈ Gliding down — INVINCIBLE until you land!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
                     }
 
+                    if (player.getY() < level.getMinY() - 8) {
+                        handleFfaDeath(player, st, server, level);
+                        continue;
+                    }
+
                     // Landed on ground or water -> immediately equip full Custom Kit & begin FIGHTING!
                     boolean landed = (st.skyTicks >= 6 && (player.onGround() || player.isInWater()))
-                            || (currentArena != null && player.getY() <= currentArena.minSurfaceY() - 2)
+                            || (currentArena != null && player.getY() <= currentArena.minSurfaceY() - 2
+                                && currentArena.isPositionInside(player.getX(), player.getZ()))
                             || st.skyTicks >= 400; // 20s safety fallback
                     if (landed) {
                         completeSkyLanding(player, st);
@@ -1418,7 +1443,10 @@ public final class FfaGame implements FinlandiaGame {
                     if (sanitizeTick) {
                         FfaKitSanitizer.sanitizePlayer(player, true);
                     }
-                    clampInsideArena(player, level);
+                    if (refillTick && st.savedKit != null) {
+                        FfaKitSanitizer.refillInfiniteKitItems(player, st.savedKit);
+                    }
+                    enforceVoidOutOfBoundsWither(player, st);
                     if (player.getY() < level.getMinY() - 8) {
                         handleFfaDeath(player, st, server, level);
                     }
@@ -1427,23 +1455,42 @@ public final class FfaGame implements FinlandiaGame {
         }
     }
 
-    private void clampInsideArena(ServerPlayer player, ServerLevel level) {
+    /**
+     * Enforces the 50-block open-void out-of-bounds zone outside the 16×16 chunk cutout:
+     * <ul>
+     *   <li>{@code 0..50} blocks into the void: pure open void (no wall, no penalty!)</li>
+     *   <li>{@code > 50} blocks into the void: warns <i>"Please return to the arena!"</i> and
+     *       applies Wither for {@link #OUT_OF_BOUNDS_WITHER_TICKS} (2 seconds) continuously while in that zone!</li>
+     * </ul>
+     */
+    private boolean enforceVoidOutOfBoundsWither(ServerPlayer player, FfaPlayerState st) {
         if (currentArena == null) {
-            return;
+            return false;
         }
-        double x = player.getX();
-        double z = player.getZ();
-        double minX = currentArena.minBlockX() + 0.5;
-        double maxX = currentArena.maxBlockX() + 0.5;
-        double minZ = currentArena.minBlockZ() + 0.5;
-        double maxZ = currentArena.maxBlockZ() + 0.5;
-        double cx = Math.max(minX, Math.min(maxX, x));
-        double cz = Math.max(minZ, Math.min(maxZ, z));
-        if (Math.abs(cx - x) > 0.01 || Math.abs(cz - z) > 0.01) {
-            player.teleportTo(level, cx, player.getY(), cz, Set.of(), player.getYRot(), player.getXRot(), true);
-            SoundHelper.sendActionBar(player, Component.literal("Reached the void edge of the 16×16 chunk FFA arena!")
-                    .withStyle(ChatFormatting.RED));
+        if (!currentArena.isInOutOfBoundsWitherZone(player.getX(), player.getZ())) {
+            return false;
         }
+        player.addEffect(new MobEffectInstance(MobEffects.WITHER, OUT_OF_BOUNDS_WITHER_TICKS, 1, false, true, true));
+        SoundHelper.sendActionBar(player, Component.literal("⚠ Please return to the arena!")
+                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+        if ((tickCount - st.lastOobWarnTick) >= 40L) {
+            st.lastOobWarnTick = tickCount;
+            player.sendSystemMessage(Component.literal("⚠ Please return to the arena!")
+                    .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            SoundHelper.play(player, SoundEvents.NOTE_BLOCK_BASS.value(), 0.9f, 0.7f);
+        }
+        return true;
+    }
+
+    /** Test/audit helper to invoke the exact kill reward (including Totem refresh) on {@code killer}. */
+    public int grantKillRewardForTest(ServerPlayer killer) {
+        FfaPlayerState kState = playerStates.get(killer.getUUID());
+        if (kState == null) {
+            return 0;
+        }
+        kState.kills++;
+        kState.killStreak++;
+        return FfaKitSanitizer.refreshTotemsOnKill(killer, kState.savedKit);
     }
 
     private void handleFfaDeath(ServerPlayer victim, FfaPlayerState vState, MinecraftServer server, ServerLevel level) {
@@ -1460,6 +1507,12 @@ public final class FfaGame implements FinlandiaGame {
             if (kState != null) {
                 kState.kills++;
                 kState.killStreak++;
+                // Totems of Undying refresh ONLY when scoring a kill!
+                int refreshedTotems = FfaKitSanitizer.refreshTotemsOnKill(killer, kState.savedKit);
+                if (refreshedTotems > 0) {
+                    killer.sendSystemMessage(Component.literal("✦ Kill Reward: Refreshed " + refreshedTotems + " Totem(s) of Undying!")
+                            .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                }
             }
             // Reward killer with instant heal + Regeneration II burst
             killer.setHealth(Math.min(killer.getMaxHealth(), killer.getHealth() + 6.0f));
@@ -1494,9 +1547,15 @@ public final class FfaGame implements FinlandiaGame {
         if (st == null) {
             return true;
         }
-        // 100% INVINCIBLE in Kit Lobby AND while gliding down in the sky!
-        if (st.phase == Phase.KIT_LOBBY || st.phase == Phase.SKY_DROPPING) {
+        // 100% INVINCIBLE in Kit Lobby AND while gliding down in the sky (except out-of-bounds Wither >50b in void!)
+        if (st.phase == Phase.KIT_LOBBY) {
             return false;
+        }
+        if (st.phase == Phase.SKY_DROPPING) {
+            boolean oobWither = source.is(DamageTypes.WITHER)
+                    && currentArena != null
+                    && currentArena.isInOutOfBoundsWitherZone(victim.getX(), victim.getZ());
+            return oobWither;
         }
         // Brief landing fall/flyIntoWall grace so fast Elytra touchdown never kills the player
         if (st.fallGraceTicks > 0 && (source.is(DamageTypes.FALL) || source.is(DamageTypes.FLY_INTO_WALL))) {
@@ -1523,7 +1582,12 @@ public final class FfaGame implements FinlandiaGame {
         if (level == null) {
             return true;
         }
-        if (st.phase == Phase.KIT_LOBBY || st.phase == Phase.SKY_DROPPING) {
+        if (st.phase == Phase.KIT_LOBBY) {
+            victim.setHealth(victim.getMaxHealth());
+            return false;
+        }
+        if (st.phase == Phase.SKY_DROPPING
+                && (currentArena == null || !currentArena.isInOutOfBoundsWitherZone(victim.getX(), victim.getZ()))) {
             victim.setHealth(victim.getMaxHealth());
             return false;
         }
@@ -1576,8 +1640,11 @@ public final class FfaGame implements FinlandiaGame {
             return InteractionResult.FAIL;
         }
         BlockPos placedPos = hit.getBlockPos().relative(hit.getDirection());
-        if (currentArena != null && !currentArena.isBlockInside(placedPos)) {
+        if (currentArena != null && !currentArena.isBlockWithinPlayableVoidBuffer(placedPos)) {
             return InteractionResult.FAIL;
+        }
+        if (currentArena != null && !currentArena.isBlockInside(placedPos)) {
+            voidPlacedBlocks.add(placedPos.immutable());
         }
         return InteractionResult.PASS;
     }
@@ -1609,7 +1676,7 @@ public final class FfaGame implements FinlandiaGame {
         if (st.phase == Phase.KIT_LOBBY || st.phase == Phase.SKY_DROPPING) {
             return false;
         }
-        if (currentArena != null && !currentArena.isBlockInside(pos)) {
+        if (currentArena != null && !currentArena.isBlockWithinPlayableVoidBuffer(pos)) {
             return false;
         }
         return !player.level().getBlockState(pos).is(FinlandiaBlocks.NOTHING_BLOCK)
@@ -1663,9 +1730,10 @@ public final class FfaGame implements FinlandiaGame {
         }
         participants.clear();
         playerStates.clear();
+        voidPlacedBlocks.clear();
         bossBar.removeAllPlayers();
         lobbyBuilt = false;
-        perimeterBuilt = false;
+        legacyWallsCleared = false;
         currentArena = null;
         hasPendingSource = false;
         pendingPrewarmIndex = 0;

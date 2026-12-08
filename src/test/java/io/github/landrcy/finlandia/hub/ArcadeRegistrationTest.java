@@ -12,17 +12,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ArcadeRegistrationTest {
 
     @Test
-    void registersSixActiveMinigamesAndExcludesRemovedGames() {
+    void registersSevenActiveMinigamesAndExcludesRemovedGames() {
         FinlandiaArcadeManager arcade = new FinlandiaArcadeManager();
         Set<String> ids = arcade.getGameIds();
 
-        assertEquals(6, ids.size());
+        assertEquals(7, ids.size());
         assertTrue(ids.contains("bedwars"));
         assertTrue(ids.contains("makerswars"));
         assertTrue(ids.contains("pillars"));
         assertTrue(ids.contains("skywars"));
         assertTrue(ids.contains("arbalist"));
         assertTrue(ids.contains("ffa"));
+        assertTrue(ids.contains("pit"));
 
         // Removed games must not be registered in active rotation
         assertFalse(ids.contains("islandfall"));
@@ -47,10 +48,15 @@ class ArcadeRegistrationTest {
         assertEquals("ffa", arcade.getGame("free_for_all").orElseThrow().id());
         assertEquals("ffa", arcade.getGame("kitpvp").orElseThrow().id());
         assertEquals("ffa", arcade.getGame("kit").orElseThrow().id());
+        assertEquals("pit", arcade.getGame("thepit").orElseThrow().id());
+        assertEquals("pit", arcade.getGame("the_pit").orElseThrow().id());
+        assertEquals("pit", arcade.getGame("gladiator").orElseThrow().id());
+        assertEquals("pit", arcade.getGame("colosseum").orElseThrow().id());
+        assertEquals("pit", arcade.getGame("gladiator_ring").orElseThrow().id());
     }
 
     @Test
-    void activeRealMapSpecsAreValidAndHubHasSevenHeptagonalMegaIslands() {
+    void activeRealMapSpecsAreValidAndHubHasEightOctagonalMegaIslands() {
         assertEquals(2, RealMapSpec.ALL.size());
         assertEquals("makerswars", RealMapSpec.ALL.get(0).id());
         assertEquals("arbalist", RealMapSpec.ALL.get(1).id());
@@ -59,7 +65,7 @@ class ArcadeRegistrationTest {
             assertTrue(spec.minForcedChunkX() <= spec.maxForcedChunkX(), spec.id() + " invalid forced chunk X range");
             assertTrue(spec.minForcedChunkZ() <= spec.maxForcedChunkZ(), spec.id() + " invalid forced chunk Z range");
         }
-        assertEquals(7, HubBuilder.getIslandCount());
+        assertEquals(8, HubBuilder.getIslandCount());
         assertTrue(HubBuilder.MAIN_RADIUS >= 24, "Main Sky Hub island should be spacious (r >= 24)");
         assertTrue(HubBuilder.SATELLITE_RADIUS >= 16, "Game islands should be much bigger (r >= 16)");
     }

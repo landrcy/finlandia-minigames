@@ -75,7 +75,7 @@ public final class HubBuilder {
     private static final String HUB_ENTITY_TAG = "finlandia_hub_entity";
 
     public static final int MAIN_RADIUS = 25;
-    public static final int SATELLITE_DIST = 88;
+    public static final int SATELLITE_DIST = 92;
     public static final int SATELLITE_RADIUS = 22;
     private static final int SKY_CLEAR_RADIUS = SATELLITE_DIST + SATELLITE_RADIUS + 34;
 
@@ -135,13 +135,13 @@ public final class HubBuilder {
                     () -> Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, () -> Blocks.POLISHED_BLACKSTONE_BRICK_WALL,
                     () -> Blocks.SEA_LANTERN, () -> Blocks.STAINED_GLASS_PANE.cyan(), () -> Blocks.STAINED_GLASS.cyan(),
                     () -> Blocks.SOUL_LANTERN, () -> ParticleTypes.SOUL_FIRE_FLAME),
-            new IslandTheme("bedwars", "Bed Wars", "Ruins • Dreamgrove • Eastwood • Aquarium • 8 Modes",
+            new IslandTheme("bedwars", "Bed Wars", "7 Maps (Lighthouse, Temple, Sakura, Ruins...) • 8 Modes",
                     ChatFormatting.RED, 1, 0xFF4538,
                     () -> Blocks.RED_NETHER_BRICKS, () -> Blocks.GOLD_BLOCK,
                     () -> Blocks.RED_NETHER_BRICK_STAIRS, () -> Blocks.RED_NETHER_BRICK_WALL,
                     () -> Blocks.GLOWSTONE, () -> Blocks.STAINED_GLASS_PANE.red(), () -> Blocks.STAINED_GLASS.red(),
                     () -> Blocks.LANTERN, () -> ParticleTypes.FLAME),
-            new IslandTheme("skywars", "SkyWars", "5-Island Sky Cluster • Spears, Swords & Restocking Chests",
+            new IslandTheme("skywars", "SkyWars", "3 Scales (Cherry Shrine, Frostspire, Magma Forge) • 32 Chests",
                     ChatFormatting.AQUA, 5, 0x38BDF8,
                     () -> Blocks.QUARTZ_BRICKS, () -> Blocks.DIAMOND_BLOCK,
                     () -> Blocks.QUARTZ_STAIRS, () -> Blocks.DEEPSLATE_TILE_WALL,
@@ -159,12 +159,18 @@ public final class HubBuilder {
                     () -> Blocks.DEEPSLATE_BRICK_STAIRS, () -> Blocks.DEEPSLATE_TILE_WALL,
                     () -> Blocks.SHROOMLIGHT, () -> Blocks.STAINED_GLASS_PANE.orange(), () -> Blocks.STAINED_GLASS.orange(),
                     () -> Blocks.LANTERN, () -> ParticleTypes.LAVA),
-            new IslandTheme("ffa", "FFA", "16×16 Chunk Pure-Void PvP • Creative Kits & Elytra Sky-Drop",
+            new IslandTheme("ffa", "FFA", "16×16 Open-Void PvP • Unbreakable & Infinite Stacks",
                     ChatFormatting.YELLOW, 4, 0xFACC15,
                     () -> Blocks.SMOOTH_QUARTZ, () -> Blocks.GOLD_BLOCK,
                     () -> Blocks.QUARTZ_STAIRS, () -> Blocks.POLISHED_BLACKSTONE_BRICK_WALL,
                     () -> Blocks.OCHRE_FROGLIGHT, () -> Blocks.STAINED_GLASS_PANE.yellow(), () -> Blocks.STAINED_GLASS.yellow(),
                     () -> Blocks.SEA_LANTERN, () -> ParticleTypes.FIREWORK),
+            new IslandTheme("pit", "The Pit", "Gladiator Ring Colosseum • Sky-Dome Drop • Gold & Perks",
+                    ChatFormatting.GOLD, 3, 0xF59E0B,
+                    () -> Blocks.SANDSTONE, () -> Blocks.GOLD_BLOCK,
+                    () -> Blocks.SANDSTONE_STAIRS, () -> Blocks.SANDSTONE_WALL,
+                    () -> Blocks.GLOWSTONE, () -> Blocks.STAINED_GLASS_PANE.orange(), () -> Blocks.STAINED_GLASS.orange(),
+                    () -> Blocks.LANTERN, () -> ParticleTypes.FLAME),
             new IslandTheme(TARGET_SURVIVAL, "Survival Overworld", "Snow Peak • Windmill • Golden Wheat • Farmhouse",
                     ChatFormatting.GREEN, 2, 0x4ADE80,
                     () -> Blocks.STONE_BRICKS, () -> Blocks.EMERALD_BLOCK,
@@ -194,10 +200,10 @@ public final class HubBuilder {
 
     public static void ensureHubBuilt(ServerLevel voidLevel) {
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        // v5.3.2 Grand Realms Sky Hub marker: BEACON at y-2, WAXED OXIDIZED COPPER_BLOCK at y-4, AIR at y+1.
-        // Older hubs (including v5.3.0/v5.3.1 WAXED UNAFFECTED COPPER_BLOCK) auto-upgrade cleanly!
+        // v5.4.0 Octagonal 8-Realm Grand Sky Hub marker: BEACON at y-2, WAXED OXIDIZED CUT COPPER at y-4, AIR at y+1.
+        // Older hubs (including v5.3.2 WAXED OXIDIZED COPPER_BLOCK) auto-upgrade cleanly!
         boolean hasCurrentHub = voidLevel.getBlockState(c.offset(0, -2, 0)).is(Blocks.BEACON)
-                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().oxidized())
+                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.CUT_COPPER.waxed().oxidized())
                 && voidLevel.getBlockState(c.offset(0, 1, 0)).isAir();
         if (hubBuilt && !cachedPortals.isEmpty() && !cachedLaunchPads.isEmpty() && hasCurrentHub) {
             return;
@@ -211,7 +217,8 @@ public final class HubBuilder {
 
         boolean isOverworldFallback = voidLevel.dimension().equals(Level.OVERWORLD);
         boolean isLegacyUpgrade = !hasCurrentHub
-                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().unaffected())
+                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().oxidized())
+                || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().unaffected())
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.REDSTONE_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.LAPIS_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.AMETHYST_BLOCK)
@@ -222,7 +229,7 @@ public final class HubBuilder {
                 || voidLevel.getBlockState(c).is(Blocks.BEACON));
 
         // 0a. Clear any previous hub entities AND stray sky mobs in the full Grand Archipelago volume!
-        AABB wipeBox = new AABB(cx - 155, cy - 42, cz - 155, cx + 155, cy + 175, cz + 155);
+        AABB wipeBox = new AABB(cx - 160, cy - 42, cz - 160, cx + 160, cy + 175, cz + 160);
         for (Entity e : voidLevel.getEntities((Entity) null, wipeBox,
                 ent -> !(ent instanceof Player) && (
                         ent.entityTags().contains(HUB_ENTITY_TAG)
@@ -383,7 +390,7 @@ public final class HubBuilder {
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                         .append(Component.literal(" v" + FinlandiaMod.getModVersion()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("Grand Realms Sky Hub • 6 Minigames + Survival").withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal("Grand Realms Sky Hub • 7 Minigames + Survival").withStyle(ChatFormatting.WHITE))
                         .append(Component.literal("\n"))
                         .append(Component.literal("Step on any Slime Launch Pad or Right-Click ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal("★ Game Selector").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
@@ -473,8 +480,8 @@ public final class HubBuilder {
     }
 
     private static void buildCentralBeaconMedallion(ServerLevel level, int cx, int cy, int cz) {
-        // v5.3.2 Grand Realms Sky Hub marker at y - 4
-        setBlock(level, new BlockPos(cx, cy - 4, cz), Blocks.COPPER_BLOCK.waxed().oxidized());
+        // v5.4.0 Octagonal 8-Realm Grand Sky Hub marker at y - 4
+        setBlock(level, new BlockPos(cx, cy - 4, cz), Blocks.CUT_COPPER.waxed().oxidized());
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 boolean inner = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
@@ -517,7 +524,7 @@ public final class HubBuilder {
     }
 
     // =========================================================================
-    // 7 BESPOKE SATELLITE REALMS (DISPATCHER + ARCHITECTURAL BUILDERS)
+    // 8 BESPOKE SATELLITE REALMS (DISPATCHER + ARCHITECTURAL BUILDERS)
     // =========================================================================
 
     /**
@@ -533,6 +540,7 @@ public final class HubBuilder {
             case "pillars" -> buildPillarsRealm(level, center, dirX, dirZ, dirty);
             case "makerswars" -> buildMakersWarsRealm(level, center, dirX, dirZ, dirty);
             case "ffa" -> buildFfaRealm(level, center, dirX, dirZ, dirty);
+            case "pit" -> buildPitRealm(level, center, dirX, dirZ, dirty);
             case TARGET_SURVIVAL -> buildSurvivalRealm(level, center, dirX, dirZ, dirty);
             default -> center.above();
         };
@@ -1148,6 +1156,115 @@ public final class HubBuilder {
         // Colossal 3D Grass Block + Diamond Pickaxe Sky Icon!
         buildSkyIconGrassPickaxe(level, uX, uY + 35, uZ, dirty);
         return offsetLocal(uX, uY + 1, uZ, dirX, dirZ, 1.5, 0.0);
+    }
+
+    // --- REALM 8: THE PIT — GLADIATOR RING COLOSSEUM & FLOATING GOLDEN SKY-DOME ---
+    private static BlockPos buildPitRealm(ServerLevel level, BlockPos c, double dirX, double dirZ, Set<Long> dirty) {
+        int pX = c.getX(), pY = c.getY(), pZ = c.getZ();
+        sculptOrganicIsland(level, pX, pY, pZ, 23, 21, 811, 18.0, 2.8,
+                (x, y, z, d, ef) -> {
+                    if (d < 4.0) return ((x + z) & 1) == 0 ? Blocks.GOLD_BLOCK : Blocks.CHISELED_SANDSTONE;
+                    if (d < 11.5) return hash2(x, z, 821) < 0.6 ? Blocks.SAND : Blocks.SANDSTONE;
+                    return hash2(x, z, 823) < 0.35 ? Blocks.RED_SANDSTONE : Blocks.SANDSTONE;
+                },
+                (x, y, z, dTop, under) -> dTop < 3 ? Blocks.SANDSTONE
+                        : (dTop < 7 ? Blocks.RED_SANDSTONE
+                        : (hash2(x, y + z, 827) < 0.10 ? Blocks.MAGMA_BLOCK : Blocks.DEEPSLATE)),
+                false, false, 0.0, dirty);
+
+        // Mini Roman Colosseum Half-Amphitheater framing the rear of the island!
+        for (int dx = -19; dx <= 19; dx++) {
+            for (int dz = -19; dz <= 19; dz++) {
+                double d = Math.hypot(dx, dz);
+                if (d < 13.5 || d > 18.8) continue;
+                double forward = dx * dirX + dz * dirZ;
+                if (forward < -3.0) continue; // Keep arrival front wide open toward Sky Hub!
+                int wallH = d > 16.5 ? 11 : 6;
+                double ang = Math.atan2(dz, dx);
+                boolean archOpen = d > 16.5 && Math.abs(Math.sin(ang * 8.0)) > 0.42;
+                for (int h = 1; h <= wallH; h++) {
+                    if (archOpen && h >= 4 && h <= 8) continue;
+                    Block blk = (h == wallH) ? Blocks.RED_SANDSTONE
+                            : (h == 1 ? Blocks.DEEPSLATE_BRICKS
+                            : (hash2(pX + dx, h + dz, 839) < 0.25 ? Blocks.CRACKED_STONE_BRICKS : Blocks.SANDSTONE));
+                    setSectionFast(level, pX + dx, pY + h, pZ + dz, blk.defaultBlockState(), dirty);
+                }
+                if (d > 17.5 && Math.abs(Math.sin(ang * 4.0)) < 0.14) {
+                    setBlock(level, new BlockPos(pX + dx, pY + wallH + 1, pZ + dz), Blocks.GOLD_BLOCK);
+                    setBlock(level, new BlockPos(pX + dx, pY + wallH + 2, pZ + dz), Blocks.CAMPFIRE);
+                }
+            }
+        }
+
+        // Twin Glowing Molten Lava Fissure Accents flanking the rear plaza
+        for (double side : new double[]{-8.5, 8.5}) {
+            BlockPos pitPool = offsetLocal(pX, pY, pZ, dirX, dirZ, 4.0, side);
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (Math.hypot(dx, dz) <= 2.1) {
+                        boolean rim = Math.hypot(dx, dz) > 1.3;
+                        setBlock(level, pitPool.offset(dx, 0, dz), rim ? Blocks.POLISHED_BLACKSTONE_BRICKS : Blocks.LAVA);
+                        if (!rim) {
+                            setBlock(level, pitPool.offset(dx, -1, dz), Blocks.MAGMA_BLOCK);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Miniature Floating Golden Sky-Dome Crown hovering at Y+18 above the rear amphitheater!
+        BlockPos domeCenter = offsetLocal(pX, pY + 17, pZ, dirX, dirZ, 7.0, 0.0);
+        int dcX = domeCenter.getX(), dcY = domeCenter.getY(), dcZ = domeCenter.getZ();
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                double d = Math.hypot(dx, dz);
+                if (d >= 2.2 && d <= 5.2) {
+                    setSectionFast(level, dcX + dx, dcY, dcZ + dz,
+                            (d < 3.0 ? Blocks.GOLD_BLOCK : Blocks.QUARTZ_BRICKS).defaultBlockState(), dirty);
+                }
+                for (int dy = 1; dy <= 5; dy++) {
+                    double rAtH = Math.sqrt(Math.max(0.0, 25.0 - dy * dy));
+                    if (Math.abs(d - rAtH) <= 0.7 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1 || dy == 5)) {
+                        setSectionFast(level, dcX + dx, dcY + dy, dcZ + dz,
+                                (dy == 5 || dy == 3 ? Blocks.GOLD_BLOCK : Blocks.RED_SANDSTONE).defaultBlockState(), dirty);
+                    }
+                }
+            }
+        }
+        setBlock(level, new BlockPos(dcX, dcY + 6, dcZ), Blocks.GLOWSTONE);
+
+        // Colossal 3D Crossed Golden Gladius Swords & Crimson Crest Sky Icon!
+        buildSkyIconGladiator(level, pX, pY + 34, pZ, dirty);
+        return offsetLocal(pX, pY + 1, pZ, dirX, dirZ, 1.5, 0.0);
+    }
+
+    private static void buildSkyIconGladiator(ServerLevel level, int cx, int cy, int cz, Set<Long> dirty) {
+        // Twin crossed Golden Gladiator Swords + Crimson & Gold Shield Medallion!
+        for (int s : new int[]{-1, 1}) {
+            for (int i = -7; i <= 7; i++) {
+                int bx = cx + s * i;
+                int by = cy + i;
+                Block b = (i < -3) ? Blocks.DARK_OAK_PLANKS : (i == -3 ? Blocks.GOLD_BLOCK : Blocks.GOLD_BLOCK);
+                if (i > -2) b = (Math.abs(i) % 2 == 0) ? Blocks.GOLD_BLOCK : Blocks.OCHRE_FROGLIGHT;
+                setSectionFast(level, bx, by, cz, b.defaultBlockState(), dirty);
+                setSectionFast(level, bx, by, cz + 1, b.defaultBlockState(), dirty);
+            }
+            // Crossguard
+            for (int g = -2; g <= 2; g++) {
+                setSectionFast(level, cx + s * (-3) + g, cy - 3 - s * g, cz, Blocks.RED_NETHER_BRICKS.defaultBlockState(), dirty);
+            }
+        }
+        // Central Crimson & Gold Buckler Shield
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dy = -3; dy <= 3; dy++) {
+                double d = Math.hypot(dx, dy);
+                if (d <= 3.3) {
+                    Block b = d < 1.3 ? Blocks.GLOWSTONE : (d > 2.4 ? Blocks.GOLD_BLOCK : Blocks.RED_NETHER_BRICKS);
+                    setSectionFast(level, cx + dx, cy + dy, cz - 1, b.defaultBlockState(), dirty);
+                    setSectionFast(level, cx + dx, cy + dy, cz + 2, b.defaultBlockState(), dirty);
+                }
+            }
+        }
     }
 
     // =========================================================================

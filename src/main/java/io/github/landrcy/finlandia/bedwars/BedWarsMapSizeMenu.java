@@ -24,15 +24,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 27-slot waiting-lobby GUI allowing players to choose between 1v1 Duel (Ruins), Small (Dreamgrove),
- * Medium (Eastwood), and Large (Aquarium) Bed Wars maps.
+ * 36-slot waiting-lobby GUI allowing players to choose among all 7 Bed Wars maps:
+ * <ul>
+ *   <li>Row 1 (2-Team / 1v1 Duel): <b>Ruins</b>, <b>Lighthouse</b>, <b>Temple</b>, <b>Sakura</b></li>
+ *   <li>Row 2 (4-Team): <b>Dreamgrove</b> (Small), <b>Eastwood</b> (Medium), <b>Aquarium</b> (Large)</li>
+ * </ul>
  */
 public final class BedWarsMapSizeMenu extends ChestMenu {
 
+    private static final int SIZE = 36;
     private static final int SLOT_DUEL = 10;
-    private static final int SLOT_SMALL = 12;
-    private static final int SLOT_MEDIUM = 14;
-    private static final int SLOT_LARGE = 16;
+    private static final int SLOT_LIGHTHOUSE = 12;
+    private static final int SLOT_TEMPLE = 14;
+    private static final int SLOT_SAKURA = 16;
+
+    private static final int SLOT_SMALL = 20;
+    private static final int SLOT_MEDIUM = 22;
+    private static final int SLOT_LARGE = 24;
 
     private final SimpleContainer container;
     private final ServerPlayer viewer;
@@ -49,7 +57,7 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
             MinecraftServer server,
             FinlandiaArcadeManager arcade
     ) {
-        super(MenuType.GENERIC_9x3, syncId, playerInv, container, 3);
+        super(MenuType.GENERIC_9x4, syncId, playerInv, container, 4);
         this.container = container;
         this.viewer = viewer;
         this.session = session;
@@ -60,8 +68,8 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
 
     public static void open(ServerPlayer player, BedWarsSession session, MinecraftServer server, FinlandiaArcadeManager arcade) {
         player.openMenu(new SimpleMenuProvider(
-                (syncId, inv, p) -> new BedWarsMapSizeMenu(syncId, inv, new SimpleContainer(27), player, session, server, arcade),
-                Component.literal("• Bed Wars Map Selector •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                (syncId, inv, p) -> new BedWarsMapSizeMenu(syncId, inv, new SimpleContainer(SIZE), player, session, server, arcade),
+                Component.literal("• Bed Wars Map Selector (7 Maps) •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
         ));
     }
 
@@ -70,15 +78,21 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
 
         ItemStack filler = new ItemStack(Items.STAINED_GLASS_PANE.black());
         filler.set(DataComponents.CUSTOM_NAME, Component.literal(" ").withStyle(s -> s.withItalic(false)));
-        for (int i = 0; i < 27; i++) {
+        for (int i = 0; i < SIZE; i++) {
             container.setItem(i, filler.copy());
         }
 
         BedWarsMapSize current = session.getArena().getMapSize();
+        // Row 1: 4× 2-Team / 1v1 Maps
         placeSizeOption(SLOT_DUEL, BedWarsMapSize.DUEL, Items.IRON_SWORD, ChatFormatting.RED, current == BedWarsMapSize.DUEL);
+        placeSizeOption(SLOT_LIGHTHOUSE, BedWarsMapSize.LIGHTHOUSE, Items.SEA_LANTERN, ChatFormatting.AQUA, current == BedWarsMapSize.LIGHTHOUSE);
+        placeSizeOption(SLOT_TEMPLE, BedWarsMapSize.TEMPLE, Items.CHISELED_SANDSTONE, ChatFormatting.YELLOW, current == BedWarsMapSize.TEMPLE);
+        placeSizeOption(SLOT_SAKURA, BedWarsMapSize.SAKURA, Items.CHERRY_SAPLING, ChatFormatting.LIGHT_PURPLE, current == BedWarsMapSize.SAKURA);
+
+        // Row 2: 3× 4-Team Maps
         placeSizeOption(SLOT_SMALL, BedWarsMapSize.SMALL, Items.OAK_SAPLING, ChatFormatting.GREEN, current == BedWarsMapSize.SMALL);
         placeSizeOption(SLOT_MEDIUM, BedWarsMapSize.MEDIUM, Items.RED_SANDSTONE, ChatFormatting.GOLD, current == BedWarsMapSize.MEDIUM);
-        placeSizeOption(SLOT_LARGE, BedWarsMapSize.LARGE, Items.PRISMARINE_BRICKS, ChatFormatting.AQUA, current == BedWarsMapSize.LARGE);
+        placeSizeOption(SLOT_LARGE, BedWarsMapSize.LARGE, Items.PRISMARINE_BRICKS, ChatFormatting.BLUE, current == BedWarsMapSize.LARGE);
 
         broadcastChanges();
     }
@@ -98,8 +112,8 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
         }
         lore.add(Component.empty());
         boolean duel = size.isDuel1v1();
-        lore.add(Component.literal("• Source: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal(duel ? "Authentic Hypixel 1v1 / 2-Team Map" : "Authentic Hypixel 4v4v4v4 Map")
+        lore.add(Component.literal("• Mode: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                .append(Component.literal(duel ? "2-Team (1v1 / 2v2 / 3v3 / 4v4)" : "4-Team (1v1v1v1 .. 4v4v4v4)")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD))));
         lore.add(Component.literal("• Arena Bounds: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 .append(Component.literal(size.getArenaDiameter() + "x" + size.getArenaDiameter() + " blocks")
@@ -110,7 +124,7 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
                         + size.getEmeraldGeneratorCount() + " Emerald")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))));
         lore.add(Component.literal("• Teams: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal(duel ? "Red vs Blue (1v1 Duel)" : "Red, Blue, Green & Yellow")
+                .append(Component.literal(duel ? "Red vs Blue" : "Red, Blue, Green & Yellow")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.WHITE))));
         lore.add(Component.empty());
         if (selected) {
@@ -130,9 +144,12 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
         if (slotId < 0) {
             return;
         }
-        if (slotId < 27) {
+        if (slotId < SIZE) {
             BedWarsMapSize chosen = switch (slotId) {
                 case SLOT_DUEL -> BedWarsMapSize.DUEL;
+                case SLOT_LIGHTHOUSE -> BedWarsMapSize.LIGHTHOUSE;
+                case SLOT_TEMPLE -> BedWarsMapSize.TEMPLE;
+                case SLOT_SAKURA -> BedWarsMapSize.SAKURA;
                 case SLOT_SMALL -> BedWarsMapSize.SMALL;
                 case SLOT_MEDIUM -> BedWarsMapSize.MEDIUM;
                 case SLOT_LARGE -> BedWarsMapSize.LARGE;

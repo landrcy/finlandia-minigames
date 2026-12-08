@@ -25,6 +25,7 @@ public record FfaArenaSlice(
     public static final int CHUNKS_PER_SIDE = 16;
     public static final int TOTAL_CHUNKS = CHUNKS_PER_SIDE * CHUNKS_PER_SIDE; // Exact 16×16 = 256 chunks!
     public static final int SIZE_BLOCKS = CHUNKS_PER_SIDE * 16; // 256 blocks per side
+    public static final int OUT_OF_BOUNDS_VOID_BUFFER = 50; // 50 blocks of open void before Wither warning zone!
     public static final int SKY_DROP_HEIGHT_ABOVE_TERRAIN = 64;
 
     public FfaArenaSlice(int rotationNumber, int originChunkX, int originChunkZ, int minSurfaceY, int maxSurfaceY) {
@@ -77,6 +78,36 @@ public record FfaArenaSlice(
     public boolean isPositionInside(double x, double z) {
         return x >= minBlockX() + 0.3 && x <= maxBlockX() + 0.7
                 && z >= minBlockZ() + 0.3 && z <= maxBlockZ() + 0.7;
+    }
+
+    /**
+     * Returns the Chebyshev distance (in blocks) outside the 16×16 chunk cutout boundary
+     * ({@code 0.0} anywhere over the chunk terrain, positive in the surrounding open void).
+     */
+    public double distanceOutsideArena(double x, double z) {
+        double dx = 0.0;
+        if (x < minBlockX()) {
+            dx = minBlockX() - x;
+        } else if (x > maxBlockX() + 1.0) {
+            dx = x - (maxBlockX() + 1.0);
+        }
+        double dz = 0.0;
+        if (z < minBlockZ()) {
+            dz = minBlockZ() - z;
+        } else if (z > maxBlockZ() + 1.0) {
+            dz = z - (maxBlockZ() + 1.0);
+        }
+        return Math.max(dx, dz);
+    }
+
+    /** Returns true once a player goes more than {@link #OUT_OF_BOUNDS_VOID_BUFFER} (50) blocks into the void. */
+    public boolean isInOutOfBoundsWitherZone(double x, double z) {
+        return distanceOutsideArena(x, z) > OUT_OF_BOUNDS_VOID_BUFFER;
+    }
+
+    /** Returns true if a block sits inside the 16×16 chunk arena or within the 50-block open-void buffer. */
+    public boolean isBlockWithinPlayableVoidBuffer(BlockPos pos) {
+        return distanceOutsideArena(pos.getX() + 0.5, pos.getZ() + 0.5) <= OUT_OF_BOUNDS_VOID_BUFFER;
     }
 
     /**

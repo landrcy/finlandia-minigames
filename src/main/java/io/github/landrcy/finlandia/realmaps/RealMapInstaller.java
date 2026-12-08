@@ -166,8 +166,16 @@ public final class RealMapInstaller {
         ServerLevel ffaLevel = server.getLevel(io.github.landrcy.finlandia.core.FinlandiaWorlds.FFA_DIMENSION);
         if (ffaLevel != null) {
             FinlandiaMod.getArcadeManager().getFfaGame().ensureLobbyReadyOnly(ffaLevel);
-            FinlandiaMod.LOGGER.info("Pre-built & force-loaded FFA Sky Kit-Builder Lobby in {} (16x16 pure-void arena pre-warming smoothly in background).",
+            FinlandiaMod.LOGGER.info("Pre-built & force-loaded FFA Sky Kit-Builder Lobby in {} (16x16 open-void arena pre-warming smoothly in background).",
                     ffaLevel.dimension().identifier());
+        }
+
+        // Pre-build & force-load standalone The Pit (Gladiator Ring Colosseum + Floating Sky-Dome)!
+        ServerLevel pitLevel = FinlandiaMod.getArcadeManager().getPitGame().resolveLevel(server);
+        if (pitLevel != null) {
+            FinlandiaMod.getArcadeManager().getPitGame().ensureArenaBuilt(pitLevel);
+            FinlandiaMod.LOGGER.info("Pre-built & force-loaded The Pit (Gladiator Ring) in {}.",
+                    pitLevel.dimension().identifier());
         }
 
         // Force-load each real map's critical machinery chunks AND 3x3 spawn area (since custom dimensions have no vanilla spawn chunks!)

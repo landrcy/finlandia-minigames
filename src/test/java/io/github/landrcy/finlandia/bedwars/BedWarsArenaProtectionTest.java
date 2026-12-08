@@ -131,8 +131,10 @@ class BedWarsArenaProtectionTest {
             assertTrue(arena.isInsideNothingBorder(new BlockPos(0, 120 + size.getLobbyOffsetY() + 4, 0)), size + ": Lobby ceiling must be inside border");
 
             // No overlap between Team Island, Mid Island, and Diamond Islands
-            assertTrue(size.getBridgeGapToMid() >= 30, size + ": Expected generous bridge gap to Mid");
-            assertTrue(size.getDiamondDistance() - size.getDiamondRadius() > size.getTeamHalfWidth() + 15,
+            int minBridgeGap = size.isProcedural() ? 12 : 30;
+            int minDiaClearance = size.isProcedural() ? 10 : 15;
+            assertTrue(size.getBridgeGapToMid() >= minBridgeGap, size + ": Expected generous bridge gap to Mid");
+            assertTrue(size.getDiamondDistance() - size.getDiamondRadius() > size.getTeamHalfWidth() + minDiaClearance,
                     size + ": Diamond island must stay well clear of Team island");
 
             // Outside the Nothing Block box is also denied
@@ -160,17 +162,30 @@ class BedWarsArenaProtectionTest {
         assertTrue(BedWarsMapSize.SMALL.getBorderRadius() < BedWarsMapSize.MEDIUM.getBorderRadius());
         assertTrue(BedWarsMapSize.MEDIUM.getBorderRadius() < BedWarsMapSize.LARGE.getBorderRadius());
 
+        assertEquals(7, BedWarsMapSize.values().length);
         assertEquals(BedWarsMapSize.DUEL, BedWarsMapSize.fromName("1v1").orElseThrow());
         assertEquals(BedWarsMapSize.DUEL, BedWarsMapSize.fromName("ruins").orElseThrow());
         assertEquals(BedWarsMapSize.DUEL, BedWarsMapSize.fromName("duel").orElseThrow());
-        assertTrue(BedWarsMapSize.DUEL.isDuel1v1());
-        assertEquals(2, BedWarsMapSize.DUEL.getTeamCount());
-        assertTrue(BedWarsMapSize.DUEL.hasTeam(BedWarsTeamColor.RED));
-        assertTrue(BedWarsMapSize.DUEL.hasTeam(BedWarsTeamColor.BLUE));
-        assertFalse(BedWarsMapSize.DUEL.hasTeam(BedWarsTeamColor.GREEN));
-        assertFalse(BedWarsMapSize.DUEL.hasTeam(BedWarsTeamColor.YELLOW));
-        assertEquals(2, BedWarsMapSize.DUEL.getDiamondGeneratorCount());
-        assertEquals(2, BedWarsMapSize.DUEL.getEmeraldGeneratorCount());
+        assertEquals(BedWarsMapSize.LIGHTHOUSE, BedWarsMapSize.fromName("lighthouse").orElseThrow());
+        assertEquals(BedWarsMapSize.TEMPLE, BedWarsMapSize.fromName("temple").orElseThrow());
+        assertEquals(BedWarsMapSize.SAKURA, BedWarsMapSize.fromName("sakura").orElseThrow());
+        assertEquals(BedWarsMapSize.SAKURA, BedWarsMapSize.fromName("cherry").orElseThrow());
+
+        for (BedWarsMapSize twoTeam : List.of(
+                BedWarsMapSize.DUEL, BedWarsMapSize.LIGHTHOUSE, BedWarsMapSize.TEMPLE, BedWarsMapSize.SAKURA)) {
+            assertTrue(twoTeam.isDuel1v1(), twoTeam + " should be a 2-team map");
+            assertEquals(2, twoTeam.getTeamCount(), twoTeam + " should have 2 teams");
+            assertTrue(twoTeam.hasTeam(BedWarsTeamColor.RED));
+            assertTrue(twoTeam.hasTeam(BedWarsTeamColor.BLUE));
+            assertFalse(twoTeam.hasTeam(BedWarsTeamColor.GREEN));
+            assertFalse(twoTeam.hasTeam(BedWarsTeamColor.YELLOW));
+            assertEquals(2, twoTeam.getDiamondGeneratorCount());
+            assertEquals(2, twoTeam.getEmeraldGeneratorCount());
+        }
+        assertFalse(BedWarsMapSize.DUEL.isProcedural());
+        assertTrue(BedWarsMapSize.LIGHTHOUSE.isProcedural());
+        assertTrue(BedWarsMapSize.TEMPLE.isProcedural());
+        assertTrue(BedWarsMapSize.SAKURA.isProcedural());
 
         assertEquals(BedWarsMapSize.SMALL, BedWarsMapSize.fromName("small").orElseThrow());
         assertEquals(BedWarsMapSize.SMALL, BedWarsMapSize.fromName("dreamgrove").orElseThrow());
@@ -180,8 +195,13 @@ class BedWarsArenaProtectionTest {
         assertEquals(BedWarsMapSize.LARGE, BedWarsMapSize.fromName("aquarium").orElseThrow());
         assertTrue(BedWarsMapSize.fromName("unknown").isEmpty());
         for (BedWarsMapSize size : BedWarsMapSize.values()) {
-            assertTrue(getClass().getClassLoader().getResource(size.getTemplateResource()) != null,
-                    "Missing real Hypixel Bed Wars template: " + size.getTemplateResource());
+            if (!size.isProcedural()) {
+                assertTrue(getClass().getClassLoader().getResource(size.getTemplateResource()) != null,
+                        "Missing real Hypixel Bed Wars template: " + size.getTemplateResource());
+            } else {
+                assertEquals(null, size.getTemplateResource(),
+                        "Procedural map " + size + " should not require a .bwt template");
+            }
         }
     }
 

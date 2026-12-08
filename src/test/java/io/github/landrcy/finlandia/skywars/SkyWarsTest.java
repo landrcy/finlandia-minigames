@@ -81,32 +81,46 @@ class SkyWarsTest {
     }
 
     @Test
-    void arenaHasThreeChestsPerStarterIslandAndMoreOnMainIsland() {
-        List<SkyWarsArenaBuilder.ChestAnchor> starter = SkyWarsArenaBuilder.getStarterChestAnchors();
-        List<SkyWarsArenaBuilder.ChestAnchor> main = SkyWarsArenaBuilder.getMainChestAnchors();
-        List<SkyWarsArenaBuilder.ChestAnchor> all = SkyWarsArenaBuilder.getAllChestAnchors();
+    void arenaHasThreeChestsPerStarterIslandAndMoreOnMainIslandAcrossAllThreeSizes() {
+        assertEquals(3, SkyWarsMapSize.values().length);
+        assertEquals(SkyWarsMapSize.SMALL, SkyWarsMapSize.fromName("small").orElseThrow());
+        assertEquals(SkyWarsMapSize.SMALL, SkyWarsMapSize.fromName("cherry").orElseThrow());
+        assertEquals(SkyWarsMapSize.MEDIUM, SkyWarsMapSize.fromName("medium").orElseThrow());
+        assertEquals(SkyWarsMapSize.MEDIUM, SkyWarsMapSize.fromName("frostspire").orElseThrow());
+        assertEquals(SkyWarsMapSize.LARGE, SkyWarsMapSize.fromName("large").orElseThrow());
+        assertEquals(SkyWarsMapSize.LARGE, SkyWarsMapSize.fromName("magma").orElseThrow());
+        assertTrue(SkyWarsMapSize.fromName("invalid").isEmpty());
 
-        assertEquals(8, SkyWarsArenaBuilder.MAX_PLAYERS);
-        assertEquals(3, SkyWarsArenaBuilder.CHESTS_PER_STARTER_ISLAND);
-        assertEquals(24, starter.size());
-        assertEquals(8, main.size());
-        assertTrue(main.size() > SkyWarsArenaBuilder.CHESTS_PER_STARTER_ISLAND,
-                "Main island must have more chests than each starter island");
-        assertEquals(32, all.size());
+        assertTrue(SkyWarsMapSize.SMALL.getStarterDist() < SkyWarsMapSize.MEDIUM.getStarterDist());
+        assertTrue(SkyWarsMapSize.MEDIUM.getStarterDist() < SkyWarsMapSize.LARGE.getStarterDist());
 
-        // Verify EXACTLY 3 starter chests per starter island (0..7) and all 32 coordinates are distinct
-        Map<Integer, Integer> perIsland = new HashMap<>();
-        Set<BlockPos> uniquePos = new HashSet<>();
-        for (SkyWarsArenaBuilder.ChestAnchor anchor : all) {
-            assertTrue(uniquePos.add(anchor.pos()), "Duplicate chest anchor at " + anchor.pos());
-            assertTrue(SkyWarsArenaBuilder.isWithinBuildBounds(anchor.pos()), "Chest outside bounds: " + anchor.pos());
-            if (!anchor.isMainChest()) {
-                perIsland.merge(anchor.islandIndex(), 1, Integer::sum);
+        for (SkyWarsMapSize size : SkyWarsMapSize.values()) {
+            List<SkyWarsArenaBuilder.ChestAnchor> starter = SkyWarsArenaBuilder.getStarterChestAnchors(size);
+            List<SkyWarsArenaBuilder.ChestAnchor> main = SkyWarsArenaBuilder.getMainChestAnchors(size);
+            List<SkyWarsArenaBuilder.ChestAnchor> all = SkyWarsArenaBuilder.getAllChestAnchors(size);
+
+            assertEquals(8, SkyWarsArenaBuilder.MAX_PLAYERS);
+            assertEquals(3, SkyWarsArenaBuilder.CHESTS_PER_STARTER_ISLAND);
+            assertEquals(24, starter.size(), size + " must have 24 starter chests");
+            assertEquals(8, main.size(), size + " must have 8 mid chests");
+            assertTrue(main.size() > SkyWarsArenaBuilder.CHESTS_PER_STARTER_ISLAND,
+                    size + ": Main island must have more chests than each starter island");
+            assertEquals(32, all.size(), size + " must have 32 total chests");
+
+            // Verify EXACTLY 3 starter chests per starter island (0..7) and all 32 coordinates are distinct
+            Map<Integer, Integer> perIsland = new HashMap<>();
+            Set<BlockPos> uniquePos = new HashSet<>();
+            for (SkyWarsArenaBuilder.ChestAnchor anchor : all) {
+                assertTrue(uniquePos.add(anchor.pos()), size + ": Duplicate chest anchor at " + anchor.pos());
+                assertTrue(SkyWarsArenaBuilder.isWithinBuildBounds(anchor.pos()), size + ": Chest outside bounds: " + anchor.pos());
+                if (!anchor.isMainChest()) {
+                    perIsland.merge(anchor.islandIndex(), 1, Integer::sum);
+                }
             }
-        }
-        assertEquals(8, perIsland.size());
-        for (int i = 0; i < 8; i++) {
-            assertEquals(3, perIsland.get(i), "Starter island " + i + " must have exactly 3 chests");
+            assertEquals(8, perIsland.size(), size + ": Expected 8 starter islands");
+            for (int i = 0; i < 8; i++) {
+                assertEquals(3, perIsland.get(i), size + ": Starter island " + i + " must have exactly 3 chests");
+            }
         }
         assertFalse(SkyWarsArenaBuilder.isWithinBuildBounds(new BlockPos(0, SkyWarsArenaBuilder.VOID_Y - 1, 0)));
     }

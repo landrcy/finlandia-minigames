@@ -133,6 +133,7 @@ public final class SkyWarsGame implements FinlandiaGame {
     );
 
     private State state = State.WAITING;
+    private SkyWarsMapSize currentMapSize = SkyWarsMapSize.DEFAULT;
     private boolean arenaBuilt = false;
     private boolean soloMode = false;
     private long tickCount = 0L;
@@ -145,6 +146,10 @@ public final class SkyWarsGame implements FinlandiaGame {
 
     public SkyWarsGame(PlayerStateStore sharedStates) {
         this.sharedStates = sharedStates;
+    }
+
+    public SkyWarsMapSize getMapSize() {
+        return currentMapSize;
     }
 
     /** Exact ceiling of two-thirds: 1->1 (Solo supported!), 2->2, 3->2, 4->3, 6->4, 8->6. */
@@ -219,15 +224,15 @@ public final class SkyWarsGame implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "8 Floating Sky Islands + Grand Mid Citadel • Loot & Fight!";
+        return "3 Scales (Cherry Shrine, Frostspire, Magma Forge) • 32 Chests & Sky PvP!";
     }
 
     @Override
     public List<String> menuLore() {
         return List.of(
-                "8 Starter Sky Islands (3 chests each) + Grand Mid Citadel (8 chests)",
-                "Start with Full Leather, Stone Tools & 32 Stone (No Axes in SkyWars!)",
-                "Opened chests show a 1:00 timer & restock (+10s each time)",
+                "3 Custom Scales: Cherry Shrine (Small), Frostspire (Med), Magma Forge (Large)",
+                "8 Starter Islands (3 chests each) + 8 Mid Chests • Full Leather & 32 Stone!",
+                "Opened chests show a 1:00 timer & restock (+10s each time) • No Axes!",
                 "Swords, Spears, Pearls, Wind Charges, Fireworks & Maces • Solo or 8 Players!"
         );
     }
@@ -245,7 +250,7 @@ public final class SkyWarsGame implements FinlandiaGame {
     @Override
     public String getStatusBadge() {
         return switch (state) {
-            case WAITING -> "Waiting (" + participants.size() + "/" + MAX_PLAYERS + ")";
+            case WAITING -> currentMapSize.getMapName() + " (" + participants.size() + "/" + MAX_PLAYERS + ")";
             case STARTING -> "Starting (" + countdownSeconds + "s)";
             case CAGE_COUNTDOWN -> "Dropping Cages...";
             case ACTIVE -> soloMode
@@ -271,7 +276,7 @@ public final class SkyWarsGame implements FinlandiaGame {
 
     private void ensureBuilt(ServerLevel level) {
         if (!arenaBuilt && level != null) {
-            SkyWarsArenaBuilder.ensureArenaAndLobbyBuilt(level);
+            SkyWarsArenaBuilder.ensureArenaAndLobbyBuilt(level, currentMapSize);
             arenaBuilt = true;
         }
     }
@@ -351,9 +356,10 @@ public final class SkyWarsGame implements FinlandiaGame {
         giveLobbyHotbar(player, readyPlayers.contains(player.getUUID()));
     }
 
-    private static void giveLobbyHotbar(ServerPlayer player, boolean isReady) {
+    private void giveLobbyHotbar(ServerPlayer player, boolean isReady) {
         player.getInventory().clearContent();
         player.getInventory().setItem(0, HubItems.createReadyStar(isReady));
+        player.getInventory().setItem(2, HubItems.createSkyWarsMapItem(currentMapSize));
         player.getInventory().setItem(4, HubItems.createGameMenuStar());
         player.getInventory().setItem(8, HubItems.createReturnHubBed());
         player.containerMenu.broadcastChanges();
@@ -490,8 +496,59 @@ public final class SkyWarsGame implements FinlandiaGame {
 
     @Override
     public void openLobbyConfig(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("SkyWars: 8 Starter Islands + Grand Mid Citadel • Opened chests restock on a 1:00 timer (+10s each restock)!")
-                .withStyle(ChatFormatting.AQUA));
+        if (state != State.WAITING && state != State.STARTING) {
+            player.sendSystemMessage(Component.literal("You can only switch the SkyWars map before the match starts!")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
+        SkyWarsMapSizeMenu.open(player, this, player.level().getServer(), FinlandiaMod.getArcadeManager());
+    }
+
+    /**
+     * Switches the active SkyWars archipelago ({@code Cherry Shrine} Small, {@code Frostspire} Medium,
+     * {@code Magma Forge} Large) in-place while in lobby!
+     */
+    public boolean changeMapSize(ServerPlayer requester, SkyWarsMapSize newSize, MinecraftServer server) {
+        if (newSize == null) {
+            return false;
+        }
+        if (state != State.WAITING && state != State.STARTING) {
+            if (requester != null) {
+                requester.sendSystemMessage(Component.literal("You can only change the SkyWars map before the match starts!")
+                        .withStyle(ChatFormatting.RED));
+            }
+            return false;
+        }
+        if (this.currentMapSize == newSize) {
+            if (requester != null) {
+                requester.sendSystemMessage(Component.literal("SkyWars map is already ")
+                        .withStyle(ChatFormatting.YELLOW)
+                        .append(Component.literal(newSize.getMapName() + " (" + newSize.getDisplayName() + ")")
+                                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
+                        .append(Component.literal("!").withStyle(ChatFormatting.YELLOW)));
+            }
+            return false;
+        }
+
+        this.currentMapSize = newSize;
+        ServerLevel level = getLevel(server);
+        if (level != null) {
+            clearAllTimerHolograms(level);
+            SkyWarsArenaBuilder.resetArena(level, currentMapSize);
+            arenaBuilt = true;
+        }
+        for (ServerPlayer sp : getOnlineParticipants(server)) {
+            HubItems.replaceHubItem(sp, HubItems.ID_GAME_CONFIG, 2, HubItems.createSkyWarsMapItem(currentMapSize));
+        }
+        String actor = requester != null ? requester.getName().getString() : "Server";
+        broadcast(server, Component.literal(actor).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                .append(Component.literal(" switched SkyWars map to ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(newSize.getMapName() + " (" + newSize.getDisplayName() + ")")
+                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                .append(Component.literal(" — " + newSize.getRushTag() + "!").withStyle(ChatFormatting.YELLOW)));
+        SoundHelper.playAll(getOnlineParticipants(server), SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.25f);
+        updateBossBar(server);
+        return true;
     }
 
     @Override
@@ -513,7 +570,7 @@ public final class SkyWarsGame implements FinlandiaGame {
         spectatorGhosts.clear();
         if (level != null && arenaBuilt) {
             clearAllTimerHolograms(level);
-            SkyWarsArenaBuilder.resetArena(level);
+            SkyWarsArenaBuilder.resetArena(level, currentMapSize);
         }
         chestStates.clear();
         state = State.WAITING;
@@ -535,7 +592,7 @@ public final class SkyWarsGame implements FinlandiaGame {
         }
 
         // Rebuild pristine archipelago, open sky above Mid, and lock each chest's single invisible tier!
-        SkyWarsArenaBuilder.resetArena(level);
+        SkyWarsArenaBuilder.resetArena(level, currentMapSize);
         SkyWarsArenaBuilder.clearWaitingLobby(level);
         activePlayers.clear();
         spectatorGhosts.clear();
@@ -555,7 +612,7 @@ public final class SkyWarsGame implements FinlandiaGame {
             ServerPlayer sp = online.get(i);
             int islandIdx = SkyWarsArenaBuilder.SPAWN_ASSIGNMENT_ORDER[i];
             activePlayers.put(sp.getUUID(), new SkyPlayer(sp.getUUID(), islandIdx));
-            SkyWarsArenaBuilder.buildStartCage(level, islandIdx);
+            SkyWarsArenaBuilder.buildStartCage(level, currentMapSize, islandIdx);
 
             sharedStates.prepareClean(sp, GameType.SURVIVAL);
             PlayerStateStore.resetPlayerAttributes(sp);
@@ -564,12 +621,12 @@ public final class SkyWarsGame implements FinlandiaGame {
             sp.onUpdateAbilities();
             giveStarterKit(sp);
 
-            Vec3 spawn = SkyWarsArenaBuilder.getStarterSpawnPos(islandIdx);
-            float yaw = SkyWarsArenaBuilder.getStarterSpawnYaw(islandIdx);
+            Vec3 spawn = SkyWarsArenaBuilder.getStarterSpawnPos(currentMapSize, islandIdx);
+            float yaw = SkyWarsArenaBuilder.getStarterSpawnYaw(currentMapSize, islandIdx);
             sp.teleportTo(level, spawn.x, spawn.y, spawn.z, Set.of(), yaw, 15.0f, true);
             SoundHelper.sendTitle(
                     sp,
-                    Component.literal("SKYWARS").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                    Component.literal("SKYWARS • " + currentMapSize.getMapName().toUpperCase()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
                     Component.literal(soloMode
                             ? "Solo Mode • Cages drop in 3s!"
                             : count + " Players • Loot Your 3 Island Chests!").withStyle(ChatFormatting.YELLOW),
@@ -611,7 +668,7 @@ public final class SkyWarsGame implements FinlandiaGame {
             return;
         }
         for (int i = 0; i < MAX_PLAYERS; i++) {
-            SkyWarsArenaBuilder.removeStartCage(level, i);
+            SkyWarsArenaBuilder.removeStartCage(level, currentMapSize, i);
         }
 
         state = State.ACTIVE;
@@ -630,7 +687,7 @@ public final class SkyWarsGame implements FinlandiaGame {
         }
 
         broadcast(server, Component.literal("========================================").withStyle(ChatFormatting.AQUA));
-        broadcast(server, Component.literal("  SKYWARS" + (soloMode ? " (SOLO MODE)" : "")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        broadcast(server, Component.literal("  SKYWARS • " + currentMapSize.getMapName() + (soloMode ? " (SOLO)" : "")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         broadcast(server, Component.literal("  Loot your 3 island chests and bridge to Mid for stronger gear!").withStyle(ChatFormatting.YELLOW));
         broadcast(server, Component.literal("  Opened chests restock after 1:00 (+10s each restock)!").withStyle(ChatFormatting.GREEN));
         broadcast(server, Component.literal("========================================").withStyle(ChatFormatting.AQUA));
@@ -644,12 +701,12 @@ public final class SkyWarsGame implements FinlandiaGame {
     private void initializeAllChests(ServerLevel level, MinecraftServer server) {
         clearAllTimerHolograms(level);
         chestStates.clear();
-        SkyWarsArenaBuilder.placeAllChestBlocks(level);
+        SkyWarsArenaBuilder.placeAllChestBlocks(level, currentMapSize);
 
         RandomSource rng = level.getRandom();
         var registries = server != null ? server.registryAccess() : level.registryAccess();
 
-        for (SkyWarsArenaBuilder.ChestAnchor anchor : SkyWarsArenaBuilder.getAllChestAnchors()) {
+        for (SkyWarsArenaBuilder.ChestAnchor anchor : SkyWarsArenaBuilder.getAllChestAnchors(currentMapSize)) {
             SkyWarsChestTier lockedTier = SkyWarsChestTier.roll(rng, anchor.isMainChest());
             chestStates.put(anchor.pos(), new ChestState(anchor, lockedTier));
             if (level.getBlockEntity(anchor.pos()) instanceof ChestBlockEntity chestBe) {
@@ -1063,7 +1120,7 @@ public final class SkyWarsGame implements FinlandiaGame {
         ServerLevel level = getLevel(server);
         if (level != null) {
             clearAllTimerHolograms(level);
-            SkyWarsArenaBuilder.resetArena(level);
+            SkyWarsArenaBuilder.resetArena(level, currentMapSize);
         }
         chestStates.clear();
         activePlayers.clear();
@@ -1257,15 +1314,15 @@ public final class SkyWarsGame implements FinlandiaGame {
             boolean r = readyPlayers.contains(viewer.getUUID());
             extra = List.of(
                     r ? "§a✔ Ready: §f" + readyPlayers.size() + "/" + req : "§e★ Ready: §f" + readyPlayers.size() + "/" + req + " §7(/ready)",
-                    "§7Islands: §f8 Starter §8• §b1 Mid",
+                    "§7Map: §b" + currentMapSize.getMapName() + " §8(" + currentMapSize.getDisplayName() + ")",
                     "§7Chests: §e1:00 restock §8(+10s/use)"
             );
         } else {
             SkyPlayer mine = activePlayers.get(viewer.getUUID());
             int myKills = mine != null ? mine.kills : 0;
             extra = List.of(
-                    soloMode ? "§bMode: §fSolo SkyWars" : "§aAlive: §f" + countAlivePlayers() + "/" + Math.max(1, initialPlayerCount) + " §7| §eKills: §f" + myKills,
-                    "§7Chests: §f3/Starter §8• §b8 Mid",
+                    soloMode ? "§bMode: §fSolo • " + currentMapSize.getMapName() : "§aAlive: §f" + countAlivePlayers() + "/" + Math.max(1, initialPlayerCount) + " §7| §eKills: §f" + myKills,
+                    "§7Map: §b" + currentMapSize.getMapName() + " §8• §f32 Chests",
                     "§7Open chest → §e1:00+ §7restock"
             );
         }

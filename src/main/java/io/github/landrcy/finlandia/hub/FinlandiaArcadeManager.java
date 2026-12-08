@@ -10,6 +10,7 @@ import io.github.landrcy.finlandia.ffa.FfaGame;
 import io.github.landrcy.finlandia.games.FinlandiaGame;
 import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
 import io.github.landrcy.finlandia.pillars.PillarsOfFortuneGame;
+import io.github.landrcy.finlandia.pit.PitGame;
 import io.github.landrcy.finlandia.realmaps.RealMapGame;
 import io.github.landrcy.finlandia.realmaps.RealMapSpec;
 import io.github.landrcy.finlandia.skywars.SkyWarsGame;
@@ -51,7 +52,8 @@ import java.util.UUID;
  * Master controller for the • finlandia • Grand Realms Sky Hub,
  * parabolic Slime Launch Pads, ornate walk-in island portals, island Villager NPCs,
  * Nether Star Game Selector, Survival Overworld portal, Void Bed Wars, Makers Wars II,
- * Custom Pillars of Fortune, Custom SkyWars, Dungeon of the Arbalist, and 16×16 Chunk Pure-Void FFA!
+ * Custom Pillars of Fortune, Custom SkyWars, Dungeon of the Arbalist, 16×16 Chunk Open-Void FFA,
+ * and Standalone The Pit (Gladiator Ring)!
  */
 public final class FinlandiaArcadeManager {
 
@@ -60,7 +62,7 @@ public final class FinlandiaArcadeManager {
     private static final int HUB_BUFF_DURATION_TICKS = 80;
     private static final int LAUNCH_DURATION_TICKS = 34; // 1.7s silky-smooth parabolic arc (zero flying-kick risk!)
     private static final long LAUNCH_COOLDOWN_TICKS = 30L;
-    private static final int HUB_SAFE_RADIUS = 150;
+    private static final int HUB_SAFE_RADIUS = 155;
 
     private static final class ActiveLaunch {
         final HubBuilder.LaunchPad pad;
@@ -85,6 +87,7 @@ public final class FinlandiaArcadeManager {
     private final PillarsOfFortuneGame pillarsGame = new PillarsOfFortuneGame(sharedStates);
     private final SkyWarsGame skyWarsGame = new SkyWarsGame(sharedStates);
     private final FfaGame ffaGame = new FfaGame(sharedStates);
+    private final PitGame pitGame = new PitGame(sharedStates);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -100,6 +103,7 @@ public final class FinlandiaArcadeManager {
         registerGame(skyWarsGame);
         registerGame(new RealMapGame(RealMapSpec.ARBALIST, sharedStates));
         registerGame(ffaGame);
+        registerGame(pitGame);
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -124,6 +128,10 @@ public final class FinlandiaArcadeManager {
 
     public FfaGame getFfaGame() {
         return ffaGame;
+    }
+
+    public PitGame getPitGame() {
+        return pitGame;
     }
 
     public boolean isLaunching(UUID playerId) {
@@ -178,6 +186,7 @@ public final class FinlandiaArcadeManager {
             case "sw", "sky_wars" -> "skywars";
             case "arb", "dungeon", "dungeonofthearbalist", "dungeon_of_the_arbalist" -> "arbalist";
             case "freeforall", "free_for_all", "kitpvp", "kit" -> "ffa";
+            case "thepit", "the_pit", "gladiator", "colosseum", "gladiator_ring" -> "pit";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));

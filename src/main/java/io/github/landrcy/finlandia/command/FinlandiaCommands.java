@@ -18,6 +18,9 @@ import io.github.landrcy.finlandia.ffa.FfaGame;
 import io.github.landrcy.finlandia.games.FinlandiaGame;
 import io.github.landrcy.finlandia.hub.FinlandiaArcadeManager;
 import io.github.landrcy.finlandia.hub.GameSelectorMenu;
+import io.github.landrcy.finlandia.pit.PitGame;
+import io.github.landrcy.finlandia.skywars.SkyWarsGame;
+import io.github.landrcy.finlandia.skywars.SkyWarsMapSize;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -36,7 +39,8 @@ import java.util.Optional;
 
 /**
  * Brigadier commands for {@code /hub}, {@code /lobby}, {@code /menu}, {@code /play}, {@code /ready},
- * {@code /party} ({@code /p}, {@code /pc}), {@code /bw}, {@code /ffa}, {@code /ench}, and {@code /finlandia}.
+ * {@code /party} ({@code /p}, {@code /pc}), {@code /bw}, {@code /sw}, {@code /ffa}, {@code /pit},
+ * {@code /ench}, and {@code /finlandia}.
  */
 public final class FinlandiaCommands {
 
@@ -50,6 +54,8 @@ public final class FinlandiaCommands {
         BedWarsManager bedWars = arcade.getBedWarsManager();
         PartyManager party = arcade.getPartyManager();
         FfaGame ffa = arcade.getFfaGame();
+        SkyWarsGame skyWars = arcade.getSkyWarsGame();
+        PitGame pit = arcade.getPitGame();
 
         SuggestionProvider<CommandSourceStack> gameSuggestions = (ctx, builder) -> {
             String rem = builder.getRemaining().toLowerCase(Locale.ROOT);
@@ -89,8 +95,22 @@ public final class FinlandiaCommands {
                     builder.suggest(size.getId());
                 }
                 String mapLower = size.getMapName().toLowerCase(Locale.ROOT);
-                if (mapLower.startsWith(rem)) {
+                if (!mapLower.equals(size.getId()) && mapLower.startsWith(rem)) {
                     builder.suggest(mapLower);
+                }
+            }
+            return builder.buildFuture();
+        };
+
+        SuggestionProvider<CommandSourceStack> swMapSuggestions = (ctx, builder) -> {
+            String rem = builder.getRemaining().toLowerCase(Locale.ROOT);
+            for (SkyWarsMapSize size : SkyWarsMapSize.values()) {
+                if (size.getId().startsWith(rem)) {
+                    builder.suggest(size.getId());
+                }
+                String mapSlug = size.getMapName().toLowerCase(Locale.ROOT).replace(' ', '_');
+                if (mapSlug.startsWith(rem)) {
+                    builder.suggest(mapSlug);
                 }
             }
             return builder.buildFuture();
@@ -176,11 +196,17 @@ public final class FinlandiaCommands {
         // /bw commands
         dispatcher.register(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions, modeSuggestions));
 
+        // /sw commands (SkyWars map switcher: Cherry Shrine Small, Frostspire Medium, Magma Forge Large!)
+        dispatcher.register(buildSkyWarsTree("sw", arcade, skyWars, swMapSuggestions));
+
+        // /pit commands (Standalone The Pit: shop, perks, spawn, stats!)
+        dispatcher.register(buildPitTree("pit", arcade, pit));
+
         // /ffa commands & /ench shortcut (FFA Kit-Builder Lobby enchant helper)
         dispatcher.register(buildFfaTree("ffa", buildContext, arcade, ffa));
         dispatcher.register(buildFfaEnchantTree("ench", buildContext, ffa));
 
-        // /finlandia info + /finlandia bw ... + /finlandia ffa ... + /finlandia hub + /finlandia survival + /finlandia stopall
+        // /finlandia info + subcommands
         dispatcher.register(Commands.literal("finlandia")
                 .executes(ctx -> {
                     sendServerInfo(ctx.getSource(), arcade);
@@ -217,7 +243,101 @@ public final class FinlandiaCommands {
                             return Command.SINGLE_SUCCESS;
                         }))
                 .then(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions, modeSuggestions))
+                .then(buildSkyWarsTree("sw", arcade, skyWars, swMapSuggestions))
+                .then(buildPitTree("pit", arcade, pit))
                 .then(buildFfaTree("ffa", buildContext, arcade, ffa)));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildSkyWarsTree(
+            String literal,
+            FinlandiaArcadeManager arcade,
+            SkyWarsGame skyWars,
+            SuggestionProvider<CommandSourceStack> swMapSuggestions
+    ) {
+        Command<CommandSourceStack> sizeHandler = ctx -> {
+            ServerPlayer player = ctx.getSource().getPlayerOrException();
+            String raw = StringArgumentType.getString(ctx, "size");
+            Optional<SkyWarsMapSize> sizeOpt = SkyWarsMapSize.fromName(raw);
+            if (sizeOpt.isEmpty()) {
+                player.sendSystemMessage(Component.literal("Valid SkyWars maps: small (cherry_shrine), medium (frostspire), large (magma_forge)")
+                        .withStyle(ChatFormatting.RED));
+                return 0;
+            }
+            skyWars.changeMapSize(player, sizeOpt.get(), ctx.getSource().getServer());
+            arcade.syncHudToAll(ctx.getSource().getServer());
+            return Command.SINGLE_SUCCESS;
+        };
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "skywars", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("size")
+                        .then(Commands.argument("size", StringArgumentType.word())
+                                .suggests(swMapSuggestions)
+                                .executes(sizeHandler)))
+                .then(Commands.literal("map")
+                        .then(Commands.argument("size", StringArgumentType.word())
+                                .suggests(swMapSuggestions)
+                                .executes(sizeHandler)))
+                .then(Commands.literal("ready").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    skyWars.toggleReady(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("leave").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.leaveCurrentGame(player, ctx.getSource().getServer(), false);
+                    return Command.SINGLE_SUCCESS;
+                }));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildPitTree(
+            String literal,
+            FinlandiaArcadeManager arcade,
+            PitGame pit
+    ) {
+        Command<CommandSourceStack> spawnCmd = ctx -> {
+            ServerPlayer player = ctx.getSource().getPlayerOrException();
+            if (!pit.isParticipant(player.getUUID())) {
+                arcade.joinGame(player, "pit", ctx.getSource().getServer());
+                return Command.SINGLE_SUCCESS;
+            }
+            return pit.respawnCommand(player, ctx.getSource().getServer()) ? Command.SINGLE_SUCCESS : 0;
+        };
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "pit", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("shop").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    pit.openShop(player);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("perks").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    pit.openPerks(player);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("spawn").executes(spawnCmd))
+                .then(Commands.literal("respawn").executes(spawnCmd))
+                .then(Commands.literal("stats").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    PitGame.PitProfile p = pit.getOrCreateProfile(player.getUUID());
+                    player.sendSystemMessage(Component.literal("⚔ THE PIT Stats • Level [" + p.getLevel() + "] • "
+                                    + pit.getGold(player.getUUID()) + "g • Streak: " + pit.getKillStreak(player.getUUID())
+                                    + (pit.getBounty(player.getUUID()) > 0 ? " (Bounty: " + pit.getBounty(player.getUUID()) + "g)" : ""))
+                            .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("leave").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.leaveCurrentGame(player, ctx.getSource().getServer(), false);
+                    return Command.SINGLE_SUCCESS;
+                }));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildFfaEnchantTree(
@@ -449,7 +569,7 @@ public final class FinlandiaCommands {
             String raw = StringArgumentType.getString(ctx, "size");
             Optional<BedWarsMapSize> sizeOpt = BedWarsMapSize.fromName(raw);
             if (sizeOpt.isEmpty()) {
-                player.sendSystemMessage(Component.literal("Valid Bed Wars maps: 1v1 (ruins), small (dreamgrove), medium (eastwood), large (aquarium)")
+                player.sendSystemMessage(Component.literal("Valid Bed Wars maps: ruins (1v1), lighthouse, temple, sakura, dreamgrove (small), eastwood (medium), aquarium (large)")
                         .withStyle(ChatFormatting.RED));
                 return 0;
             }
@@ -518,7 +638,7 @@ public final class FinlandiaCommands {
                                             String rawSize = StringArgumentType.getString(ctx, "size");
                                             Optional<BedWarsMapSize> sizeOpt = BedWarsMapSize.fromName(rawSize);
                                             if (sizeOpt.isEmpty()) {
-                                                player.sendSystemMessage(Component.literal("Valid Bed Wars maps: 1v1 (ruins), small (dreamgrove), medium (eastwood), large (aquarium)")
+                                                player.sendSystemMessage(Component.literal("Valid Bed Wars maps: ruins (1v1), lighthouse, temple, sakura, dreamgrove (small), eastwood (medium), aquarium (large)")
                                                         .withStyle(ChatFormatting.RED));
                                                 return 0;
                                             }
@@ -644,32 +764,34 @@ public final class FinlandiaCommands {
             names.append(g.displayName());
         }
         source.sendSuccess(() -> Component.literal("Games (" + arcade.getGames().size() + "): " + names).withStyle(ChatFormatting.GRAY), false);
-        source.sendSuccess(() -> Component.literal("Commands: /hub | /survival | /menu | /play <game> | /ffa | /enchant | /party | /ready | /bw | /leave")
+        source.sendSuccess(() -> Component.literal("Commands: /hub | /survival | /menu | /play <game> | /pit | /sw | /ffa | /enchant | /party | /ready | /bw | /leave")
                 .withStyle(ChatFormatting.YELLOW), false);
     }
 
     private static void sendBedWarsHelp(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("• Finlandia Minigames Commands •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
         source.sendSuccess(() -> Component.literal("  /hub (or /lobby)").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Warp to the Grand Floating-Islands Sky Hub").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal(" - Warp to the Grand Octagonal Floating-Islands Sky Hub").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /survival").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Warp back to the regular Survival Overworld").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /menu (or /play <game>)").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Open the Game Selector menu (6 games)").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal(" - Open the Game Selector menu (7 games)").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /pit | /pit shop | /pit perks | /pit spawn").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(" - The Pit (Gladiator Ring): Sky-Dome Slow-Falling PvP, Gold & Perks!").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /sw | /sw size <small|medium|large>").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(" - SkyWars: Cherry Shrine (Small), Frostspire (Med), Magma Forge (Large)!").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /ffa | /ffa drop | /enchant <name> [lvl]").withStyle(ChatFormatting.LIGHT_PURPLE)
-                .append(Component.literal(" - 16-Chunk FFA: Creative Kit Lobby, /enchant & Elytra Sky-Drop!").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal(" - 16×16 Open-Void FFA: Unbreakable Kits, Infinite Stacks & Kill-Refresh Totems!").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /party (or /p)").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Create & lead a party (invite, warp, chat, team together)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /ready (or /bw ready)").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Toggle Ready in Bed Wars, Pillars of Fortune, or SkyWars lobby").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /bw mode <1v1|2v2|3v3|4v4|1v1v1v1|2v2v2v2|3v3v3v3|4v4v4v4>").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Pick any 2-team or 4-team Bed Wars gamemode").withStyle(ChatFormatting.GRAY)), false);
-        source.sendSuccess(() -> Component.literal("  /bw map <1v1|dreamgrove|eastwood|aquarium>").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Pick 1v1 (Ruins), Small (Dreamgrove), Medium (Eastwood), or Large (Aquarium)").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /bw map <ruins|lighthouse|temple|sakura|dreamgrove|eastwood|aquarium>").withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal(" - Pick any of the 7 Bed Wars maps (4× 1v1 + 3× 4-Team)!").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /leave").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Exit your current minigame or real map cleanly").withStyle(ChatFormatting.GRAY)), false);
-        source.sendSuccess(() -> Component.literal("  /bw").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Warp straight into Bed Wars").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /finlandia star | /finlandia survival | /finlandia leave").withStyle(ChatFormatting.GOLD), false);
     }
 }
