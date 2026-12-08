@@ -1,11 +1,15 @@
-# • finlandia • Minigames Mod (`v5.6.5`)
+# • finlandia • Minigames Mod (`v5.6.6`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **TNT Fall** with **97%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **Bed Wars** with crisp **4×4 pixel-art shop currency icons**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.4` → **`5.6.5`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.5` → **`5.6.6`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.6`
+- **Crisp 4×4 Pixel-Art Bed Wars Shop Cost Icons ([`ShopCostBadgeRenderer`](src/client/java/io/github/landrcy/finlandia/client/ShopCostBadgeRenderer.java))**:
+  - Replaced oversized 8×8 downscaled vanilla currency textures with bespoke hand-crafted **4×4 pixel-art bitmaps** for **Iron Ingot**, **Gold Ingot**, **Diamond**, **Emerald**, **Fireball**, and **Ender Pearl**, unified inside a single crisp 1px black silhouette outline right beside the 3×5 cost numbers — leaving the vast majority of every Bed Wars shop & upgrade icon cleanly visible and fitting even 3-digit prices (`120` Iron) pixel-perfectly inside the slot frame!
 
 ## What's New in `v5.6.5`
 - **TNT Fall Maximum Falling Chaos & 97%+ Support Reduction ([`TntFallArenaBuilder`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallArenaBuilder.java), [`TntFallFallingBlockMixin`](src/main/java/io/github/landrcy/finlandia/mixin/TntFallFallingBlockMixin.java), [`TntFallGame`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallGame.java))**:
