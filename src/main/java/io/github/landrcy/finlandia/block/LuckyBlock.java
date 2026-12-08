@@ -113,6 +113,7 @@ public final class LuckyBlock extends Block {
             }
             case 4 -> {
                 ItemStack axe = new ItemStack(Items.NETHERITE_AXE);
+                io.github.landrcy.finlandia.bedwars.BedWarsShopCatalog.applyAxeDamageReduction(axe);
                 enchant(level, axe, Enchantments.SHARPNESS, 2);
                 nameItem(axe, "Lucky Cleaver", ChatFormatting.RED);
                 drop(level, x, y, z, axe);

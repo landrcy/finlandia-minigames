@@ -232,6 +232,11 @@ public final class BedWarsShopMenu extends ChestMenu {
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
                 yield preview;
             }
+            case UPGRADE_AXE -> {
+                ItemStack preview = new ItemStack(displayItem, Math.max(1, count));
+                BedWarsShopCatalog.applyAxeDamageReduction(preview);
+                yield preview;
+            }
             default -> new ItemStack(displayItem, Math.max(1, count));
         };
 

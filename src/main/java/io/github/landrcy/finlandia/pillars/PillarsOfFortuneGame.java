@@ -1,6 +1,11 @@
 package io.github.landrcy.finlandia.pillars;
 
 import io.github.landrcy.finlandia.FinlandiaMod;
+import io.github.landrcy.finlandia.bedwars.BedWarsSession;
+import io.github.landrcy.finlandia.bedwars.BedWarsShopCatalog;
+import io.github.landrcy.finlandia.bedwars.DecayGrateTracker;
+import io.github.landrcy.finlandia.bedwars.PlayerFinderTracker;
+import io.github.landrcy.finlandia.bedwars.SonicBoomAbility;
 import io.github.landrcy.finlandia.core.BridgeEggTracker;
 import io.github.landrcy.finlandia.core.FinlandiaWorlds;
 import io.github.landrcy.finlandia.core.FireballRules;
@@ -9,15 +14,21 @@ import io.github.landrcy.finlandia.core.SoundHelper;
 import io.github.landrcy.finlandia.games.FinlandiaGame;
 import io.github.landrcy.finlandia.hub.HubItems;
 import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
+import io.github.landrcy.finlandia.tntfall.TntFallItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
@@ -26,16 +37,25 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -56,6 +76,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -65,8 +86,8 @@ import java.util.UUID;
  * <ul>
  *   <li>Up to 8 players — 8 tall indestructible Bedrock pillars over the void, 1 player per pillar</li>
  *   <li>Live BossBar at the top counting down every 1–6 seconds for a random item from EVERY item in Minecraft</li>
- *   <li>Throwable Fireballs (selective soft-block destruction, strong knockback, damages everyone) and
- *       Bridge Eggs (builds a 2-wide wool bridge in mid-air) in the pool at 3&times; normal weight</li>
+ *   <li>ALL custom Finlandia items (Fireballs, Bridge Eggs, Bed Wars Specials, and TNT Fall weapons/explosives)
+ *       included in the pool at 3&times; normal weight with full live support</li>
  *   <li>Last-one-standing PvP with Adventure Ghost Mode AND full Solo Mode support</li>
  * </ul>
  */
@@ -86,10 +107,52 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         boolean eliminated = false;
         UUID lastAttacker = null;
         long lastAttackedTick = -1000L;
+        int voidTotemHeartsLost = 0;
 
         PillarPlayer(UUID uuid, int pillarIndex) {
             this.uuid = uuid;
             this.pillarIndex = pillarIndex;
+        }
+    }
+
+    private enum PofTntKind { NORMAL, THROWABLE, CLUSTER, MINI, LAUNCH, NUKE, BLACK_HOLE }
+
+    private static final class PofTrackedTnt {
+        final PrimedTnt entity;
+        final UUID ownerId;
+        final PofTntKind kind;
+        final boolean explodeOnImpact;
+        int fuseLeft;
+
+        PofTrackedTnt(PrimedTnt entity, UUID ownerId, PofTntKind kind, int fuseTicks, boolean explodeOnImpact) {
+            this.entity = entity;
+            this.ownerId = ownerId;
+            this.kind = kind;
+            this.fuseLeft = fuseTicks;
+            this.explodeOnImpact = explodeOnImpact;
+        }
+    }
+
+    private static final class PofLandmine {
+        final BlockPos pos;
+        final UUID ownerId;
+        int armTicks = 20;
+
+        PofLandmine(BlockPos pos, UUID ownerId) {
+            this.pos = pos.immutable();
+            this.ownerId = ownerId;
+        }
+    }
+
+    private static final class PofFlare {
+        final Snowball entity;
+        final UUID ownerId;
+        Vec3 lastPos;
+
+        PofFlare(Snowball entity, UUID ownerId) {
+            this.entity = entity;
+            this.ownerId = ownerId;
+            this.lastPos = entity.position();
         }
     }
 
@@ -113,7 +176,13 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
     private final Set<UUID> spectatorGhosts = new HashSet<>();
     private final Map<UUID, Long> lastFireballTick = new HashMap<>();
     private final Map<UUID, Long> lastBridgeEggTick = new HashMap<>();
+    private final Map<UUID, Long> lastCustomItemTick = new HashMap<>();
     private final BridgeEggTracker bridgeEggs = new BridgeEggTracker();
+    private final SonicBoomAbility sonicBooms = new SonicBoomAbility();
+    private final DecayGrateTracker decayGrates = new DecayGrateTracker();
+    private final List<PofTrackedTnt> trackedTnts = new ArrayList<>();
+    private final List<PofLandmine> armedLandmines = new ArrayList<>();
+    private final List<PofFlare> activeFlares = new ArrayList<>();
     private final Set<BlockPos> placedBlocks = new HashSet<>();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
@@ -545,6 +614,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         placedBlocks.clear();
         PillarsArenaBuilder.clearWaitingLobby(level);
         bridgeEggs.clearAll(level);
+        clearCustomTrackers(level);
         activePlayers.clear();
         spectatorGhosts.clear();
         lastFireballTick.clear();
@@ -627,7 +697,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         broadcast(server, Component.literal("========================================").withStyle(ChatFormatting.LIGHT_PURPLE));
         broadcast(server, Component.literal("  PILLARS OF FORTUNE" + (soloMode ? " (SOLO MODE)" : "")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         broadcast(server, Component.literal("  Random item from ALL of Minecraft every 1–6s!").withStyle(ChatFormatting.YELLOW));
-        broadcast(server, Component.literal("  Watch for 3x Fireballs & Bridge Eggs!").withStyle(ChatFormatting.AQUA));
+        broadcast(server, Component.literal("  ALL custom Finlandia items are 3x more likely!").withStyle(ChatFormatting.AQUA));
         broadcast(server, Component.literal("========================================").withStyle(ChatFormatting.LIGHT_PURPLE));
         updateBossBar(server);
     }
@@ -638,7 +708,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
             ItemStack item = PillarsLootPool.rollRandomItem(level.getRandom(), server.registryAccess());
             giveOrDrop(player, item);
 
-            boolean special = PillarsLootPool.isFireballItem(item) || PillarsLootPool.isBridgeEggItem(item);
+            boolean special = PillarsLootPool.isCustomSpecialItem(item);
             Component itemName = item.getHoverName();
             player.sendOverlayMessage(Component.literal("✦ " + (isOpeningDrop ? "Starter Item: " : "Random Item: "))
                     .withStyle(special ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
@@ -768,7 +838,12 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
             updateBossBar(server);
         }
 
-        // 2. Void checks & ghost maintenance (Bridge Eggs lay blocks every tick via BridgeEggTracker)
+        // 2. Tick custom Bed Wars & TNT Fall items (Sonic Boom, Decay Grates, custom TNTs, Landmines, Flares)
+        sonicBooms.tick(level, null, tickCount);
+        decayGrates.tick(level, null, tickCount);
+        tickCustomExplosives(server, level);
+
+        // 3. Void checks & ghost maintenance (Bridge Eggs lay blocks every tick via BridgeEggTracker)
         for (ServerPlayer player : List.copyOf(getOnlineParticipants(server))) {
             if (isGhost(player.getUUID())) {
                 maintainGhostState(player, level);
@@ -1015,8 +1090,12 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
     }
 
     private void eliminatePlayer(ServerPlayer victim, ServerPlayer killer, boolean voidDeath, MinecraftServer server, ServerLevel level) {
+        sonicBooms.cancelCharge(victim);
         PillarPlayer pp = activePlayers.get(victim.getUUID());
         if (pp == null || pp.eliminated) {
+            return;
+        }
+        if (voidDeath && tryTriggerVoidTotem(victim, pp, level)) {
             return;
         }
         pp.eliminated = true;
@@ -1103,6 +1182,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
     private void resetToWaiting(MinecraftServer server, boolean returnPlayersToLobby) {
         ServerLevel level = server != null ? getLevel(server) : null;
         bridgeEggs.clearAll(level);
+        clearCustomTrackers(level);
         if (level != null) {
             PillarsArenaBuilder.resetArena(level, placedBlocks);
         }
@@ -1176,11 +1256,37 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
             return InteractionResult.PASS;
         }
         ItemStack held = player.getItemInHand(hand);
+        if (BedWarsShopCatalog.isFrozenFireball(held)) {
+            return launchFrozenFireball(player, hand);
+        }
         if (PillarsLootPool.isFireballItem(held)) {
             return launchFireball(player, hand);
         }
         if (PillarsLootPool.isBridgeEggItem(held)) {
             return launchBridgeEgg(player, hand);
+        }
+        if (BedWarsShopCatalog.isSonicBoom(held)) {
+            ServerLevel level = player.level();
+            if (sonicBooms.startCharge(level, player, tickCount)) {
+                if (!player.isCreative()) {
+                    held.shrink(1);
+                    player.containerMenu.broadcastChanges();
+                }
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (BedWarsShopCatalog.isRidePearl(held)) {
+            return launchRidePearl(player, hand);
+        }
+        if (BedWarsShopCatalog.isPlayerFinder(held)) {
+            return cyclePlayerFinder(player, held);
+        }
+        if (BedWarsShopCatalog.isBedbug(held)) {
+            return launchBedbug(player, hand);
+        }
+        String tntId = TntFallItems.getItemId(held);
+        if (!tntId.isEmpty()) {
+            return useCustomTntItem(player, hand, tntId);
         }
         return InteractionResult.PASS;
     }
@@ -1191,24 +1297,64 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
             return InteractionResult.FAIL;
         }
         ItemStack held = player.getItemInHand(hand);
-        if (PillarsLootPool.isFireballItem(held)) {
-            return launchFireball(player, hand);
+        if (BedWarsShopCatalog.isFrozenFireball(held)
+                || PillarsLootPool.isFireballItem(held)
+                || PillarsLootPool.isBridgeEggItem(held)
+                || BedWarsShopCatalog.isSonicBoom(held)
+                || BedWarsShopCatalog.isRidePearl(held)
+                || BedWarsShopCatalog.isPlayerFinder(held)
+                || BedWarsShopCatalog.isBedbug(held)) {
+            return onUseItem(player, hand);
         }
-        if (PillarsLootPool.isBridgeEggItem(held)) {
-            return launchBridgeEgg(player, hand);
+
+        ServerLevel level = player.level();
+        BlockPos clicked = hit.getBlockPos();
+        BlockState clickedState = level.getBlockState(clicked);
+        BlockPos placePos = clickedState.canBeReplaced() ? clicked : clicked.relative(hit.getDirection());
+
+        // Explosive Mace Ground Slam when diving onto a block
+        if (TntFallItems.isExplosiveMace(held) && !player.getCooldowns().isOnCooldown(held) && player.fallDistance >= 2.5) {
+            double fallDist = player.fallDistance;
+            player.fallDistance = 0.0;
+            player.getCooldowns().addCooldown(held, 60);
+            double rad = Math.min(5.0, 2.2 + fallDist * 0.25);
+            detonateCustomBlast(level, Vec3.atCenterOf(clicked).add(0.0, 0.5, 0.0), player, rad, rad + 2.0, 6.0 + Math.min(8.0, fallDist * 0.6), true, 1.55);
+            SoundHelper.sendTitle(player,
+                    Component.literal("EXPLOSIVE MACE").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                    Component.literal("Ground slam!").withStyle(ChatFormatting.YELLOW),
+                    2, 20, 6);
+            return InteractionResult.SUCCESS;
+        }
+
+        if (BedWarsShopCatalog.isPopUpTower(held)) {
+            return placePopUpTower(player, held, placePos);
+        }
+        if (BedWarsShopCatalog.isSponge(held)) {
+            return useSponge(player, held, placePos);
+        }
+        if (BedWarsShopCatalog.isDreamDefender(held)) {
+            return spawnDreamDefender(player, held, placePos);
+        }
+        if (BedWarsShopCatalog.isTurret(held)) {
+            return spawnTurret(player, held, placePos);
+        }
+
+        String tntId = TntFallItems.getItemId(held);
+        if (!tntId.isEmpty()) {
+            return useCustomTntOnBlock(player, hand, tntId, placePos);
         }
 
         boolean placingBlock = held.getItem() instanceof BlockItem;
         boolean placingLiquid = held.is(Items.WATER_BUCKET) || held.is(Items.LAVA_BUCKET) || held.is(Items.POWDER_SNOW_BUCKET);
         if (placingBlock || placingLiquid) {
-            BlockPos clicked = hit.getBlockPos();
-            BlockState clickedState = player.level().getBlockState(clicked);
-            BlockPos placePos = clickedState.canBeReplaced() ? clicked : clicked.relative(hit.getDirection());
             if (!PillarsArenaBuilder.isWithinBuildBounds(placePos)) {
                 player.sendOverlayMessage(Component.literal("You can't build outside the arena bounds!").withStyle(ChatFormatting.RED));
                 return InteractionResult.FAIL;
             }
             placedBlocks.add(placePos.immutable());
+            if (BedWarsShopCatalog.isDecayGrate(held)) {
+                decayGrates.trackPlacement(level, placePos, tickCount);
+            }
         }
         return InteractionResult.PASS;
     }
@@ -1222,6 +1368,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
             player.sendOverlayMessage(Component.literal("Bedrock pillars cannot be broken!").withStyle(ChatFormatting.RED));
             return false;
         }
+        decayGrates.untrack(player.level(), pos);
         placedBlocks.remove(pos);
         return true;
     }
@@ -1234,12 +1381,44 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         if (target instanceof ServerPlayer sp && isGhost(sp.getUUID())) {
             return InteractionResult.FAIL;
         }
+        ItemStack held = player.getMainHandItem();
+        if (!player.getCooldowns().isOnCooldown(held)) {
+            if (TntFallItems.isTntSword(held)) {
+                player.getCooldowns().addCooldown(held, 30);
+                detonateCustomBlast(player.level(), target.position().add(0.0, 0.5, 0.0), player, 2.2, 4.0, 5.0, true, 1.25);
+                return InteractionResult.PASS;
+            }
+            if (TntFallItems.isExplosiveMace(held)) {
+                double fallDist = player.fallDistance;
+                player.getCooldowns().addCooldown(held, 40);
+                double rad = Math.min(5.0, 2.0 + fallDist * 0.25);
+                detonateCustomBlast(player.level(), target.position().add(0.0, 0.4, 0.0), player, rad, rad + 2.0, 5.5 + Math.min(8.0, fallDist * 0.6), true, 1.55);
+                if (fallDist >= 2.0) {
+                    player.fallDistance = 0.0;
+                    player.setDeltaMovement(player.getDeltaMovement().x * 0.5, 0.48, player.getDeltaMovement().z * 0.5);
+                    if (player.connection != null) {
+                        player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                    }
+                    SoundHelper.sendTitle(player,
+                            Component.literal("EXPLOSIVE MACE").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                            Component.literal("Seismic smash!").withStyle(ChatFormatting.YELLOW),
+                            2, 20, 6);
+                }
+                return InteractionResult.PASS;
+            }
+        }
         return InteractionResult.PASS;
     }
 
     @Override
     public boolean onAllowDamage(ServerPlayer victim, DamageSource source, float amount) {
         if (state != State.ACTIVE || isGhost(victim.getUUID())) {
+            return false;
+        }
+        // Cancel Ride Pearl landing fall damage
+        if (source.is(net.minecraft.world.damagesource.DamageTypes.FALL)
+                && victim.getVehicle() instanceof ThrownEnderpearl ep
+                && ep.entityTags().contains("finlandia_pof_ride_pearl")) {
             return false;
         }
         if (source.getEntity() instanceof ServerPlayer attacker) {
@@ -1255,6 +1434,632 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
             }
         }
         return true;
+    }
+
+    // --- Custom Bed Wars & TNT Fall Item Support inside Pillars of Fortune ---
+
+    private void clearCustomTrackers(ServerLevel level) {
+        sonicBooms.clearAll(level);
+        decayGrates.clearAll(level);
+        for (PofTrackedTnt t : trackedTnts) {
+            if (t.entity != null && !t.entity.isRemoved()) {
+                t.entity.discard();
+            }
+        }
+        trackedTnts.clear();
+        if (level != null) {
+            for (PofLandmine m : armedLandmines) {
+                if (level.getBlockState(m.pos).is(Blocks.CRIMSON_PRESSURE_PLATE)) {
+                    level.setBlock(m.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+        }
+        armedLandmines.clear();
+        for (PofFlare f : activeFlares) {
+            if (f.entity != null && !f.entity.isRemoved()) {
+                f.entity.discard();
+            }
+        }
+        activeFlares.clear();
+        lastCustomItemTick.clear();
+        if (level != null) {
+            double lim = PillarsArenaBuilder.ARENA_HORIZONTAL_LIMIT + 16.0;
+            AABB box = new AABB(-lim, PillarsArenaBuilder.VOID_Y - 10, -lim, lim, PillarsArenaBuilder.LOBBY_Y + 20, lim);
+            for (Entity e : level.getEntities((Entity) null, box, ent -> ent.entityTags().contains("finlandia_pof_entity"))) {
+                e.discard();
+            }
+        }
+    }
+
+    private boolean tryTriggerVoidTotem(ServerPlayer victim, PillarPlayer pp, ServerLevel level) {
+        ItemStack found = null;
+        ItemStack offhand = victim.getOffhandItem();
+        if (BedWarsShopCatalog.isVoidTotem(offhand)) {
+            found = offhand;
+        } else {
+            var inv = victim.getInventory();
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack st = inv.getItem(i);
+                if (BedWarsShopCatalog.isVoidTotem(st)) {
+                    found = st;
+                    break;
+                }
+            }
+        }
+        if (found == null || found.isEmpty()) {
+            return false;
+        }
+        found.shrink(1);
+        victim.containerMenu.broadcastChanges();
+
+        pp.voidTotemHeartsLost++;
+        double newMaxHp = Math.max(2.0, 20.0 - pp.voidTotemHeartsLost * BedWarsSession.VOID_TOTEM_HEART_PENALTY_HP);
+        AttributeInstance maxHpAttr = victim.getAttribute(Attributes.MAX_HEALTH);
+        if (maxHpAttr != null) {
+            maxHpAttr.setBaseValue(newMaxHp);
+        }
+
+        Vec3 spawn = PillarsArenaBuilder.getPillarSpawnPos(pp.pillarIndex);
+        float yaw = PillarsArenaBuilder.getPillarSpawnYaw(pp.pillarIndex);
+        victim.setDeltaMovement(Vec3.ZERO);
+        victim.fallDistance = 0.0;
+        victim.clearFire();
+        victim.teleportTo(level, spawn.x, spawn.y, spawn.z, Set.of(), yaw, 0.0f, true);
+        victim.setHealth(Math.min((float) newMaxHp, BedWarsSession.VOID_TOTEM_RESCUE_HP));
+        victim.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BedWarsSession.VOID_TOTEM_BLINDNESS_TICKS, 0, false, true, true));
+
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, spawn.x, spawn.y + 1.0, spawn.z, 32, 0.5, 0.7, 0.5, 0.25);
+        SoundHelper.play(victim, SoundEvents.TOTEM_USE, 0.9f, 1.1f);
+        SoundHelper.sendTitle(
+                victim,
+                Component.literal("VOID TOTEM").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD),
+                Component.literal("Saved you!").withStyle(ChatFormatting.AQUA),
+                2, 30, 8
+        );
+        return true;
+    }
+
+    private InteractionResult launchFrozenFireball(ServerPlayer player, InteractionHand hand) {
+        long last = lastFireballTick.getOrDefault(player.getUUID(), -100L);
+        if (tickCount - last < FIREBALL_COOLDOWN_TICKS) return InteractionResult.SUCCESS;
+        lastFireballTick.put(player.getUUID(), tickCount);
+        ItemStack stack = player.getItemInHand(hand);
+        ServerLevel level = player.level();
+        if (!player.isCreative()) {
+            stack.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 spawnPos = player.getEyePosition().add(look.scale(1.4));
+        LargeFireball fb = new LargeFireball(level, player, look.scale(1.25), 0) {
+            @Override
+            public void tick() {
+                super.tick();
+                if (!this.level().isClientSide()) {
+                    ((ServerLevel) this.level()).sendParticles(ParticleTypes.SNOWFLAKE, getX(), getY(), getZ(), 2, 0.15, 0.15, 0.15, 0.01);
+                    if (this.tickCount > 200) this.discard();
+                }
+            }
+            @Override
+            protected boolean canHitEntity(Entity target) {
+                if (target == player && this.tickCount <= 3) return false;
+                if (target instanceof ServerPlayer sp && isGhost(sp.getUUID())) return false;
+                return super.canHitEntity(target);
+            }
+            @Override
+            protected void onHitEntity(EntityHitResult ehr) {}
+            @Override
+            protected void onHit(HitResult hitResult) {
+                if (!this.level().isClientSide()) {
+                    if (hitResult instanceof EntityHitResult ehr && ehr.getEntity() == player && this.tickCount <= 3) return;
+                    detonateFrozenBlast((ServerLevel) this.level(), this.position(), player);
+                    this.discard();
+                }
+            }
+        };
+        fb.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+        fb.setDeltaMovement(look.scale(1.25));
+        fb.addTag("finlandia_pof_entity");
+        level.addFreshEntity(fb);
+        SoundHelper.play(player, SoundEvents.SNOW_GOLEM_SHOOT, 0.9f, 0.8f);
+        return InteractionResult.SUCCESS;
+    }
+
+    private void detonateFrozenBlast(ServerLevel level, Vec3 origin, ServerPlayer shooter) {
+        level.sendParticles(ParticleTypes.SNOWFLAKE, origin.x, origin.y, origin.z, 40, 2.2, 2.2, 2.2, 0.08);
+        SoundHelper.playAll(getOnlineParticipants(level.getServer()), SoundEvents.GLASS_BREAK, 1.0f, 0.9f);
+        BlockPos center = BlockPos.containing(origin);
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos bp = center.offset(dx, dy, dz);
+                    if (Vec3.atCenterOf(bp).distanceToSqr(origin) > 6.25) continue;
+                    if (PillarsArenaBuilder.isProtectedPillarBlock(bp)) continue;
+                    BlockState bs = level.getBlockState(bp);
+                    if (!bs.isAir() && FireballRules.isFireballDestructible(bs, false)) {
+                        level.setBlock(bp, Blocks.ICE.defaultBlockState(), Block.UPDATE_ALL);
+                        placedBlocks.add(bp.immutable());
+                    }
+                }
+            }
+        }
+        AABB box = new AABB(origin.x - 4.2, origin.y - 4.2, origin.z - 4.2, origin.x + 4.2, origin.y + 4.2, origin.z + 4.2);
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
+            if (victim instanceof ServerPlayer sp && (!participants.contains(sp.getUUID()) || isGhost(sp.getUUID()))) continue;
+            victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
+            FireballRules.applyFireballKnockback(victim, origin, 4.2, 1.25, 0.75);
+        }
+    }
+
+    private InteractionResult launchRidePearl(ServerPlayer player, InteractionHand hand) {
+        long last = lastCustomItemTick.getOrDefault(player.getUUID(), -100L);
+        if (tickCount - last < 10L) return InteractionResult.SUCCESS;
+        lastCustomItemTick.put(player.getUUID(), tickCount);
+        ItemStack stack = player.getItemInHand(hand);
+        ServerLevel level = player.level();
+        if (!player.isCreative()) {
+            stack.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        ThrownEnderpearl pearl = new ThrownEnderpearl(level, player, new ItemStack(Items.ENDER_PEARL)) {
+            @Override
+            protected void onHit(HitResult hitResult) {
+                if (!this.level().isClientSide()) {
+                    Vec3 land = hitResult.getLocation();
+                    if (player.getVehicle() == this) {
+                        player.stopRiding();
+                    }
+                    player.fallDistance = 0.0;
+                    player.teleportTo((ServerLevel) this.level(), land.x, land.y + 0.25, land.z, Set.of(), player.getYRot(), player.getXRot(), true);
+                    player.setDeltaMovement(Vec3.ZERO);
+                    SoundHelper.play(player, SoundEvents.ENDERMAN_TELEPORT, 0.8f, 1.1f);
+                    this.discard();
+                }
+            }
+        };
+        pearl.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.5f, 0.5f);
+        pearl.addTag("finlandia_pof_entity");
+        pearl.addTag("finlandia_pof_ride_pearl");
+        level.addFreshEntity(pearl);
+        player.startRiding(pearl, true, true);
+        SoundHelper.play(player, SoundEvents.ENDER_PEARL_THROW, 0.8f, 1.0f);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult cyclePlayerFinder(ServerPlayer holder, ItemStack stack) {
+        MinecraftServer server = holder.level().getServer();
+        List<ServerPlayer> enemies = new ArrayList<>();
+        for (ServerPlayer sp : getAliveOnlinePlayers(server)) {
+            if (!sp.getUUID().equals(holder.getUUID())) {
+                enemies.add(sp);
+            }
+        }
+        if (enemies.isEmpty()) {
+            PlayerFinderTracker.clearTarget(stack);
+            holder.sendOverlayMessage(Component.literal("No opponents to track!").withStyle(ChatFormatting.RED));
+            return InteractionResult.SUCCESS;
+        }
+        UUID cur = PlayerFinderTracker.readTargetUuid(stack);
+        int nextIdx = 0;
+        if (cur != null) {
+            for (int i = 0; i < enemies.size(); i++) {
+                if (enemies.get(i).getUUID().equals(cur)) {
+                    nextIdx = (i + 1) % enemies.size();
+                    break;
+                }
+            }
+        }
+        ServerPlayer target = enemies.get(nextIdx);
+        CustomData existing = stack.get(DataComponents.CUSTOM_DATA);
+        CompoundTag tag = existing != null ? existing.copyTag() : new CompoundTag();
+        tag.putString(BedWarsShopCatalog.BW_ITEM_TAG, BedWarsShopCatalog.ID_PLAYER_FINDER);
+        tag.putString(PlayerFinderTracker.TAG_TARGET_UUID, target.getUUID().toString());
+        tag.putString(PlayerFinderTracker.TAG_TARGET_NAME, target.getName().getString());
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        stack.set(DataComponents.LODESTONE_TRACKER,
+                new LodestoneTracker(Optional.of(GlobalPos.of(holder.level().dimension(), target.blockPosition())), false));
+        int dist = (int) Math.round(holder.position().distanceTo(target.position()));
+        holder.sendOverlayMessage(Component.literal("Tracking ")
+                .withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(target.getName().getString() + " (" + dist + "m)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)));
+        SoundHelper.play(holder, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f, 1.35f);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult launchBedbug(ServerPlayer player, InteractionHand hand) {
+        long last = lastCustomItemTick.getOrDefault(player.getUUID(), -100L);
+        if (tickCount - last < 8L) return InteractionResult.SUCCESS;
+        lastCustomItemTick.put(player.getUUID(), tickCount);
+        ItemStack stack = player.getItemInHand(hand);
+        ServerLevel level = player.level();
+        if (!player.isCreative()) {
+            stack.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        Snowball ball = new Snowball(level, player, new ItemStack(Items.SNOWBALL)) {
+            @Override
+            protected void onHit(HitResult hitResult) {
+                super.onHit(hitResult);
+                if (!this.level().isClientSide()) {
+                    var bug = EntityTypes.SILVERFISH.create((ServerLevel) this.level(), EntitySpawnReason.MOB_SUMMONED);
+                    if (bug != null) {
+                        Vec3 p = hitResult.getLocation();
+                        bug.setPos(p.x, p.y + 0.1, p.z);
+                        bug.addTag("finlandia_pof_entity");
+                        this.level().addFreshEntity(bug);
+                    }
+                }
+            }
+        };
+        ball.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.45f, 0.8f);
+        ball.addTag("finlandia_pof_entity");
+        level.addFreshEntity(ball);
+        SoundHelper.play(player, SoundEvents.SNOWBALL_THROW, 0.8f, 1.0f);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult placePopUpTower(ServerPlayer player, ItemStack held, BlockPos base) {
+        if (!PillarsArenaBuilder.isWithinBuildBounds(base)) return InteractionResult.FAIL;
+        if (!player.isCreative()) {
+            held.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        ServerLevel level = player.level();
+        PillarPlayer pp = activePlayers.get(player.getUUID());
+        DyeColor color = pp != null ? PillarsArenaBuilder.getPillarColor(pp.pillarIndex) : DyeColor.WHITE;
+        BlockState wool = Blocks.WOOL.pick(color).defaultBlockState();
+        for (int dy = 0; dy < 5; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    boolean wall = Math.abs(dx) == 1 || Math.abs(dz) == 1;
+                    boolean floor = (dy == 0 || dy == 4);
+                    if (!wall && !floor) continue;
+                    if (dy >= 1 && dy <= 2 && dx == 0 && dz == 1) continue; // doorway
+                    BlockPos bp = base.offset(dx, dy, dz);
+                    if (PillarsArenaBuilder.isWithinBuildBounds(bp)
+                            && !PillarsArenaBuilder.isProtectedPillarBlock(bp)
+                            && level.getBlockState(bp).isAir()) {
+                        level.setBlock(bp, wool, Block.UPDATE_ALL);
+                        placedBlocks.add(bp.immutable());
+                    }
+                }
+            }
+        }
+        SoundHelper.play(player, SoundEvents.WOOL_PLACE, 0.9f, 1.0f);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult useSponge(ServerPlayer player, ItemStack held, BlockPos pos) {
+        if (!player.isCreative()) {
+            held.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        ServerLevel level = player.level();
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dy = -4; dy <= 4; dy++) {
+                for (int dz = -4; dz <= 4; dz++) {
+                    if (dx * dx + dy * dy + dz * dz > 16) continue;
+                    BlockPos bp = pos.offset(dx, dy, dz);
+                    if (level.getBlockState(bp).is(Blocks.WATER)) {
+                        level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                }
+            }
+        }
+        level.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 24, 1.2, 1.0, 1.2, 0.05);
+        SoundHelper.play(player, SoundEvents.SPONGE_ABSORB, 1.0f, 1.0f);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult spawnDreamDefender(ServerPlayer player, ItemStack held, BlockPos pos) {
+        if (!PillarsArenaBuilder.isWithinBuildBounds(pos)) return InteractionResult.FAIL;
+        if (!player.isCreative()) {
+            held.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        ServerLevel level = player.level();
+        var golem = EntityTypes.IRON_GOLEM.create(level, EntitySpawnReason.MOB_SUMMONED);
+        if (golem != null) {
+            golem.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            golem.addTag("finlandia_pof_entity");
+            level.addFreshEntity(golem);
+        }
+        SoundHelper.sendTitle(player,
+                Component.literal("DREAM DEFENDER").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
+                Component.literal("Summoned!").withStyle(ChatFormatting.WHITE),
+                2, 22, 6);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult spawnTurret(ServerPlayer player, ItemStack held, BlockPos pos) {
+        if (!PillarsArenaBuilder.isWithinBuildBounds(pos)) return InteractionResult.FAIL;
+        if (!player.isCreative()) {
+            held.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        ServerLevel level = player.level();
+        var skel = EntityTypes.SKELETON.create(level, EntitySpawnReason.MOB_SUMMONED);
+        if (skel != null) {
+            skel.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            skel.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+            skel.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+            skel.addTag("finlandia_pof_entity");
+            level.addFreshEntity(skel);
+        }
+        SoundHelper.sendTitle(player,
+                Component.literal("SKELETON TURRET").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                Component.literal("Deployed!").withStyle(ChatFormatting.YELLOW),
+                2, 22, 6);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult useCustomTntItem(ServerPlayer player, InteractionHand hand, String id) {
+        long last = lastCustomItemTick.getOrDefault(player.getUUID(), -100L);
+        if (tickCount - last < 8L) return InteractionResult.SUCCESS;
+        ServerLevel level = player.level();
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle();
+        ItemStack held = player.getItemInHand(hand);
+        switch (id) {
+            case TntFallItems.ID_THROWABLE_TNT -> {
+                lastCustomItemTick.put(player.getUUID(), tickCount);
+                if (!player.isCreative()) { held.shrink(1); player.containerMenu.broadcastChanges(); }
+                spawnTrackedTnt(level, eye.add(look.scale(0.6)), look.scale(1.35).add(0, 0.2, 0), player.getUUID(), PofTntKind.THROWABLE, 36, true);
+                return InteractionResult.SUCCESS;
+            }
+            case TntFallItems.ID_CLUSTER_TNT -> {
+                lastCustomItemTick.put(player.getUUID(), tickCount);
+                if (!player.isCreative()) { held.shrink(1); player.containerMenu.broadcastChanges(); }
+                spawnTrackedTnt(level, eye.add(look.scale(0.6)), look.scale(1.1).add(0, 0.2, 0), player.getUUID(), PofTntKind.CLUSTER, 40, false);
+                return InteractionResult.SUCCESS;
+            }
+            case TntFallItems.ID_LAUNCH_TNT -> {
+                lastCustomItemTick.put(player.getUUID(), tickCount);
+                if (!player.isCreative()) { held.shrink(1); player.containerMenu.broadcastChanges(); }
+                spawnTrackedTnt(level, player.position().add(0, 0.35, 0), Vec3.ZERO, player.getUUID(), PofTntKind.LAUNCH, 24, false);
+                return InteractionResult.SUCCESS;
+            }
+            case TntFallItems.ID_BLACKHOLE_TNT -> {
+                lastCustomItemTick.put(player.getUUID(), tickCount);
+                if (!player.isCreative()) { held.shrink(1); player.containerMenu.broadcastChanges(); }
+                spawnTrackedTnt(level, eye.add(look.scale(0.6)), look.scale(1.15).add(0, 0.2, 0), player.getUUID(), PofTntKind.BLACK_HOLE, 45, false);
+                SoundHelper.sendTitle(player,
+                        Component.literal("BLACK-HOLE TNT").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD),
+                        Component.literal("Singularity deployed!").withStyle(ChatFormatting.AQUA),
+                        2, 22, 6);
+                return InteractionResult.SUCCESS;
+            }
+            case TntFallItems.ID_NUKE_TNT -> {
+                lastCustomItemTick.put(player.getUUID(), tickCount);
+                if (!player.isCreative()) { held.shrink(1); player.containerMenu.broadcastChanges(); }
+                spawnTrackedTnt(level, player.position().add(0, 0.35, 0), Vec3.ZERO, player.getUUID(), PofTntKind.NUKE, 60, false);
+                SoundHelper.sendTitleAll(getOnlineParticipants(level.getServer()),
+                        Component.literal("MEGA NUKE").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD),
+                        Component.literal("Take cover!").withStyle(ChatFormatting.RED),
+                        2, 30, 8);
+                return InteractionResult.SUCCESS;
+            }
+            case TntFallItems.ID_AIRSTRIKE -> {
+                lastCustomItemTick.put(player.getUUID(), tickCount);
+                if (!player.isCreative()) { held.shrink(1); player.containerMenu.broadcastChanges(); }
+                Snowball flare = new Snowball(level, player, new ItemStack(Items.SNOWBALL));
+                flare.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.5f, 0.5f);
+                flare.addTag("finlandia_pof_entity");
+                level.addFreshEntity(flare);
+                activeFlares.add(new PofFlare(flare, player.getUUID()));
+                SoundHelper.play(player, SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.9f, 1.3f);
+                SoundHelper.sendTitle(player,
+                        Component.literal("AIRSTRIKE").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                        Component.literal("Incoming!").withStyle(ChatFormatting.GOLD),
+                        2, 22, 6);
+                return InteractionResult.SUCCESS;
+            }
+            default -> {
+                return InteractionResult.PASS;
+            }
+        }
+    }
+
+    private InteractionResult useCustomTntOnBlock(ServerPlayer player, InteractionHand hand, String id, BlockPos placePos) {
+        ServerLevel level = player.level();
+        ItemStack held = player.getItemInHand(hand);
+        if (TntFallItems.ID_AUTO_TNT.equals(id)) {
+            if (!player.isCreative()) { held.shrink(1); player.containerMenu.broadcastChanges(); }
+            spawnTrackedTnt(level, new Vec3(placePos.getX() + 0.5, placePos.getY() + 0.05, placePos.getZ() + 0.5),
+                    new Vec3(0, 0.16, 0), player.getUUID(), PofTntKind.NORMAL, 40, false);
+            return InteractionResult.SUCCESS;
+        }
+        if (TntFallItems.ID_LANDMINE.equals(id)) {
+            if (!PillarsArenaBuilder.isWithinBuildBounds(placePos) || !level.getBlockState(placePos).isAir() || level.getBlockState(placePos.below()).isAir()) {
+                return InteractionResult.FAIL;
+            }
+            if (!player.isCreative()) { held.shrink(1); player.containerMenu.broadcastChanges(); }
+            level.setBlock(placePos, Blocks.CRIMSON_PRESSURE_PLATE.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            placedBlocks.add(placePos.immutable());
+            armedLandmines.add(new PofLandmine(placePos, player.getUUID()));
+            level.playSound(null, placePos, SoundEvents.STONE_PRESSURE_PLATE_CLICK_ON, SoundSource.BLOCKS, 0.8f, 1.3f);
+            SoundHelper.sendTitle(player,
+                    Component.literal("LANDMINE").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                    Component.literal("Placed!").withStyle(ChatFormatting.GRAY),
+                    2, 18, 5);
+            return InteractionResult.SUCCESS;
+        }
+        return useCustomTntItem(player, hand, id);
+    }
+
+    private void spawnTrackedTnt(ServerLevel level, Vec3 pos, Vec3 vel, UUID ownerId, PofTntKind kind, int fuseTicks, boolean explodeOnImpact) {
+        PrimedTnt tnt = new PrimedTnt(level, pos.x, pos.y, pos.z, null);
+        tnt.setFuse(Math.max(fuseTicks + 40, 120));
+        tnt.setDeltaMovement(vel);
+        tnt.addTag("finlandia_pof_entity");
+        level.addFreshEntity(tnt);
+        trackedTnts.add(new PofTrackedTnt(tnt, ownerId, kind, fuseTicks, explodeOnImpact));
+        level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.TNT_PRIMED, SoundSource.BLOCKS, 0.9f, 1.0f);
+    }
+
+    private void tickCustomExplosives(MinecraftServer server, ServerLevel level) {
+        // 1. Tracked TNTs
+        if (!trackedTnts.isEmpty()) {
+            List<PofTrackedTnt> toSpawn = null;
+            Iterator<PofTrackedTnt> it = trackedTnts.iterator();
+            while (it.hasNext()) {
+                PofTrackedTnt t = it.next();
+                if (t.entity == null || t.entity.isRemoved() || !t.entity.isAlive()) {
+                    it.remove();
+                    continue;
+                }
+                t.fuseLeft--;
+                Vec3 pos = t.entity.position();
+                if (t.kind == PofTntKind.BLACK_HOLE) {
+                    level.sendParticles(ParticleTypes.PORTAL, pos.x, pos.y + 0.5, pos.z, 10, 1.0, 1.0, 1.0, 0.2);
+                    AABB pullBox = new AABB(pos.x - 9, pos.y - 9, pos.z - 9, pos.x + 9, pos.y + 9, pos.z + 9);
+                    for (ServerPlayer sp : level.getEntitiesOfClass(ServerPlayer.class, pullBox, p -> p.isAlive() && !isGhost(p.getUUID()))) {
+                        Vec3 delta = pos.subtract(sp.position());
+                        double d = delta.length();
+                        if (d > 0.6 && d <= 9.0) {
+                            sp.setDeltaMovement(sp.getDeltaMovement().add(delta.normalize().scale(0.14)));
+                            if (sp.connection != null) sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                        }
+                    }
+                } else if (t.kind == PofTntKind.NUKE && t.fuseLeft % 10 == 0 && t.fuseLeft > 0) {
+                    SoundHelper.playAll(getOnlineParticipants(server), SoundEvents.NOTE_BLOCK_PLING, 0.8f, 1.6f);
+                }
+                boolean hitGround = t.explodeOnImpact && (t.entity.onGround() || t.entity.horizontalCollision);
+                if (t.fuseLeft <= 0 || hitGround) {
+                    it.remove();
+                    t.entity.discard();
+                    ServerPlayer owner = t.ownerId != null ? server.getPlayerList().getPlayer(t.ownerId) : null;
+                    switch (t.kind) {
+                        case LAUNCH -> detonateCustomBlast(level, pos, owner, 2.0, 4.8, 1.5, false, 2.2);
+                        case NUKE -> detonateCustomBlast(level, pos, owner, 6.0, 8.5, 11.0, false, 2.1);
+                        case BLACK_HOLE -> detonateCustomBlast(level, pos, owner, 4.2, 6.5, 7.0, false, 2.3);
+                        case MINI -> detonateCustomBlast(level, pos, owner, 2.0, 3.6, 4.0, false, 1.2);
+                        case CLUSTER -> {
+                            detonateCustomBlast(level, pos, owner, 2.8, 4.6, 6.0, false, 1.45);
+                            if (toSpawn == null) toSpawn = new ArrayList<>();
+                            for (int i = 0; i < 5; i++) {
+                                double ang = (Math.PI * 2.0 * i) / 5.0;
+                                Vec3 v = new Vec3(Math.cos(ang) * 0.45, 0.55, Math.sin(ang) * 0.45);
+                                PrimedTnt mini = new PrimedTnt(level, pos.x, pos.y + 0.3, pos.z, null);
+                                mini.setFuse(80);
+                                mini.setDeltaMovement(v);
+                                mini.addTag("finlandia_pof_entity");
+                                level.addFreshEntity(mini);
+                                toSpawn.add(new PofTrackedTnt(mini, t.ownerId, PofTntKind.MINI, 22, false));
+                            }
+                        }
+                        default -> detonateCustomBlast(level, pos, owner, 3.0, 5.0, 6.5, false, 1.5);
+                    }
+                }
+            }
+            if (toSpawn != null) trackedTnts.addAll(toSpawn);
+        }
+
+        // 2. Armed Landmines
+        if (!armedLandmines.isEmpty()) {
+            Iterator<PofLandmine> it = armedLandmines.iterator();
+            while (it.hasNext()) {
+                PofLandmine m = it.next();
+                if (!level.getBlockState(m.pos).is(Blocks.CRIMSON_PRESSURE_PLATE)) {
+                    it.remove();
+                    continue;
+                }
+                if (m.armTicks > 0) {
+                    m.armTicks--;
+                    continue;
+                }
+                Vec3 center = Vec3.atCenterOf(m.pos);
+                for (ServerPlayer sp : getAliveOnlinePlayers(server)) {
+                    if (sp.getUUID().equals(m.ownerId)) continue;
+                    if (sp.position().distanceToSqr(center) <= 3.24) {
+                        it.remove();
+                        level.setBlock(m.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                        ServerPlayer owner = m.ownerId != null ? server.getPlayerList().getPlayer(m.ownerId) : null;
+                        detonateCustomBlast(level, center, owner, 3.0, 4.8, 7.0, false, 1.6);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 3. Airstrike Flares
+        if (!activeFlares.isEmpty()) {
+            Iterator<PofFlare> it = activeFlares.iterator();
+            while (it.hasNext()) {
+                PofFlare f = it.next();
+                if (f.entity != null && f.entity.isAlive() && !f.entity.isRemoved()) {
+                    f.lastPos = f.entity.position();
+                    level.sendParticles(ParticleTypes.FLAME, f.lastPos.x, f.lastPos.y, f.lastPos.z, 2, 0.06, 0.06, 0.06, 0.01);
+                } else {
+                    it.remove();
+                    Vec3 target = f.lastPos;
+                    RandomSource rng = level.getRandom();
+                    for (int i = 0; i < 10; i++) {
+                        double ox = (rng.nextDouble() - 0.5) * 9.0;
+                        double oz = (rng.nextDouble() - 0.5) * 9.0;
+                        spawnTrackedTnt(level, new Vec3(target.x + ox, target.y + 18.0 + i * 1.4, target.z + oz),
+                                new Vec3(0, -0.3, 0), f.ownerId, PofTntKind.MINI, 34 + i * 3, true);
+                    }
+                }
+            }
+        }
+    }
+
+    private void detonateCustomBlast(
+            ServerLevel level,
+            Vec3 origin,
+            ServerPlayer shooter,
+            double blockRadius,
+            double entityRadius,
+            double maxDamage,
+            boolean zeroSelfDamage,
+            double kbHoriz
+    ) {
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, origin.x, origin.y, origin.z, 1, 0, 0, 0, 0);
+        SoundHelper.playAll(getOnlineParticipants(level.getServer()), SoundEvents.GENERIC_EXPLODE, 0.9f, 1.0f);
+        int r = (int) Math.ceil(blockRadius);
+        BlockPos center = BlockPos.containing(origin);
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dy = -r; dy <= r; dy++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    BlockPos bp = center.offset(dx, dy, dz);
+                    if (Vec3.atCenterOf(bp).distanceToSqr(origin) > blockRadius * blockRadius) continue;
+                    if (PillarsArenaBuilder.isProtectedPillarBlock(bp)) continue;
+                    BlockState bs = level.getBlockState(bp);
+                    if (!bs.isAir() && !bs.is(Blocks.BEDROCK) && !bs.is(Blocks.OBSIDIAN)) {
+                        level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                        placedBlocks.remove(bp);
+                    }
+                }
+            }
+        }
+        AABB box = new AABB(
+                origin.x - entityRadius, origin.y - entityRadius, origin.z - entityRadius,
+                origin.x + entityRadius, origin.y + entityRadius, origin.z + entityRadius
+        );
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
+            if (victim instanceof ServerPlayer sp && (!participants.contains(sp.getUUID()) || isGhost(sp.getUUID()))) continue;
+            boolean isSelf = shooter != null && victim == shooter;
+            if (isSelf && zeroSelfDamage) continue;
+            double dist = victim.position().distanceTo(origin);
+            if (dist > entityRadius) continue;
+            double falloff = Math.max(0.0, 1.0 - (dist / entityRadius));
+            float dmg = (float) Math.max(1.0, maxDamage * (0.35 + 0.65 * falloff));
+            if (victim instanceof ServerPlayer sp && shooter != null && !isSelf) {
+                PillarPlayer pp = activePlayers.get(sp.getUUID());
+                if (pp != null) {
+                    pp.lastAttacker = shooter.getUUID();
+                    pp.lastAttackedTick = tickCount;
+                }
+            }
+            DamageSource ds = (!isSelf && shooter != null)
+                    ? level.damageSources().explosion(shooter, shooter)
+                    : level.damageSources().explosion(null, null);
+            victim.hurtServer(level, ds, dmg);
+            if (victim.isAlive() && (!(victim instanceof ServerPlayer sp) || !isGhost(sp.getUUID()))) {
+                FireballRules.applyFireballKnockback(victim, origin, entityRadius, kbHoriz, 0.95);
+            }
+        }
     }
 
     @Override

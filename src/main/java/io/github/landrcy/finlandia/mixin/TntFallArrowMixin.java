@@ -19,7 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.UUID;
 
 /**
- * Triggers explosive TNT Bow arrow impacts and fiery smoke trails strictly inside {@code finlandia:tnt_fall}.
+ * Triggers explosive TNT Bow arrow impacts and fiery smoke trails inside {@code finlandia:tnt_fall}
+ * and {@code finlandia:pillars_of_fortune}.
  */
 @Mixin(AbstractArrow.class)
 public final class TntFallArrowMixin {
@@ -28,7 +29,9 @@ public final class TntFallArrowMixin {
     private void finlandia$tntBowTrail(CallbackInfo ci) {
         AbstractArrow arrow = (AbstractArrow) (Object) this;
         if (!(arrow.level() instanceof ServerLevel level)) return;
-        if (!level.dimension().equals(FinlandiaWorlds.TNT_FALL_DIMENSION)) return;
+        boolean inTntFall = level.dimension().equals(FinlandiaWorlds.TNT_FALL_DIMENSION);
+        boolean inPillars = level.dimension().equals(FinlandiaWorlds.PILLARS_OF_FORTUNE_DIMENSION);
+        if (!inTntFall && !inPillars) return;
         ItemStack weapon = arrow.getWeaponItem();
         if (weapon == null || !TntFallItems.isTntBow(weapon)) return;
         if (!arrow.onGround()) {
@@ -49,7 +52,9 @@ public final class TntFallArrowMixin {
 
     private static void triggerIfTntBowArrow(AbstractArrow arrow, Vec3 hitPos) {
         if (!(arrow.level() instanceof ServerLevel level)) return;
-        if (!level.dimension().equals(FinlandiaWorlds.TNT_FALL_DIMENSION)) return;
+        boolean inTntFall = level.dimension().equals(FinlandiaWorlds.TNT_FALL_DIMENSION);
+        boolean inPillars = level.dimension().equals(FinlandiaWorlds.PILLARS_OF_FORTUNE_DIMENSION);
+        if (!inTntFall && !inPillars) return;
         ItemStack weapon = arrow.getWeaponItem();
         if (weapon == null || !TntFallItems.isTntBow(weapon)) return;
         if (arrow.entityTags().contains("finlandia_tntbow_exploded")) return;
@@ -57,8 +62,13 @@ public final class TntFallArrowMixin {
         arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
 
         Entity owner = arrow.getOwner();
-        UUID ownerId = owner != null ? owner.getUUID() : null;
-        FinlandiaMod.getArcadeManager().getTntFallGame().onTntArrowImpact(level, hitPos, ownerId);
+        if (inTntFall) {
+            UUID ownerId = owner != null ? owner.getUUID() : null;
+            FinlandiaMod.getArcadeManager().getTntFallGame().onTntArrowImpact(level, hitPos, ownerId);
+        } else {
+            net.minecraft.server.level.ServerPlayer shooter = owner instanceof net.minecraft.server.level.ServerPlayer sp ? sp : null;
+            FinlandiaMod.getArcadeManager().getPillarsGame().detonatePillarsFireball(level, hitPos, shooter);
+        }
         arrow.discard();
     }
 }

@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.6.8 (MC 26.3) — Rainbow Master Tool (5 Emeralds, Iron-tier Pickaxe/Axe/Shovel/Shears in 1, never downgrades), Void Totem (-1 heart container/save for that life), clean non-stat descriptions & big-title/small-subtitle activation popups, Custom Animated Cube/Octagon Tooltips + Item-Themed MC Particles, 10 Active Minigames, Organic Alpine Sakura Sky Hub + 9 Sculpted Outer Islands, and Secret 11-Tab Admin Panel (P key).",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.6.9 (MC 26.3) — Clean Vanilla Tooltips, Bed Wars balance (Maniac Miner & Haste Pool boost block-breaking only without attack cooldown speedups, Axes deal 3 less damage, Rainbow Master Tool, Void Totem -1 heart container/save), Pillars of Fortune with ALL 34 custom Finlandia items at 3x weight, TNT Fall (98%+ pure-floating gravity islands), Organic Alpine Sakura Sky Hub + 9 Sculpted Outer Islands, and 10 Active Minigames.",
   "authors": [
     "landrcy"
   ],

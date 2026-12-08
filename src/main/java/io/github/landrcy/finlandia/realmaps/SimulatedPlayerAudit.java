@@ -650,14 +650,17 @@ public final class SimulatedPlayerAudit {
                         }
                     }
                     int normalItems = PillarsLootPool.getNormalItemCount();
+                    int customItems = PillarsLootPool.getCustomItemCount();
+                    boolean customPoolOk = customItems == 34
+                            && PillarsLootPool.getCustomTotalWeight() == 34 * 3
+                            && PillarsLootPool.getCustomItems().stream().allMatch(e -> !e.factory().apply(server.registryAccess()).isEmpty());
                     boolean bossBarSent = conn.bossBarPackets > 0;
                     boolean readyOk = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Pillars lobby: bedrockPillars={}/8, bossBarPackets={}, poolNormalItems={}, 3xWeights=({}/{}), soloReady={}",
-                            bedrockPillarsOk, conn.bossBarPackets, normalItems,
-                            PillarsLootPool.FIREBALL_WEIGHT, PillarsLootPool.BRIDGE_EGG_WEIGHT, readyOk);
-                    if (bedrockPillarsOk != 8 || !bossBarSent || normalItems < 1000 || !readyOk) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars lobby checks failed! pillars={}, bossBar={}, items={}, ready={}",
-                                bedrockPillarsOk, bossBarSent, normalItems, readyOk);
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Pillars lobby: bedrockPillars={}/8, bossBarPackets={}, poolNormalItems={}, customItems3x={}({}), soloReady={}",
+                            bedrockPillarsOk, conn.bossBarPackets, normalItems, customItems, customPoolOk, readyOk);
+                    if (bedrockPillarsOk != 8 || !bossBarSent || normalItems < 1000 || !customPoolOk || !readyOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars lobby checks failed! pillars={}, bossBar={}, items={}, custom={}, ready={}",
+                                bedrockPillarsOk, bossBarSent, normalItems, customPoolOk, readyOk);
                         failedChecks++;
                     }
                     transition(Stage.PILLARS_SOLO_START);
@@ -1243,30 +1246,42 @@ public final class SimulatedPlayerAudit {
                             && BedWarsShopCatalog.STRENGTH_POT.currency() == BedWarsShopCatalog.Currency.EMERALD
                             && tooltipWrapOk;
 
-                    // Verify Speed Pool (3 Diamonds) & Haste Pool (1 Diamond, stacks with Maniac Miner I/II -> Haste II/III!)
+                    // Verify Speed Pool (3 Diamonds) & Haste Pool (1 Diamond, stacks with Maniac Miner I/II via BLOCK_BREAK_SPEED ONLY — NEVER affects attack cooldowns!)
                     var testTeam = new io.github.landrcy.finlandia.bedwars.BedWarsTeamState(
                             io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.RED);
                     testTeam.setBaseSpeed(true);
                     testTeam.setBaseHaste(true);
+                    double atkSpdBefore = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
                     simPlayer.removeEffect(MobEffects.HASTE);
                     io.github.landrcy.finlandia.bedwars.BedWarsSession.applyHasteEffect(simPlayer, testTeam, true);
-                    var h1 = simPlayer.getEffect(MobEffects.HASTE);
-                    boolean hastePoolOnlyOk = h1 != null && h1.getAmplifier() == 0;
-                    testTeam.setHasteLevel(1); // Maniac Miner I + Haste Pool = Haste II (amp 1)
+                    double bbs1 = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
+                    boolean hastePoolOnlyOk = Math.abs(bbs1 - 1.2) < 0.01 && !simPlayer.hasEffect(MobEffects.HASTE);
+                    testTeam.setHasteLevel(1); // Maniac Miner I + Haste Pool = 1.4x block break speed
                     io.github.landrcy.finlandia.bedwars.BedWarsSession.applyHasteEffect(simPlayer, testTeam, true);
-                    var h2 = simPlayer.getEffect(MobEffects.HASTE);
-                    boolean hasteStack1Ok = h2 != null && h2.getAmplifier() == 1;
-                    testTeam.setHasteLevel(2); // Maniac Miner II + Haste Pool = Haste III (amp 2)
+                    double bbs2 = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
+                    boolean hasteStack1Ok = Math.abs(bbs2 - 1.4) < 0.01 && !simPlayer.hasEffect(MobEffects.HASTE);
+                    testTeam.setHasteLevel(2); // Maniac Miner II + Haste Pool = 1.6x block break speed
                     io.github.landrcy.finlandia.bedwars.BedWarsSession.applyHasteEffect(simPlayer, testTeam, true);
-                    var h3 = simPlayer.getEffect(MobEffects.HASTE);
-                    boolean hasteStack2Ok = h3 != null && h3.getAmplifier() == 2;
-                    simPlayer.removeEffect(MobEffects.HASTE);
-                    boolean baseUpgradesOk = testTeam.hasBaseSpeed() && testTeam.hasBaseHaste()
+                    double bbs3 = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
+                    double atkSpdAfter = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
+                    boolean hasteStack2Ok = Math.abs(bbs3 - 1.6) < 0.01 && !simPlayer.hasEffect(MobEffects.HASTE)
+                            && Math.abs(atkSpdAfter - atkSpdBefore) < 0.001;
+                    // Reset BLOCK_BREAK_SPEED cleanly back to 1.0
+                    testTeam.setHasteLevel(0);
+                    testTeam.setBaseHaste(false);
+                    io.github.landrcy.finlandia.bedwars.BedWarsSession.applyHasteEffect(simPlayer, testTeam, false);
+                    // Verify Bed Wars axes deal 3 less damage (Diamond Axe 9.0 -> 6.0, Wooden Axe 7.0 -> 4.0)
+                    ItemStack bwDiaAxe = new ItemStack(Items.DIAMOND_AXE);
+                    BedWarsShopCatalog.applyAxeDamageReduction(bwDiaAxe);
+                    double diaAxeDmg = bwDiaAxe.get(DataComponents.ATTRIBUTE_MODIFIERS)
+                            .compute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, 1.0, EquipmentSlot.MAINHAND);
+                    boolean axeNerfOk = Math.abs(diaAxeDmg - 6.0) < 0.01;
+                    boolean baseUpgradesOk = testTeam.hasBaseSpeed()
                             && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST == 3
                             && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST == 1
                             && "Speed Pool".equals(io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.SPEED_POOL_NAME)
                             && "Haste Pool".equals(io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.HASTE_POOL_NAME)
-                            && hastePoolOnlyOk && hasteStack1Ok && hasteStack2Ok;
+                            && hastePoolOnlyOk && hasteStack1Ok && hasteStack2Ok && axeNerfOk;
 
                     // Verify 50% Faster Decay Grate (8 for 2 Gold): 13/26/39t oxidize -> 39..51t pause -> 52..73t cracks -> vanish 74t!
                     ItemStack decayGrates = BedWarsShopCatalog.createDecayGrates(8);

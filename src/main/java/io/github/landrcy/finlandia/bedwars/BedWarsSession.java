@@ -978,6 +978,7 @@ public final class BedWarsSession {
             removeMatching(inv, Items.WOODEN_AXE, Items.STONE_AXE, Items.IRON_AXE, Items.DIAMOND_AXE);
             BedWarsShopCatalog.nextAxeSpec(pState.getAxeTier() - 1).ifPresent(spec -> {
                 ItemStack axe = unbreakable(spec.item());
+                BedWarsShopCatalog.applyAxeDamageReduction(axe);
                 BedWarsShopCatalog.tryEnchant(player, axe, Enchantments.EFFICIENCY, spec.efficiencyLevel());
                 inv.add(axe);
             });
@@ -1016,11 +1017,19 @@ public final class BedWarsSession {
     }
 
     /**
-     * Computes total effective Haste level: global Maniac Miner (0..2) plus +1 from Haste Pool
-     * while inside the team base (yielding Haste I, Haste II, or Haste III when stacked!).
+     * Computes total effective mining-speed tier: global Maniac Miner (0..2) plus +1 from Haste Pool
+     * while inside the team base (yielding tiers 1, 2, or 3 when stacked!).
      */
     public static int computeEffectiveHasteLevel(int manicMinerLevel, boolean hasHastePool, boolean inBase) {
         return Math.max(0, manicMinerLevel) + ((inBase && hasHastePool) ? 1 : 0);
+    }
+
+    /**
+     * Converts effective Maniac Miner + Haste Pool level into a pure block-breaking speed multiplier
+     * ({@code 1.0 + 0.2 * level} -> {@code 1.0x / 1.2x / 1.4x / 1.6x}) without altering attack cooldowns.
+     */
+    public static double computeBlockBreakSpeed(int effectiveHasteLevel) {
+        return 1.0 + 0.2 * Math.max(0, effectiveHasteLevel);
     }
 
     private void applyHasteEffect(ServerPlayer player, BedWarsTeamState tState) {
@@ -1030,9 +1039,13 @@ public final class BedWarsSession {
     public static void applyHasteEffect(ServerPlayer player, BedWarsTeamState tState, boolean inBase) {
         int globalLevel = tState.getHasteLevel();
         int effectiveLevel = computeEffectiveHasteLevel(globalLevel, tState.hasBaseHaste(), inBase);
-        if (effectiveLevel > 0) {
-            int duration = effectiveLevel > globalLevel ? 60 : 20 * 10;
-            player.addEffect(new MobEffectInstance(MobEffects.HASTE, duration, effectiveLevel - 1, true, false));
+        // Never use vanilla MobEffects.HASTE so Maniac Miner & Haste Pool ONLY boost block breaking, never attack cooldowns!
+        if (player.hasEffect(MobEffects.HASTE)) {
+            player.removeEffect(MobEffects.HASTE);
+        }
+        AttributeInstance breakSpeed = player.getAttribute(Attributes.BLOCK_BREAK_SPEED);
+        if (breakSpeed != null) {
+            breakSpeed.setBaseValue(computeBlockBreakSpeed(effectiveLevel));
         }
     }
 

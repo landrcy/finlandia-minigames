@@ -578,13 +578,17 @@ public final class BedWarsShopCatalog {
      * with real Knockback I/II enchantment and custom banded pixel-art model.
      */
     public static ItemStack createKnockbackStick(ServerPlayer player, int level) {
+        return createKnockbackStick(player != null ? player.level().registryAccess() : null, level);
+    }
+
+    public static ItemStack createKnockbackStick(net.minecraft.core.HolderLookup.Provider registries, int level) {
         int clamped = Math.max(1, Math.min(2, level));
         ItemStack stick = createKnockbackStickPreview(clamped);
         ChatFormatting color = clamped == 1 ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD;
         String roman = clamped == 1 ? "I" : "II";
         stick.set(DataComponents.CUSTOM_NAME, Component.literal("Knockback Stick " + roman)
                 .withStyle(s -> s.withItalic(false).withColor(color).withBold(true)));
-        tryEnchant(player, stick, Enchantments.KNOCKBACK, clamped);
+        tryEnchant(registries, stick, Enchantments.KNOCKBACK, clamped);
         return stick;
     }
 
@@ -593,13 +597,17 @@ public final class BedWarsShopCatalog {
      * and a strict max durability of 3 (3 lunges total) with zero hunger cost in Bed Wars.
      */
     public static ItemStack createLungeSpear(ServerPlayer player) {
+        return createLungeSpear(player != null ? player.level().registryAccess() : null);
+    }
+
+    public static ItemStack createLungeSpear(net.minecraft.core.HolderLookup.Provider registries) {
         ItemStack spear = new ItemStack(Items.WOODEN_SPEAR, 1);
         spear.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Lunge Spear").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
         spear.set(DataComponents.MAX_DAMAGE, 3);
         spear.set(DataComponents.DAMAGE, 0);
-        tryEnchant(player, spear, Enchantments.LUNGE, 3);
-        tryEnchant(player, spear, Enchantments.SHARPNESS, 3);
+        tryEnchant(registries, spear, Enchantments.LUNGE, 3);
+        tryEnchant(registries, spear, Enchantments.SHARPNESS, 3);
         spear.set(DataComponents.LORE,
                 new ItemLore(List.of(
                         Component.literal("Thrust forward through the air with a fierce lunge.")
@@ -612,10 +620,14 @@ public final class BedWarsShopCatalog {
      * Creates the custom Bed Wars Fire Stick (Blaze Rod enchanted with Fire Aspect III, named "Fire Stick").
      */
     public static ItemStack createFireBlazeRod(ServerPlayer player) {
+        return createFireBlazeRod(player != null ? player.level().registryAccess() : null);
+    }
+
+    public static ItemStack createFireBlazeRod(net.minecraft.core.HolderLookup.Provider registries) {
         ItemStack rod = new ItemStack(Items.BLAZE_ROD, 1);
         rod.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Fire Stick").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
-        tryEnchant(player, rod, Enchantments.FIRE_ASPECT, 3);
+        tryEnchant(registries, rod, Enchantments.FIRE_ASPECT, 3);
         rod.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("Ignites anything it strikes in blazing flames.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
@@ -643,11 +655,15 @@ public final class BedWarsShopCatalog {
      * Creates the custom Bed Wars Trident: unbreakable Trident enchanted with Loyalty I.
      */
     public static ItemStack createLoyaltyTrident(ServerPlayer player) {
+        return createLoyaltyTrident(player != null ? player.level().registryAccess() : null);
+    }
+
+    public static ItemStack createLoyaltyTrident(net.minecraft.core.HolderLookup.Provider registries) {
         ItemStack trident = new ItemStack(Items.TRIDENT, 1);
         trident.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Trident").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         trident.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
-        tryEnchant(player, trident, Enchantments.LOYALTY, 1);
+        tryEnchant(registries, trident, Enchantments.LOYALTY, 1);
         trident.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("Always returns to your hand.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
@@ -745,6 +761,10 @@ public final class BedWarsShopCatalog {
      * melee slap consumes 1 durability and shatters cleanly on hit #7.
      */
     public static ItemStack createSlapFish(ServerPlayer player) {
+        return createSlapFish(player != null ? player.level().registryAccess() : null);
+    }
+
+    public static ItemStack createSlapFish(net.minecraft.core.HolderLookup.Provider registries) {
         ItemStack fish = new ItemStack(Items.COD, 1);
         fish.remove(DataComponents.FOOD);
         fish.remove(DataComponents.CONSUMABLE);
@@ -754,7 +774,7 @@ public final class BedWarsShopCatalog {
         fish.set(DataComponents.WEAPON, new net.minecraft.world.item.component.Weapon(1));
         fish.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Slap Fish").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
-        tryEnchant(player, fish, Enchantments.KNOCKBACK, 4);
+        tryEnchant(registries, fish, Enchantments.KNOCKBACK, 4);
         fish.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("A slippery fish that sends enemies flying.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
@@ -1099,14 +1119,57 @@ public final class BedWarsShopCatalog {
         return data.copyTag().getStringOr(BW_ITEM_TAG, "");
     }
 
-    public static void tryEnchant(ServerPlayer player, ItemStack stack, net.minecraft.resources.ResourceKey<Enchantment> key, int level) {
-        if (level <= 0) {
+    public static final double AXE_DAMAGE_REDUCTION = 3.0;
+
+    public static boolean isVanillaAxe(Item item) {
+        return item == Items.WOODEN_AXE || item == Items.STONE_AXE || item == Items.IRON_AXE
+                || item == Items.GOLDEN_AXE || item == Items.DIAMOND_AXE || item == Items.NETHERITE_AXE;
+    }
+
+    /**
+     * Reduces an axe's melee {@link net.minecraft.world.entity.ai.attributes.Attributes#ATTACK_DAMAGE}
+     * modifier by {@value #AXE_DAMAGE_REDUCTION} (3.0 damage), keeping attack speed &amp; display intact.
+     */
+    public static void applyAxeDamageReduction(ItemStack axe) {
+        if (axe == null || axe.isEmpty()) {
             return;
         }
-        Optional<Holder.Reference<Enchantment>> holder = player.level().registryAccess()
-                .lookupOrThrow(Registries.ENCHANTMENT)
-                .get(key);
-        holder.ifPresent(h -> stack.enchant(h, level));
+        var existing = axe.getOrDefault(
+                DataComponents.ATTRIBUTE_MODIFIERS,
+                net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY
+        );
+        var builder = net.minecraft.world.item.component.ItemAttributeModifiers.builder();
+        for (var entry : existing.modifiers()) {
+            if (entry.attribute().equals(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)) {
+                var orig = entry.modifier();
+                double reduced = Math.max(0.0, orig.amount() - AXE_DAMAGE_REDUCTION);
+                builder.add(
+                        entry.attribute(),
+                        new net.minecraft.world.entity.ai.attributes.AttributeModifier(orig.id(), reduced, orig.operation()),
+                        entry.slot(),
+                        entry.display()
+                );
+            } else {
+                builder.add(entry.attribute(), entry.modifier(), entry.slot(), entry.display());
+            }
+        }
+        axe.set(DataComponents.ATTRIBUTE_MODIFIERS, builder.build());
+    }
+
+    public static void tryEnchant(ServerPlayer player, ItemStack stack, net.minecraft.resources.ResourceKey<Enchantment> key, int level) {
+        if (player == null) {
+            return;
+        }
+        tryEnchant(player.level().registryAccess(), stack, key, level);
+    }
+
+    public static void tryEnchant(net.minecraft.core.HolderLookup.Provider registries, ItemStack stack, net.minecraft.resources.ResourceKey<Enchantment> key, int level) {
+        if (registries == null || level <= 0) {
+            return;
+        }
+        registries.lookup(Registries.ENCHANTMENT)
+                .flatMap(lookup -> lookup.get(key))
+                .ifPresent(h -> stack.enchant(h, level));
     }
 
     private static String formatCurrencyAmount(Currency currency, int cost) {

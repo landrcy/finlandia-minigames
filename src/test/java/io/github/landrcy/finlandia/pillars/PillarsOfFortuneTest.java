@@ -6,6 +6,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -79,10 +80,43 @@ class PillarsOfFortuneTest {
     @Test
     void lootPoolIncludesAllGameItemsAndWeightsFireballsAndBridgeEggsThreeTimes() {
         assertEquals(1, PillarsLootPool.NORMAL_ITEM_WEIGHT);
+        assertEquals(3, PillarsLootPool.CUSTOM_ITEM_WEIGHT);
         assertEquals(3, PillarsLootPool.FIREBALL_WEIGHT);
         assertEquals(3, PillarsLootPool.BRIDGE_EGG_WEIGHT);
+        assertEquals(34, PillarsLootPool.getCustomItemCount());
+        assertEquals(34 * 3, PillarsLootPool.getCustomTotalWeight());
         assertTrue(PillarsLootPool.getNormalItemCount() >= 1000, "Pool should include all vanilla MC items!");
-        assertEquals(PillarsLootPool.getNormalItemCount() + 6, PillarsLootPool.getTotalWeight());
+        assertEquals(PillarsLootPool.getNormalItemCount() + PillarsLootPool.getCustomTotalWeight(), PillarsLootPool.getTotalWeight());
+
+        // Verify every single custom item factory produces a non-empty custom-flagged stack with weight 3
+        for (var entry : PillarsLootPool.getCustomItems()) {
+            assertEquals(3, entry.weight(), "Custom item should have 3x weight: " + entry.id());
+            ItemStack built = entry.factory().apply(null);
+            assertFalse(built.isEmpty(), "Custom item factory returned empty stack: " + entry.id());
+        }
+        // Fireball detector must NOT hijack Frozen Fireball or Throwable TNT!
+        assertTrue(PillarsLootPool.isFireballItem(PillarsLootPool.createFireballItem()));
+        assertFalse(PillarsLootPool.isFireballItem(BedWarsShopCatalog.createFrozenFireball()));
+        assertFalse(PillarsLootPool.isFireballItem(io.github.landrcy.finlandia.tntfall.TntFallItems.createThrowableTnt(1)));
+
+        // Verify -3 axe damage reduction on all axe tiers (Wooden 7->4, Stone/Iron/Diamond 9->6, Netherite 10->7)
+        assertEquals(3.0, BedWarsShopCatalog.AXE_DAMAGE_REDUCTION);
+        for (Item axeItem : new Item[]{Items.WOODEN_AXE, Items.STONE_AXE, Items.IRON_AXE, Items.DIAMOND_AXE, Items.NETHERITE_AXE}) {
+            ItemStack vanilla = new ItemStack(axeItem);
+            ItemStack nerfed = new ItemStack(axeItem);
+            BedWarsShopCatalog.applyAxeDamageReduction(nerfed);
+            var origMods = vanilla.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+            var newMods = nerfed.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+            double origDmg = origMods.compute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, 1.0, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+            double newDmg = newMods.compute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, 1.0, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+            assertEquals(origDmg - 3.0, newDmg, 0.001, "Axe should deal 3 less damage: " + axeItem);
+        }
+
+        // Verify Maniac Miner / Haste Pool block-breaking speed formula (pure block speed, never attack cooldown!)
+        assertEquals(1.0, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeBlockBreakSpeed(0), 0.001);
+        assertEquals(1.2, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeBlockBreakSpeed(1), 0.001);
+        assertEquals(1.4, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeBlockBreakSpeed(2), 0.001);
+        assertEquals(1.6, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeBlockBreakSpeed(3), 0.001);
 
         var normals = PillarsLootPool.getNormalItems();
         assertFalse(normals.contains(Items.AIR), "Pool must never contain AIR");

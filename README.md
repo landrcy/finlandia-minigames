@@ -1,11 +1,20 @@
-# • finlandia • Minigames Mod (`v5.6.8`)
+# • finlandia • Minigames Mod (`v5.6.9`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Custom Animated Tooltips** (moving 3D cubes, drifting octagons & item-themed vanilla Minecraft particles!), **10 Active Minigames** (including **Bed Wars** with the permanent rainbow **Master Tool**, crisp **4×4 pixel-art shop currency icons**, cleaner tooltips & big-title/small-subtitle activation popups, and **TNT Fall** with **98%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **Bed Wars** with the permanent rainbow **Master Tool**, block-only **Maniac Miner & Haste Pool**, balanced **-3 damage Axes**, crisp **4×4 pixel-art shop currency icons**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, and **TNT Fall** with **98%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **11-Tab Admin Panel (`P` key)** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.7` → **`5.6.8`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.8` → **`5.6.9`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.9`
+- **Reverted Custom Animated Tooltips**: Removed the custom animated cube/octagon/particle tooltip override so Minecraft uses crisp vanilla tooltips everywhere (while keeping the crisp **4×4 Bed Wars shop cost icons**).
+- **Maniac Miner & Haste Pool — Block-Breaking Speed Only ([`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java))**:
+  - Switched both **Maniac Miner** and **Haste Pool** from vanilla `MobEffects.HASTE` to `Attributes.BLOCK_BREAK_SPEED` (`1.2× / 1.4× / 1.6×` mining speed) so they **only speed up breaking blocks** and never shorten weapon attack cooldowns!
+- **Axes Deal 3 Less Damage ([`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java))**:
+  - Reduced axe melee `ATTACK_DAMAGE` by `3.0` (Wooden Axe `7 → 4`, Stone/Iron/Diamond Axe `9 → 6`, Netherite Axe `10 → 7`) across Bed Wars, Pillars of Fortune, and Lucky Blocks.
+- **All 34 Custom Items in Pillars of Fortune at 3× Weight ([`PillarsLootPool`](src/main/java/io/github/landrcy/finlandia/pillars/PillarsLootPool.java), [`PillarsOfFortuneGame`](src/main/java/io/github/landrcy/finlandia/pillars/PillarsOfFortuneGame.java))**:
+  - Added EVERY custom Bed Wars & TNT Fall item (Lunge Spear, Fire Stick, Knockback Sticks I & II, 1-Use Mace, Loyalty Trident, Lightning Arrows, Berserk Potion, Decay Grate, Sonic Boom, Slap Fish, Player Finder, Void Totem, Frozen Fireball, Ride Pearl, Master Tool, Pop-Up Tower, Bedbug, Dream Defender, Skeleton Turret, Sponge, TNT Sword, Explosive Mace, TNT Bow, Auto-Lit/Throwable/Cluster/Launch/Nuke/Black-Hole TNT, Landmine, Airstrike, Fireball, and Bridge Egg) into Pillars of Fortune at **3× weight** with full live functionality!
 
 ## What's New in `v5.6.8`
 - **Rainbow `Master Tool` (Bed Wars — Both `Tools` & `★ Special` Shops, `5 Emeralds`)**:

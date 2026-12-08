@@ -1,6 +1,8 @@
 package io.github.landrcy.finlandia.pillars;
 
+import io.github.landrcy.finlandia.bedwars.BedWarsShopCatalog;
 import io.github.landrcy.finlandia.block.FinlandiaBlocks;
+import io.github.landrcy.finlandia.tntfall.TntFallItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -24,14 +26,16 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * Full-game weighted random item pool for custom Pillars of Fortune.
  *
  * <p>Includes EVERY obtainable item in {@link BuiltInRegistries#ITEM} (weight {@code 1} each,
- * skipping only {@link Items#AIR} and internal {@link FinlandiaBlocks#NOTHING_BLOCK}), with custom
- * throwable <b>Fireballs</b> (weight {@code 3}) and <b>Bridge Eggs</b> (weight {@code 3}) each
- * exactly <b>3&times; more likely</b> than any single regular item!</p>
+ * skipping only {@link Items#AIR}, {@link Items#FIRE_CHARGE}, and internal {@link FinlandiaBlocks#NOTHING_BLOCK}),
+ * PLUS <b>ALL 34 custom Finlandia items</b> (Fireballs, Bridge Eggs, Bed Wars Special &amp; Utility items,
+ * and TNT Fall custom weapons &amp; explosives) — each weighted at {@value #CUSTOM_ITEM_WEIGHT}
+ * (<b>3&times; more likely</b> than any single regular item)!</p>
  */
 public final class PillarsLootPool {
 
@@ -40,8 +44,53 @@ public final class PillarsLootPool {
     public static final String ID_BRIDGE_EGG = "bridge_egg";
 
     public static final int NORMAL_ITEM_WEIGHT = 1;
-    public static final int FIREBALL_WEIGHT = 3;
-    public static final int BRIDGE_EGG_WEIGHT = 3;
+    public static final int CUSTOM_ITEM_WEIGHT = 3;
+    public static final int FIREBALL_WEIGHT = CUSTOM_ITEM_WEIGHT;
+    public static final int BRIDGE_EGG_WEIGHT = CUSTOM_ITEM_WEIGHT;
+
+    public record CustomLootEntry(String id, int weight, Function<HolderLookup.Provider, ItemStack> factory) {}
+
+    private static final List<CustomLootEntry> CUSTOM_ITEMS = List.of(
+            // Core Pillars specials (3x each)
+            new CustomLootEntry("fireball", CUSTOM_ITEM_WEIGHT, reg -> createFireballItem()),
+            new CustomLootEntry("bridge_egg", CUSTOM_ITEM_WEIGHT, reg -> createBridgeEggItem()),
+
+            // All Bed Wars Custom & Special items (3x each)
+            new CustomLootEntry("lunge_spear", CUSTOM_ITEM_WEIGHT, BedWarsShopCatalog::createLungeSpear),
+            new CustomLootEntry("fire_stick", CUSTOM_ITEM_WEIGHT, BedWarsShopCatalog::createFireBlazeRod),
+            new CustomLootEntry("kb_stick_1", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createKnockbackStick(reg, 1)),
+            new CustomLootEntry("kb_stick_2", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createKnockbackStick(reg, 2)),
+            new CustomLootEntry("mace_1use", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createMace()),
+            new CustomLootEntry("loyalty_trident", CUSTOM_ITEM_WEIGHT, BedWarsShopCatalog::createLoyaltyTrident),
+            new CustomLootEntry("lightning_arrow", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createLightningArrows(3)),
+            new CustomLootEntry("berserk_potion", CUSTOM_ITEM_WEIGHT, reg -> createBerserkPotion()),
+            new CustomLootEntry("decay_grate", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createDecayGrates(4)),
+            new CustomLootEntry("sonic_boom", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createSonicBoom()),
+            new CustomLootEntry("slap_fish", CUSTOM_ITEM_WEIGHT, BedWarsShopCatalog::createSlapFish),
+            new CustomLootEntry("player_finder", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createPlayerFinder()),
+            new CustomLootEntry("void_totem", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createVoidTotem()),
+            new CustomLootEntry("frozen_fireball", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createFrozenFireball()),
+            new CustomLootEntry("ride_pearl", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createRidePearl()),
+            new CustomLootEntry("master_tool", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createMasterTool()),
+            new CustomLootEntry("popup_tower", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createPopUpTower()),
+            new CustomLootEntry("bedbug", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createBedbug()),
+            new CustomLootEntry("dream_defender", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createDreamDefender()),
+            new CustomLootEntry("turret", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createTurret()),
+            new CustomLootEntry("sponge", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createSponges(4)),
+
+            // All TNT Fall Custom Weapons & Explosives (3x each)
+            new CustomLootEntry("tnt_sword", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createTntSword()),
+            new CustomLootEntry("explosive_mace", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createExplosiveMace()),
+            new CustomLootEntry("tnt_bow", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createTntBow()),
+            new CustomLootEntry("auto_tnt", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createAutoTnt(2)),
+            new CustomLootEntry("throwable_tnt", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createThrowableTnt(2)),
+            new CustomLootEntry("cluster_tnt", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createClusterTnt(1)),
+            new CustomLootEntry("launch_tnt", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createLaunchTnt(2)),
+            new CustomLootEntry("nuke_tnt", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createNukeTnt(1)),
+            new CustomLootEntry("blackhole_tnt", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createBlackHoleTnt(1)),
+            new CustomLootEntry("landmine", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createLandmine(2)),
+            new CustomLootEntry("airstrike", CUSTOM_ITEM_WEIGHT, reg -> TntFallItems.createAirstrikeBeacon(1))
+    );
 
     private static final List<Holder<Potion>> FUN_POTIONS = List.of(
             Potions.HEALING,
@@ -89,33 +138,52 @@ public final class PillarsLootPool {
         return list;
     }
 
+    public static List<CustomLootEntry> getCustomItems() {
+        return CUSTOM_ITEMS;
+    }
+
+    public static int getCustomItemCount() {
+        return CUSTOM_ITEMS.size();
+    }
+
+    public static int getCustomTotalWeight() {
+        int sum = 0;
+        for (CustomLootEntry entry : CUSTOM_ITEMS) {
+            sum += entry.weight();
+        }
+        return sum;
+    }
+
     public static int getNormalItemCount() {
         return getNormalItems().size();
     }
 
     public static int getTotalWeight() {
-        return getNormalItemCount() * NORMAL_ITEM_WEIGHT + FIREBALL_WEIGHT + BRIDGE_EGG_WEIGHT;
+        return getNormalItemCount() * NORMAL_ITEM_WEIGHT + getCustomTotalWeight();
     }
 
     /**
-     * Rolls one random {@link ItemStack} from the full game pool where Fireballs and Bridge Eggs
+     * Rolls one random {@link ItemStack} from the full game pool where ALL custom Finlandia items
      * are each 3x more likely than any normal item.
      */
     public static ItemStack rollRandomItem(RandomSource rng, HolderLookup.Provider registries) {
         List<Item> normals = getNormalItems();
-        int totalWeight = normals.size() * NORMAL_ITEM_WEIGHT + FIREBALL_WEIGHT + BRIDGE_EGG_WEIGHT;
+        int customWeight = getCustomTotalWeight();
+        int totalWeight = normals.size() * NORMAL_ITEM_WEIGHT + customWeight;
         if (totalWeight <= 0) {
             return createFireballItem();
         }
         int pick = rng.nextInt(totalWeight);
-        if (pick < FIREBALL_WEIGHT) {
+        if (pick < customWeight) {
+            for (CustomLootEntry entry : CUSTOM_ITEMS) {
+                if (pick < entry.weight()) {
+                    return entry.factory().apply(registries);
+                }
+                pick -= entry.weight();
+            }
             return createFireballItem();
         }
-        pick -= FIREBALL_WEIGHT;
-        if (pick < BRIDGE_EGG_WEIGHT) {
-            return createBridgeEggItem();
-        }
-        pick -= BRIDGE_EGG_WEIGHT;
+        pick -= customWeight;
 
         Item chosen = normals.get(Math.min(pick, normals.size() - 1));
         return enrichItem(chosen, rng, registries);
@@ -123,6 +191,11 @@ public final class PillarsLootPool {
 
     private static ItemStack enrichItem(Item item, RandomSource rng, HolderLookup.Provider registries) {
         ItemStack stack = new ItemStack(item, 1);
+
+        // Reduce axe melee attack damage by 3 across minigames
+        if (BedWarsShopCatalog.isVanillaAxe(item)) {
+            BedWarsShopCatalog.applyAxeDamageReduction(stack);
+        }
 
         // Give rolled potions & tipped arrows a real random potion effect instead of empty/water bottles
         if (item == Items.POTION || item == Items.SPLASH_POTION
@@ -154,14 +227,24 @@ public final class PillarsLootPool {
         return stack;
     }
 
+    private static ItemStack createBerserkPotion() {
+        ItemStack pot = BedWarsShopCatalog.createPotionStack(BedWarsShopCatalog.SpecialKind.POTION_STRENGTH);
+        pot.set(DataComponents.CUSTOM_NAME, Component.literal("Berserk Potion")
+                .withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.RED)));
+        pot.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("A volatile brew that surges your power — at a painful cost.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        return pot;
+    }
+
     public static ItemStack createFireballItem() {
         ItemStack fb = new ItemStack(Items.FIRE_CHARGE, 1);
         fb.set(DataComponents.CUSTOM_NAME, Component.literal("★ Fireball")
                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
         fb.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Right-click to launch!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Deals damage & strong knockback to everyone!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("Breaks soft blocks (wool/wood), spares stone & bedrock.").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_GRAY))
+                Component.literal("Launch a blazing fireball to blast blocks and foes.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
         tag.putString(POF_ITEM_TAG, ID_FIREBALL);
@@ -175,8 +258,8 @@ public final class PillarsLootPool {
                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         egg.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         egg.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Right-click to throw!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
-                Component.literal("Builds a wool bridge in mid-air behind the egg!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                Component.literal("Weaves a wool bridge across the sky as it flies.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         CompoundTag tag = new CompoundTag();
         tag.putString(POF_ITEM_TAG, ID_BRIDGE_EGG);
@@ -188,6 +271,10 @@ public final class PillarsLootPool {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
+        // Never intercept Frozen Fireball or Throwable TNT (which also use Items.FIRE_CHARGE as base item!)
+        if (BedWarsShopCatalog.isFrozenFireball(stack) || !TntFallItems.getItemId(stack).isEmpty()) {
+            return false;
+        }
         return stack.is(Items.FIRE_CHARGE) || ID_FIREBALL.equals(getTag(stack));
     }
 
@@ -195,7 +282,25 @@ public final class PillarsLootPool {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
-        return ID_BRIDGE_EGG.equals(getTag(stack));
+        return ID_BRIDGE_EGG.equals(getTag(stack)) || BedWarsShopCatalog.isBridgeEgg(stack);
+    }
+
+    public static boolean isCustomSpecialItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (isFireballItem(stack) || isBridgeEggItem(stack)) {
+            return true;
+        }
+        if (!TntFallItems.getItemId(stack).isEmpty()) {
+            return true;
+        }
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data != null && !data.isEmpty() && !data.copyTag().getStringOr(BedWarsShopCatalog.BW_ITEM_TAG, "").isEmpty()) {
+            return true;
+        }
+        var model = stack.get(DataComponents.ITEM_MODEL);
+        return model != null && "finlandia".equals(model.getNamespace());
     }
 
     private static String getTag(ItemStack stack) {

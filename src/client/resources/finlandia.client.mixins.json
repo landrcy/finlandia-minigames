@@ -3,13 +3,10 @@
   "package": "io.github.landrcy.finlandia.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "AbstractContainerScreenTooltipMixin",
     "AdminPanelKeybindMixin",
     "GuiGraphicsExtractorCostBadgeMixin",
-    "GuiGraphicsExtractorTooltipMixin",
     "InvisiblePlayerArmorLayerMixin",
-    "InvisiblePlayerWingsLayerMixin",
-    "TooltipRenderUtilMixin"
+    "InvisiblePlayerWingsLayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
