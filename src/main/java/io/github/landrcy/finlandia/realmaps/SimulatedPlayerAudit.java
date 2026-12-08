@@ -183,6 +183,7 @@ public final class SimulatedPlayerAudit {
         IDLE,
         CONNECT_HUB,
         HUB_LAUNCH_PAD_RIDE,
+        HUB_RETURN_PAD_RIDE,
         HUB_ELYTRA_PAD_RIDE,
         ARBALIST_JOIN,
         ARBALIST_TREASURE_WAIT,
@@ -449,6 +450,52 @@ public final class SimulatedPlayerAudit {
                                 arrivedOk);
                         if (!arrivedOk) {
                             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Slime Launch Pad ride check failed!");
+                            failedChecks++;
+                        }
+                        testLaunchPad = HubBuilder.getLaunchPads().stream()
+                                .filter(p -> "arbalist_ret".equals(p.id()))
+                                .findFirst()
+                                .orElse(null);
+                        sawLaunchActive = false;
+                        launchPeakY = 0.0;
+                        transition(Stage.HUB_RETURN_PAD_RIDE);
+                    }
+                }
+            }
+            case HUB_RETURN_PAD_RIDE -> {
+                FinlandiaArcadeManager arcade = FinlandiaMod.getArcadeManager();
+                if (testLaunchPad == null) {
+                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Missing arbalist_ret Return Slime Launch Pad!");
+                    failedChecks++;
+                    testElytraPad = HubBuilder.getElytraLaunchPad();
+                    sawLaunchActive = false;
+                    launchPeakY = 0.0;
+                    transition(Stage.HUB_ELYTRA_PAD_RIDE);
+                } else {
+                    if (stageTicks == 34) {
+                        BlockPos pc = testLaunchPad.padCenter();
+                        simPlayer.setPos(pc.getX() + 0.5, pc.getY() + 1.0, pc.getZ() + 0.5);
+                    }
+                    if (arcade.isLaunching(simPlayer.getUUID())) {
+                        sawLaunchActive = true;
+                        launchPeakY = Math.max(launchPeakY, simPlayer.getY());
+                    } else if (sawLaunchActive || stageTicks >= 110) {
+                        double distToDest = simPlayer.position().distanceTo(testLaunchPad.destPos());
+                        boolean arrivedOk = sawLaunchActive
+                                && launchPeakY >= testLaunchPad.apexY() - 2.5
+                                && distToDest <= 2.5
+                                && !simPlayer.isNoGravity()
+                                && simPlayer.getHealth() >= simPlayer.getMaxHealth() - 0.1f;
+                        FinlandiaMod.LOGGER.info(
+                                "[VERIFY-SIM] OUTER ISLAND RETURN PAD LIVE => pad={}, launched={}, peakY={} (apex={}), distToDest={}, hp={}, ok={}",
+                                testLaunchPad.id(), sawLaunchActive,
+                                String.format(java.util.Locale.ROOT, "%.1f", launchPeakY),
+                                String.format(java.util.Locale.ROOT, "%.1f", testLaunchPad.apexY()),
+                                String.format(java.util.Locale.ROOT, "%.2f", distToDest),
+                                String.format(java.util.Locale.ROOT, "%.1f", simPlayer.getHealth()),
+                                arrivedOk);
+                        if (!arrivedOk) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Outer Island Return Slime Launch Pad check failed!");
                             failedChecks++;
                         }
                         testElytraPad = HubBuilder.getElytraLaunchPad();

@@ -293,7 +293,8 @@ public final class AlpineSakuraHubCenter {
     public static void buildSpawnCompassBeacon(ServerLevel level, int cx, int cy, int cz) {
         int sx = cx + SPAWN_OFFSET_X;
         int sz = cz + SPAWN_OFFSET_Z;
-        // v5.5.7 Alpine Sakura Sky Hub upgrade marker at (cx, cy - 4, cz + 4)
+        // v5.5.7 Alpine Sakura center marker at cy-4 + v5.6.3 Redesigned Outer Islands marker at cy-5
+        setBlock(level, new BlockPos(sx, cy - 5, sz), Blocks.CHERRY_PLANKS.defaultBlockState());
         setBlock(level, new BlockPos(sx, cy - 4, sz), Blocks.CHERRY_WOOD.defaultBlockState());
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {

@@ -1,11 +1,25 @@
-# • finlandia • Minigames Mod (`v5.6.2`)
+# • finlandia • Minigames Mod (`v5.6.3`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **TNT Fall** with **TNT Sword**, **Explosive Mace**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **10 bespoke outer realm islands at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **TNT Fall** with **TNT Sword**, **Explosive Mace**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.1` → **`5.6.2`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.2` → **`5.6.3`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.3`
+- **9 Brand-New Handcrafted Outer Minigame Islands ([`OuterIslandsBuilder`](src/main/java/io/github/landrcy/finlandia/hub/OuterIslandsBuilder.java), [`HubBuilder`](src/main/java/io/github/landrcy/finlandia/hub/HubBuilder.java))**:
+  - Replaced all 9 minigame outer islands around the Alpine Sakura Sky Hub (`d = 88`, lossless 90° cardinal orientation facing the Hub, Survival Overworld preserved at slot 10; existing `v5.5.7–v5.6.2` worlds auto-upgrade cleanly!):
+    1. **Dungeon of the Arbalist** (`18° NNE`) — Medieval Archery Keep, solid-roofed shooting pavilion, 3-lane Hay & Target bullseye range, flanking watchtowers & giant mounted Crossbow!
+    2. **Bed Wars** (`54° ENE`) — Red vs Blue dual fortresses, broken war-bridge, Diamond & Emerald forge pillars, giant Red Bed & crossed Diamond Swords!
+    3. **SkyWars** (`90° East`) — Quartz & Deepslate-Tile Mid Loot Shrine, 4 floating satellite loot crags linked by solid arched sky-bridges, and glowing Winged Sky-Chest!
+    4. **Pillars of Fortune** (`126° ESE`) — Rolling grassy hills & 7 grounded 3×3 Bedrock pillars topped with Voxel Players & random chaos drops (TNT, Cake, Jack-o'-Lanterns, Anvils, makeshift bridges)!
+    5. **Makers Wars II** (`162° SSE`) — Custom Kit Workshop & giant 3D Crafting Table, Blue Engineer Redstone TNT Cannon bunker (explosion-safe!), and Orange Builder Fort with Tamer Creeper!
+    6. **FFA** (`198° SSW`) — Twin Marble Elytra Drop Towers, recessed miniature 16×16 chunk battlefield diorama, and giant Wings + Diamond Sword sky icon!
+    7. **The Pit** (`234° WSW`) — Sunlit Roman Sandstone Colosseum with sunken Gladiator Pit, 3-tier seating, banners, burning braziers & floating Golden Sky-Dome Ring!
+    8. **Advancement Hunters** (`270° West`) — Grand Explorer Prismarine Library with curved Bookshelf alcoves, vaulted ribs, Lectern study balconies & floating Golden Trophy + Compass!
+    9. **Manhunt** (`306° WNW`) — Tri-dimensional island (Overworld meadow + speedrun bench & ruined Nether portal, fiery Nether Fortress with eternal Soul Fire, End Obsidian Dragon Pillar) framing the central Stronghold 5×5 End Portal & giant Tracking Compass!
+  - Every outer island includes a grounded 5×5 Return Slime Launch Pad, open 7-block flat arrival walkway, grounded 3×3 Villager NPC podium, and open walk-in 9×9 Ornate Portal Arch!
 
 ## What's New in `v5.6.2`
 - **Complete Jappa-Style 16×16 Pixel-Art Sprite Overhaul for ALL 10 TNT Fall Items (`assets/finlandia/textures/item/tntfall_*.png`)**:

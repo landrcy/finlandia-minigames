@@ -206,7 +206,7 @@ public final class RealMapVerifier {
         // 4. LIVE REAL HYPIXEL BED WARS MAPS VERIFICATION (Dreamgrove, Eastwood, Aquarium)!
         totalFailed += verifyBedWarsRealMaps(server);
 
-        // 5. Verify 10-Realm Alpine Sakura Sky Hub + Spawn Compass Beacon + Giant Sakura Tree + South Overlook Elytra Pad + 20 Grounded Launch Pads + Clean Sky!
+        // 5. Verify 10-Realm Alpine Sakura Sky Hub + 9 Redesigned Outer Islands + 20 Grounded Launch Pads + 10 Portals + 10 NPCs + Clean Sky!
         int hubPortals = HubBuilder.getPortals().size();
         int hubLaunchPads = HubBuilder.getLaunchPads().size();
         HubBuilder.ElytraLaunchPad elytraPad = HubBuilder.getElytraLaunchPad();
@@ -217,17 +217,104 @@ public final class RealMapVerifier {
         boolean beaconOk = hubLvl.getBlockState(hc.offset(sxOff, -2, szOff)).is(Blocks.BEACON)
                 && hubLvl.getBlockState(hc.offset(sxOff, -3, szOff)).is(Blocks.EMERALD_BLOCK)
                 && hubLvl.getBlockState(hc.offset(sxOff, -4, szOff)).is(Blocks.CHERRY_WOOD)
+                && hubLvl.getBlockState(hc.offset(sxOff, -5, szOff)).is(Blocks.CHERRY_PLANKS)
                 && hubLvl.getBlockState(hc.offset(sxOff, 0, szOff)).is(Blocks.STAINED_GLASS.lightBlue())
                 && hubLvl.getBlockState(hc.offset(sxOff, 1, szOff)).isAir();
         boolean launchPadsOk = hubLaunchPads == 20;
         for (HubBuilder.LaunchPad pad : HubBuilder.getLaunchPads()) {
             BlockPos pc = pad.padCenter();
+            BlockPos landPos = BlockPos.containing(pad.destPos());
             if (!hubLvl.getBlockState(pc).is(Blocks.SEA_LANTERN)
                     || !hubLvl.getBlockState(pc.offset(1, 0, 0)).is(Blocks.SLIME_BLOCK)
-                    || !hubLvl.getBlockState(pc.offset(-1, 0, 0)).is(Blocks.SLIME_BLOCK)) {
+                    || !hubLvl.getBlockState(pc.offset(-1, 0, 0)).is(Blocks.SLIME_BLOCK)
+                    || !hubLvl.getBlockState(pc.offset(0, 0, 1)).is(Blocks.SLIME_BLOCK)
+                    || !hubLvl.getBlockState(pc.offset(0, 0, -1)).is(Blocks.SLIME_BLOCK)
+                    || !hubLvl.getBlockState(pc.above(1)).isAir()
+                    || !hubLvl.getBlockState(pc.above(2)).isAir()
+                    || hubLvl.getBlockState(landPos.below()).isAir()
+                    || !hubLvl.getBlockState(landPos).isAir()
+                    || !hubLvl.getBlockState(landPos.above()).isAir()) {
+                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] LaunchPad '{}' failed geometry/landing check at pad={} dest={}",
+                        pad.id(), pc.toShortString(), landPos.toShortString());
                 launchPadsOk = false;
             }
         }
+        boolean portalsOk = hubPortals == 10;
+        int outerLandmarksPassed = 0;
+        int strayRealPortals = 0;
+        for (HubBuilder.IslandPortal portal : HubBuilder.getPortals()) {
+            BlockPos pb = portal.portalCenter();
+            if (hubLvl.getBlockState(pb.below()).isAir()
+                    || !hubLvl.getBlockState(pb).isAir()
+                    || !hubLvl.getBlockState(pb.above()).isAir()
+                    || !portal.triggerBox().contains(pb.getX() + 0.5, pb.getY() + 0.6, pb.getZ() + 0.5)) {
+                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Portal '{}' failed open walk-in/trigger check at {}",
+                        portal.targetId(), pb.toShortString());
+                portalsOk = false;
+            }
+            if (io.github.landrcy.finlandia.hub.OuterIslandsBuilder.supports(portal.targetId())) {
+                BlockPos ic = portal.islandCenter();
+                int targetBlocks = 0, hayBlocks = 0, redWool = 0, blueWool = 0, chests = 0;
+                int bedrock = 0, playerHeads = 0, craftTables = 0, creeperHeads = 0;
+                int smoothQuartz = 0, diamondBlocks = 0, sandstone = 0, magma = 0;
+                int bookshelves = 0, lecterns = 0, endFrames = 0, soulFire = 0;
+                for (int dx = -24; dx <= 24; dx++) {
+                    for (int dz = -24; dz <= 24; dz++) {
+                        for (int dy = -4; dy <= 34; dy++) {
+                            var st = hubLvl.getBlockState(ic.offset(dx, dy, dz));
+                            if (st.isAir()) continue;
+                            if (st.is(Blocks.NETHER_PORTAL) || st.is(Blocks.END_PORTAL)) strayRealPortals++;
+                            if (st.is(Blocks.TARGET)) targetBlocks++;
+                            else if (st.is(Blocks.HAY_BLOCK)) hayBlocks++;
+                            else if (st.is(Blocks.WOOL.red())) redWool++;
+                            else if (st.is(Blocks.WOOL.blue())) blueWool++;
+                            else if (st.is(Blocks.CHEST)) chests++;
+                            else if (st.is(Blocks.BEDROCK)) bedrock++;
+                            else if (st.is(Blocks.PLAYER_HEAD)) playerHeads++;
+                            else if (st.is(Blocks.CRAFTING_TABLE)) craftTables++;
+                            else if (st.is(Blocks.CREEPER_HEAD)) creeperHeads++;
+                            else if (st.is(Blocks.SMOOTH_QUARTZ)) smoothQuartz++;
+                            else if (st.is(Blocks.DIAMOND_BLOCK)) diamondBlocks++;
+                            else if (st.is(Blocks.SANDSTONE)) sandstone++;
+                            else if (st.is(Blocks.MAGMA_BLOCK)) magma++;
+                            else if (st.is(Blocks.BOOKSHELF)) bookshelves++;
+                            else if (st.is(Blocks.LECTERN)) lecterns++;
+                            else if (st.is(Blocks.END_PORTAL_FRAME)) endFrames++;
+                            else if (st.is(Blocks.SOUL_FIRE)) soulFire++;
+                        }
+                    }
+                }
+                boolean sigOk = switch (portal.targetId()) {
+                    case "arbalist" -> targetBlocks >= 3 && hayBlocks >= 15;
+                    case "bedwars" -> redWool >= 20 && blueWool >= 15 && diamondBlocks >= 10;
+                    case "skywars" -> chests >= 8 && smoothQuartz >= 10;
+                    case "pillars" -> bedrock >= 150 && playerHeads >= 7;
+                    case "makerswars" -> craftTables >= 5 && creeperHeads >= 1;
+                    case "ffa" -> smoothQuartz >= 100 && diamondBlocks >= 20;
+                    case "pit" -> sandstone >= 150 && magma >= 5;
+                    case "advancementhunters" -> bookshelves >= 20 && lecterns >= 2;
+                    case "manhunt" -> endFrames >= 12 && soulFire >= 1;
+                    default -> true;
+                };
+                if (sigOk) {
+                    outerLandmarksPassed++;
+                } else {
+                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Redesigned outer island '{}' missing signature blocks!", portal.targetId());
+                }
+            }
+        }
+        AABB hubEntityBox = new AABB(hc.getX() - 165, hc.getY() - 40, hc.getZ() - 165,
+                hc.getX() + 165, hc.getY() + 175, hc.getZ() + 165);
+        java.util.Set<String> foundNpcs = new java.util.HashSet<>();
+        for (net.minecraft.world.entity.Entity e : hubLvl.getEntities((net.minecraft.world.entity.Entity) null, hubEntityBox,
+                ent -> ent.entityTags().contains("finlandia_hub_entity"))) {
+            String target = HubBuilder.getNpcTarget(e);
+            if (target != null && !hubLvl.getBlockState(e.blockPosition().below()).isAir()) {
+                foundNpcs.add(target);
+            }
+        }
+        boolean npcsOk = foundNpcs.size() == 10;
+        boolean outerLandmarksOk = outerLandmarksPassed == 9 && strayRealPortals == 0;
         boolean elytraPadOk = elytraPad != null
                 && hubLvl.getBlockState(elytraPad.padCenter()).is(Blocks.SLIME_BLOCK)
                 && hubLvl.getBlockState(elytraPad.padCenter().below()).is(Blocks.SEA_LANTERN);
@@ -253,17 +340,15 @@ public final class RealMapVerifier {
         }
         boolean sakuraTreeOk = sakuraLeaves >= 40;
         boolean distOk = HubBuilder.SATELLITE_DIST == 88 && HubBuilder.MAIN_RADIUS == 37;
-        AABB hubMobBox = new AABB(hc.getX() - 165, hc.getY() - 40, hc.getZ() - 165,
-                hc.getX() + 165, hc.getY() + 175, hc.getZ() + 165);
-        long strayHubMobs = hubLvl.getEntities((net.minecraft.world.entity.Entity) null, hubMobBox,
+        long strayHubMobs = hubLvl.getEntities((net.minecraft.world.entity.Entity) null, hubEntityBox,
                 e -> e instanceof net.minecraft.world.entity.Mob && !e.entityTags().contains("finlandia_hub_entity")).size();
-        if (hubPortals != 10 || !beaconOk || !launchPadsOk || !elytraPadOk || !sakuraTreeOk || strayHubMobs > 0 || !distOk) {
-            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Alpine Sakura Sky Hub check failed: portals={}, launchPads={} (ok={}), elytraPadOk={}, sakuraLeaves={} (ok={}), beaconOk={}, strayMobs={}, distOk={}!",
-                    hubPortals, hubLaunchPads, launchPadsOk, elytraPadOk, sakuraLeaves, sakuraTreeOk, beaconOk, strayHubMobs, distOk);
+        if (!portalsOk || !beaconOk || !launchPadsOk || !npcsOk || !outerLandmarksOk || !elytraPadOk || !sakuraTreeOk || strayHubMobs > 0 || !distOk) {
+            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Alpine Sakura Sky Hub check failed: portals={} (ok={}), launchPads={} (ok={}), npcs={}/10, outerLandmarks={}/9 (realPortals={}), elytraPadOk={}, sakuraLeaves={} (ok={}), beaconOk={}, strayMobs={}, distOk={}!",
+                    hubPortals, portalsOk, hubLaunchPads, launchPadsOk, foundNpcs.size(), outerLandmarksPassed, strayRealPortals, elytraPadOk, sakuraLeaves, sakuraTreeOk, beaconOk, strayHubMobs, distOk);
             totalFailed++;
         } else {
-            FinlandiaMod.LOGGER.info("[VERIFY] Alpine Sakura Sky Hub v{} verified: {} bespoke realms (d={}, r={}), Alpine Sakura center (r={}, sampled canopy leaves={}), South Overlook Elytra Launch Pad (clear 55m sky), {} grounded Slime Launch Pads, 0 stray mobs.",
-                    FinlandiaMod.getModVersion(), hubPortals, HubBuilder.SATELLITE_DIST, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS, sakuraLeaves, hubLaunchPads);
+            FinlandiaMod.LOGGER.info("[VERIFY] Alpine Sakura Sky Hub v{} verified: 9 redesigned outer islands + Survival (d={}, portals=10/10, npcs=10/10, landmarks=9/9, realPortals=0), Alpine Sakura center (r={}, sampled canopy leaves={}), South Overlook Elytra Pad (clear 55m sky), {} grounded Slime Launch Pads, 0 stray mobs.",
+                    FinlandiaMod.getModVersion(), HubBuilder.SATELLITE_DIST, HubBuilder.MAIN_RADIUS, sakuraLeaves, hubLaunchPads);
         }
 
         // 5b. Verify standalone The Pit (Gladiator Ring) dimension & Sky-Dome Sanctuary geometry!

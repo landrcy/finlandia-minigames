@@ -86,5 +86,14 @@ class ArcadeRegistrationTest {
         assertTrue(AlpineSakuraHubCenter.hubHeight(
                 AlpineSakuraHubCenter.TREE_OFFSET_X, AlpineSakuraHubCenter.TREE_OFFSET_Z, 100) >= 104,
                 "Northern Sakura Ridge should rise organically above baseY");
+        for (String id : java.util.List.of("arbalist", "bedwars", "skywars", "pillars", "makerswars", "ffa", "pit", "advancementhunters", "manhunt")) {
+            assertTrue(OuterIslandsBuilder.supports(id), "OuterIslandsBuilder should build redesigned island for " + id);
+        }
+        assertFalse(OuterIslandsBuilder.supports(HubBuilder.TARGET_SURVIVAL), "Survival Overworld keeps its bespoke farmhouse island");
+        assertFalse(OuterIslandsBuilder.supports("tntfall"), "TNT Fall does not have an outer island yet");
+        assertEquals(0, OuterIslandsBuilder.cardinalRotation(0.31, -0.95), "18 deg NNE faces South (+Z)");
+        assertEquals(1, OuterIslandsBuilder.cardinalRotation(1.0, 0.0), "90 deg East faces West (-X)");
+        assertEquals(2, OuterIslandsBuilder.cardinalRotation(0.31, 0.95), "162 deg SSE faces North (-Z)");
+        assertEquals(3, OuterIslandsBuilder.cardinalRotation(-1.0, 0.0), "270 deg West faces East (+X)");
     }
 }

@@ -140,59 +140,59 @@ public final class HubBuilder {
     ) {}
 
     private static final List<IslandTheme> ISLAND_THEMES = List.of(
-            new IslandTheme("arbalist", "Dungeon of the Arbalist", "Blackstone Boss Citadel • 150 Cubes • 64+ Crossbows",
-                    ChatFormatting.DARK_PURPLE, 3, 0x22D3EE,
-                    () -> Blocks.POLISHED_BLACKSTONE_BRICKS, () -> Blocks.GILDED_BLACKSTONE,
-                    () -> Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, () -> Blocks.POLISHED_BLACKSTONE_BRICK_WALL,
+            new IslandTheme("arbalist", "Dungeon of the Arbalist", "Medieval Archery Keep • 150 Rooms • 64+ Crossbows",
+                    ChatFormatting.AQUA, 3, 0x22D3EE,
+                    () -> Blocks.STONE_BRICKS, () -> Blocks.GOLD_BLOCK,
+                    () -> Blocks.STONE_BRICK_STAIRS, () -> Blocks.STONE_BRICK_WALL,
                     () -> Blocks.SEA_LANTERN, () -> Blocks.STAINED_GLASS_PANE.cyan(), () -> Blocks.STAINED_GLASS.cyan(),
-                    () -> Blocks.SOUL_LANTERN, () -> ParticleTypes.SOUL_FIRE_FLAME),
-            new IslandTheme("bedwars", "Bed Wars", "7 Maps (Lighthouse, Temple, Sakura, Ruins...) • 8 Modes",
+                    () -> Blocks.LANTERN, () -> ParticleTypes.SOUL_FIRE_FLAME),
+            new IslandTheme("bedwars", "Bed Wars", "Red vs Blue Forts • 7 Maps • 8 Modes",
                     ChatFormatting.RED, 1, 0xFF4538,
                     () -> Blocks.RED_NETHER_BRICKS, () -> Blocks.GOLD_BLOCK,
                     () -> Blocks.RED_NETHER_BRICK_STAIRS, () -> Blocks.RED_NETHER_BRICK_WALL,
                     () -> Blocks.GLOWSTONE, () -> Blocks.STAINED_GLASS_PANE.red(), () -> Blocks.STAINED_GLASS.red(),
                     () -> Blocks.LANTERN, () -> ParticleTypes.FLAME),
-            new IslandTheme("skywars", "SkyWars", "8 Maps (Mini 4P to Mega 16P) • 32–76 Chests",
+            new IslandTheme("skywars", "SkyWars", "Mid Shrine & 4 Loot Crags • 8 Maps (4P–16P)",
                     ChatFormatting.AQUA, 4, 0x38BDF8,
                     () -> Blocks.QUARTZ_BRICKS, () -> Blocks.DIAMOND_BLOCK,
                     () -> Blocks.QUARTZ_STAIRS, () -> Blocks.DEEPSLATE_TILE_WALL,
                     () -> Blocks.SEA_LANTERN, () -> Blocks.STAINED_GLASS_PANE.lightBlue(), () -> Blocks.STAINED_GLASS.lightBlue(),
                     () -> Blocks.SEA_LANTERN, () -> ParticleTypes.END_ROD),
-            new IslandTheme("pillars", "Pillars of Fortune", "Void Rift • 24-Block Monoliths • Random Item / 1-6s",
+            new IslandTheme("pillars", "Pillars of Fortune", "Bedrock Pillars • Random Drops Every 1–6s",
                     ChatFormatting.LIGHT_PURPLE, 0, 0xC084FC,
-                    () -> Blocks.OBSIDIAN, () -> Blocks.AMETHYST_BLOCK,
-                    () -> Blocks.PURPUR_STAIRS, () -> Blocks.BLACKSTONE_WALL,
+                    () -> Blocks.PURPUR_BLOCK, () -> Blocks.GOLD_BLOCK,
+                    () -> Blocks.PURPUR_STAIRS, () -> Blocks.END_STONE_BRICK_WALL,
                     () -> Blocks.PEARLESCENT_FROGLIGHT, () -> Blocks.STAINED_GLASS_PANE.purple(), () -> Blocks.STAINED_GLASS.purple(),
-                    () -> Blocks.SOUL_LANTERN, () -> ParticleTypes.PORTAL),
-            new IslandTheme("makerswars", "Makers Wars II", "Volcanic Crag • Roman Colosseum • 9 Arenas",
+                    () -> Blocks.PEARLESCENT_FROGLIGHT, () -> ParticleTypes.PORTAL),
+            new IslandTheme("makerswars", "Makers Wars II", "Maker's Kit Workshop • 100+ Items • 8 Kits",
                     ChatFormatting.GOLD, 2, 0xFF9428,
-                    () -> Blocks.DEEPSLATE_BRICKS, () -> Blocks.GOLD_BLOCK,
+                    () -> Blocks.DEEPSLATE_BRICKS, () -> Blocks.WOOL.orange(),
                     () -> Blocks.DEEPSLATE_BRICK_STAIRS, () -> Blocks.DEEPSLATE_TILE_WALL,
                     () -> Blocks.SHROOMLIGHT, () -> Blocks.STAINED_GLASS_PANE.orange(), () -> Blocks.STAINED_GLASS.orange(),
                     () -> Blocks.LANTERN, () -> ParticleTypes.LAVA),
-            new IslandTheme("ffa", "FFA", "16×16 Open-Void PvP • Unbreakable & Infinite Stacks",
+            new IslandTheme("ffa", "FFA", "Twin Marble Drop Towers • 16×16 Open-Void PvP",
                     ChatFormatting.YELLOW, 4, 0xFACC15,
                     () -> Blocks.SMOOTH_QUARTZ, () -> Blocks.GOLD_BLOCK,
-                    () -> Blocks.QUARTZ_STAIRS, () -> Blocks.POLISHED_BLACKSTONE_BRICK_WALL,
+                    () -> Blocks.QUARTZ_STAIRS, () -> Blocks.DIORITE_WALL,
                     () -> Blocks.OCHRE_FROGLIGHT, () -> Blocks.STAINED_GLASS_PANE.yellow(), () -> Blocks.STAINED_GLASS.yellow(),
-                    () -> Blocks.SEA_LANTERN, () -> ParticleTypes.FIREWORK),
-            new IslandTheme("pit", "The Pit", "Gladiator Ring Colosseum • Sky-Dome Drop • Gold & Perks",
+                    () -> Blocks.OCHRE_FROGLIGHT, () -> ParticleTypes.FIREWORK),
+            new IslandTheme("pit", "The Pit", "Roman Gladiator Pit • Sky-Dome • Gold & Perks",
                     ChatFormatting.GOLD, 3, 0xF59E0B,
                     () -> Blocks.SANDSTONE, () -> Blocks.GOLD_BLOCK,
                     () -> Blocks.SANDSTONE_STAIRS, () -> Blocks.SANDSTONE_WALL,
                     () -> Blocks.GLOWSTONE, () -> Blocks.STAINED_GLASS_PANE.orange(), () -> Blocks.STAINED_GLASS.orange(),
                     () -> Blocks.LANTERN, () -> ParticleTypes.FLAME),
-            new IslandTheme("advancementhunters", "Advancement Hunters", "Random-Seed World • Race Random Advancements • Custom Pools",
+            new IslandTheme("advancementhunters", "Advancement Hunters", "Explorer Library • Overworld / Nether / End Race",
                     ChatFormatting.GREEN, 2, 0x10B981,
                     () -> Blocks.PRISMARINE_BRICKS, () -> Blocks.EMERALD_BLOCK,
                     () -> Blocks.PRISMARINE_BRICK_STAIRS, () -> Blocks.PRISMARINE_WALL,
                     () -> Blocks.VERDANT_FROGLIGHT, () -> Blocks.STAINED_GLASS_PANE.lime(), () -> Blocks.STAINED_GLASS.lime(),
-                    () -> Blocks.LANTERN, () -> ParticleTypes.ENCHANT),
-            new IslandTheme("manhunt", "Manhunt", "Classic Speedrunner vs Hunters • Random Seed & Tracking Compass",
-                    ChatFormatting.DARK_RED, 3, 0xEF4444,
-                    () -> Blocks.CRYING_OBSIDIAN, () -> Blocks.END_STONE_BRICKS,
+                    () -> Blocks.VERDANT_FROGLIGHT, () -> ParticleTypes.ENCHANT),
+            new IslandTheme("manhunt", "Manhunt", "Overworld • Nether • End Speedrun & Compass",
+                    ChatFormatting.LIGHT_PURPLE, 3, 0xA78BFA,
+                    () -> Blocks.POLISHED_BLACKSTONE_BRICKS, () -> Blocks.CRYING_OBSIDIAN,
                     () -> Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, () -> Blocks.POLISHED_BLACKSTONE_BRICK_WALL,
-                    () -> Blocks.SEA_LANTERN, () -> Blocks.STAINED_GLASS_PANE.red(), () -> Blocks.STAINED_GLASS.red(),
+                    () -> Blocks.SEA_LANTERN, () -> Blocks.STAINED_GLASS_PANE.cyan(), () -> Blocks.STAINED_GLASS.cyan(),
                     () -> Blocks.SOUL_LANTERN, () -> ParticleTypes.PORTAL),
             new IslandTheme(TARGET_SURVIVAL, "Survival Overworld", "Snow Peak • Windmill • Golden Wheat • Farmhouse",
                     ChatFormatting.GREEN, 2, 0x4ADE80,
@@ -231,18 +231,21 @@ public final class HubBuilder {
         if (voidLevel == null) return;
         markNeedsRebuild();
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        // Clear marker so ensureHubBuilt performs a full clean-slate wipe & rebuild
+        // Clear markers so ensureHubBuilt performs a full clean-slate wipe & rebuild
         setBlock(voidLevel, c.offset(0, -4, 0), Blocks.CHISELED_COPPER.waxed().oxidized());
         setBlock(voidLevel, c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, -4, AlpineSakuraHubCenter.SPAWN_OFFSET_Z), Blocks.AIR);
+        setBlock(voidLevel, c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, -5, AlpineSakuraHubCenter.SPAWN_OFFSET_Z), Blocks.AIR);
         ensureHubBuilt(voidLevel);
     }
 
     public static void ensureHubBuilt(ServerLevel voidLevel) {
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        // v5.5.7 Organic Alpine Sakura Sky Hub marker: BEACON at (0, y-2, +4), CHERRY_WOOD at (0, y-4, +4), AIR at (0, y+1, +4).
-        // Older hubs (v5.5.0-v5.5.6 COPPER_GRATE at y-4, v5.4.1 CHISELED_COPPER, etc.) auto-upgrade & wipe cleanly!
+        // v5.6.3 Alpine Sakura Center + 9 Redesigned Outer Islands marker:
+        // BEACON at (0, y-2, +4), CHERRY_WOOD at (0, y-4, +4), CHERRY_PLANKS at (0, y-5, +4), AIR at (0, y+1, +4).
+        // Older hubs (v5.5.7-v5.6.2 CHERRY_WOOD without CHERRY_PLANKS, v5.5.0-v5.5.6 COPPER_GRATE, etc.) auto-upgrade & wipe cleanly!
         boolean hasCurrentHub = voidLevel.getBlockState(c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, -2, AlpineSakuraHubCenter.SPAWN_OFFSET_Z)).is(Blocks.BEACON)
                 && voidLevel.getBlockState(c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, -4, AlpineSakuraHubCenter.SPAWN_OFFSET_Z)).is(Blocks.CHERRY_WOOD)
+                && voidLevel.getBlockState(c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, -5, AlpineSakuraHubCenter.SPAWN_OFFSET_Z)).is(Blocks.CHERRY_PLANKS)
                 && voidLevel.getBlockState(c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, 1, AlpineSakuraHubCenter.SPAWN_OFFSET_Z)).isAir();
         if (hubBuilt && !cachedPortals.isEmpty() && !cachedLaunchPads.isEmpty() && cachedElytraLaunchPad != null && hasCurrentHub) {
             return;
@@ -256,7 +259,8 @@ public final class HubBuilder {
 
         boolean isOverworldFallback = voidLevel.dimension().equals(Level.OVERWORLD);
         boolean isLegacyUpgrade = !hasCurrentHub
-                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_GRATE.waxed().oxidized())
+                && (voidLevel.getBlockState(c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, -4, AlpineSakuraHubCenter.SPAWN_OFFSET_Z)).is(Blocks.CHERRY_WOOD)
+                || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_GRATE.waxed().oxidized())
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.CHISELED_COPPER.waxed().oxidized())
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.CUT_COPPER.waxed().oxidized())
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().oxidized())
@@ -301,11 +305,11 @@ public final class HubBuilder {
             rimPadOffsets.add(new int[]{rx, rz});
         }
 
-        // 1. Build NEW Organic Alpine Sakura Sky-Hub Center Island + South Overlook Vertical Elytra Launch Pad!
+        // 1. Build Organic Alpine Sakura Sky-Hub Center Island + South Overlook Vertical Elytra Launch Pad!
         ElytraLaunchPad builtElytraPad = AlpineSakuraHubCenter.buildCenterIsland(
                 voidLevel, cx, cy, cz, rimPadOffsets, dirtyChunks);
 
-        // 2. Build ALL 10 Existing Bespoke Satellite Realms + 20 Grounded Slime Launch Pads + Ornate Portals + NPCs!
+        // 2. Build ALL 9 Redesigned Outer Minigame Islands (OuterIslandsBuilder) + Survival Overworld + 20 Slime Launch Pads + Portals + NPCs!
         List<IslandPortal> builtPortals = new ArrayList<>();
         List<LaunchPad> builtPads = new ArrayList<>();
 
@@ -320,35 +324,15 @@ public final class HubBuilder {
             int iz = cz + (int) Math.round(dirZ * SATELLITE_DIST);
             BlockPos islandCenter = new BlockPos(ix, iy, iz);
 
-            // Build bespoke organic floating island + signature architecture + colossal 3D Sky Icon
-            BlockPos portalBase = buildRealmIsland(voidLevel, islandCenter, theme, dirX, dirZ, dirtyChunks);
-
-            // Build Grounded Outbound Hub Launch Pad organically on the Alpine rim + Return Launch Pad on Island rim!
+            // Outbound Hub Rim Launch Pad on the Alpine Sakura Center Island
             int rimOffX = rimPadOffsets.get(i)[0];
             int rimOffZ = rimPadOffsets.get(i)[1];
             int hubPadX = cx + rimOffX;
             int hubPadZ = cz + rimOffZ;
             int hubPadY = AlpineSakuraHubCenter.hubHeight(rimOffX, rimOffZ, cy);
             BlockPos hubPadPos = new BlockPos(hubPadX, hubPadY, hubPadZ);
-
-            double returnRimDist = "skywars".equals(theme.targetId()) ? 12.0 : 13.5;
-            int islPadX = ix - (int) Math.round(dirX * returnRimDist);
-            int islPadZ = iz - (int) Math.round(dirZ * returnRimDist);
-            BlockPos islPadPos = new BlockPos(islPadX, iy, islPadZ);
-
             buildSingleLaunchPad(voidLevel, hubPadPos, dirX, dirZ, theme, dirtyChunks);
-            buildSingleLaunchPad(voidLevel, islPadPos, -dirX, -dirZ, theme, dirtyChunks);
 
-            // Compact paved arrival apron leading cleanly from the return pad onto the open portal plaza!
-            double apronLen = "skywars".equals(theme.targetId()) ? 6.5 : 7.5;
-            buildArrivalApron(voidLevel, islPadPos, dirX, dirZ, apronLen, theme, dirtyChunks);
-
-            // Landing destination sits 4.0 blocks INWARD from the target pad so players glide cleanly onto the walkway!
-            Vec3 outboundDest = new Vec3(
-                    islPadX + 0.5 + dirX * 4.0,
-                    iy + 1.05,
-                    islPadZ + 0.5 + dirZ * 4.0
-            );
             int retLandRx = (int) Math.round(rimOffX - dirX * 4.5);
             int retLandRz = (int) Math.round(rimOffZ - dirZ * 4.5);
             int retLandY = AlpineSakuraHubCenter.hubHeight(retLandRx, retLandRz, cy);
@@ -358,6 +342,81 @@ public final class HubBuilder {
                     cz + retLandRz + 0.5
             );
             double arcApexY = Math.max(hubPadY, iy) + 17.0;
+
+            BlockPos islPadPos;
+            Vec3 outboundDest;
+            BlockPos portalBase;
+            boolean alongX;
+            AABB triggerBox;
+            double npcX, npcY, npcZ;
+            float facePadYaw;
+            double portalHoloY;
+
+            if (OuterIslandsBuilder.supports(theme.targetId())) {
+                // Brand-new v5.6.3 Redesigned Outer Minigame Island (includes its own 5x5 Return Slime Pad,
+                // 7-block flat arrival walkway, grounded 3x3 NPC podium & 9x9 Ornate Walk-In Portal Arch!)
+                OuterIslandsBuilder.BuiltOuterIsland built = OuterIslandsBuilder.buildOuterIsland(
+                        voidLevel, islandCenter, theme.targetId(), dirX, dirZ, dirtyChunks);
+                islPadPos = built.returnPadPos();
+                outboundDest = built.arrivalLandPos();
+                portalBase = built.portalBasePos();
+                alongX = built.portalAlongX();
+                triggerBox = built.portalTriggerBox();
+                npcX = built.npcX();
+                npcY = built.npcY();
+                npcZ = built.npcZ();
+                facePadYaw = built.npcYaw();
+                portalHoloY = built.portalHoloY();
+            } else {
+                // Survival Overworld (Realm 10 — kept intact on slot 9 / 342° NNW)
+                portalBase = buildRealmIsland(voidLevel, islandCenter, theme, dirX, dirZ, dirtyChunks);
+
+                double returnRimDist = 13.5;
+                int islPadX = ix - (int) Math.round(dirX * returnRimDist);
+                int islPadZ = iz - (int) Math.round(dirZ * returnRimDist);
+                islPadPos = new BlockPos(islPadX, iy, islPadZ);
+                buildSingleLaunchPad(voidLevel, islPadPos, -dirX, -dirZ, theme, dirtyChunks);
+                buildArrivalApron(voidLevel, islPadPos, dirX, dirZ, 7.5, theme, dirtyChunks);
+
+                outboundDest = new Vec3(
+                        islPadX + 0.5 + dirX * 4.0,
+                        iy + 1.05,
+                        islPadZ + 0.5 + dirZ * 4.0
+                );
+
+                alongX = Math.abs(dirZ) >= Math.abs(dirX);
+                buildOrnatePortalArch(voidLevel, portalBase, alongX, theme, dirtyChunks);
+
+                double perpX = -dirZ;
+                double perpZ = dirX;
+                npcX = islPadX + 0.5 + dirX * 5.5 + perpX * 5.2;
+                npcY = iy + 1.0;
+                npcZ = islPadZ + 0.5 + dirZ * 5.5 + perpZ * 5.2;
+                BlockPos podiumPos = BlockPos.containing(npcX, iy, npcZ);
+                for (int pdx = -1; pdx <= 1; pdx++) {
+                    for (int pdz = -1; pdz <= 1; pdz++) {
+                        setBlock(voidLevel, podiumPos.offset(pdx, -1, pdz), theme.archBlock().get());
+                        setBlock(voidLevel, podiumPos.offset(pdx, 0, pdz),
+                                (pdx == 0 && pdz == 0) ? Blocks.CHISELED_STONE_BRICKS : theme.archBlock().get());
+                        for (int h = 1; h <= 4; h++) {
+                            setBlock(voidLevel, podiumPos.offset(pdx, h, pdz), Blocks.AIR);
+                        }
+                    }
+                }
+                facePadYaw = (float) Math.toDegrees(Math.atan2(-(islPadX + 0.5 - npcX), (islPadZ + 0.5) - npcZ));
+
+                int px = portalBase.getX();
+                int py = portalBase.getY();
+                int pz = portalBase.getZ();
+                portalHoloY = py + 9.2;
+                triggerBox = alongX
+                        ? new AABB(px - 2.3, py - 0.1, pz - 1.4, px + 3.3, py + 5.2, pz + 2.4)
+                        : new AABB(px - 1.4, py - 0.1, pz - 2.3, px + 2.4, py + 5.2, pz + 3.3);
+            }
+
+            int islPadX = islPadPos.getX();
+            int islPadY = islPadPos.getY();
+            int islPadZ = islPadPos.getZ();
 
             builtPads.add(new LaunchPad(
                     theme.targetId() + "_out",
@@ -375,7 +434,7 @@ public final class HubBuilder {
                     "Sky Hub",
                     ChatFormatting.GOLD,
                     islPadPos,
-                    new AABB(islPadX - 1.5, iy + 0.4, islPadZ - 1.5, islPadX + 2.5, iy + 2.5, islPadZ + 2.5),
+                    new AABB(islPadX - 1.5, islPadY + 0.4, islPadZ - 1.5, islPadX + 2.5, islPadY + 2.5, islPadZ + 2.5),
                     returnDest,
                     arcApexY,
                     false,
@@ -387,50 +446,24 @@ public final class HubBuilder {
                     Component.literal("↗ " + theme.title()).withStyle(theme.color(), ChatFormatting.BOLD)
                             .append(Component.literal("\n"))
                             .append(Component.literal("Step on Slime Pad to Launch!").withStyle(ChatFormatting.YELLOW)));
-            spawnHologram(voidLevel, islPadX + 0.5, iy + 3.6, islPadZ + 0.5,
+            spawnHologram(voidLevel, islPadX + 0.5, islPadY + 3.6, islPadZ + 0.5,
                     Component.literal("↩ Return to Sky Hub").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                             .append(Component.literal("\n"))
                             .append(Component.literal("Step on Slime Pad to Fly Back!").withStyle(ChatFormatting.AQUA)));
 
-            // Build Cooler Multi-Layered Ornate Gothic Walk-In Portal cleanly in the open front-center plaza
-            boolean alongX = Math.abs(dirZ) >= Math.abs(dirX);
-            buildOrnatePortalArch(voidLevel, portalBase, alongX, theme, dirtyChunks);
-
-            // Spawn Interactive Villager NPC on a clean grounded podium to the right of the arrival path
-            double perpX = -dirZ;
-            double perpZ = dirX;
-            double npcFwd = "skywars".equals(theme.targetId()) ? 4.8 : 5.5;
-            double npcSide = "skywars".equals(theme.targetId()) ? 4.5 : 5.2;
-            double npcX = islPadX + 0.5 + dirX * npcFwd + perpX * npcSide;
-            double npcZ = islPadZ + 0.5 + dirZ * npcFwd + perpZ * npcSide;
-            BlockPos podiumPos = BlockPos.containing(npcX, iy, npcZ);
-            for (int pdx = -1; pdx <= 1; pdx++) {
-                for (int pdz = -1; pdz <= 1; pdz++) {
-                    setBlock(voidLevel, podiumPos.offset(pdx, -1, pdz), theme.archBlock().get());
-                    setBlock(voidLevel, podiumPos.offset(pdx, 0, pdz),
-                            (pdx == 0 && pdz == 0) ? Blocks.CHISELED_STONE_BRICKS : theme.archBlock().get());
-                    for (int h = 1; h <= 4; h++) {
-                        setBlock(voidLevel, podiumPos.offset(pdx, h, pdz), Blocks.AIR);
-                    }
-                }
-            }
-            float facePadYaw = (float) Math.toDegrees(Math.atan2(-(islPadX + 0.5 - npcX), (islPadZ + 0.5) - npcZ));
-            spawnIslandNpc(voidLevel, npcX, iy + 1.0, npcZ, facePadYaw, theme);
+            // Spawn Interactive Villager NPC on the grounded 3x3 podium
+            spawnIslandNpc(voidLevel, npcX, npcY, npcZ, facePadYaw, theme);
 
             // Floating Hologram above the Ornate Portal Arch
             int px = portalBase.getX();
-            int py = portalBase.getY();
             int pz = portalBase.getZ();
-            spawnHologram(voidLevel, px + 0.5, py + 9.2, pz + 0.5,
+            spawnHologram(voidLevel, px + 0.5, portalHoloY, pz + 0.5,
                     Component.literal("★ " + theme.title() + " ★").withStyle(theme.color(), ChatFormatting.BOLD)
                             .append(Component.literal("\n"))
                             .append(Component.literal(theme.subtitle()).withStyle(ChatFormatting.GRAY))
                             .append(Component.literal("\n"))
                             .append(Component.literal("Walk through Portal or Right-Click NPC!").withStyle(ChatFormatting.YELLOW)));
 
-            AABB triggerBox = alongX
-                    ? new AABB(px - 2.3, py - 0.1, pz - 1.4, px + 3.3, py + 5.2, pz + 2.4)
-                    : new AABB(px - 1.4, py - 0.1, pz - 2.3, px + 2.4, py + 5.2, pz + 3.3);
             builtPortals.add(new IslandPortal(
                     theme.targetId(),
                     theme.title(),
