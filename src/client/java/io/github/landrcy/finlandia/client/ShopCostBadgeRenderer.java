@@ -2,17 +2,23 @@ package io.github.landrcy.finlandia.client;
 
 import io.github.landrcy.finlandia.bedwars.BedWarsShopCatalog;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
 import java.util.Locale;
 
 /**
- * Draws a crisp, black-outlined mini pixel-art price number in the top-left corner of every
- * Bed Wars shop icon colored by the currency it costs (Iron = white, Gold = gold,
- * Diamond = aqua, Emerald = green).
+ * Draws crisp, black-outlined miniature item icons + currency-colored price numbers on every
+ * Bed Wars shop &amp; upgrade icon:
+ * <ul>
+ *     <li><b>Top row</b>: primary currency icon (Iron Ingot, Gold Ingot, Diamond, or Emerald) + cost number.</li>
+ *     <li><b>Bottom row</b> (dual-cost items like Frozen Fireball &amp; Ride Pearl): extra ingredient icon
+ *         (Fireball, Ender Pearl, etc.) + required count!</li>
+ * </ul>
  */
 public final class ShopCostBadgeRenderer {
 
@@ -21,6 +27,13 @@ public final class ShopCostBadgeRenderer {
     private static final int COLOR_GOLD = 0xFFFFD000;
     private static final int COLOR_DIAMOND = 0xFF55FFFF;
     private static final int COLOR_EMERALD = 0xFF22EE55;
+    private static final int COLOR_FIREBALL = 0xFFFF9922;
+    private static final int COLOR_ENDER_PEARL = 0xFF33E8B8;
+
+    private static final Identifier TEX_IRON = Identifier.withDefaultNamespace("textures/item/iron_ingot.png");
+    private static final Identifier TEX_GOLD = Identifier.withDefaultNamespace("textures/item/gold_ingot.png");
+    private static final Identifier TEX_DIAMOND = Identifier.withDefaultNamespace("textures/item/diamond.png");
+    private static final Identifier TEX_EMERALD = Identifier.withDefaultNamespace("textures/item/emerald.png");
 
     // 3x5 pixel bitmap font for digits '0'..'9' (each row is 3 bits MSB..LSB)
     private static final int[][] DIGITS = {
@@ -57,11 +70,55 @@ public final class ShopCostBadgeRenderer {
             return;
         }
 
-        String text = String.valueOf(cost);
+        // Row 1 (top-left): primary currency mini icon (Iron/Gold/Diamond/Emerald) + outlined price number
+        Identifier currencyTex = textureForCurrency(currencyKey);
+        if (currencyTex != null) {
+            if (cost >= 100) {
+                // 3-digit price (e.g. 120 Iron): compact 6x6 icon + tight offset so everything fits inside the slot frame
+                drawOutlinedMiniIcon(graphics, currencyTex, slotX - 1, slotY, 6);
+                drawOutlinedNumber(graphics, cost, color, slotX + 4, slotY);
+            } else {
+                // 1- or 2-digit price: crisp 8x8 (2:1 exact downscale) icon + outlined number right beside it
+                drawOutlinedMiniIcon(graphics, currencyTex, slotX - 1, slotY - 1, 8);
+                drawOutlinedNumber(graphics, cost, color, slotX + 7, slotY);
+            }
+        } else {
+            drawOutlinedNumber(graphics, cost, color, slotX, slotY);
+        }
+
+        // Row 2 (bottom-left): optional extra ingredient cost (e.g. 1 Fireball for Frozen Fireball, 1 Ender Pearl for Ride Pearl!)
+        int extraCost = tag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0);
+        String extraItemId = tag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, "");
+        if (extraCost > 0 && !extraItemId.isEmpty()) {
+            Identifier extraTex = textureForItemId(extraItemId);
+            int extraColor = colorForExtraItem(extraItemId);
+            if (extraTex != null) {
+                drawOutlinedMiniIcon(graphics, extraTex, slotX - 1, slotY + 8, 8);
+                drawOutlinedNumber(graphics, extraCost, extraColor, slotX + 7, slotY + 9);
+            } else {
+                drawOutlinedNumber(graphics, extraCost, extraColor, slotX, slotY + 9);
+            }
+        }
+    }
+
+    /**
+     * Draws a crisp miniature item texture with a 1-pixel opaque black silhouette outline so bright
+     * icons (Iron Ingots, Fireballs, Pearls, etc.) stay super legible against any shop item behind them.
+     */
+    private static void drawOutlinedMiniIcon(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int size) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x - 1, y, 0.0f, 0.0f, size, size, 16, 16, 16, 16, OUTLINE_COLOR);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x + 1, y, 0.0f, 0.0f, size, size, 16, 16, 16, 16, OUTLINE_COLOR);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y - 1, 0.0f, 0.0f, size, size, 16, 16, 16, 16, OUTLINE_COLOR);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y + 1, 0.0f, 0.0f, size, size, 16, 16, 16, 16, OUTLINE_COLOR);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0f, 0.0f, size, size, 16, 16, 16, 16, 0xFFFFFFFF);
+    }
+
+    private static void drawOutlinedNumber(GuiGraphicsExtractor graphics, int value, int color, int originX, int originY) {
+        String text = String.valueOf(value);
         int len = text.length();
         int gridW = len * 4 + 1;
         int gridH = 7;
-        // 0 = empty, 1 = black outline, 2 = currency-colored digit
+        // 0 = empty, 1 = black outline, 2 = colored digit
         byte[][] mask = new byte[gridH][gridW];
 
         for (int i = 0; i < len; i++) {
@@ -101,7 +158,7 @@ public final class ShopCostBadgeRenderer {
             }
         }
 
-        // Emit disjoint horizontal spans so all badge pixels share one GuiRenderState stratum above the item
+        // Emit disjoint horizontal spans so all badge pixels share one GuiRenderState stratum cleanly
         for (int gy = 0; gy < gridH; gy++) {
             int gx = 0;
             while (gx < gridW) {
@@ -115,9 +172,33 @@ public final class ShopCostBadgeRenderer {
                     gx++;
                 }
                 int fillColor = (val == 2) ? color : OUTLINE_COLOR;
-                graphics.fill(slotX + start, slotY + gy, slotX + gx, slotY + gy + 1, fillColor);
+                graphics.fill(originX + start, originY + gy, originX + gx, originY + gy + 1, fillColor);
             }
         }
+    }
+
+    public static Identifier textureForCurrency(String key) {
+        if (key == null || key.isEmpty()) {
+            return null;
+        }
+        return switch (key.toLowerCase(Locale.ROOT)) {
+            case "iron" -> TEX_IRON;
+            case "gold" -> TEX_GOLD;
+            case "diamond" -> TEX_DIAMOND;
+            case "emerald" -> TEX_EMERALD;
+            default -> null;
+        };
+    }
+
+    public static Identifier textureForItemId(String itemId) {
+        if (itemId == null || itemId.isEmpty()) {
+            return null;
+        }
+        Identifier parsed = Identifier.tryParse(itemId);
+        if (parsed == null) {
+            return null;
+        }
+        return Identifier.fromNamespaceAndPath(parsed.getNamespace(), "textures/item/" + parsed.getPath() + ".png");
     }
 
     private static int colorForCurrency(String key) {
@@ -131,5 +212,19 @@ public final class ShopCostBadgeRenderer {
             case "emerald" -> COLOR_EMERALD;
             default -> 0;
         };
+    }
+
+    private static int colorForExtraItem(String itemId) {
+        if (itemId == null) {
+            return COLOR_GOLD;
+        }
+        String lower = itemId.toLowerCase(Locale.ROOT);
+        if (lower.endsWith("fire_charge")) {
+            return COLOR_FIREBALL;
+        }
+        if (lower.endsWith("ender_pearl")) {
+            return COLOR_ENDER_PEARL;
+        }
+        return COLOR_GOLD;
     }
 }

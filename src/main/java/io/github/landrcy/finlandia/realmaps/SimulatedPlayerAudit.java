@@ -983,8 +983,9 @@ public final class SimulatedPlayerAudit {
             }
             case BEDWARS_JOIN -> {
                 ServerLevel vl = FinlandiaWorlds.getVoidLevel(server);
-                ChunkPos sp = chunkOf(BlockPos.containing(simPlayer.position()));
-                if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                BlockPos playerBlockPos = BlockPos.containing(simPlayer.position());
+                ChunkPos sp = chunkOf(playerBlockPos);
+                if (stageTicks >= 8 && ((conn.receivedChunks.contains(sp) && vl.isPositionEntityTicking(playerBlockPos)) || stageTicks >= 60)) {
                     checkChunkDelivery("Bed Wars", vl, sp);
 
                     // 1. Verify Permanent Daytime (ADVANCE_TIME == false & Overworld clock paused at sunny daytime!)
@@ -1634,7 +1635,7 @@ public final class SimulatedPlayerAudit {
                                     && BedWarsShopCatalog.BEDBUG.currency() == BedWarsShopCatalog.Currency.IRON
                                     && utilityOffers.contains(BedWarsShopCatalog.BEDBUG);
 
-                            // 6. Skeleton Turret (12 Gold, Iron Helmet, stationary, 2x slower 80t shots, auto-dies at 40s = 800t)
+                            // 6. Skeleton Turret (5 Gold, Iron Helmet, stationary, 2x slower 80t shots, auto-dies at 40s = 800t)
                             var turretRec = bwSess.getMobs().spawnTurret(vl, mobSpot, bwTeam);
                             var turretEnt = vl.getEntity(turretRec.getEntityUuid());
                             boolean turretGearOk = turretEnt instanceof net.minecraft.world.entity.monster.skeleton.Skeleton sk
@@ -1653,7 +1654,7 @@ public final class SimulatedPlayerAudit {
                             boolean turretDeadAt800 = vl.getEntity(turretRec.getEntityUuid()) == null;
                             bwTurretOk = turretGearOk && turretStationaryOk && turretAliveAt799 && turretDeadAt800
                                     && io.github.landrcy.finlandia.bedwars.BedWarsMobTracker.TURRET_SHOT_INTERVAL_TICKS == 80
-                                    && BedWarsShopCatalog.TURRET.cost() == 12
+                                    && BedWarsShopCatalog.TURRET.cost() == 5
                                     && BedWarsShopCatalog.TURRET.currency() == BedWarsShopCatalog.Currency.GOLD
                                     && specialOffers.contains(BedWarsShopCatalog.TURRET);
 
@@ -1778,8 +1779,27 @@ public final class SimulatedPlayerAudit {
                                     && simPlayer.getX() > rpStartX + 4.5
                                     && Math.abs(simPlayer.getHealth() - 20.0f) < 0.01f
                                     && simPlayer.fallDistance == 0.0;
+                            // Verify dual-cost icon badge tags on Frozen Fireball (2d + 1 fire_charge) & Ride Pearl (1d + 1 ender_pearl)
+                            ItemStack fbIconBadge = BedWarsShopCatalog.createFrozenFireballPreview();
+                            BedWarsShopCatalog.tagShopCostBadge(fbIconBadge,
+                                    BedWarsShopCatalog.FROZEN_FIREBALL.currency(), BedWarsShopCatalog.FROZEN_FIREBALL.cost(),
+                                    BedWarsShopCatalog.FROZEN_FIREBALL.extraCostItem(), BedWarsShopCatalog.FROZEN_FIREBALL.extraCostAmount());
+                            var fbIconTag = fbIconBadge.get(DataComponents.CUSTOM_DATA).copyTag();
+                            ItemStack rpIconBadge = BedWarsShopCatalog.createRidePearlPreview();
+                            BedWarsShopCatalog.tagShopCostBadge(rpIconBadge,
+                                    BedWarsShopCatalog.RIDE_PEARL.currency(), BedWarsShopCatalog.RIDE_PEARL.cost(),
+                                    BedWarsShopCatalog.RIDE_PEARL.extraCostItem(), BedWarsShopCatalog.RIDE_PEARL.extraCostAmount());
+                            var rpIconTag = rpIconBadge.get(DataComponents.CUSTOM_DATA).copyTag();
+                            boolean dualCostIconTagsOk = fbIconTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0) == 2
+                                    && "diamond".equals(fbIconTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""))
+                                    && fbIconTag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0) == 1
+                                    && "minecraft:fire_charge".equals(fbIconTag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, ""))
+                                    && rpIconTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0) == 1
+                                    && "diamond".equals(rpIconTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""))
+                                    && rpIconTag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0) == 1
+                                    && "minecraft:ender_pearl".equals(rpIconTag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, ""));
                             bwRidePearlOk = rpRejectsSelfAsIngredient && rpAcceptsDualCost && rpConsumedOk
-                                    && rpMountedOnThrow && rpRodeInFlight && rpLandedZeroDmg
+                                    && rpMountedOnThrow && rpRodeInFlight && rpLandedZeroDmg && dualCostIconTagsOk
                                     && specialOffers.contains(BedWarsShopCatalog.RIDE_PEARL);
 
                             bwSess.getPopUpTowers().clearAll();
@@ -1800,7 +1820,7 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.5.5 checks: permDay(tick={})={}, specialOnly(16)={}, util(11)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins+Lighthouse+Temple+Sakura)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, bridgeEgg(1em,ticks={}/{},blks={},gaps={},marked={})={}, popUpTower(24i)={}, sponge(4x3g)={}, magicMilk(4g,30s)={}, dreamDefender(120i,120s)={}, bedbug(40i,15s)={}, turret(12g,40s,helmet,80t)={}, voidTotem(2em,baseTP,1sBlind,3hp)={}, frozenFb(1fb+2d,iceCrack+instaMine+slow2)={}, ridePearl(1ep+1d,ride+0dmg)={}, fbRules={}",
+                                "[VERIFY-SIM] Bed Wars v5.5.6 checks: permDay(tick={})={}, specialOnly(16)={}, util(11)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins+Lighthouse+Temple+Sakura)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, bridgeEgg(1em,ticks={}/{},blks={},gaps={},marked={})={}, popUpTower(24i)={}, sponge(4x3g)={}, magicMilk(4g,30s)={}, dreamDefender(120i,120s)={}, bedbug(40i,15s)={}, turret(5g,40s,helmet,80t)={}, voidTotem(2em,baseTP,1sBlind,3hp)={}, frozenFb(1fb+2d,iceCrack+instaMine+slow2)={}, ridePearl(1ep+1d,ride+0dmg+iconTags)={}, fbRules={}",
                                 dayTick, permanentDayOk, specialOnlyOk, (utilityOffers.size() == 11), nearBw, toggled, gameModesOk, duel1v1Ok,
                                 genScaleSplitOk, partyOk, playerFinderLiveOk, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
@@ -1825,7 +1845,7 @@ public final class SimulatedPlayerAudit {
                                 || !bwBridgeEggOk || !bwPopUpTowerOk || !bwSpongeOk || !bwMagicMilkOk
                                 || !bwDreamDefenderOk || !bwBedbugOk || !bwTurretOk || !bwVoidTotemOk
                                 || !bwFrozenFireballOk || !bwRidePearlOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.5.5 checks failed!");
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.5.6 checks failed!");
                             failedChecks++;
                         }
                     } else {

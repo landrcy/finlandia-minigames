@@ -338,8 +338,8 @@ class PillarsOfFortuneTest {
         assertEquals(9, io.github.landrcy.finlandia.bedwars.FrozenIceTracker.crackStageForWalkTicks(
                 io.github.landrcy.finlandia.bedwars.FrozenIceTracker.WALK_SHATTER_TICKS - 1));
 
-        // 18. Skeleton Turret (12 Gold, ★ Special, 40s lifetime, 2x slower 80t fire cadence!)
-        assertEquals(12, BedWarsShopCatalog.TURRET.cost());
+        // 18. Skeleton Turret (5 Gold, ★ Special, 40s lifetime, 2x slower 80t fire cadence!)
+        assertEquals(5, BedWarsShopCatalog.TURRET.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.TURRET.currency());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.TURRET));
         assertTrue(BedWarsShopCatalog.isTurret(BedWarsShopCatalog.createTurret()));
@@ -355,6 +355,27 @@ class PillarsOfFortuneTest {
         assertTrue(specialOffers.contains(BedWarsShopCatalog.RIDE_PEARL));
         assertTrue(BedWarsShopCatalog.isRidePearl(BedWarsShopCatalog.createRidePearl()));
         assertFalse(BedWarsShopCatalog.isRidePearl(new net.minecraft.world.item.ItemStack(Items.ENDER_PEARL)));
+
+        // Verify dual-cost icon badge NBT tags (primary currency + extra item registry ID & count!)
+        var fbBadge = BedWarsShopCatalog.createFrozenFireballPreview();
+        BedWarsShopCatalog.tagShopCostBadge(fbBadge,
+                BedWarsShopCatalog.FROZEN_FIREBALL.currency(), BedWarsShopCatalog.FROZEN_FIREBALL.cost(),
+                BedWarsShopCatalog.FROZEN_FIREBALL.extraCostItem(), BedWarsShopCatalog.FROZEN_FIREBALL.extraCostAmount());
+        var fbTag = fbBadge.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
+        assertEquals(2, fbTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0));
+        assertEquals("diamond", fbTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""));
+        assertEquals(1, fbTag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0));
+        assertEquals("minecraft:fire_charge", fbTag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, ""));
+
+        var rpBadge = BedWarsShopCatalog.createRidePearlPreview();
+        BedWarsShopCatalog.tagShopCostBadge(rpBadge,
+                BedWarsShopCatalog.RIDE_PEARL.currency(), BedWarsShopCatalog.RIDE_PEARL.cost(),
+                BedWarsShopCatalog.RIDE_PEARL.extraCostItem(), BedWarsShopCatalog.RIDE_PEARL.extraCostAmount());
+        var rpTag = rpBadge.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
+        assertEquals(1, rpTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0));
+        assertEquals("diamond", rpTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""));
+        assertEquals(1, rpTag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0));
+        assertEquals("minecraft:ender_pearl", rpTag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, ""));
 
         // Verify custom Frozen Fireball, Void Totem & Ride Pearl textures + MC 26.3 item/model JSONs exist on classpath
         for (String extraAsset : new String[]{

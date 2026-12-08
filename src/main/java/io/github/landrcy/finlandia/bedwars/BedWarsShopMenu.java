@@ -277,7 +277,7 @@ public final class BedWarsShopMenu extends ChestMenu {
 
         stack.set(DataComponents.LORE, new ItemLore(lore));
         if (!alreadyOwned && !maxed) {
-            BedWarsShopCatalog.tagShopCostBadge(stack, currency, cost);
+            BedWarsShopCatalog.tagShopCostBadge(stack, currency, cost, offer.extraCostItem(), offer.extraCostAmount());
         }
         return stack;
     }

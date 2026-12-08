@@ -409,7 +409,7 @@ public final class BedWarsShopCatalog {
             Items.FIRE_CHARGE, 1, "Fireball");
     public static final ShopOffer TURRET = new ShopOffer(
             "turret", "Skeleton Turret", "Places a stationary Iron-Helmet Skeleton that shoots enemies 2x slower for 40s!",
-            Items.SKELETON_SKULL, 1, Currency.GOLD, 12, SpecialKind.TURRET);
+            Items.SKELETON_SKULL, 1, Currency.GOLD, 5, SpecialKind.TURRET);
     public static final ShopOffer RIDE_PEARL = new ShopOffer(
             "ride_pearl", "Ride Pearl", "Ride your Ender Pearl through the air while it flies with ZERO Ender Pearl damage!",
             Items.ENDER_PEARL, 1, Currency.DIAMOND, 1, SpecialKind.RIDE_PEARL,
@@ -517,18 +517,39 @@ public final class BedWarsShopCatalog {
     public static final String ID_BRIDGE_EGG = "bridge_egg";
     public static final String SHOP_COST_TAG = "finlandia_shop_cost";
     public static final String SHOP_CURRENCY_TAG = "finlandia_shop_currency";
+    public static final String SHOP_EXTRA_COST_TAG = "finlandia_shop_extra_cost";
+    public static final String SHOP_EXTRA_ITEM_TAG = "finlandia_shop_extra_item";
 
     /**
      * Tags a GUI display icon with its shop cost &amp; currency so the client draws a crisp
-     * black-outlined currency-colored cost number in the icon corner (never attached to purchased items).
+     * black-outlined mini currency icon + cost number in the icon corner (never attached to purchased items).
      */
     public static void tagShopCostBadge(ItemStack displayStack, Currency currency, int cost) {
+        tagShopCostBadge(displayStack, currency, cost, null, 0);
+    }
+
+    /**
+     * Tags a GUI display icon with its primary shop cost &amp; currency plus an optional secondary
+     * ingredient icon + amount (e.g. {@code 1 Fireball + 2 Diamonds}, {@code 1 Ender Pearl + 1 Diamond}).
+     */
+    public static void tagShopCostBadge(
+            ItemStack displayStack,
+            Currency currency,
+            int cost,
+            Item extraCostItem,
+            int extraCostAmount
+    ) {
         if (displayStack == null || displayStack.isEmpty() || currency == null || cost <= 0) {
             return;
         }
         CompoundTag tag = displayStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         tag.putInt(SHOP_COST_TAG, cost);
         tag.putString(SHOP_CURRENCY_TAG, currency.name().toLowerCase(java.util.Locale.ROOT));
+        if (extraCostItem != null && extraCostAmount > 0) {
+            tag.putInt(SHOP_EXTRA_COST_TAG, extraCostAmount);
+            tag.putString(SHOP_EXTRA_ITEM_TAG,
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(extraCostItem).toString());
+        }
         CustomData.set(DataComponents.CUSTOM_DATA, displayStack, tag);
     }
 
@@ -1049,9 +1070,17 @@ public final class BedWarsShopCatalog {
         holder.ifPresent(h -> stack.enchant(h, level));
     }
 
+    private static String formatCurrencyAmount(Currency currency, int cost) {
+        String name = currency.getDisplayName();
+        if (cost == 1 && name.endsWith("s")) {
+            name = name.substring(0, name.length() - 1);
+        }
+        return cost + " " + name;
+    }
+
     public static Component formatCostLine(Currency currency, int cost) {
         return Component.literal("Cost: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(cost + " " + currency.getDisplayName()).withStyle(currency.getColor()));
+                .append(Component.literal(formatCurrencyAmount(currency, cost)).withStyle(currency.getColor()));
     }
 
     public static Component formatDualCostLine(ShopOffer offer) {
@@ -1061,7 +1090,7 @@ public final class BedWarsShopCatalog {
         return Component.literal("Cost: ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(offer.extraCostAmount() + " " + offer.extraCostLabel()).withStyle(ChatFormatting.GOLD))
                 .append(Component.literal(" + ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(offer.cost() + " " + offer.currency().getDisplayName()).withStyle(offer.currency().getColor()));
+                .append(Component.literal(formatCurrencyAmount(offer.currency(), offer.cost())).withStyle(offer.currency().getColor()));
     }
 
     /**
