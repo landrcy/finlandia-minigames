@@ -183,6 +183,7 @@ public final class SimulatedPlayerAudit {
         IDLE,
         CONNECT_HUB,
         HUB_LAUNCH_PAD_RIDE,
+        HUB_ELYTRA_PAD_RIDE,
         ARBALIST_JOIN,
         ARBALIST_TREASURE_WAIT,
         MAKERS_WARS_JOIN,
@@ -209,6 +210,7 @@ public final class SimulatedPlayerAudit {
     private CapturingConnection conn;
     private EmbeddedChannel channel;
     private HubBuilder.LaunchPad testLaunchPad = null;
+    private HubBuilder.ElytraLaunchPad testElytraPad = null;
     private boolean sawLaunchActive = false;
     private double launchPeakY = 0.0;
     private long manhuntSeed1 = 0L;
@@ -446,6 +448,60 @@ public final class SimulatedPlayerAudit {
                             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Slime Launch Pad ride check failed!");
                             failedChecks++;
                         }
+                        testElytraPad = HubBuilder.getElytraLaunchPad();
+                        sawLaunchActive = false;
+                        launchPeakY = 0.0;
+                        transition(Stage.HUB_ELYTRA_PAD_RIDE);
+                    }
+                }
+            }
+            case HUB_ELYTRA_PAD_RIDE -> {
+                FinlandiaArcadeManager arcade = FinlandiaMod.getArcadeManager();
+                if (testElytraPad == null) {
+                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Missing South Overlook Elytra Launch Pad!");
+                    failedChecks++;
+                    clickMenuSlot(server, "arbalist", 29);
+                    transition(Stage.ARBALIST_JOIN);
+                } else {
+                    // Wait 34 ticks so the 30-tick post-Slime-Pad cooldown has cleanly expired, then step onto Elytra pad!
+                    if (stageTicks == 34) {
+                        BlockPos ep = testElytraPad.padCenter();
+                        simPlayer.setPos(ep.getX() + 0.5, ep.getY() + 1.0, ep.getZ() + 0.5);
+                    }
+                    if (arcade.isLaunching(simPlayer.getUUID())) {
+                        sawLaunchActive = true;
+                        launchPeakY = Math.max(launchPeakY, simPlayer.getY());
+                    } else if (sawLaunchActive || stageTicks >= 110) {
+                        launchPeakY = Math.max(launchPeakY, simPlayer.getY());
+                        ItemStack chest = simPlayer.getItemBySlot(EquipmentSlot.CHEST);
+                        ItemStack slot0 = simPlayer.getInventory().getItem(0);
+                        boolean hasHubElytra = io.github.landrcy.finlandia.hub.HubItems.ID_HUB_ELYTRA
+                                .equals(io.github.landrcy.finlandia.hub.HubItems.getItemId(chest));
+                        boolean hasHubRockets = io.github.landrcy.finlandia.hub.HubItems.ID_HUB_ROCKET
+                                .equals(io.github.landrcy.finlandia.hub.HubItems.getItemId(slot0));
+                        boolean gliding = simPlayer.isFallFlying();
+                        boolean elytraOk = sawLaunchActive
+                                && launchPeakY >= testElytraPad.peakY() - 2.5
+                                && hasHubElytra
+                                && hasHubRockets
+                                && gliding
+                                && !simPlayer.isNoGravity()
+                                && simPlayer.getHealth() >= simPlayer.getMaxHealth() - 0.1f;
+                        FinlandiaMod.LOGGER.info(
+                                "[VERIFY-SIM] HUB ELYTRA LAUNCH PAD LIVE => launched={}, peakY={} (target={}), hasElytra={}, hasRockets={}, gliding={}, noGravity={}, hp={}, ok={}",
+                                sawLaunchActive,
+                                String.format(java.util.Locale.ROOT, "%.1f", launchPeakY),
+                                String.format(java.util.Locale.ROOT, "%.1f", testElytraPad.peakY()),
+                                hasHubElytra,
+                                hasHubRockets,
+                                gliding,
+                                simPlayer.isNoGravity(),
+                                String.format(java.util.Locale.ROOT, "%.1f", simPlayer.getHealth()),
+                                elytraOk);
+                        if (!elytraOk) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub South Overlook Elytra Launch Pad check failed!");
+                            failedChecks++;
+                        }
                         clickMenuSlot(server, "arbalist", 29);
                         transition(Stage.ARBALIST_JOIN);
                     }
@@ -458,6 +514,12 @@ public final class SimulatedPlayerAudit {
                     checkChunkDelivery("Dungeon of the Arbalist", arb, sp);
                     if (simPlayer.hasEffect(MobEffects.SPEED) || simPlayer.hasEffect(MobEffects.JUMP_BOOST)) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Speed/Jump leaked into Arbalist!");
+                        failedChecks++;
+                    }
+                    if (simPlayer.isFallFlying()
+                            || io.github.landrcy.finlandia.hub.HubItems.ID_HUB_ELYTRA.equals(
+                                    io.github.landrcy.finlandia.hub.HubItems.getItemId(simPlayer.getItemBySlot(EquipmentSlot.CHEST)))) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Elytra leaked into Arbalist!");
                         failedChecks++;
                     }
                     if (arb.isRaining() || arb.isThundering()) {

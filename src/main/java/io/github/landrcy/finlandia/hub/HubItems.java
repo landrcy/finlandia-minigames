@@ -26,8 +26,68 @@ public final class HubItems {
     public static final String ID_GAME_MODE = "bw_mode";
     public static final String ID_GAME_CONFIG = "game_config";
     public static final String ID_RETURN_HUB = "return_hub";
+    public static final String ID_HUB_ELYTRA = "hub_elytra";
+    public static final String ID_HUB_ROCKET = "hub_rocket";
 
     private HubItems() {}
+
+    public static ItemStack createHubElytra() {
+        ItemStack elytra = tagged(
+                Items.ELYTRA,
+                ID_HUB_ELYTRA,
+                Component.literal("✦ Sky Hub Elytra").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
+                List.of(
+                        Component.literal("Soar above the Giant Sakura Tree & glide to any realm!")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE)),
+                        Component.literal("Hub-only • Automatically removed when joining a game.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                )
+        );
+        elytra.set(DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+        return elytra;
+    }
+
+    public static ItemStack createHubFireworks() {
+        ItemStack rockets = tagged(
+                Items.FIREWORK_ROCKET,
+                ID_HUB_ROCKET,
+                Component.literal("✦ Sky Boost Rocket").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)),
+                List.of(
+                        Component.literal("Right-click while gliding to boost through the sky!")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                        Component.literal("Refills automatically on the Sky Hub.")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                )
+        );
+        rockets.setCount(3);
+        rockets.set(DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(2, List.of()));
+        return rockets;
+    }
+
+    public static void equipHubElytraAndRockets(ServerPlayer player) {
+        if (!ID_HUB_ELYTRA.equals(getItemId(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)))) {
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, createHubElytra());
+        }
+        ItemStack slot0 = player.getInventory().getItem(0);
+        if (!ID_HUB_ROCKET.equals(getItemId(slot0)) || slot0.getCount() < 3) {
+            player.getInventory().setItem(0, createHubFireworks());
+        }
+        player.containerMenu.broadcastChanges();
+    }
+
+    public static void stripHubElytraAndRockets(ServerPlayer player) {
+        if (player == null) return;
+        if (ID_HUB_ELYTRA.equals(getItemId(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)))) {
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY);
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            String id = getItemId(player.getInventory().getItem(i));
+            if (ID_HUB_ELYTRA.equals(id) || ID_HUB_ROCKET.equals(id)) {
+                player.getInventory().setItem(i, ItemStack.EMPTY);
+            }
+        }
+        player.containerMenu.broadcastChanges();
+    }
 
     public static ItemStack createGameMenuStar() {
         return tagged(
@@ -36,9 +96,9 @@ public final class HubItems {
                 Component.literal("★ Game Selector").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true))
                         .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
                 List.of(
-                        Component.literal("7 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                        Component.literal("Bed Wars, Makers Wars II, Pillars, SkyWars,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                        Component.literal("Dungeon of the Arbalist, FFA & The Pit!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                        Component.literal("9 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                        Component.literal("Bed Wars, SkyWars, Pillars, Makers Wars II, Arbalist,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("FFA, The Pit, Advancement Hunters & Manhunt!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 )
         );
     }

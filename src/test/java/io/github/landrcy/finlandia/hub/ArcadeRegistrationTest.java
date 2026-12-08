@@ -72,8 +72,14 @@ class ArcadeRegistrationTest {
             assertTrue(spec.minForcedChunkZ() <= spec.maxForcedChunkZ(), spec.id() + " invalid forced chunk Z range");
         }
         assertEquals(10, HubBuilder.getIslandCount());
-        assertEquals(24, HubBuilder.MAIN_RADIUS, "Main Sky Hub island should be r=24");
+        assertEquals(37, HubBuilder.MAIN_RADIUS, "Alpine Sakura Sky Hub center island should be r=37");
         assertEquals(17, HubBuilder.SATELLITE_RADIUS, "Satellite realm islands should be r=17");
-        assertEquals(72, HubBuilder.SATELLITE_DIST, "10 decagonal satellite realms should sit cleanly at d=72");
+        assertEquals(88, HubBuilder.SATELLITE_DIST, "10 decagonal satellite realms should sit cleanly at d=88 around the r=37 center");
+        assertEquals(100, AlpineSakuraHubCenter.hubHeight(
+                AlpineSakuraHubCenter.SPAWN_OFFSET_X, AlpineSakuraHubCenter.SPAWN_OFFSET_Z, 100),
+                "Spawn Compass Plaza should flatten cleanly to baseY");
+        assertTrue(AlpineSakuraHubCenter.hubHeight(
+                AlpineSakuraHubCenter.TREE_OFFSET_X, AlpineSakuraHubCenter.TREE_OFFSET_Z, 100) >= 104,
+                "Northern Sakura Ridge should rise organically above baseY");
     }
 }

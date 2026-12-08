@@ -76,11 +76,12 @@ public final class HubBuilder {
     public static final String NPC_TAG_PREFIX = "finlandia_hub_npc:";
     private static final String HUB_ENTITY_TAG = "finlandia_hub_entity";
 
-    public static final int MAIN_RADIUS = 24;
-    public static final int SATELLITE_DIST = 72;
+    public static final int MAIN_RADIUS = AlpineSakuraHubCenter.HUB_RAD;
+    public static final int SATELLITE_DIST = 88;
     public static final int SATELLITE_RADIUS = 17;
+    public static final double HUB_RIM_PAD_RADIUS = 32.5;
     private static final int SKY_CLEAR_RADIUS = SATELLITE_DIST + SATELLITE_RADIUS + 34;
-    // Always wipe the full historical radius (covers older v5.3.2/v5.4.0 d=92 islands & hanging chains!)
+    // Always wipe the full historical radius (covers older v5.3.2/v5.4.0 d=92 & v5.5.0 d=72 islands!)
     private static final int LEGACY_WIPE_RADIUS = 160;
 
     private static final Set<Heightmap.Types> ALL_HEIGHTMAPS = EnumSet.of(
@@ -114,6 +115,12 @@ public final class HubBuilder {
             int arcColorRgb
     ) {}
 
+    public record ElytraLaunchPad(
+            BlockPos padCenter,
+            AABB triggerBox,
+            double peakY
+    ) {}
+
     private record IslandTheme(
             String targetId,
             String title,
@@ -145,7 +152,7 @@ public final class HubBuilder {
                     () -> Blocks.RED_NETHER_BRICK_STAIRS, () -> Blocks.RED_NETHER_BRICK_WALL,
                     () -> Blocks.GLOWSTONE, () -> Blocks.STAINED_GLASS_PANE.red(), () -> Blocks.STAINED_GLASS.red(),
                     () -> Blocks.LANTERN, () -> ParticleTypes.FLAME),
-            new IslandTheme("skywars", "SkyWars", "3 Scales (Cherry Shrine, Frostspire, Magma Forge) • 32 Chests",
+            new IslandTheme("skywars", "SkyWars", "8 Maps (Mini 4P to Mega 16P) • 32–76 Chests",
                     ChatFormatting.AQUA, 4, 0x38BDF8,
                     () -> Blocks.QUARTZ_BRICKS, () -> Blocks.DIAMOND_BLOCK,
                     () -> Blocks.QUARTZ_STAIRS, () -> Blocks.DEEPSLATE_TILE_WALL,
@@ -198,6 +205,7 @@ public final class HubBuilder {
     private static boolean hubBuilt = false;
     private static List<IslandPortal> cachedPortals = List.of();
     private static List<LaunchPad> cachedLaunchPads = List.of();
+    private static ElytraLaunchPad cachedElytraLaunchPad = null;
     private static int arcAnimStep = 0;
 
     private HubBuilder() {}
@@ -210,28 +218,33 @@ public final class HubBuilder {
         return cachedLaunchPads;
     }
 
+    public static ElytraLaunchPad getElytraLaunchPad() {
+        return cachedElytraLaunchPad;
+    }
+
     public static int getIslandCount() {
         return ISLAND_THEMES.size();
     }
 
-    /** Forces a full wipe & clean rebuild of the Grand Realms Sky Hub (used by Admin Panel & upgrades). */
+    /** Forces a full wipe & clean rebuild of the Alpine Sakura Sky Hub (used by Admin Panel & upgrades). */
     public static void forceRebuild(ServerLevel voidLevel) {
         if (voidLevel == null) return;
         markNeedsRebuild();
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
         // Clear marker so ensureHubBuilt performs a full clean-slate wipe & rebuild
         setBlock(voidLevel, c.offset(0, -4, 0), Blocks.CHISELED_COPPER.waxed().oxidized());
+        setBlock(voidLevel, c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, -4, AlpineSakuraHubCenter.SPAWN_OFFSET_Z), Blocks.AIR);
         ensureHubBuilt(voidLevel);
     }
 
     public static void ensureHubBuilt(ServerLevel voidLevel) {
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        // v5.5.0 Closer 10-Realm Decagonal Grand Sky Hub marker: BEACON at y-2, WAXED OXIDIZED COPPER GRATE at y-4, AIR at y+1.
-        // Older hubs (v5.4.1 CHISELED_COPPER, v5.4.0 CUT_COPPER, v5.3.2 COPPER_BLOCK, etc.) auto-upgrade & wipe cleanly!
-        boolean hasCurrentHub = voidLevel.getBlockState(c.offset(0, -2, 0)).is(Blocks.BEACON)
-                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_GRATE.waxed().oxidized())
-                && voidLevel.getBlockState(c.offset(0, 1, 0)).isAir();
-        if (hubBuilt && !cachedPortals.isEmpty() && !cachedLaunchPads.isEmpty() && hasCurrentHub) {
+        // v5.5.7 Organic Alpine Sakura Sky Hub marker: BEACON at (0, y-2, +4), CHERRY_WOOD at (0, y-4, +4), AIR at (0, y+1, +4).
+        // Older hubs (v5.5.0-v5.5.6 COPPER_GRATE at y-4, v5.4.1 CHISELED_COPPER, etc.) auto-upgrade & wipe cleanly!
+        boolean hasCurrentHub = voidLevel.getBlockState(c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, -2, AlpineSakuraHubCenter.SPAWN_OFFSET_Z)).is(Blocks.BEACON)
+                && voidLevel.getBlockState(c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, -4, AlpineSakuraHubCenter.SPAWN_OFFSET_Z)).is(Blocks.CHERRY_WOOD)
+                && voidLevel.getBlockState(c.offset(AlpineSakuraHubCenter.SPAWN_OFFSET_X, 1, AlpineSakuraHubCenter.SPAWN_OFFSET_Z)).isAir();
+        if (hubBuilt && !cachedPortals.isEmpty() && !cachedLaunchPads.isEmpty() && cachedElytraLaunchPad != null && hasCurrentHub) {
             return;
         }
         hubBuilt = true;
@@ -243,7 +256,8 @@ public final class HubBuilder {
 
         boolean isOverworldFallback = voidLevel.dimension().equals(Level.OVERWORLD);
         boolean isLegacyUpgrade = !hasCurrentHub
-                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.CHISELED_COPPER.waxed().oxidized())
+                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_GRATE.waxed().oxidized())
+                || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.CHISELED_COPPER.waxed().oxidized())
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.CUT_COPPER.waxed().oxidized())
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().oxidized())
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().unaffected())
@@ -275,18 +289,29 @@ public final class HubBuilder {
         clearSkyCylinderFast(voidLevel, cx, cz, wipeRadius, minClearY, maxClearY);
 
         Set<Long> dirtyChunks = new HashSet<>();
+        int count = ISLAND_THEMES.size();
 
-        // 1. Build Central Celestial Gothic Citadel Hub + 4 Half-Angle Buttressed Spires + 4 Organic Trees + 3D Royal Crown
-        buildCentralHub(voidLevel, cx, cy, cz, dirtyChunks);
+        // Pre-compute the 10 half-step decagon (+18 deg) rim Launch Pad offsets around the r=37 Alpine Hub
+        // so North (0 deg, Giant Sakura Tree) and South (180 deg, Open-Sky Elytra Pad) stay 100% clear!
+        List<int[]> rimPadOffsets = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            double angleRad = Math.toRadians((i + 0.5) * (360.0 / count));
+            int rx = (int) Math.round(Math.sin(angleRad) * HUB_RIM_PAD_RADIUS);
+            int rz = (int) Math.round(-Math.cos(angleRad) * HUB_RIM_PAD_RADIUS);
+            rimPadOffsets.add(new int[]{rx, rz});
+        }
 
-        // 2. Build all 8 Closer Bespoke Satellite Realms + 16 Grounded Slime Launch Pads + Ornate Portals + NPCs + 3D Sky Icons
+        // 1. Build NEW Organic Alpine Sakura Sky-Hub Center Island + South Overlook Vertical Elytra Launch Pad!
+        ElytraLaunchPad builtElytraPad = AlpineSakuraHubCenter.buildCenterIsland(
+                voidLevel, cx, cy, cz, rimPadOffsets, dirtyChunks);
+
+        // 2. Build ALL 10 Existing Bespoke Satellite Realms + 20 Grounded Slime Launch Pads + Ornate Portals + NPCs!
         List<IslandPortal> builtPortals = new ArrayList<>();
         List<LaunchPad> builtPads = new ArrayList<>();
-        int count = ISLAND_THEMES.size();
 
         for (int i = 0; i < count; i++) {
             IslandTheme theme = ISLAND_THEMES.get(i);
-            double angleRad = Math.toRadians(i * (360.0 / count));
+            double angleRad = Math.toRadians((i + 0.5) * (360.0 / count));
             double dirX = Math.sin(angleRad);
             double dirZ = -Math.cos(angleRad);
 
@@ -298,13 +323,13 @@ public final class HubBuilder {
             // Build bespoke organic floating island + signature architecture + colossal 3D Sky Icon
             BlockPos portalBase = buildRealmIsland(voidLevel, islandCenter, theme, dirX, dirZ, dirtyChunks);
 
-            // Build paved Quartz walkway from Central Hub plaza out to the outbound Launch Pad
-            buildHubRadialWalkway(voidLevel, cx, cy, cz, dirX, dirZ, 9.0, 18.0, dirtyChunks);
-
-            // Build Grounded Outbound Hub Launch Pad (on Hub rim) + Return Island Launch Pad (on Island rim)!
-            int hubPadX = cx + (int) Math.round(dirX * 20.0);
-            int hubPadZ = cz + (int) Math.round(dirZ * 20.0);
-            BlockPos hubPadPos = new BlockPos(hubPadX, cy, hubPadZ);
+            // Build Grounded Outbound Hub Launch Pad organically on the Alpine rim + Return Launch Pad on Island rim!
+            int rimOffX = rimPadOffsets.get(i)[0];
+            int rimOffZ = rimPadOffsets.get(i)[1];
+            int hubPadX = cx + rimOffX;
+            int hubPadZ = cz + rimOffZ;
+            int hubPadY = AlpineSakuraHubCenter.hubHeight(rimOffX, rimOffZ, cy);
+            BlockPos hubPadPos = new BlockPos(hubPadX, hubPadY, hubPadZ);
 
             double returnRimDist = "skywars".equals(theme.targetId()) ? 12.0 : 13.5;
             int islPadX = ix - (int) Math.round(dirX * returnRimDist);
@@ -324,19 +349,22 @@ public final class HubBuilder {
                     iy + 1.05,
                     islPadZ + 0.5 + dirZ * 4.0
             );
+            int retLandRx = (int) Math.round(rimOffX - dirX * 4.5);
+            int retLandRz = (int) Math.round(rimOffZ - dirZ * 4.5);
+            int retLandY = AlpineSakuraHubCenter.hubHeight(retLandRx, retLandRz, cy);
             Vec3 returnDest = new Vec3(
-                    hubPadX + 0.5 - dirX * 4.2,
-                    cy + 1.05,
-                    hubPadZ + 0.5 - dirZ * 4.2
+                    cx + retLandRx + 0.5,
+                    retLandY + 1.05,
+                    cz + retLandRz + 0.5
             );
-            double arcApexY = Math.max(cy, iy) + 16.0;
+            double arcApexY = Math.max(hubPadY, iy) + 17.0;
 
             builtPads.add(new LaunchPad(
                     theme.targetId() + "_out",
                     theme.title(),
                     theme.color(),
                     hubPadPos,
-                    new AABB(hubPadX - 1.5, cy + 0.4, hubPadZ - 1.5, hubPadX + 2.5, cy + 2.5, hubPadZ + 2.5),
+                    new AABB(hubPadX - 1.5, hubPadY + 0.4, hubPadZ - 1.5, hubPadX + 2.5, hubPadY + 2.5, hubPadZ + 2.5),
                     outboundDest,
                     arcApexY,
                     true,
@@ -355,7 +383,7 @@ public final class HubBuilder {
             ));
 
             // Floating Holograms above both Slime Launch Pads
-            spawnHologram(voidLevel, hubPadX + 0.5, cy + 3.6, hubPadZ + 0.5,
+            spawnHologram(voidLevel, hubPadX + 0.5, hubPadY + 3.6, hubPadZ + 0.5,
                     Component.literal("↗ " + theme.title()).withStyle(theme.color(), ChatFormatting.BOLD)
                             .append(Component.literal("\n"))
                             .append(Component.literal("Step on Slime Pad to Launch!").withStyle(ChatFormatting.YELLOW)));
@@ -416,27 +444,34 @@ public final class HubBuilder {
             ));
         }
 
-        // 3. Flush Emerald Beacon Sanctuary Medallion LAST so Beacon block entity & sky beam activate cleanly!
-        buildCentralBeaconMedallion(voidLevel, cx, cy, cz);
+        // 3. Flush Emerald Beacon under the Center Spawn Compass Plaza LAST so the sky beam activates cleanly!
+        AlpineSakuraHubCenter.buildSpawnCompassBeacon(voidLevel, cx, cy, cz);
 
-        // 4. Central Welcome Hologram facing the player spawn
-        spawnHologram(voidLevel, cx + 0.5, cy + 5.8, cz - 5.0,
+        // 4. Hub Holograms (Spawn Plaza Welcome + South Overlook Elytra Sky-Launch Pad + Giant Sakura Crown)
+        spawnHologram(voidLevel, cx + 0.5, cy + 5.6, cz - 2.0,
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                         .append(Component.literal(" v" + FinlandiaMod.getModVersion()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("Grand Realms Sky Hub • 7 Minigames + Survival").withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal("Alpine Sakura Sky Hub • 9 Minigames + Survival").withStyle(ChatFormatting.LIGHT_PURPLE))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("Step on any Slime Launch Pad or Right-Click ").withStyle(ChatFormatting.GRAY))
+                        .append(Component.literal("Step on any Slime Pad, South Elytra Pad, or ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal("★ Game Selector").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
+
+        BlockPos ep = builtElytraPad.padCenter();
+        spawnHologram(voidLevel, ep.getX() + 0.5, ep.getY() + 4.8, ep.getZ() + 0.5,
+                Component.literal("↑ ELYTRA SKY-LAUNCH PAD ↑").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
+                        .append(Component.literal("\n"))
+                        .append(Component.literal("Step on Slime Pad to Soar & Glide!").withStyle(ChatFormatting.AQUA)));
 
         // 5. Prime heightmaps & schedule light updates across all modified fast-section chunks
         flushDirtyChunks(voidLevel, dirtyChunks);
 
         cachedPortals = Collections.unmodifiableList(builtPortals);
         cachedLaunchPads = Collections.unmodifiableList(builtPads);
+        cachedElytraLaunchPad = builtElytraPad;
         long elapsedMs = System.currentTimeMillis() - t0;
-        FinlandiaMod.LOGGER.info("Built • finlandia • v{} Grand Realms Sky Hub in {}ms (center r={}, {} bespoke realms r={} at d={}, {} Slime Launch Pads, ornate portals & 3D sky icons).",
-                FinlandiaMod.getModVersion(), elapsedMs, MAIN_RADIUS, builtPortals.size(), SATELLITE_RADIUS, SATELLITE_DIST, builtPads.size());
+        FinlandiaMod.LOGGER.info("Built • finlandia • v{} Alpine Sakura Sky Hub in {}ms (center r={}, Elytra Pad at {}, {} bespoke realms r={} at d={}, {} Slime Launch Pads).",
+                FinlandiaMod.getModVersion(), elapsedMs, MAIN_RADIUS, ep.toShortString(), builtPortals.size(), SATELLITE_RADIUS, SATELLITE_DIST, builtPads.size());
     }
 
     // =========================================================================
@@ -2199,6 +2234,30 @@ public final class HubBuilder {
                 voidLevel.sendParticles(dust, pt.x, pt.y, pt.z, 1, 0.06, 0.06, 0.06, 0.0);
             }
         }
+        ElytraLaunchPad ep = cachedElytraLaunchPad;
+        if (ep != null) {
+            double ex = ep.padCenter().getX() + 0.5;
+            double ey = ep.padCenter().getY() + 1.2;
+            double ez = ep.padCenter().getZ() + 0.5;
+            DustParticleOptions emeraldDust = new DustParticleOptions(0x10B981, 1.5f);
+            DustParticleOptions pinkDust = new DustParticleOptions(0xF472B6, 1.3f);
+            voidLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER, ex, ey, ez, 4, 1.3, 0.3, 1.3, 0.02);
+            double height = Math.max(12.0, ep.peakY() - ey);
+            for (int k = 0; k < 8; k++) {
+                double frac = ((k + shift) / 8.0);
+                double y = ey + frac * Math.min(28.0, height);
+                double ang = (arcAnimStep * 0.35) + frac * Math.PI * 4.0;
+                double rad = 1.6 * (1.0 - frac * 0.45);
+                voidLevel.sendParticles((k & 1) == 0 ? emeraldDust : pinkDust,
+                        ex + Math.cos(ang) * rad, y, ez + Math.sin(ang) * rad,
+                        1, 0.05, 0.05, 0.05, 0.0);
+                if (k % 2 == 0) {
+                    voidLevel.sendParticles(ParticleTypes.END_ROD,
+                            ex - Math.cos(ang) * rad * 0.7, y, ez - Math.sin(ang) * rad * 0.7,
+                            1, 0.02, 0.05, 0.02, 0.02);
+                }
+            }
+        }
     }
 
     /** Evaluates a smooth quadratic-height parabolic launch arc from {@code from} to {@code to} peaking at {@code apexY}. */
@@ -2389,12 +2448,17 @@ public final class HubBuilder {
 
     public static Vec3 getSpawnPos() {
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        return new Vec3(c.getX() + 0.5, c.getY() + 1.0, c.getZ() + 7.5);
+        return new Vec3(
+                c.getX() + AlpineSakuraHubCenter.SPAWN_OFFSET_X + 0.5,
+                c.getY() + 1.0,
+                c.getZ() + AlpineSakuraHubCenter.SPAWN_OFFSET_Z + 0.5
+        );
     }
 
     public static void markNeedsRebuild() {
         hubBuilt = false;
         cachedPortals = List.of();
         cachedLaunchPads = List.of();
+        cachedElytraLaunchPad = null;
     }
 }

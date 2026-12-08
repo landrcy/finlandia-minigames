@@ -206,16 +206,19 @@ public final class RealMapVerifier {
         // 4. LIVE REAL HYPIXEL BED WARS MAPS VERIFICATION (Dreamgrove, Eastwood, Aquarium)!
         totalFailed += verifyBedWarsRealMaps(server);
 
-        // 5. Verify 10-Realm Decagonal Grand Realms Sky Hub + Underground Beacon + 20 Grounded Launch Pads + 5 Intact Spires + Clean Sky!
+        // 5. Verify 10-Realm Alpine Sakura Sky Hub + Spawn Compass Beacon + Giant Sakura Tree + South Overlook Elytra Pad + 20 Grounded Launch Pads + Clean Sky!
         int hubPortals = HubBuilder.getPortals().size();
         int hubLaunchPads = HubBuilder.getLaunchPads().size();
+        HubBuilder.ElytraLaunchPad elytraPad = HubBuilder.getElytraLaunchPad();
         ServerLevel hubLvl = FinlandiaWorlds.getVoidLevel(server);
         BlockPos hc = FinlandiaWorlds.HUB_CENTER;
-        boolean beaconOk = hubLvl.getBlockState(hc.offset(0, -2, 0)).is(Blocks.BEACON)
-                && hubLvl.getBlockState(hc.offset(0, -3, 0)).is(Blocks.EMERALD_BLOCK)
-                && hubLvl.getBlockState(hc.offset(0, -4, 0)).is(Blocks.COPPER_GRATE.waxed().oxidized())
-                && hubLvl.getBlockState(hc).is(Blocks.STAINED_GLASS.lightBlue())
-                && hubLvl.getBlockState(hc.offset(0, 1, 0)).isAir();
+        int sxOff = io.github.landrcy.finlandia.hub.AlpineSakuraHubCenter.SPAWN_OFFSET_X;
+        int szOff = io.github.landrcy.finlandia.hub.AlpineSakuraHubCenter.SPAWN_OFFSET_Z;
+        boolean beaconOk = hubLvl.getBlockState(hc.offset(sxOff, -2, szOff)).is(Blocks.BEACON)
+                && hubLvl.getBlockState(hc.offset(sxOff, -3, szOff)).is(Blocks.EMERALD_BLOCK)
+                && hubLvl.getBlockState(hc.offset(sxOff, -4, szOff)).is(Blocks.CHERRY_WOOD)
+                && hubLvl.getBlockState(hc.offset(sxOff, 0, szOff)).is(Blocks.STAINED_GLASS.lightBlue())
+                && hubLvl.getBlockState(hc.offset(sxOff, 1, szOff)).isAir();
         boolean launchPadsOk = hubLaunchPads == 20;
         for (HubBuilder.LaunchPad pad : HubBuilder.getLaunchPads()) {
             BlockPos pc = pad.padCenter();
@@ -225,43 +228,42 @@ public final class RealMapVerifier {
                 launchPadsOk = false;
             }
         }
-        int exposedDirtWalkway = 0;
-        for (int dx = -18; dx <= 18; dx++) {
-            for (int dz = -18; dz <= 18; dz++) {
-                if (dx * dx + dz * dz <= 18 * 18) {
-                    if (hubLvl.getBlockState(hc.offset(dx, 0, dz)).is(Blocks.DIRT)
-                            && hubLvl.getBlockState(hc.offset(dx, 1, dz)).isAir()) {
-                        exposedDirtWalkway++;
+        boolean elytraPadOk = elytraPad != null
+                && hubLvl.getBlockState(elytraPad.padCenter()).is(Blocks.SLIME_BLOCK)
+                && hubLvl.getBlockState(elytraPad.padCenter().below()).is(Blocks.SEA_LANTERN);
+        if (elytraPadOk) {
+            for (int dy = 1; dy <= 55; dy++) {
+                if (!hubLvl.getBlockState(elytraPad.padCenter().above(dy)).isAir()) {
+                    elytraPadOk = false;
+                    break;
+                }
+            }
+        }
+        int sakuraLeaves = 0;
+        int tx = hc.getX() + io.github.landrcy.finlandia.hub.AlpineSakuraHubCenter.TREE_OFFSET_X;
+        int tz = hc.getZ() + io.github.landrcy.finlandia.hub.AlpineSakuraHubCenter.TREE_OFFSET_Z;
+        for (int dx = -16; dx <= 16; dx += 2) {
+            for (int dz = -16; dz <= 16; dz += 2) {
+                for (int dy = 20; dy <= 55; dy += 2) {
+                    if (hubLvl.getBlockState(new BlockPos(tx + dx, hc.getY() + dy, tz + dz)).is(Blocks.CHERRY_LEAVES)) {
+                        sakuraLeaves++;
                     }
                 }
             }
         }
-        int intactSpires = 0;
-        for (int i : new int[]{0, 2, 4, 6, 8}) {
-            double midAng = Math.toRadians((i + 0.5) * 36.0);
-            int sx = hc.getX() + (int) Math.round(Math.sin(midAng) * 15.5);
-            int sz = hc.getZ() + (int) Math.round(-Math.cos(midAng) * 15.5);
-            boolean wallsIntact = !hubLvl.getBlockState(new BlockPos(sx + 2, hc.getY() + 4, sz)).isAir()
-                    && !hubLvl.getBlockState(new BlockPos(sx - 2, hc.getY() + 4, sz)).isAir()
-                    && !hubLvl.getBlockState(new BlockPos(sx, hc.getY() + 4, sz + 2)).isAir()
-                    && !hubLvl.getBlockState(new BlockPos(sx, hc.getY() + 4, sz - 2)).isAir();
-            if (wallsIntact) {
-                intactSpires++;
-            }
-        }
-        boolean closerDistOk = HubBuilder.SATELLITE_DIST == 72;
+        boolean sakuraTreeOk = sakuraLeaves >= 40;
+        boolean distOk = HubBuilder.SATELLITE_DIST == 88 && HubBuilder.MAIN_RADIUS == 37;
         AABB hubMobBox = new AABB(hc.getX() - 165, hc.getY() - 40, hc.getZ() - 165,
                 hc.getX() + 165, hc.getY() + 175, hc.getZ() + 165);
         long strayHubMobs = hubLvl.getEntities((net.minecraft.world.entity.Entity) null, hubMobBox,
                 e -> e instanceof net.minecraft.world.entity.Mob && !e.entityTags().contains("finlandia_hub_entity")).size();
-        if (hubPortals != 10 || !beaconOk || !launchPadsOk || strayHubMobs > 0
-                || exposedDirtWalkway > 0 || intactSpires != 5 || !closerDistOk) {
-            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Grand Realms Sky Hub check failed: portals={}, launchPads={} (ok={}), undergroundBeacon={}, strayMobs={}, exposedDirt={}, intactSpires={}/5, closerDistOk={}!",
-                    hubPortals, hubLaunchPads, launchPadsOk, beaconOk, strayHubMobs, exposedDirtWalkway, intactSpires, closerDistOk);
+        if (hubPortals != 10 || !beaconOk || !launchPadsOk || !elytraPadOk || !sakuraTreeOk || strayHubMobs > 0 || !distOk) {
+            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Alpine Sakura Sky Hub check failed: portals={}, launchPads={} (ok={}), elytraPadOk={}, sakuraLeaves={} (ok={}), beaconOk={}, strayMobs={}, distOk={}!",
+                    hubPortals, hubLaunchPads, launchPadsOk, elytraPadOk, sakuraLeaves, sakuraTreeOk, beaconOk, strayHubMobs, distOk);
             totalFailed++;
         } else {
-            FinlandiaMod.LOGGER.info("[VERIFY] Grand Realms Sky Hub v{} verified: {} bespoke realms (d={}, r={}), central citadel (r={}), {} grounded Launch Pads, 5/5 intact spires, 0 exposed dirt, 0 stray mobs.",
-                    FinlandiaMod.getModVersion(), hubPortals, HubBuilder.SATELLITE_DIST, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS, hubLaunchPads);
+            FinlandiaMod.LOGGER.info("[VERIFY] Alpine Sakura Sky Hub v{} verified: {} bespoke realms (d={}, r={}), Alpine Sakura center (r={}, sampled canopy leaves={}), South Overlook Elytra Launch Pad (clear 55m sky), {} grounded Slime Launch Pads, 0 stray mobs.",
+                    FinlandiaMod.getModVersion(), hubPortals, HubBuilder.SATELLITE_DIST, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS, sakuraLeaves, hubLaunchPads);
         }
 
         // 5b. Verify standalone The Pit (Gladiator Ring) dimension & Sky-Dome Sanctuary geometry!

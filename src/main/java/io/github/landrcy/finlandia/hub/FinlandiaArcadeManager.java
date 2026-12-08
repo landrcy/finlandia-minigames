@@ -60,23 +60,40 @@ public final class FinlandiaArcadeManager {
     private static final long PORTAL_COOLDOWN_TICKS = 50L;
     private static final long HUB_ITEM_COOLDOWN_TICKS = 10L;
     private static final int HUB_BUFF_DURATION_TICKS = 80;
-    private static final int LAUNCH_DURATION_TICKS = 26; // 1.3s snappy parabolic arc for closer d=68 realms!
+    private static final int LAUNCH_DURATION_TICKS = 28; // 1.4s snappy parabolic arc for d=88 realms!
+    private static final int ELYTRA_LAUNCH_DURATION_TICKS = 20; // 1.0s thrilling vertical rocket launch above the Sakura canopy!
     private static final long LAUNCH_COOLDOWN_TICKS = 30L;
-    private static final int HUB_SAFE_RADIUS = 125;
+    private static final int HUB_SAFE_RADIUS = 140;
 
     private static final class ActiveLaunch {
         final HubBuilder.LaunchPad pad;
+        final HubBuilder.ElytraLaunchPad elytraPad;
         final Vec3 from;
         final Vec3 to;
         final double apexY;
-        final int durationTicks = LAUNCH_DURATION_TICKS;
+        final int durationTicks;
         int tick = 0;
 
         ActiveLaunch(HubBuilder.LaunchPad pad, Vec3 from) {
             this.pad = pad;
+            this.elytraPad = null;
             this.from = from;
             this.to = pad.destPos();
             this.apexY = pad.apexY();
+            this.durationTicks = LAUNCH_DURATION_TICKS;
+        }
+
+        ActiveLaunch(HubBuilder.ElytraLaunchPad elytraPad, Vec3 from) {
+            this.pad = null;
+            this.elytraPad = elytraPad;
+            this.from = from;
+            this.to = new Vec3(from.x, elytraPad.peakY(), from.z);
+            this.apexY = elytraPad.peakY();
+            this.durationTicks = ELYTRA_LAUNCH_DURATION_TICKS;
+        }
+
+        boolean isElytraSkyLaunch() {
+            return elytraPad != null;
         }
     }
 
@@ -293,6 +310,7 @@ public final class FinlandiaArcadeManager {
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(0.0f);
         player.clearFire();
+        player.stopFallFlying();
         player.fallDistance = 0.0;
         portalCooldownUntil.put(player.getUUID(), serverTick + PORTAL_COOLDOWN_TICKS);
         launchCooldownUntil.put(player.getUUID(), serverTick + LAUNCH_COOLDOWN_TICKS);
@@ -303,7 +321,7 @@ public final class FinlandiaArcadeManager {
         SoundHelper.sendTitle(
                 player,
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.literal("Grand Realms Hub • Ride a Launch Pad or use ★ Star!").withStyle(ChatFormatting.AQUA),
+                Component.literal("Alpine Sakura Hub • Elytra Pad, Slime Pads or ★ Star!").withStyle(ChatFormatting.AQUA),
                 5, 45, 10
         );
         SoundHelper.play(player, SoundEvents.ENDERMAN_TELEPORT, 0.8f, 1.2f);
@@ -323,6 +341,8 @@ public final class FinlandiaArcadeManager {
             return;
         }
         cancelLaunch(player);
+        player.stopFallFlying();
+        HubItems.stripHubElytraAndRockets(player);
         leaveCurrentGameForWarp(player, server);
         sharedStates.discard(player.getUUID());
         portalCooldownUntil.put(player.getUUID(), serverTick + PORTAL_COOLDOWN_TICKS);
@@ -371,6 +391,8 @@ public final class FinlandiaArcadeManager {
             return false;
         }
         cancelLaunch(player);
+        player.stopFallFlying();
+        HubItems.stripHubElytraAndRockets(player);
         if (HubBuilder.TARGET_SURVIVAL.equalsIgnoreCase(gameId)) {
             sendToSurvival(player, server);
             return true;
@@ -445,6 +467,8 @@ public final class FinlandiaArcadeManager {
 
     public void onPlayerDisconnect(ServerPlayer player, MinecraftServer server) {
         cancelLaunch(player);
+        player.stopFallFlying();
+        HubItems.stripHubElytraAndRockets(player);
         partyManager.onPlayerDisconnect(player, server);
         leaveCurrentGame(player, server, false);
         // Restore any saved Survival Overworld inventory before playerdata saves to disk
@@ -533,9 +557,13 @@ public final class FinlandiaArcadeManager {
                     player.getFoodData().setFoodLevel(20);
                     if (refreshHubBuffs) {
                         applyHubMovementBuffs(player);
+                        // Keep Hub Sky Boost Rockets topped up to 3 whenever wearing the Hub-only Sky Elytra!
+                        if (HubItems.ID_HUB_ELYTRA.equals(HubItems.getItemId(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)))) {
+                            HubItems.equipHubElytraAndRockets(player);
+                        }
                     }
 
-                    // 1. Active parabolic Slime Launch Pad flight takes precedence over void rescue & portal checks!
+                    // 1. Active parabolic Slime Launch Pad / Vertical Elytra Sky-Launch takes precedence over void rescue & portal checks!
                     ActiveLaunch launch = activeLaunches.get(player.getUUID());
                     if (launch != null) {
                         stepActiveLaunch(player, hubLevel, launch);
@@ -545,15 +573,21 @@ public final class FinlandiaArcadeManager {
                     // 2. Void safety rescue (below deepest organic island spire)
                     if (player.getY() < hc.getY() - 28) {
                         Vec3 hubSpawn = HubBuilder.getSpawnPos();
+                        player.stopFallFlying();
                         player.fallDistance = 0.0;
                         player.teleportTo(hubLevel, hubSpawn.x, hubSpawn.y, hubSpawn.z, Set.of(), 180.0f, 0.0f, true);
                         continue;
                     }
 
-                    // 3. Grounded Slime Launch Pad detection (with post-landing cooldown)
+                    // 3. South Overlook Vertical Elytra Launch Pad + 20 Grounded Slime Launch Pads (with post-landing cooldown)
                     long launchReadyAt = launchCooldownUntil.getOrDefault(player.getUUID(), 0L);
                     if (serverTick >= launchReadyAt) {
                         Vec3 feetPos = player.position().add(0.0, 0.35, 0.0);
+                        HubBuilder.ElytraLaunchPad elytraPad = HubBuilder.getElytraLaunchPad();
+                        if (elytraPad != null && elytraPad.triggerBox().contains(feetPos)) {
+                            startElytraLaunch(player, hubLevel, elytraPad);
+                            continue;
+                        }
                         boolean launched = false;
                         for (HubBuilder.LaunchPad pad : HubBuilder.getLaunchPads()) {
                             if (pad.triggerBox().contains(feetPos)) {
@@ -611,6 +645,7 @@ public final class FinlandiaArcadeManager {
             }
         }
 
+        player.stopFallFlying();
         Vec3 start = new Vec3(pad.padCenter().getX() + 0.5, pad.padCenter().getY() + 1.15, pad.padCenter().getZ() + 0.5);
         ActiveLaunch launch = new ActiveLaunch(pad, start);
         activeLaunches.put(player.getUUID(), launch);
@@ -630,6 +665,36 @@ public final class FinlandiaArcadeManager {
         hubLevel.sendParticles(ParticleTypes.CLOUD, start.x, start.y, start.z, 10, 0.6, 0.25, 0.6, 0.05);
     }
 
+    private void startElytraLaunch(ServerPlayer player, ServerLevel hubLevel, HubBuilder.ElytraLaunchPad elytraPad) {
+        player.stopFallFlying();
+        HubItems.equipHubElytraAndRockets(player);
+
+        Vec3 start = new Vec3(
+                elytraPad.padCenter().getX() + 0.5,
+                elytraPad.padCenter().getY() + 1.15,
+                elytraPad.padCenter().getZ() + 0.5
+        );
+        ActiveLaunch launch = new ActiveLaunch(elytraPad, start);
+        activeLaunches.put(player.getUUID(), launch);
+        player.setNoGravity(true);
+        player.fallDistance = 0.0;
+
+        double firstFrac = 1.0 - Math.pow(1.0 - (1.0 / launch.durationTicks), 2.0);
+        Vec3 firstStep = new Vec3(start.x, start.y + (launch.to.y - start.y) * firstFrac, start.z);
+        player.setDeltaMovement(firstStep.subtract(player.position()));
+        if (player.connection != null) {
+            player.connection.send(new ClientboundSetEntityMotionPacket(player));
+        }
+
+        SoundHelper.play(player, SoundEvents.SLIME_BLOCK_PLACE, 1.0f, 1.1f);
+        SoundHelper.play(player, SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.95f, 1.2f);
+        SoundHelper.play(player, SoundEvents.WIND_CHARGE_BURST.value(), 0.9f, 1.25f);
+        SoundHelper.sendActionBar(player, Component.literal("↑ Sky-Launching! Hub Elytra & Boost Rockets Equipped!")
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+        hubLevel.sendParticles(ParticleTypes.CLOUD, start.x, start.y, start.z, 16, 0.85, 0.3, 0.85, 0.08);
+        hubLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER, start.x, start.y + 0.5, start.z, 12, 0.9, 0.4, 0.9, 0.04);
+    }
+
     private void stepActiveLaunch(ServerPlayer player, ServerLevel hubLevel, ActiveLaunch launch) {
         launch.tick++;
         player.setNoGravity(true);
@@ -639,8 +704,29 @@ public final class FinlandiaArcadeManager {
             activeLaunches.remove(player.getUUID());
             player.setNoGravity(false);
             player.fallDistance = 0.0;
-            player.setDeltaMovement(Vec3.ZERO);
             launchCooldownUntil.put(player.getUUID(), serverTick + LAUNCH_COOLDOWN_TICKS);
+
+            if (launch.isElytraSkyLaunch()) {
+                player.teleportTo(hubLevel, launch.to.x, launch.to.y, launch.to.z, Set.of(), player.getYRot(), player.getXRot(), true);
+                Vec3 look = player.getLookAngle();
+                double hLen = Math.hypot(look.x, look.z);
+                double gx = hLen > 0.1 ? (look.x / hLen) * 0.95 : 0.0;
+                double gz = hLen > 0.1 ? (look.z / hLen) * 0.95 : -0.95;
+                player.setDeltaMovement(gx, 0.25, gz);
+                player.startFallFlying();
+                if (player.connection != null) {
+                    player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                }
+                SoundHelper.play(player, SoundEvents.WIND_CHARGE_BURST.value(), 0.95f, 1.15f);
+                SoundHelper.play(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f, 1.3f);
+                hubLevel.sendParticles(ParticleTypes.FIREWORK, launch.to.x, launch.to.y, launch.to.z, 16, 0.8, 0.4, 0.8, 0.08);
+                hubLevel.sendParticles(ParticleTypes.END_ROD, launch.to.x, launch.to.y, launch.to.z, 10, 0.7, 0.4, 0.7, 0.05);
+                SoundHelper.sendActionBar(player, Component.literal("✦ Glide across the Sakura Hub! Right-click Sky Rockets to boost!")
+                        .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                return;
+            }
+
+            player.setDeltaMovement(Vec3.ZERO);
             player.teleportTo(hubLevel, launch.to.x, launch.to.y, launch.to.z, Set.of(), player.getYRot(), player.getXRot(), true);
             if (player.connection != null) {
                 player.connection.send(new ClientboundSetEntityMotionPacket(player));
@@ -653,9 +739,23 @@ public final class FinlandiaArcadeManager {
         }
 
         double rawT = launch.tick / (double) launch.durationTicks;
-        double smooth = rawT * rawT * (3.0 - 2.0 * rawT);
-        double t = 0.35 * smooth + 0.65 * rawT;
-        Vec3 targetPos = HubBuilder.evalLaunchArc(launch.from, launch.to, launch.apexY, t);
+        Vec3 targetPos;
+        Vec3 nextTarget;
+        if (launch.isElytraSkyLaunch()) {
+            double ease = 1.0 - (1.0 - rawT) * (1.0 - rawT);
+            double nextRaw = Math.min(1.0, (launch.tick + 1) / (double) launch.durationTicks);
+            double nextEase = 1.0 - (1.0 - nextRaw) * (1.0 - nextRaw);
+            targetPos = new Vec3(launch.from.x, launch.from.y + (launch.to.y - launch.from.y) * ease, launch.from.z);
+            nextTarget = new Vec3(launch.from.x, launch.from.y + (launch.to.y - launch.from.y) * nextEase, launch.from.z);
+        } else {
+            double smooth = rawT * rawT * (3.0 - 2.0 * rawT);
+            double t = 0.35 * smooth + 0.65 * rawT;
+            targetPos = HubBuilder.evalLaunchArc(launch.from, launch.to, launch.apexY, t);
+            double nextRaw = Math.min(1.0, (launch.tick + 1) / (double) launch.durationTicks);
+            double nextSmooth = nextRaw * nextRaw * (3.0 - 2.0 * nextRaw);
+            nextTarget = HubBuilder.evalLaunchArc(launch.from, launch.to, launch.apexY, 0.35 * nextSmooth + 0.65 * nextRaw);
+        }
+
         Vec3 curPos = player.position();
         Vec3 vel = targetPos.subtract(curPos);
 
@@ -663,9 +763,6 @@ public final class FinlandiaArcadeManager {
         // server position cleanly when drift exceeds 2.2 blocks (covers WASD resistance & headless test players)
         if (curPos.distanceToSqr(targetPos) > 4.84) {
             player.setPos(targetPos.x, targetPos.y, targetPos.z);
-            double nextRaw = Math.min(1.0, (launch.tick + 1) / (double) launch.durationTicks);
-            double nextSmooth = nextRaw * nextRaw * (3.0 - 2.0 * nextRaw);
-            Vec3 nextTarget = HubBuilder.evalLaunchArc(launch.from, launch.to, launch.apexY, 0.35 * nextSmooth + 0.65 * nextRaw);
             player.setDeltaMovement(nextTarget.subtract(targetPos));
         } else {
             player.setDeltaMovement(vel);
@@ -676,9 +773,13 @@ public final class FinlandiaArcadeManager {
 
         // Sparkling colored contrail behind the soaring player
         if ((launch.tick & 1) == 0) {
-            DustParticleOptions dust = new DustParticleOptions(launch.pad.arcColorRgb(), 1.3f);
-            hubLevel.sendParticles(dust, targetPos.x, targetPos.y + 0.2, targetPos.z, 3, 0.2, 0.15, 0.2, 0.0);
-            hubLevel.sendParticles(ParticleTypes.CLOUD, targetPos.x, targetPos.y, targetPos.z, 1, 0.12, 0.1, 0.12, 0.01);
+            int colorRgb = launch.isElytraSkyLaunch()
+                    ? ((launch.tick % 4 == 0) ? 0x10B981 : 0xF472B6)
+                    : launch.pad.arcColorRgb();
+            DustParticleOptions dust = new DustParticleOptions(colorRgb, 1.35f);
+            hubLevel.sendParticles(dust, targetPos.x, targetPos.y + 0.2, targetPos.z, 3, 0.25, 0.15, 0.25, 0.0);
+            hubLevel.sendParticles(launch.isElytraSkyLaunch() ? ParticleTypes.END_ROD : ParticleTypes.CLOUD,
+                    targetPos.x, targetPos.y, targetPos.z, 2, 0.15, 0.1, 0.15, 0.02);
         }
     }
 
@@ -706,6 +807,21 @@ public final class FinlandiaArcadeManager {
         ItemStack held = player.getItemInHand(hand);
         String hubItem = HubItems.getItemId(held);
         MinecraftServer server = player.level().getServer();
+
+        if (HubItems.ID_HUB_ROCKET.equals(hubItem)) {
+            if (isInVoidHub(player) && player.isFallFlying()) {
+                // Allow vanilla firework boost while gliding on the Hub, and keep stack refilled!
+                if (server != null && held.getCount() <= 1) {
+                    FinlandiaMod.scheduleNextTick(server, () -> {
+                        if (!player.hasDisconnected() && isInVoidHub(player)) {
+                            HubItems.equipHubElytraAndRockets(player);
+                        }
+                    });
+                }
+                return InteractionResult.PASS;
+            }
+            return InteractionResult.FAIL;
+        }
 
         if (!hubItem.isEmpty()) {
             long readyAt = hubItemCooldownUntil.getOrDefault(player.getUUID(), 0L);
@@ -804,6 +920,9 @@ public final class FinlandiaArcadeManager {
     public InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
         String hubItem = HubItems.getItemId(player.getItemInHand(hand));
         if (!hubItem.isEmpty()) {
+            if (HubItems.ID_HUB_ROCKET.equals(hubItem)) {
+                return InteractionResult.FAIL;
+            }
             return onUseItem(player, hand);
         }
         FinlandiaGame game = resolveGameFor(player.getUUID());

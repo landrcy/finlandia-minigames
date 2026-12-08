@@ -1,11 +1,19 @@
-# • finlandia • Minigames Mod (`v5.5.6`)
+# • finlandia • Minigames Mod (`v5.5.7`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **9 Active Minigames** on a **10-Island Grand Realms Sky Hub** (`d = 72`, **20 working grounded Slime Launch Pads**, sculpted `9×9` Gothic portals & colossal 3D Sky Icons), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 10-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 9 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **9 Active Minigames** on the redesigned **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **10 bespoke outer realm islands at `d = 88`**, **20 grounded Slime Launch Pads**, sculpted `9×9` Gothic portals & colossal 3D Sky Icons), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 10-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 9 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.5` → **`5.5.6`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.6` → **`5.5.7`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.4.1` → `5.5.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.5.7`
+- **Brand-New Organic Alpine Sakura Sky-Hub Center Island ([`AlpineSakuraHubCenter`](src/main/java/io/github/landrcy/finlandia/hub/AlpineSakuraHubCenter.java), [`HubBuilder`](src/main/java/io/github/landrcy/finlandia/hub/HubBuilder.java))**:
+  - Replaced the center hub island with a lush **`78×78` (`r = 37`) Organic Alpine Sakura Mountain Island** featuring multi-octave rolling hills, craggy stalactite cliff underside with Amethyst veins, Spawn Compass Plaza (`(0, cy, +4)`) with live Emerald Beacon underneath, West Guild Gazebo, East Champions Victory Podiums (`1st` Gold / `2nd` Iron / `3rd` Copper), Mossy Enchanting Shrine, 4 Amethyst Spires, fallen `PINK_PETALS` carpets, warm lantern posts, and winding cobblestone footpaths.
+  - **Colossal Balanced Twisting Pure-Pink Sakura World-Tree** on the Northern Ridge with helical fluted 6-sided bark trunk, 7 gnarled buttress roots, 3 asymmetric leader trunks, 16 sweeping boughs, 32 drooping secondary forks, hanging glowing End-Rod blossom tendrils, and golden chain lanterns.
+  - **Preserves ALL 10 Existing Outer Minigame/Realm Islands & 20 Grounded Slime Launch Pads**: Outer realms smoothly positioned on a half-step decagon at `d = 88` (keeping North Sakura Tree and South Overlook Elytra Launch Pad 100% unobstructed) with flush rim Slime Launch Pads and parabolic launch arcs.
+- **Working South Overlook Vertical Elytra Sky-Launch Pad ([`FinlandiaArcadeManager`](src/main/java/io/github/landrcy/finlandia/hub/FinlandiaArcadeManager.java), [`HubItems`](src/main/java/io/github/landrcy/finlandia/hub/HubItems.java))**:
+  - Stepping onto the open-sky `5×5` South Overlook Slime Launch Pad at `(0, eyPad, +21)` automatically equips an unbreakable Hub-only **✦ Sky Hub Elytra** + infinite-refill **✦ Sky Boost Rockets**, smoothly rockets you `+50` blocks straight above the Sakura canopy, pops open Elytra glide at the apex, and automatically strips the Hub Elytra & Rockets whenever entering any minigame or Survival Overworld!
 
 ## What's New in `v5.5.6`
 - **Bed Wars Shop Price Badges Now Show Item Icons + Numbers ([`ShopCostBadgeRenderer`](src/client/java/io/github/landrcy/finlandia/client/ShopCostBadgeRenderer.java), [`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java), [`BedWarsShopMenu`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopMenu.java))**:

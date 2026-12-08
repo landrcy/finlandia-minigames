@@ -105,7 +105,7 @@ public final class DynamicRandomWorldManager {
 
         // 1. Evacuate any stray players from the old trio into the safe Hub before closing!
         ServerLevel safeFallback = FinlandiaWorlds.getVoidLevel(server);
-        Vec3 safePos = new Vec3(FinlandiaWorlds.HUB_CENTER.getX() + 0.5, FinlandiaWorlds.HUB_CENTER.getY() + 1.0, FinlandiaWorlds.HUB_CENTER.getZ() + 7.5);
+        Vec3 safePos = io.github.landrcy.finlandia.hub.HubBuilder.getSpawnPos();
         for (ResourceKey<Level> key : List.of(overworldKey, netherKey, endKey)) {
             ServerLevel old = levelsMap.get(key);
             if (old != null) {
