@@ -630,21 +630,43 @@ public final class SimulatedPlayerAudit {
                 PillarsOfFortuneGame pillars = FinlandiaMod.getArcadeManager().getPillarsGame();
                 if (stageTicks >= 16) {
                     int woolBuilt = 0;
-                    for (int x = -5; x <= 13; x++) {
-                        for (int y = 88; y <= 98; y++) {
+                    int minX = Integer.MAX_VALUE;
+                    int maxX = Integer.MIN_VALUE;
+                    java.util.Set<Integer> xsWithWool = new java.util.HashSet<>();
+                    for (int x = -15; x <= 14; x++) {
+                        for (int y = 85; y <= 98; y++) {
                             for (int z = -4; z <= 4; z++) {
                                 if (Blocks.WOOL.asList().contains(pof.getBlockState(new BlockPos(x, y, z)).getBlock())) {
                                     woolBuilt++;
+                                    xsWithWool.add(x);
+                                    if (x < minX) minX = x;
+                                    if (x > maxX) maxX = x;
                                 }
                             }
                         }
                     }
+                    int gaps = 0;
+                    if (minX <= maxX) {
+                        for (int x = minX; x <= maxX; x++) {
+                            if (!xsWithWool.contains(x)) {
+                                gaps++;
+                            }
+                        }
+                    }
+                    var flight = pillars.getBridgeEggs().getLastFlight();
+                    boolean everyTickPlaced = flight != null
+                            && flight.getTicksLived() >= 15
+                            && flight.getTicksWithPlacement() == flight.getTicksLived();
                     boolean stillActiveSolo = pillars.getState() == PillarsOfFortuneGame.State.ACTIVE && pillars.isSoloMode();
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Pillars Bridge Egg => woolBlocksBuilt={}, stillActiveSolo={}",
-                            woolBuilt, stillActiveSolo);
-                    if (woolBuilt < 4 || !stillActiveSolo) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars Bridge Egg failed! woolBuilt={}, stillActiveSolo={}",
-                                woolBuilt, stillActiveSolo);
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Pillars Bridge Egg => woolBlocksBuilt={}, ticks={}/{}, gaps={}, stillActiveSolo={}",
+                            woolBuilt,
+                            flight != null ? flight.getTicksWithPlacement() : 0,
+                            flight != null ? flight.getTicksLived() : 0,
+                            gaps,
+                            stillActiveSolo);
+                    if (woolBuilt < 30 || !everyTickPlaced || gaps != 0 || !stillActiveSolo) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars Bridge Egg failed! woolBuilt={}, everyTickPlaced={}, gaps={}, stillActiveSolo={}",
+                                woolBuilt, everyTickPlaced, gaps, stillActiveSolo);
                         failedChecks++;
                     }
                     clickMenuSlot(server, "skywars", 16);
@@ -1427,6 +1449,80 @@ public final class SimulatedPlayerAudit {
                                 && emeraldsAfterVoidDrop >= 5
                                 && groundAllowsDrop;
 
+                        // Verify Bed Wars Bridge Egg (v5.5.3): 1 Emerald in Utility & Quick Buy, places team wool EVERY SINGLE TICK with ZERO gaps!
+                        var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
+                        boolean bwBridgeOfferOk = BedWarsShopCatalog.BRIDGE_EGG.cost() == 1
+                                && BedWarsShopCatalog.BRIDGE_EGG.currency() == BedWarsShopCatalog.Currency.EMERALD
+                                && utilityOffers.contains(BedWarsShopCatalog.BRIDGE_EGG)
+                                && quickBuyOffers.contains(BedWarsShopCatalog.BRIDGE_EGG)
+                                && !specialOffers.contains(BedWarsShopCatalog.BRIDGE_EGG)
+                                && BedWarsShopCatalog.isBridgeEgg(BedWarsShopCatalog.createBridgeEgg());
+                        int bwBridgeBlocks = 0;
+                        int bwBridgeTicksPlaced = 0;
+                        int bwBridgeTicksLived = 0;
+                        int bwBridgeGaps = -1;
+                        boolean bwBridgeAllMarked = false;
+                        if (bwSessOpt.isPresent() && bwSessOpt.get().forceStart()) {
+                            var bwSess = bwSessOpt.get();
+                            var bwArena = bwSess.getArena();
+                            BlockPos bwC = bwArena.getCenter();
+                            simPlayer.teleportTo(vl, bwC.getX() + 28.5, bwC.getY() + 18.0, bwC.getZ() + 28.5, Set.of(), 90.0f, 0.0f, true);
+                            simPlayer.setYRot(90.0f);
+                            simPlayer.setXRot(0.0f);
+                            simPlayer.getInventory().setItem(0, BedWarsShopCatalog.createBridgeEgg());
+                            simPlayer.getInventory().setSelectedSlot(0);
+                            bwSess.onUseItem(simPlayer, InteractionHand.MAIN_HAND);
+                            var bwFlight = bwSess.getBridgeEggs().getLastFlight();
+                            var bwEggEnt = bwFlight != null ? vl.getEntity(bwFlight.getEntityUuid()) : null;
+                            if (bwEggEnt != null) {
+                                for (int t = 0; t < 18 && bwEggEnt.isAlive() && !bwEggEnt.isRemoved(); t++) {
+                                    bwEggEnt.tick();
+                                }
+                            }
+                            if (bwFlight != null) {
+                                bwBridgeTicksLived = bwFlight.getTicksLived();
+                                bwBridgeTicksPlaced = bwFlight.getTicksWithPlacement();
+                                bwBridgeBlocks = bwFlight.getTotalBlocksPlaced();
+                            }
+                            int bwMinX = Integer.MAX_VALUE;
+                            int bwMaxX = Integer.MIN_VALUE;
+                            java.util.Set<Integer> bwXs = new java.util.HashSet<>();
+                            boolean allMarked = true;
+                            int foundWool = 0;
+                            for (int x = bwC.getX(); x <= bwC.getX() + 30; x++) {
+                                for (int y = bwC.getY() + 10; y <= bwC.getY() + 20; y++) {
+                                    for (int z = bwC.getZ() + 24; z <= bwC.getZ() + 33; z++) {
+                                        BlockPos bp = new BlockPos(x, y, z);
+                                        if (Blocks.WOOL.asList().contains(vl.getBlockState(bp).getBlock())) {
+                                            foundWool++;
+                                            bwXs.add(x);
+                                            if (x < bwMinX) bwMinX = x;
+                                            if (x > bwMaxX) bwMaxX = x;
+                                            if (!bwArena.isPlayerPlaced(bp)) {
+                                                allMarked = false;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            bwBridgeGaps = 0;
+                            if (bwMinX <= bwMaxX) {
+                                for (int x = bwMinX; x <= bwMaxX; x++) {
+                                    if (!bwXs.contains(x)) bwBridgeGaps++;
+                                }
+                            } else {
+                                bwBridgeGaps = 99;
+                            }
+                            bwBridgeAllMarked = foundWool >= 36 && allMarked;
+                            bwSess.getBridgeEggs().clearAll(vl);
+                        }
+                        boolean bwBridgeEggOk = bwBridgeOfferOk
+                                && bwBridgeTicksLived == 18
+                                && bwBridgeTicksPlaced == 18
+                                && bwBridgeBlocks >= 36
+                                && bwBridgeGaps == 0
+                                && bwBridgeAllMarked;
+
                         boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
                                 && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.END_STONE.defaultBlockState(), true)
@@ -1434,7 +1530,7 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.4.0 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins+Lighthouse+Temple+Sakura)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, fbRules={}",
+                                "[VERIFY-SIM] Bed Wars v5.5.3 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins+Lighthouse+Temple+Sakura)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, bridgeEgg(1em,ticks={}/{},blks={},gaps={},marked={})={}, fbRules={}",
                                 dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, gameModesOk, duel1v1Ok,
                                 genScaleSplitOk, partyOk, playerFinderLiveOk, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
@@ -1447,13 +1543,15 @@ public final class SimulatedPlayerAudit {
                                 sonicWallBlocked, sonicFarSafe, sonicLiveOk, (sonicItemOk && sonicLiveOk),
                                 slapDurLost, slapFishOk,
                                 voidDetectedHigh, emeraldsAfterVoidDrop, groundAllowsDrop, voidDropBlockedOk,
+                                bwBridgeTicksPlaced, bwBridgeTicksLived, bwBridgeBlocks, bwBridgeGaps, bwBridgeAllMarked, bwBridgeEggOk,
                                 bwFbRulesOk);
                         if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !gameModesOk || !duel1v1Ok
                                 || !genScaleSplitOk || !partyOk || !playerFinderLiveOk || !windChargeOk || !spearOk
                                 || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
                                 || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
-                                || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !voidDropBlockedOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.4.0 checks failed!");
+                                || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !voidDropBlockedOk
+                                || !bwBridgeEggOk || !bwFbRulesOk) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.5.3 checks failed!");
                             failedChecks++;
                         }
                     } else {

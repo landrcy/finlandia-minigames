@@ -1,11 +1,16 @@
-# • finlandia • Minigames Mod (`v5.5.2`)
+# • finlandia • Minigames Mod (`v5.5.3`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **9 Active Minigames** on a **10-Island Grand Realms Sky Hub** (`d = 72`, **20 working grounded Slime Launch Pads**, sculpted `9×9` Gothic portals & colossal 3D Sky Icons), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 10-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 9 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.1` → **`5.5.2`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.2` → **`5.5.3`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.4.1` → `5.5.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.5.3`
+- **Bed Wars *Bridge Eggs* (`1 Emerald`, Utility & Quick Buy) + Brand-New Every-Tick Gap-Free Bridge Egg Engine ([`BridgeEggTracker`](src/main/java/io/github/landrcy/finlandia/core/BridgeEggTracker.java), [`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java), [`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java), [`PillarsOfFortuneGame`](src/main/java/io/github/landrcy/finlandia/pillars/PillarsOfFortuneGame.java))**:
+  - **Added Bridge Eggs to Bed Wars for `1 Emerald`**: Available in both the **Utility** tab and **Quick Buy** — throws a team-colored 2-wide wool bridge across the void (every block marked player-placed so it's breakable, Fireball/TNT-destructible, and auto-cleared on reset, while respecting spawn/generator/villager/border protections).
+  - **Fixed Bridge Eggs to Place Blocks on EVERY Single Tick (Zero Gaps!)**: Replaced the old single-sample, tick-skipping loop with [`BridgeEggTracker`](src/main/java/io/github/landrcy/finlandia/core/BridgeEggTracker.java) hooked directly into `ThrownEgg.tick()` with `0.30`-block sub-step interpolation across `[startPos, endPos]` from **tick 1 through impact**, every-tick placement sound & cloud particles, thrower-hitbox suffocation guard, and automatic 1-tick deferral on steep downward throws so the egg never collides with its own wool — upgrading **both Bed Wars and Pillars of Fortune**!
 
 ## What's New in `v5.5.2`
 - **5 Brand-New Custom SkyWars Maps (8 Total Maps Across 5 Scales: Mini 4P → Mega 16P!) ([`SkyWarsMapSize`](src/main/java/io/github/landrcy/finlandia/skywars/SkyWarsMapSize.java), [`SkyWarsExpandedMaps`](src/main/java/io/github/landrcy/finlandia/skywars/SkyWarsExpandedMaps.java), [`SkyWarsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/skywars/SkyWarsArenaBuilder.java), [`SkyWarsMapSizeMenu`](src/main/java/io/github/landrcy/finlandia/skywars/SkyWarsMapSizeMenu.java))**:

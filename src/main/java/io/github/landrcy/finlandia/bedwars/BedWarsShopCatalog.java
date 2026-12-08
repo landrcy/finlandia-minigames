@@ -137,6 +137,7 @@ public final class BedWarsShopCatalog {
         POTION_INVIS,
         POTION_STRENGTH,
         FIREBALL,
+        BRIDGE_EGG,
         LUNGE_SPEAR,
         FIRE_BLAZE_ROD,
         MACE,
@@ -254,6 +255,9 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer ENDER_PEARL = new ShopOffer(
             "ender_pearl", "Ender Pearl", "The fastest way to invade enemy bases.",
             Items.ENDER_PEARL, 1, Currency.EMERALD, 4, SpecialKind.NONE);
+    public static final ShopOffer BRIDGE_EGG = new ShopOffer(
+            "bridge_egg", "Bridge Egg", "Throw to build a continuous 2-wide team wool bridge every tick in mid-air!",
+            Items.EGG, 1, Currency.EMERALD, 1, SpecialKind.BRIDGE_EGG);
     public static final ShopOffer WATER_BUCKET = new ShopOffer(
             "water_bucket", "Water Bucket", "Break falls or slow down enemies.",
             Items.WATER_BUCKET, 1, Currency.GOLD, 3, SpecialKind.NONE);
@@ -301,7 +305,7 @@ public final class BedWarsShopCatalog {
                     STONE_SWORD, IRON_SWORD, KB_STICK,
                     CHAIN_ARMOR, IRON_ARMOR,
                     SHEARS, PICKAXE, AXE,
-                    GOLDEN_APPLE, FIREBALL, TNT
+                    GOLDEN_APPLE, FIREBALL, TNT, BRIDGE_EGG
             );
             case BLOCKS -> List.of(WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN);
             case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK, KB_STICK_2);
@@ -309,7 +313,7 @@ public final class BedWarsShopCatalog {
             case TOOLS -> List.of(SHEARS, PICKAXE, AXE);
             case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
             case POTIONS -> List.of(SPEED_POT, JUMP_POT, INVIS_POT);
-            case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, WATER_BUCKET);
+            case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, BRIDGE_EGG, WATER_BUCKET);
             case SPECIAL -> List.of(
                     WIND_CHARGE, LUNGE_SPEAR, BLAZE_ROD, MACE,
                     TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE,
@@ -389,6 +393,7 @@ public final class BedWarsShopCatalog {
     public static final String ID_DECAY_GRATE = "decay_grate";
     public static final String ID_SONIC_BOOM = "sonic_boom";
     public static final String ID_PLAYER_FINDER = "player_finder";
+    public static final String ID_BRIDGE_EGG = "bridge_egg";
     public static final String SHOP_COST_TAG = "finlandia_shop_cost";
     public static final String SHOP_CURRENCY_TAG = "finlandia_shop_currency";
 
@@ -580,6 +585,27 @@ public final class BedWarsShopCatalog {
     }
 
     /**
+     * Creates a Bed Wars {@code Bridge Egg} (1 Emerald): throws an egg that lays a continuous
+     * gap-free 2-wide team-colored wool bridge on every single flight tick!
+     */
+    public static ItemStack createBridgeEgg() {
+        ItemStack egg = new ItemStack(Items.EGG, 1);
+        egg.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Bridge Egg").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+        egg.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        egg.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Right-click to throw!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Builds a gap-free 2-wide team wool bridge every tick!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_BRIDGE_EGG);
+        CustomData.set(DataComponents.CUSTOM_DATA, egg, tag);
+        return egg;
+    }
+
+    /**
      * Creates the custom Bed Wars Slap Fish: a 7-durability un-eatable Cod enchanted with
      * Knockback IV and a {@link net.minecraft.world.item.component.Weapon} component so every
      * melee slap consumes 1 durability and shatters cleanly on hit #7.
@@ -653,6 +679,10 @@ public final class BedWarsShopCatalog {
 
     public static boolean isPlayerFinder(ItemStack stack) {
         return ID_PLAYER_FINDER.equals(getCustomTag(stack));
+    }
+
+    public static boolean isBridgeEgg(ItemStack stack) {
+        return ID_BRIDGE_EGG.equals(getCustomTag(stack));
     }
 
     private static String getCustomTag(ItemStack stack) {

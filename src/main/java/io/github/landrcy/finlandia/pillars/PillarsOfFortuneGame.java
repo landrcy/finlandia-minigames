@@ -1,6 +1,7 @@
 package io.github.landrcy.finlandia.pillars;
 
 import io.github.landrcy.finlandia.FinlandiaMod;
+import io.github.landrcy.finlandia.core.BridgeEggTracker;
 import io.github.landrcy.finlandia.core.FinlandiaWorlds;
 import io.github.landrcy.finlandia.core.FireballRules;
 import io.github.landrcy.finlandia.core.PlayerStateStore;
@@ -92,19 +93,6 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         }
     }
 
-    private static final class TrackedBridgeEgg {
-        final UUID entityUuid;
-        final UUID ownerUuid;
-        final DyeColor woolColor;
-        int ticksLived = 0;
-
-        TrackedBridgeEgg(UUID entityUuid, UUID ownerUuid, DyeColor woolColor) {
-            this.entityUuid = entityUuid;
-            this.ownerUuid = ownerUuid;
-            this.woolColor = woolColor;
-        }
-    }
-
     public static final int MAX_PLAYERS = PillarsArenaBuilder.MAX_PLAYERS;
     public static final int ITEM_INTERVAL_MIN_SECONDS = 1;
     public static final int ITEM_INTERVAL_MAX_SECONDS = 6;
@@ -125,7 +113,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
     private final Set<UUID> spectatorGhosts = new HashSet<>();
     private final Map<UUID, Long> lastFireballTick = new HashMap<>();
     private final Map<UUID, Long> lastBridgeEggTick = new HashMap<>();
-    private final List<TrackedBridgeEgg> trackedBridgeEggs = new ArrayList<>();
+    private final BridgeEggTracker bridgeEggs = new BridgeEggTracker();
     private final Set<BlockPos> placedBlocks = new HashSet<>();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
@@ -150,6 +138,10 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
 
     public PillarsOfFortuneGame(PlayerStateStore sharedStates) {
         this.sharedStates = sharedStates;
+    }
+
+    public BridgeEggTracker getBridgeEggs() {
+        return bridgeEggs;
     }
 
     /** Rolls the next random-item interval cleanly between 1 and 6 seconds (20–120 ticks). */
@@ -494,7 +486,8 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         activePlayers.clear();
         spectatorGhosts.clear();
         lastFireballTick.clear();
-        trackedBridgeEggs.clear();
+        lastBridgeEggTick.clear();
+        bridgeEggs.clearAll(level);
         if (level != null && arenaBuilt) {
             PillarsArenaBuilder.resetArena(level, placedBlocks);
         }
@@ -551,10 +544,11 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         PillarsArenaBuilder.resetArena(level, placedBlocks);
         placedBlocks.clear();
         PillarsArenaBuilder.clearWaitingLobby(level);
-        trackedBridgeEggs.clear();
+        bridgeEggs.clearAll(level);
         activePlayers.clear();
         spectatorGhosts.clear();
         lastFireballTick.clear();
+        lastBridgeEggTick.clear();
         readyPlayers.clear();
 
         int count = Math.min(online.size(), MAX_PLAYERS);
@@ -774,10 +768,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
             updateBossBar(server);
         }
 
-        // 2. Tick active Bridge Eggs (lay 2-wide wool bridges mid-air behind each egg!)
-        tickBridgeEggs(level);
-
-        // 3. Void checks & ghost maintenance
+        // 2. Void checks & ghost maintenance (Bridge Eggs lay blocks every tick via BridgeEggTracker)
         for (ServerPlayer player : List.copyOf(getOnlineParticipants(server))) {
             if (isGhost(player.getUUID())) {
                 maintainGhostState(player, level);
@@ -787,58 +778,6 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
                 PillarPlayer pp = activePlayers.get(player.getUUID());
                 ServerPlayer killer = resolveRecentAttacker(pp, server);
                 eliminatePlayer(player, killer, true, server, level);
-            }
-        }
-    }
-
-    private void tickBridgeEggs(ServerLevel level) {
-        if (trackedBridgeEggs.isEmpty()) {
-            return;
-        }
-        Iterator<TrackedBridgeEgg> it = trackedBridgeEggs.iterator();
-        while (it.hasNext()) {
-            TrackedBridgeEgg tracked = it.next();
-            Entity entity = level.getEntity(tracked.entityUuid);
-            if (!(entity instanceof ThrownEgg egg) || !egg.isAlive() || egg.isRemoved()) {
-                it.remove();
-                continue;
-            }
-            tracked.ticksLived++;
-            if (tracked.ticksLived > BRIDGE_EGG_MAX_TICKS
-                    || egg.getY() < PillarsArenaBuilder.VOID_Y
-                    || Math.abs(egg.getX()) > PillarsArenaBuilder.ARENA_HORIZONTAL_LIMIT
-                    || Math.abs(egg.getZ()) > PillarsArenaBuilder.ARENA_HORIZONTAL_LIMIT) {
-                egg.discard();
-                it.remove();
-                continue;
-            }
-            if (tracked.ticksLived >= 2) {
-                Vec3 vel = egg.getDeltaMovement();
-                BlockPos base = BlockPos.containing(egg.getX(), egg.getY() - 1.6, egg.getZ());
-                int sideX = Math.abs(vel.x) >= Math.abs(vel.z) ? 0 : 1;
-                int sideZ = sideX == 0 ? 1 : 0;
-                BlockState wool = Blocks.WOOL.pick(tracked.woolColor).defaultBlockState();
-
-                boolean placedAny = false;
-                for (int s = 0; s <= 1; s++) {
-                    BlockPos bp = base.offset(sideX * s, 0, sideZ * s);
-                    if (PillarsArenaBuilder.isWithinBuildBounds(bp)
-                            && !PillarsArenaBuilder.isProtectedPillarBlock(bp)
-                            && level.getBlockState(bp).isAir()) {
-                        level.setBlock(bp, wool, Block.UPDATE_ALL);
-                        placedBlocks.add(bp.immutable());
-                        placedAny = true;
-                    }
-                }
-                if (placedAny) {
-                    level.sendParticles(ParticleTypes.CLOUD,
-                            base.getX() + 0.5, base.getY() + 0.5, base.getZ() + 0.5,
-                            2, 0.25, 0.1, 0.25, 0.01);
-                    if ((tracked.ticksLived % 2) == 0) {
-                        level.playSound(null, base, SoundEvents.WOOL_PLACE,
-                                net.minecraft.sounds.SoundSource.BLOCKS, 0.7f, 1.25f);
-                    }
-                }
             }
         }
     }
@@ -1045,21 +984,21 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
 
         PillarPlayer pp = activePlayers.get(player.getUUID());
         DyeColor woolColor = pp != null ? PillarsArenaBuilder.getPillarColor(pp.pillarIndex) : DyeColor.WHITE;
+        BlockState woolState = Blocks.WOOL.pick(woolColor).defaultBlockState();
 
-        ThrownEgg egg = new ThrownEgg(level, player, new ItemStack(Items.EGG)) {
-            @Override
-            protected void onHit(HitResult hitResult) {
-                if (!this.level().isClientSide()) {
-                    // Never hatch random chickens on bridge egg impact
-                    this.discard();
-                }
-            }
-        };
-        egg.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.35f, 0.4f);
-        egg.addTag("finlandia_pof_entity");
-        level.addFreshEntity(egg);
-        trackedBridgeEggs.add(new TrackedBridgeEgg(egg.getUUID(), player.getUUID(), woolColor));
-        SoundHelper.play(player, SoundEvents.EGG_THROW, 0.9f, 1.2f);
+        bridgeEggs.launch(
+                level,
+                player,
+                woolState,
+                (lvl, bp) -> PillarsArenaBuilder.isWithinBuildBounds(bp)
+                        && !PillarsArenaBuilder.isProtectedPillarBlock(bp)
+                        && lvl.getBlockState(bp).isAir(),
+                bp -> placedBlocks.add(bp.immutable()),
+                target -> !(target instanceof ServerPlayer sp && isGhost(sp.getUUID())),
+                BRIDGE_EGG_MAX_TICKS,
+                PillarsArenaBuilder.VOID_Y,
+                "finlandia_pof_entity"
+        );
         return InteractionResult.SUCCESS;
     }
 
@@ -1163,15 +1102,16 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
 
     private void resetToWaiting(MinecraftServer server, boolean returnPlayersToLobby) {
         ServerLevel level = server != null ? getLevel(server) : null;
+        bridgeEggs.clearAll(level);
         if (level != null) {
             PillarsArenaBuilder.resetArena(level, placedBlocks);
         }
         placedBlocks.clear();
-        trackedBridgeEggs.clear();
         activePlayers.clear();
         spectatorGhosts.clear();
         readyPlayers.clear();
         lastFireballTick.clear();
+        lastBridgeEggTick.clear();
         state = State.WAITING;
         soloMode = false;
         elapsedMatchSeconds = 0;

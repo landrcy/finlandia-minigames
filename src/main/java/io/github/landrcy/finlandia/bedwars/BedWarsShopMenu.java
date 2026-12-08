@@ -215,6 +215,11 @@ public final class BedWarsShopMenu extends ChestMenu {
             }
             case SONIC_BOOM -> BedWarsShopCatalog.createSonicBoomPreview();
             case PLAYER_FINDER -> BedWarsShopCatalog.createPlayerFinderPreview();
+            case BRIDGE_EGG -> {
+                ItemStack preview = new ItemStack(displayItem, Math.max(1, count));
+                preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                yield preview;
+            }
             case SLAP_FISH -> {
                 ItemStack preview = new ItemStack(displayItem, 1);
                 preview.set(DataComponents.MAX_STACK_SIZE, 1);
@@ -421,6 +426,7 @@ public final class BedWarsShopMenu extends ChestMenu {
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)));
                 yield fb;
             }
+            case BRIDGE_EGG -> BedWarsShopCatalog.createBridgeEgg();
             case LUNGE_SPEAR -> BedWarsShopCatalog.createLungeSpear(viewer);
             case FIRE_BLAZE_ROD -> BedWarsShopCatalog.createFireBlazeRod(viewer);
             case MACE -> BedWarsShopCatalog.createMace();

@@ -267,6 +267,20 @@ class PillarsOfFortuneTest {
         assertEquals("finlandia_shop_currency", BedWarsShopCatalog.SHOP_CURRENCY_TAG);
         assertTrue(PillarsArenaBuilder.ARENA_HORIZONTAL_LIMIT >= 76);
 
+        // 14. Bridge Egg (classic Utility & Quick Buy, 1 Emerald, every-tick continuous 2-wide bridge!)
+        assertEquals("Bridge Egg", BedWarsShopCatalog.BRIDGE_EGG.name());
+        assertEquals(Items.EGG, BedWarsShopCatalog.BRIDGE_EGG.icon());
+        assertEquals(1, BedWarsShopCatalog.BRIDGE_EGG.amount());
+        assertEquals(1, BedWarsShopCatalog.BRIDGE_EGG.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.BRIDGE_EGG.currency());
+        assertEquals(BedWarsShopCatalog.SpecialKind.BRIDGE_EGG, BedWarsShopCatalog.BRIDGE_EGG.special());
+        assertTrue(utilityOffers.contains(BedWarsShopCatalog.BRIDGE_EGG));
+        assertTrue(quickBuyOffers.contains(BedWarsShopCatalog.BRIDGE_EGG));
+        assertFalse(specialOffers.contains(BedWarsShopCatalog.BRIDGE_EGG));
+        assertTrue(BedWarsShopCatalog.isBridgeEgg(BedWarsShopCatalog.createBridgeEgg()));
+        assertTrue(io.github.landrcy.finlandia.core.BridgeEggTracker.INTERP_STEP_BLOCKS <= 0.35);
+        assertEquals(2, io.github.landrcy.finlandia.core.BridgeEggTracker.BRIDGE_WIDTH);
+
         // ALL 12 custom items live ONLY in ★ Special (or Melee for KB II) — NEVER on Quick Buy or classic Utility!
         for (BedWarsShopCatalog.ShopOffer custom : specialOffers) {
             assertFalse(quickBuyOffers.contains(custom), "Custom item should not appear on Quick Buy: " + custom.id());

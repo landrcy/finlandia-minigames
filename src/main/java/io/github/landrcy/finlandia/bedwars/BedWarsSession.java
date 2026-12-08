@@ -2,6 +2,7 @@ package io.github.landrcy.finlandia.bedwars;
 
 import io.github.landrcy.finlandia.FinlandiaMod;
 import io.github.landrcy.finlandia.block.FinlandiaBlocks;
+import io.github.landrcy.finlandia.core.BridgeEggTracker;
 import io.github.landrcy.finlandia.core.FireballRules;
 import io.github.landrcy.finlandia.core.PlayerStateStore;
 import io.github.landrcy.finlandia.core.SoundHelper;
@@ -87,6 +88,7 @@ public final class BedWarsSession {
     private static final int ENDING_SECONDS = 6;
     private static final long COMBAT_CREDIT_WINDOW_TICKS = 10 * 20;
     private static final long FIREBALL_COOLDOWN_TICKS = 8L;
+    private static final long BRIDGE_EGG_COOLDOWN_TICKS = 6L;
 
     private final MinecraftServer server;
     private BedWarsArena arena;
@@ -99,6 +101,7 @@ public final class BedWarsSession {
     private final Map<BedWarsTeamColor, BedWarsTeamState> teamStates = new EnumMap<>(BedWarsTeamColor.class);
     private final Map<UUID, BedWarsPlayerState> playerGameStates = new LinkedHashMap<>();
     private final Map<UUID, Long> lastFireballTick = new HashMap<>();
+    private final Map<UUID, Long> lastBridgeEggTick = new HashMap<>();
 
     private final Map<UUID, ShopNpcKind> shopNpcs = new HashMap<>();
     private final List<UUID> hologramEntities = new ArrayList<>();
@@ -108,6 +111,7 @@ public final class BedWarsSession {
     private final DecayGrateTracker decayGrates = new DecayGrateTracker();
     private final SonicBoomAbility sonicBooms = new SonicBoomAbility();
     private final PlayerFinderTracker playerFinders = new PlayerFinderTracker();
+    private final BridgeEggTracker bridgeEggs = new BridgeEggTracker();
     private BedWarsGameMode gameMode = BedWarsGameMode.DEFAULT;
 
     private long tickCount = 0L;
@@ -151,6 +155,10 @@ public final class BedWarsSession {
 
     public PlayerFinderTracker getPlayerFinders() {
         return playerFinders;
+    }
+
+    public BridgeEggTracker getBridgeEggs() {
+        return bridgeEggs;
     }
 
     public State getState() {
@@ -826,6 +834,8 @@ public final class BedWarsSession {
         trackedTnts.clear();
         decayGrates.clearAll(level);
         sonicBooms.clearAll(level);
+        bridgeEggs.clearAll(level);
+        lastBridgeEggTick.clear();
 
         // Sweep any stray dropped resources or BedWars-tagged entities inside the Nothing Block shell
         BlockPos c = arena.getCenter();
@@ -1410,6 +1420,10 @@ public final class BedWarsSession {
         if (held.is(Items.FIRE_CHARGE)) {
             return launchFireball(player, hand);
         }
+        // Intercept Bridge Egg BEFORE vanilla EggItem so it lays a continuous team-wool bridge every tick!
+        if (BedWarsShopCatalog.isBridgeEgg(held) || held.is(Items.EGG)) {
+            return launchBridgeEgg(player, hand);
+        }
         // Intercept 1-use Sonic Boom (Warden's Heart) before block interaction
         if (BedWarsShopCatalog.isSonicBoom(held)) {
             return activateSonicBoom(player, hand);
@@ -1501,10 +1515,46 @@ public final class BedWarsSession {
             playerFinders.cycleTarget(getLevel(), player, stack, this);
             return InteractionResult.SUCCESS;
         }
+        if (BedWarsShopCatalog.isBridgeEgg(stack) || stack.is(Items.EGG)) {
+            return launchBridgeEgg(player, hand);
+        }
         if (!stack.is(Items.FIRE_CHARGE)) {
             return InteractionResult.PASS;
         }
         return launchFireball(player, hand);
+    }
+
+    /**
+     * Launches a Bed Wars Bridge Egg that lays a continuous 2-wide team-colored wool bridge on every
+     * single flight tick, respecting all arena placement/protection rules and marking placed blocks breakable.
+     */
+    private InteractionResult launchBridgeEgg(ServerPlayer player, InteractionHand hand) {
+        long lastTick = lastBridgeEggTick.getOrDefault(player.getUUID(), -100L);
+        if (tickCount - lastTick < BRIDGE_EGG_COOLDOWN_TICKS) {
+            return InteractionResult.SUCCESS;
+        }
+        lastBridgeEggTick.put(player.getUUID(), tickCount);
+
+        ItemStack stack = player.getItemInHand(hand);
+        ServerLevel level = getLevel();
+        if (!player.isCreative()) {
+            stack.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+
+        BedWarsPlayerState pState = playerGameStates.get(player.getUUID());
+        BlockState teamWool = (pState != null ? pState.getTeam().getWoolBlock() : Blocks.WOOL.white()).defaultBlockState();
+        bridgeEggs.launch(
+                level,
+                player,
+                teamWool,
+                (lvl, bp) -> arena.getPlacementDenialReason(bp).isEmpty() && lvl.getBlockState(bp).isAir(),
+                arena::markPlayerPlaced,
+                target -> !isProtectedEntity(target) && !(target instanceof ServerPlayer sp && isGhost(sp.getUUID())),
+                arena.getMinBuildY(),
+                "finlandia_bw_entity"
+        );
+        return InteractionResult.SUCCESS;
     }
 
     /**
@@ -2065,6 +2115,8 @@ public final class BedWarsSession {
         ServerLevel level = getLevel();
         decayGrates.clearAll(level);
         sonicBooms.clearAll(level);
+        bridgeEggs.clearAll(level);
+        lastBridgeEggTick.clear();
         despawnManagedEntities(level);
         BedWarsMapBuilder.resetArenaBlocks(level, arena);
 
