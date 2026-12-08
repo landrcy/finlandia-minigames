@@ -162,7 +162,7 @@ class BedWarsArenaProtectionTest {
         assertTrue(BedWarsMapSize.SMALL.getBorderRadius() < BedWarsMapSize.MEDIUM.getBorderRadius());
         assertTrue(BedWarsMapSize.MEDIUM.getBorderRadius() < BedWarsMapSize.LARGE.getBorderRadius());
 
-        assertEquals(7, BedWarsMapSize.values().length);
+        assertEquals(12, BedWarsMapSize.values().length);
         assertEquals(BedWarsMapSize.DUEL, BedWarsMapSize.fromName("1v1").orElseThrow());
         assertEquals(BedWarsMapSize.DUEL, BedWarsMapSize.fromName("ruins").orElseThrow());
         assertEquals(BedWarsMapSize.DUEL, BedWarsMapSize.fromName("duel").orElseThrow());
@@ -193,7 +193,40 @@ class BedWarsArenaProtectionTest {
         assertEquals(BedWarsMapSize.MEDIUM, BedWarsMapSize.fromName("eastwood").orElseThrow());
         assertEquals(BedWarsMapSize.LARGE, BedWarsMapSize.fromName("large").orElseThrow());
         assertEquals(BedWarsMapSize.LARGE, BedWarsMapSize.fromName("aquarium").orElseThrow());
+
+        assertEquals(BedWarsMapSize.ORBITAL_CRUCIBLE, BedWarsMapSize.fromName("orbital").orElseThrow());
+        assertEquals(BedWarsMapSize.ORBITAL_CRUCIBLE, BedWarsMapSize.fromName("shattered_earth").orElseThrow());
+        assertEquals(BedWarsMapSize.HEAVEN_HELL, BedWarsMapSize.fromName("heaven_hell").orElseThrow());
+        assertEquals(BedWarsMapSize.HEAVEN_HELL, BedWarsMapSize.fromName("heaven").orElseThrow());
+        assertEquals(BedWarsMapSize.SOLAR_SYSTEM, BedWarsMapSize.fromName("solar").orElseThrow());
+        assertEquals(BedWarsMapSize.SOLAR_SYSTEM, BedWarsMapSize.fromName("planets").orElseThrow());
+        assertEquals(BedWarsMapSize.VERITY, BedWarsMapSize.fromName("verity").orElseThrow());
+        assertEquals(BedWarsMapSize.VERITY, BedWarsMapSize.fromName("smiley").orElseThrow());
+        assertEquals(BedWarsMapSize.ISHOWSPEED, BedWarsMapSize.fromName("ishowspeed").orElseThrow());
+        assertEquals(BedWarsMapSize.ISHOWSPEED, BedWarsMapSize.fromName("cr7").orElseThrow());
         assertTrue(BedWarsMapSize.fromName("unknown").isEmpty());
+
+        for (BedWarsMapSize crazy : List.of(
+                BedWarsMapSize.ORBITAL_CRUCIBLE,
+                BedWarsMapSize.HEAVEN_HELL,
+                BedWarsMapSize.SOLAR_SYSTEM,
+                BedWarsMapSize.VERITY,
+                BedWarsMapSize.ISHOWSPEED)) {
+            assertTrue(crazy.isProcedural(), crazy + " should be procedural");
+            assertFalse(crazy.isDuel1v1(), crazy + " should be a 4-team map");
+            assertEquals(4, crazy.getTeamCount(), crazy + " should have 4 teams");
+            assertEquals(4, crazy.getDiamondGeneratorCount());
+            assertEquals(4, crazy.getEmeraldGeneratorCount());
+            assertTrue(crazy.getCrazyTheme() != null, crazy + " must expose CrazyArenaMaps.Theme");
+
+            var built = io.github.landrcy.finlandia.core.CrazyArenaMaps.buildBedWars(null, new BlockPos(0, 120, 0), crazy.getCrazyTheme());
+            assertEquals(4, built.bases().size(), crazy + " built bases count");
+            assertEquals(4, built.diamondGens().size(), crazy + " built diamond gen count");
+            assertEquals(4, built.emeraldGens().size(), crazy + " built emerald gen count");
+            int expectedPads = (crazy == BedWarsMapSize.ORBITAL_CRUCIBLE) ? 18 : 0;
+            assertEquals(expectedPads, built.launchPads().size(), crazy + " launch pad count");
+        }
+
         for (BedWarsMapSize size : BedWarsMapSize.values()) {
             if (!size.isProcedural()) {
                 assertTrue(getClass().getClassLoader().getResource(size.getTemplateResource()) != null,

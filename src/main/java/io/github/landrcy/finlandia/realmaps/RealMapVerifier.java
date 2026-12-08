@@ -685,19 +685,28 @@ public final class RealMapVerifier {
                 case SMALL -> size.getBorderRadius() >= 104;
                 case MEDIUM -> size.getBorderRadius() >= 116;
                 case LARGE -> size.getBorderRadius() >= 134;
+                case ORBITAL_CRUCIBLE -> size.getBorderRadius() >= 94;
+                case HEAVEN_HELL -> size.getBorderRadius() >= 86;
+                case SOLAR_SYSTEM -> size.getBorderRadius() >= 90;
+                case VERITY -> size.getBorderRadius() >= 88;
+                case ISHOWSPEED -> size.getBorderRadius() >= 88;
             };
             int expectedTeams = size.getTeamCount();
             int expectedDia = size.getDiamondGeneratorCount();
             int expectedEm = size.getEmeraldGeneratorCount();
-            FinlandiaMod.LOGGER.info("[VERIFY] Real Hypixel Bed Wars '{}' ({}): beds={}/{}, spawnsOk={}/{}, diaGens={}, emGens={}, borderR={}, expandedOk={}, connectedFencesPanes={}/{}",
+            int expectedLaunchPads = (size == BedWarsMapSize.ORBITAL_CRUCIBLE) ? 18 : 0;
+            boolean launchPadsOk = arena.getLaunchPads().size() == expectedLaunchPads;
+            FinlandiaMod.LOGGER.info("[VERIFY] Bed Wars '{}' ({}): beds={}/{}, spawnsOk={}/{}, diaGens={}, emGens={}, launchPads={}/{}, borderR={}, expandedOk={}, connectedFencesPanes={}/{}",
                     size.getMapName(), size.getDisplayName(), bedsOk, expectedTeams, spawnsOk, expectedTeams,
                     arena.getDiamondGenerators().size(), arena.getEmeraldGenerators().size(),
+                    arena.getLaunchPads().size(), expectedLaunchPads,
                     size.getBorderRadius(), borderExpandedOk, connectedBlocks, totalConnectable);
             if (bedsOk != expectedTeams || spawnsOk != expectedTeams
                     || arena.getDiamondGenerators().size() != expectedDia
                     || arena.getEmeraldGenerators().size() != expectedEm || !borderExpandedOk
+                    || !launchPadsOk
                     || (size == BedWarsMapSize.MEDIUM && connectedBlocks < 200)) {
-                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Bed Wars '{}' anchor/border/connected-fences verification failed!", size.getMapName());
+                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Bed Wars '{}' anchor/border/launchpads/connected-fences verification failed!", size.getMapName());
                 failed++;
             }
         }

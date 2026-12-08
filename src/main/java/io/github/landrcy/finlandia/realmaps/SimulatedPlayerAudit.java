@@ -805,10 +805,17 @@ public final class SimulatedPlayerAudit {
                             io.github.landrcy.finlandia.skywars.SkyWarsMapSize.LARGE,
                             io.github.landrcy.finlandia.skywars.SkyWarsMapSize.LARGE_JADE,
                             io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MEGA_AETHERIUM,
+                            io.github.landrcy.finlandia.skywars.SkyWarsMapSize.SHATTERED_EARTH,
+                            io.github.landrcy.finlandia.skywars.SkyWarsMapSize.HEAVEN_HELL,
+                            io.github.landrcy.finlandia.skywars.SkyWarsMapSize.SOLAR_SYSTEM,
+                            io.github.landrcy.finlandia.skywars.SkyWarsMapSize.VERITY,
+                            io.github.landrcy.finlandia.skywars.SkyWarsMapSize.ISHOWSPEED,
                             io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MEDIUM)) {
                         skyWarsGame.changeMapSize(simPlayer, swSize, server);
                         int expectedSt = swSize.getExpectedStarterChestCount();
                         int expectedMd = swSize.getMidChestCount();
+                        int expectedPads = (swSize == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.SHATTERED_EARTH) ? 18 : 0;
+                        int actualPads = SkyWarsArenaBuilder.getLaunchPads(swSize).size();
                         int stCount = 0;
                         for (var anchor : SkyWarsArenaBuilder.getStarterChestAnchors(swSize)) {
                             if (sw.getBlockState(anchor.pos()).is(Blocks.CHEST)) stCount++;
@@ -820,7 +827,8 @@ public final class SimulatedPlayerAudit {
                         int solidIslands = 0;
                         for (int idx = 0; idx < swSize.getMaxPlayers(); idx++) {
                             Vec3 spPos = SkyWarsArenaBuilder.getStarterSpawnPos(swSize, idx);
-                            BlockPos floorPos = new BlockPos((int) Math.floor(spPos.x), swSize.getStarterY(), (int) Math.floor(spPos.z));
+                            int floorY = SkyWarsArenaBuilder.getStarterFloorY(swSize, idx);
+                            BlockPos floorPos = new BlockPos((int) Math.floor(spPos.x), floorY, (int) Math.floor(spPos.z));
                             if (!sw.getBlockState(floorPos).isAir()) {
                                 solidIslands++;
                             }
@@ -828,9 +836,10 @@ public final class SimulatedPlayerAudit {
                                 megaOuterIslandBlock = floorPos;
                             }
                         }
-                        if (stCount != expectedSt || mdCount != expectedMd || solidIslands != swSize.getMaxPlayers() || skyWarsGame.getMapSize() != swSize) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars map '{}' ({}) failed: starter={}/{}, main={}/{}, solidIslands={}/{}!",
-                                    swSize.getMapName(), swSize.getDisplayName(), stCount, expectedSt, mdCount, expectedMd, solidIslands, swSize.getMaxPlayers());
+                        if (stCount != expectedSt || mdCount != expectedMd || solidIslands != swSize.getMaxPlayers()
+                                || actualPads != expectedPads || skyWarsGame.getMapSize() != swSize) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SkyWars map '{}' ({}) failed: starter={}/{}, main={}/{}, solidIslands={}/{}, launchPads={}/{}!",
+                                    swSize.getMapName(), swSize.getDisplayName(), stCount, expectedSt, mdCount, expectedMd, solidIslands, swSize.getMaxPlayers(), actualPads, expectedPads);
                             all8SkyMapsOk = false;
                         }
                     }
@@ -1507,7 +1516,30 @@ public final class SimulatedPlayerAudit {
                                 }
                             }
 
-                            duel1v1Ok = switchedToDuel && new1v1MapsOk
+                            // Also verify the 5 new v5.6.11 Crazy 4-Team maps (including 18 Orbital Crucible launch pads)!
+                            boolean newCrazyMapsOk = true;
+                            for (var crazyMap : List.of(
+                                    io.github.landrcy.finlandia.bedwars.BedWarsMapSize.ORBITAL_CRUCIBLE,
+                                    io.github.landrcy.finlandia.bedwars.BedWarsMapSize.HEAVEN_HELL,
+                                    io.github.landrcy.finlandia.bedwars.BedWarsMapSize.SOLAR_SYSTEM,
+                                    io.github.landrcy.finlandia.bedwars.BedWarsMapSize.VERITY,
+                                    io.github.landrcy.finlandia.bedwars.BedWarsMapSize.ISHOWSPEED)) {
+                                boolean swOk = bwSess.changeMapSize(simPlayer, crazyMap);
+                                var ma = bwSess.getArena();
+                                var mHud = bwSess.buildHudPayload(simPlayer, 1);
+                                boolean mHudName = mHud.extraLines().stream().anyMatch(s -> s.contains(crazyMap.getMapName()));
+                                int expectedPads = (crazyMap == io.github.landrcy.finlandia.bedwars.BedWarsMapSize.ORBITAL_CRUCIBLE) ? 18 : 0;
+                                if (!swOk || ma.getMapSize() != crazyMap || ma.getBases().size() != 4
+                                        || ma.getDiamondGenerators().size() != 4 || ma.getEmeraldGenerators().size() != 4
+                                        || ma.getLaunchPads().size() != expectedPads || !mHudName) {
+                                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars Crazy map '{}' failed live switch! bases={}, dia={}, em={}, pads={}/{}",
+                                            crazyMap.getMapName(), ma.getBases().size(), ma.getDiamondGenerators().size(),
+                                            ma.getEmeraldGenerators().size(), ma.getLaunchPads().size(), expectedPads);
+                                    newCrazyMapsOk = false;
+                                }
+                            }
+
+                            duel1v1Ok = switchedToDuel && new1v1MapsOk && newCrazyMapsOk
                                     && duelArena.getMapSize() == io.github.landrcy.finlandia.bedwars.BedWarsMapSize.DUEL
                                     && duelArena.getBases().size() == 2
                                     && duelArena.getBase(io.github.landrcy.finlandia.bedwars.BedWarsTeamColor.RED) != null
@@ -2950,7 +2982,7 @@ public final class SimulatedPlayerAudit {
         boolean swOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_mega", "")
                 && arcade.getSkyWarsGame().getMapSize() == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MEGA_AETHERIUM
                 && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_cycle", "")
-                && arcade.getSkyWarsGame().getMapSize() == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.MINI_CLOCKWORK
+                && arcade.getSkyWarsGame().getMapSize() == io.github.landrcy.finlandia.skywars.SkyWarsMapSize.SHATTERED_EARTH
                 && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "skywars", "map_medium", "");
 
         boolean pillarsOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pillars", "give_chaos", "");

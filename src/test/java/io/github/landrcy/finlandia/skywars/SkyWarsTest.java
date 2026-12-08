@@ -81,8 +81,8 @@ class SkyWarsTest {
     }
 
     @Test
-    void arenaHasThreeChestsPerStarterIslandAndMoreOnMainIslandAcrossAllEightMaps() {
-        assertEquals(8, SkyWarsMapSize.values().length);
+    void arenaHasThreeChestsPerStarterIslandAndMoreOnMainIslandAcrossAllThirteenMaps() {
+        assertEquals(13, SkyWarsMapSize.values().length);
         assertEquals(SkyWarsMapSize.MINI_CLOCKWORK, SkyWarsMapSize.fromName("clockwork").orElseThrow());
         assertEquals(SkyWarsMapSize.MINI_CLOCKWORK, SkyWarsMapSize.fromName("mini").orElseThrow());
         assertEquals(SkyWarsMapSize.SMALL, SkyWarsMapSize.fromName("small").orElseThrow());
@@ -99,6 +99,16 @@ class SkyWarsTest {
         assertEquals(SkyWarsMapSize.LARGE_JADE, SkyWarsMapSize.fromName("jade_pagoda_gorge").orElseThrow());
         assertEquals(SkyWarsMapSize.MEGA_AETHERIUM, SkyWarsMapSize.fromName("mega").orElseThrow());
         assertEquals(SkyWarsMapSize.MEGA_AETHERIUM, SkyWarsMapSize.fromName("aetherium").orElseThrow());
+        assertEquals(SkyWarsMapSize.SHATTERED_EARTH, SkyWarsMapSize.fromName("earth").orElseThrow());
+        assertEquals(SkyWarsMapSize.SHATTERED_EARTH, SkyWarsMapSize.fromName("shattered_earth").orElseThrow());
+        assertEquals(SkyWarsMapSize.HEAVEN_HELL, SkyWarsMapSize.fromName("heaven_hell").orElseThrow());
+        assertEquals(SkyWarsMapSize.HEAVEN_HELL, SkyWarsMapSize.fromName("heaven").orElseThrow());
+        assertEquals(SkyWarsMapSize.SOLAR_SYSTEM, SkyWarsMapSize.fromName("solar").orElseThrow());
+        assertEquals(SkyWarsMapSize.SOLAR_SYSTEM, SkyWarsMapSize.fromName("planets").orElseThrow());
+        assertEquals(SkyWarsMapSize.VERITY, SkyWarsMapSize.fromName("verity").orElseThrow());
+        assertEquals(SkyWarsMapSize.VERITY, SkyWarsMapSize.fromName("smiley").orElseThrow());
+        assertEquals(SkyWarsMapSize.ISHOWSPEED, SkyWarsMapSize.fromName("ishowspeed").orElseThrow());
+        assertEquals(SkyWarsMapSize.ISHOWSPEED, SkyWarsMapSize.fromName("cr7").orElseThrow());
         assertTrue(SkyWarsMapSize.fromName("invalid").isEmpty());
 
         assertEquals(4, SkyWarsMapSize.MINI_CLOCKWORK.getMaxPlayers());
@@ -109,6 +119,11 @@ class SkyWarsTest {
         assertEquals(8, SkyWarsMapSize.LARGE.getMaxPlayers());
         assertEquals(12, SkyWarsMapSize.LARGE_JADE.getMaxPlayers());
         assertEquals(16, SkyWarsMapSize.MEGA_AETHERIUM.getMaxPlayers());
+        assertEquals(12, SkyWarsMapSize.SHATTERED_EARTH.getMaxPlayers());
+        assertEquals(12, SkyWarsMapSize.HEAVEN_HELL.getMaxPlayers());
+        assertEquals(12, SkyWarsMapSize.SOLAR_SYSTEM.getMaxPlayers());
+        assertEquals(12, SkyWarsMapSize.VERITY.getMaxPlayers());
+        assertEquals(12, SkyWarsMapSize.ISHOWSPEED.getMaxPlayers());
 
         assertTrue(SkyWarsMapSize.SMALL.getStarterDist() < SkyWarsMapSize.MEDIUM.getStarterDist());
         assertTrue(SkyWarsMapSize.MEDIUM.getStarterDist() < SkyWarsMapSize.LARGE.getStarterDist());
@@ -130,6 +145,9 @@ class SkyWarsTest {
             assertTrue(main.size() > SkyWarsArenaBuilder.CHESTS_PER_STARTER_ISLAND,
                     size + ": Main island must have more chests than each starter island");
             assertEquals(size.getExpectedTotalChestCount(), all.size(), size + " total chest count mismatch");
+
+            int expectedPads = (size == SkyWarsMapSize.SHATTERED_EARTH) ? 18 : 0;
+            assertEquals(expectedPads, SkyWarsArenaBuilder.getLaunchPads(size).size(), size + " launch pad count mismatch");
 
             // Verify spawn assignment order covers every island 0..maxPlayers-1 exactly once
             int[] spawnOrder = SkyWarsArenaBuilder.getSpawnAssignmentOrder(size);

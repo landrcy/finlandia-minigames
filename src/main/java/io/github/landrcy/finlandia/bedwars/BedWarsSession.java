@@ -126,6 +126,7 @@ public final class BedWarsSession {
     private final PopUpTowerBuilder popUpTowers = new PopUpTowerBuilder();
     private final FrozenIceTracker frozenIce = new FrozenIceTracker();
     private final BedWarsMobTracker mobs = new BedWarsMobTracker();
+    private final io.github.landrcy.finlandia.core.ArenaLaunchController launchPads = new io.github.landrcy.finlandia.core.ArenaLaunchController();
     private BedWarsGameMode gameMode = BedWarsGameMode.DEFAULT;
 
     private long tickCount = 0L;
@@ -521,6 +522,7 @@ public final class BedWarsSession {
         preferredTeams.remove(uuid);
         sonicBooms.cancelCharge(player);
         dismountRidePearl(player);
+        launchPads.cancel(player);
 
         BedWarsPlayerState pState = playerGameStates.remove(uuid);
         if (pState != null) {
@@ -1180,9 +1182,10 @@ public final class BedWarsSession {
             }
         }
 
-        // 3b. Tick Decay Grates, Sonic Boom charges, Player Finder compasses, Pop-Up Towers, Frozen Ice & Defender Mobs
+        // 3b. Tick Decay Grates, Sonic Boom charges, Player Finder compasses, Pop-Up Towers, Frozen Ice, Launch Pads & Defender Mobs
         decayGrates.tick(level, arena, tickCount);
         sonicBooms.tick(level, this, tickCount);
+        launchPads.tick(level, alivePlayers, arena.getLaunchPads(), tickCount);
         playerFinders.tick(level, this, tickCount);
         popUpTowers.tick(level, arena);
         frozenIce.tick(level, arena, alivePlayers);
@@ -2237,6 +2240,10 @@ public final class BedWarsSession {
         if (victimState.getSpawnProtectTicks() > 0) {
             return false;
         }
+        if (source.is(net.minecraft.world.damagesource.DamageTypes.FALL)
+                && launchPads.hasFallDamageImmunity(victim.getUUID(), tickCount)) {
+            return false;
+        }
 
         // Never allow friendly Dream Defenders, Bedbugs, or Turrets to damage their own team!
         if (source.getEntity() != null && mobs.isFriendlyMob(source.getEntity().getUUID(), victimState.getTeam())) {
@@ -2412,6 +2419,7 @@ public final class BedWarsSession {
     private void handlePlayerDeath(ServerPlayer victim, ServerPlayer killer, boolean voidDeath) {
         sonicBooms.cancelCharge(victim);
         dismountRidePearl(victim);
+        launchPads.cancel(victim);
         BedWarsPlayerState victimState = playerGameStates.get(victim.getUUID());
         if (victimState == null || victimState.isPermanentlyEliminated() || victimState.isRespawning()) {
             return;
@@ -2723,6 +2731,7 @@ public final class BedWarsSession {
         popUpTowers.clearAll();
         frozenIce.clearAll(level, arena);
         mobs.clearAll(level);
+        launchPads.clearAll(server);
         lastBridgeEggTick.clear();
         lastBedbugTick.clear();
         lastRidePearlTick.clear();

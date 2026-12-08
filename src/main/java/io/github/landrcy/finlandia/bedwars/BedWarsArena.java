@@ -1,5 +1,6 @@
 package io.github.landrcy.finlandia.bedwars;
 
+import io.github.landrcy.finlandia.core.ArenaLaunchPad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
@@ -15,7 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Spatial geometry, spawns, beds, villagers, generators, and Hypixel-style protection zones
+ * Spatial geometry, spawns, beds, villagers, generators, launch pads, and Hypixel-style protection zones
  * for a BedWars arena.
  */
 public final class BedWarsArena {
@@ -48,6 +49,7 @@ public final class BedWarsArena {
     private final Map<BedWarsTeamColor, TeamBase> bases;
     private final List<BlockPos> diamondGenerators;
     private final List<BlockPos> emeraldGenerators;
+    private final List<ArenaLaunchPad> launchPads;
     private final Set<BlockPos> playerPlacedBlocks = new HashSet<>();
 
     public BedWarsArena(
@@ -59,7 +61,7 @@ public final class BedWarsArena {
             List<BlockPos> diamondGenerators,
             List<BlockPos> emeraldGenerators
     ) {
-        this(name, dimension, BedWarsMapSize.DEFAULT, center, lobbySpawn, bases, diamondGenerators, emeraldGenerators);
+        this(name, dimension, BedWarsMapSize.DEFAULT, center, lobbySpawn, bases, diamondGenerators, emeraldGenerators, List.of());
     }
 
     public BedWarsArena(
@@ -72,6 +74,20 @@ public final class BedWarsArena {
             List<BlockPos> diamondGenerators,
             List<BlockPos> emeraldGenerators
     ) {
+        this(name, dimension, mapSize, center, lobbySpawn, bases, diamondGenerators, emeraldGenerators, List.of());
+    }
+
+    public BedWarsArena(
+            String name,
+            ResourceKey<Level> dimension,
+            BedWarsMapSize mapSize,
+            BlockPos center,
+            Vec3 lobbySpawn,
+            Map<BedWarsTeamColor, TeamBase> bases,
+            List<BlockPos> diamondGenerators,
+            List<BlockPos> emeraldGenerators,
+            List<ArenaLaunchPad> launchPads
+    ) {
         this.name = name;
         this.dimension = dimension;
         this.mapSize = mapSize == null ? BedWarsMapSize.DEFAULT : mapSize;
@@ -80,6 +96,7 @@ public final class BedWarsArena {
         this.bases = new EnumMap<>(bases);
         this.diamondGenerators = List.copyOf(diamondGenerators);
         this.emeraldGenerators = List.copyOf(emeraldGenerators);
+        this.launchPads = launchPads == null ? List.of() : List.copyOf(launchPads);
     }
 
     public String getName() {
@@ -179,6 +196,10 @@ public final class BedWarsArena {
         return emeraldGenerators;
     }
 
+    public List<ArenaLaunchPad> getLaunchPads() {
+        return launchPads;
+    }
+
     public Set<BlockPos> getPlayerPlacedBlocks() {
         return playerPlacedBlocks;
     }
@@ -214,7 +235,7 @@ public final class BedWarsArena {
     /**
      * Returns a non-empty denial reason if placing a block at {@code pos} violates
      * Hypixel-style BedWars protection rules (Nothing Block border, spawn zone, near villagers,
-     * near generators, or out of vertical/horizontal arena bounds).
+     * near generators, launch pads, or out of vertical/horizontal arena bounds).
      */
     public Optional<String> getPlacementDenialReason(BlockPos pos) {
         if (isOnNothingBorder(pos) || !isInsideNothingBorder(pos)) {
@@ -250,6 +271,11 @@ public final class BedWarsArena {
         for (BlockPos eGen : emeraldGenerators) {
             if (horizontalAndVerticalWithin(p, Vec3.atCenterOf(eGen.above()), GEN_PROTECT_RADIUS_SQ, 4.0)) {
                 return Optional.of("You can't place blocks near an Emerald Generator!");
+            }
+        }
+        for (ArenaLaunchPad pad : launchPads) {
+            if (pad.protects(pos)) {
+                return Optional.of("You can't build on a Slime Launch Pad!");
             }
         }
         return Optional.empty();

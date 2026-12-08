@@ -124,6 +124,7 @@ public final class SkyWarsGame implements FinlandiaGame {
     private final Map<UUID, SkyPlayer> activePlayers = new LinkedHashMap<>();
     private final Set<UUID> spectatorGhosts = new HashSet<>();
     private final Map<BlockPos, ChestState> chestStates = new LinkedHashMap<>();
+    private final io.github.landrcy.finlandia.core.ArenaLaunchController launchPads = new io.github.landrcy.finlandia.core.ArenaLaunchController();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
@@ -395,6 +396,7 @@ public final class SkyWarsGame implements FinlandiaGame {
         readyPlayers.remove(id);
         spectatorGhosts.remove(id);
         bossBar.removePlayer(player);
+        launchPads.cancel(player);
 
         SkyPlayer sp = activePlayers.remove(id);
         boolean wasAlive = sp != null && !sp.eliminated;
@@ -585,6 +587,7 @@ public final class SkyWarsGame implements FinlandiaGame {
             PlayerStateStore.resetPlayerAttributes(player);
             sharedStates.restore(player, server);
         }
+        launchPads.clearAll(server);
         bossBar.removeAllPlayers();
         participants.clear();
         readyPlayers.clear();
@@ -985,6 +988,9 @@ public final class SkyWarsGame implements FinlandiaGame {
         // 1. Per-chest countdown timers (started individually when opened, +10s per restock, unlimited!)
         tickChestTimers(level, server);
 
+        // 1b. Guided Slime Launch Pads (Shattered Earth)
+        launchPads.tick(level, getAliveOnlinePlayers(server), SkyWarsArenaBuilder.getLaunchPads(currentMapSize), tickCount);
+
         // 2. Void elimination & ghost maintenance
         for (ServerPlayer player : List.copyOf(getOnlineParticipants(server))) {
             if (isGhost(player.getUUID())) {
@@ -1061,6 +1067,7 @@ public final class SkyWarsGame implements FinlandiaGame {
         }
         sp.eliminated = true;
         spectatorGhosts.add(victim.getUUID());
+        launchPads.cancel(victim);
 
         if (!voidDeath) {
             dropInventoryOnDeath(victim, level);
@@ -1173,6 +1180,7 @@ public final class SkyWarsGame implements FinlandiaGame {
             clearAllTimerHolograms(level);
             SkyWarsArenaBuilder.resetArena(level, currentMapSize);
         }
+        launchPads.clearAll(server);
         chestStates.clear();
         activePlayers.clear();
         spectatorGhosts.clear();
@@ -1295,7 +1303,8 @@ public final class SkyWarsGame implements FinlandiaGame {
         if (state != State.ACTIVE || isGhost(victim.getUUID())) {
             return false;
         }
-        if (dropGraceTicks > 0 && source.is(DamageTypes.FALL)) {
+        if ((dropGraceTicks > 0 || launchPads.hasFallDamageImmunity(victim.getUUID(), tickCount))
+                && source.is(DamageTypes.FALL)) {
             return false;
         }
         if (source.getEntity() instanceof ServerPlayer attacker) {

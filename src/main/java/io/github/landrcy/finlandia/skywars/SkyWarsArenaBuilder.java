@@ -88,6 +88,7 @@ public final class SkyWarsArenaBuilder {
     public record ChestAnchor(BlockPos pos, Direction facing, boolean isMainChest, int islandIndex) {}
 
     private static final Map<SkyWarsMapSize, int[][]> STARTER_COORDS_BY_SIZE = computeAllStarterCoords();
+    private static final Map<SkyWarsMapSize, int[]> STARTER_FLOOR_YS_BY_SIZE = computeAllStarterFloorYs();
     private static final Map<SkyWarsMapSize, List<ChestAnchor>> CHEST_ANCHORS_BY_SIZE = computeAllChestAnchorsBySize();
     private static int lastBuiltHorizontalExtent = ARENA_HORIZONTAL_LIMIT;
 
@@ -106,6 +107,11 @@ public final class SkyWarsArenaBuilder {
     private static Map<SkyWarsMapSize, int[][]> computeAllStarterCoords() {
         Map<SkyWarsMapSize, int[][]> map = new EnumMap<>(SkyWarsMapSize.class);
         for (SkyWarsMapSize size : SkyWarsMapSize.values()) {
+            var crazy = size.getCrazyTheme();
+            if (crazy != null) {
+                map.put(size, io.github.landrcy.finlandia.core.CrazyArenaMaps.getSkyWarsLayout(crazy).starterCoords());
+                continue;
+            }
             int n = size.getMaxPlayers();
             int[][] coords = new int[n][2];
             int dist = size.getStarterDist();
@@ -125,9 +131,29 @@ public final class SkyWarsArenaBuilder {
         return map;
     }
 
+    private static Map<SkyWarsMapSize, int[]> computeAllStarterFloorYs() {
+        Map<SkyWarsMapSize, int[]> map = new EnumMap<>(SkyWarsMapSize.class);
+        for (SkyWarsMapSize size : SkyWarsMapSize.values()) {
+            var crazy = size.getCrazyTheme();
+            if (crazy != null) {
+                map.put(size, io.github.landrcy.finlandia.core.CrazyArenaMaps.getSkyWarsLayout(crazy).starterTopYs());
+            } else {
+                int[] ys = new int[size.getMaxPlayers()];
+                java.util.Arrays.fill(ys, size.getStarterY());
+                map.put(size, ys);
+            }
+        }
+        return map;
+    }
+
     private static Map<SkyWarsMapSize, List<ChestAnchor>> computeAllChestAnchorsBySize() {
         Map<SkyWarsMapSize, List<ChestAnchor>> map = new EnumMap<>(SkyWarsMapSize.class);
         for (SkyWarsMapSize size : SkyWarsMapSize.values()) {
+            var crazy = size.getCrazyTheme();
+            if (crazy != null) {
+                map.put(size, io.github.landrcy.finlandia.core.CrazyArenaMaps.getSkyWarsLayout(crazy).chestAnchors());
+                continue;
+            }
             int n = size.getMaxPlayers();
             List<ChestAnchor> anchors = new ArrayList<>(size.getExpectedTotalChestCount());
             int[][] coords = STARTER_COORDS_BY_SIZE.get(size);
@@ -308,6 +334,7 @@ public final class SkyWarsArenaBuilder {
                         anchors.add(new ChestAnchor(new BlockPos(c[0], Y + 3, c[1]), facingTowardOrigin(c[0], c[1]), true, -1));
                     }
                 }
+                default -> {}
             }
             map.put(size, Collections.unmodifiableList(anchors));
         }
@@ -345,6 +372,31 @@ public final class SkyWarsArenaBuilder {
         return getAllChestAnchors(size).stream().filter(ChestAnchor::isMainChest).toList();
     }
 
+    public static int getStarterFloorY(SkyWarsMapSize size, int islandIndex) {
+        SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
+        int[] ys = STARTER_FLOOR_YS_BY_SIZE.get(effective);
+        if (ys == null || ys.length == 0) {
+            return effective.getStarterY();
+        }
+        return ys[Math.floorMod(islandIndex, ys.length)];
+    }
+
+    public static int getCageFloorY(SkyWarsMapSize size, int islandIndex) {
+        SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
+        if (effective.getCrazyTheme() != null) {
+            return getStarterFloorY(effective, islandIndex) + 7;
+        }
+        return effective.getCageFloorY();
+    }
+
+    public static List<io.github.landrcy.finlandia.core.ArenaLaunchPad> getLaunchPads(SkyWarsMapSize size) {
+        SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
+        var crazy = effective.getCrazyTheme();
+        return crazy != null
+                ? io.github.landrcy.finlandia.core.CrazyArenaMaps.getSkyWarsLayout(crazy).launchPads()
+                : List.of();
+    }
+
     public static Vec3 getStarterSpawnPos(int islandIndex) {
         return getStarterSpawnPos(SkyWarsMapSize.DEFAULT, islandIndex);
     }
@@ -353,7 +405,7 @@ public final class SkyWarsArenaBuilder {
         SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
         int[][] coords = STARTER_COORDS_BY_SIZE.get(effective);
         int idx = Math.floorMod(islandIndex, coords.length);
-        return new Vec3(coords[idx][0] + 0.5, effective.getCageFloorY() + 1.0, coords[idx][1] + 0.5);
+        return new Vec3(coords[idx][0] + 0.5, getCageFloorY(effective, idx) + 1.0, coords[idx][1] + 0.5);
     }
 
     public static float getStarterSpawnYaw(int islandIndex) {
@@ -410,15 +462,21 @@ public final class SkyWarsArenaBuilder {
 
     public static void buildAllIslandsAndChests(ServerLevel level, SkyWarsMapSize size) {
         SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
-        switch (effective) {
-            case MINI_CLOCKWORK -> SkyWarsExpandedMaps.buildMiniClockwork(level);
-            case SMALL -> buildCherryShrine(level);
-            case SMALL_AQUEDUCT -> SkyWarsExpandedMaps.buildSmallAqueduct(level);
-            case MEDIUM -> buildFrostspire(level);
-            case MEDIUM_CITADEL -> SkyWarsExpandedMaps.buildMediumCitadel(level);
-            case LARGE -> buildMagmaForge(level);
-            case LARGE_JADE -> SkyWarsExpandedMaps.buildLargeJadeGorge(level);
-            case MEGA_AETHERIUM -> SkyWarsExpandedMaps.buildMegaAetherium(level);
+        var crazy = effective.getCrazyTheme();
+        if (crazy != null) {
+            io.github.landrcy.finlandia.core.CrazyArenaMaps.buildSkyWars(level, crazy);
+        } else {
+            switch (effective) {
+                case MINI_CLOCKWORK -> SkyWarsExpandedMaps.buildMiniClockwork(level);
+                case SMALL -> buildCherryShrine(level);
+                case SMALL_AQUEDUCT -> SkyWarsExpandedMaps.buildSmallAqueduct(level);
+                case MEDIUM -> buildFrostspire(level);
+                case MEDIUM_CITADEL -> SkyWarsExpandedMaps.buildMediumCitadel(level);
+                case LARGE -> buildMagmaForge(level);
+                case LARGE_JADE -> SkyWarsExpandedMaps.buildLargeJadeGorge(level);
+                case MEGA_AETHERIUM -> SkyWarsExpandedMaps.buildMegaAetherium(level);
+                default -> {}
+            }
         }
         placeAllChestBlocks(level, effective);
     }
@@ -806,7 +864,7 @@ public final class SkyWarsArenaBuilder {
         int idx = Math.floorMod(islandIndex, coords.length);
         int ix = coords[idx][0];
         int iz = coords[idx][1];
-        int cageFloorY = effective.getCageFloorY();
+        int cageFloorY = getCageFloorY(effective, idx);
         BlockState glass = Blocks.STAINED_GLASS.pick(ISLAND_COLORS[Math.floorMod(idx, ISLAND_COLORS.length)]).defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
 
@@ -837,7 +895,7 @@ public final class SkyWarsArenaBuilder {
         int idx = Math.floorMod(islandIndex, coords.length);
         int ix = coords[idx][0];
         int iz = coords[idx][1];
-        int cageFloorY = effective.getCageFloorY();
+        int cageFloorY = getCageFloorY(effective, idx);
         BlockState air = Blocks.AIR.defaultBlockState();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {

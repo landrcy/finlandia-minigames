@@ -225,6 +225,161 @@ public enum BedWarsMapSize {
             8,
             19.0,
             15.0
+    ),
+    ORBITAL_CRUCIBLE(
+            "orbital",
+            "4-Team",
+            "Orbital Crucible",
+            null,
+            "Shattered Earth in space! Jagged split planet, floating molten Core, slanted stair rings & 18 Slime Launch Pads",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE, BedWarsTeamColor.GREEN, BedWarsTeamColor.YELLOW),
+            4,
+            4,
+            63,
+            51,
+            11,
+            11,
+            8,
+            21,
+            12,
+            6,
+            6,
+            true,
+            94,
+            92,
+            -44,
+            68,
+            -36,
+            58,
+            -40,
+            48,
+            8,
+            16.0,
+            13.0
+    ),
+    HEAVEN_HELL(
+            "heaven_hell",
+            "4-Team",
+            "Heaven & Hell",
+            null,
+            "Level split Mid! Celestial Marble Angel Arch vs Horned Obsidian Demon Gate, Cloud & Hell bases",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE, BedWarsTeamColor.GREEN, BedWarsTeamColor.YELLOW),
+            4,
+            4,
+            50,
+            32,
+            11,
+            11,
+            13,
+            18,
+            15,
+            6,
+            10,
+            true,
+            86,
+            84,
+            -34,
+            64,
+            -26,
+            54,
+            -30,
+            42,
+            8,
+            15.0,
+            13.0
+    ),
+    SOLAR_SYSTEM(
+            "solar",
+            "4-Team",
+            "The Solar System",
+            null,
+            "Glowing Sun Mid with Solar Flares! Mercury, Venus, Earth & Mars Diamonds; Jupiter, Saturn, Uranus & Neptune bases",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE, BedWarsTeamColor.GREEN, BedWarsTeamColor.YELLOW),
+            4,
+            4,
+            53,
+            32,
+            10,
+            10,
+            10,
+            15,
+            15,
+            7,
+            7,
+            true,
+            90,
+            88,
+            -34,
+            64,
+            -26,
+            54,
+            -30,
+            42,
+            8,
+            15.0,
+            13.0
+    ),
+    VERITY(
+            "verity",
+            "4-Team",
+            "Verity",
+            null,
+            "Giant Verity Smile Monster looming over the big central Smiley platform with Smiley Face bases & islands",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE, BedWarsTeamColor.GREEN, BedWarsTeamColor.YELLOW),
+            4,
+            4,
+            50,
+            32,
+            11,
+            11,
+            8,
+            17,
+            8,
+            7,
+            7,
+            true,
+            88,
+            86,
+            -30,
+            78,
+            -24,
+            66,
+            -26,
+            60,
+            8,
+            15.0,
+            13.0
+    ),
+    ISHOWSPEED(
+            "ishowspeed",
+            "4-Team",
+            "IShowSpeed Arena",
+            null,
+            "Striped Soccer Pitch Mid, Colossal Portugal #7 Speed Statue, CR7, Straw Hat, Soccer Ball & Backflip bases",
+            java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE, BedWarsTeamColor.GREEN, BedWarsTeamColor.YELLOW),
+            4,
+            4,
+            52,
+            32,
+            11,
+            11,
+            13,
+            18,
+            9,
+            7,
+            10,
+            true,
+            88,
+            86,
+            -30,
+            74,
+            -24,
+            62,
+            -26,
+            56,
+            8,
+            15.0,
+            13.0
     );
 
     public static final BedWarsMapSize DEFAULT = MEDIUM;
@@ -477,6 +632,17 @@ public enum BedWarsMapSize {
         return islandDistance - teamHalfLength - midRadius;
     }
 
+    public io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme getCrazyTheme() {
+        return switch (this) {
+            case ORBITAL_CRUCIBLE -> io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme.SHATTERED_EARTH;
+            case HEAVEN_HELL -> io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme.HEAVEN_HELL;
+            case SOLAR_SYSTEM -> io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme.SOLAR_SYSTEM;
+            case VERITY -> io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme.VERITY;
+            case ISHOWSPEED -> io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme.ISHOWSPEED;
+            default -> null;
+        };
+    }
+
     public BedWarsMapSize next() {
         BedWarsMapSize[] values = values();
         return values[(ordinal() + 1) % values.length];
@@ -486,7 +652,7 @@ public enum BedWarsMapSize {
         if (raw == null || raw.isBlank()) {
             return Optional.empty();
         }
-        String norm = raw.trim().toLowerCase(Locale.ROOT);
+        String norm = raw.trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
         return switch (norm) {
             case "1v1", "duel", "duels", "ruins", "2team", "1vs1" -> Optional.of(DUEL);
             case "lighthouse", "lh", "harbor", "coastal" -> Optional.of(LIGHTHOUSE);
@@ -495,6 +661,11 @@ public enum BedWarsMapSize {
             case "small", "sm", "s", "dreamgrove" -> Optional.of(SMALL);
             case "medium", "med", "m", "normal", "default", "eastwood" -> Optional.of(MEDIUM);
             case "large", "lg", "l", "big", "aquarium" -> Optional.of(LARGE);
+            case "orbital", "orbital_crucible", "earth", "shattered_earth", "crucible" -> Optional.of(ORBITAL_CRUCIBLE);
+            case "heaven", "hell", "heaven_hell", "heaven_and_hell", "heavenhell" -> Optional.of(HEAVEN_HELL);
+            case "solar", "solar_system", "planets", "sun", "space" -> Optional.of(SOLAR_SYSTEM);
+            case "verity", "smiley", "verity_smiley" -> Optional.of(VERITY);
+            case "ishowspeed", "speed", "cr7", "ronaldo", "soccer" -> Optional.of(ISHOWSPEED);
             default -> Optional.empty();
         };
     }

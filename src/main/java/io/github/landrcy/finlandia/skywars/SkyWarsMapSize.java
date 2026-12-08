@@ -145,6 +145,86 @@ public enum SkyWarsMapSize {
             true,
             28,
             "16P mega sky-shipyard"
+    ),
+    SHATTERED_EARTH(
+            "earth",
+            "Crazy · 12P",
+            "Shattered Earth",
+            "12P space arena! Jagged split Earth, floating OP-Loot Core, 10 planet shards, split slanted stair rings & 18 Slime Launch Pads",
+            12,
+            65,
+            21,
+            0,
+            7,
+            78,
+            0.0,
+            true,
+            18,
+            "12P split-planet launch pads"
+    ),
+    HEAVEN_HELL(
+            "heaven_hell",
+            "Crazy · 12P",
+            "Heaven & Hell",
+            "12P classic bridging! 6 Heaven cloud & 6 Hell obsidian spawns rushing across 4 shrines into the level split Mid",
+            12,
+            43,
+            18,
+            0,
+            7,
+            56,
+            Math.PI / 12.0,
+            true,
+            14,
+            "12P heaven vs hell"
+    ),
+    SOLAR_SYSTEM(
+            "solar",
+            "Crazy · 12P",
+            "The Solar System",
+            "12P planet arena! Spawn on Mercury through Pluto & moons, bridge across asteroid rocks into the radiant Sun Mid",
+            12,
+            45,
+            15,
+            0,
+            7,
+            60,
+            0.0,
+            true,
+            16,
+            "12P planets & glowing sun"
+    ),
+    VERITY(
+            "verity",
+            "Crazy · 12P",
+            "Verity",
+            "12P smiley arena! Spawn on giant Smiley Face islands while the giant Verity Monster grabs onto the big central Mid",
+            12,
+            43,
+            17,
+            -6,
+            1,
+            56,
+            0.0,
+            true,
+            16,
+            "12P smiley face arena"
+    ),
+    ISHOWSPEED(
+            "ishowspeed",
+            "Crazy · 12P",
+            "IShowSpeed Arena",
+            "12P Speed arena! Soccer Pitch Mid under the Colossal Portugal #7 Statue, CR7, Soccer Ball, Straw Hat & Mini Speed spawns",
+            12,
+            48,
+            18,
+            -4,
+            3,
+            62,
+            0.0,
+            true,
+            16,
+            "12P soccer pitch & CR7"
     );
 
     public static final SkyWarsMapSize DEFAULT = MEDIUM;
@@ -268,6 +348,17 @@ public enum SkyWarsMapSize {
         return SkyWarsArenaBuilder.MAIN_ISLAND_Y + cageYOffset;
     }
 
+    public io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme getCrazyTheme() {
+        return switch (this) {
+            case SHATTERED_EARTH -> io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme.SHATTERED_EARTH;
+            case HEAVEN_HELL -> io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme.HEAVEN_HELL;
+            case SOLAR_SYSTEM -> io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme.SOLAR_SYSTEM;
+            case VERITY -> io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme.VERITY;
+            case ISHOWSPEED -> io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme.ISHOWSPEED;
+            default -> null;
+        };
+    }
+
     public SkyWarsMapSize next() {
         SkyWarsMapSize[] vals = values();
         return vals[(ordinal() + 1) % vals.length];
@@ -287,6 +378,11 @@ public enum SkyWarsMapSize {
             case "large", "lg", "l", "big", "magma", "forge", "magma_forge", "magmaforge", "volcano" -> Optional.of(LARGE);
             case "jade", "pagoda", "gorge", "jade_pagoda", "jade_pagoda_gorge", "large_jade", "12p" -> Optional.of(LARGE_JADE);
             case "mega", "aetherium", "colossus", "aetherium_colossus", "mega_aetherium", "16p" -> Optional.of(MEGA_AETHERIUM);
+            case "earth", "shattered_earth", "orbital", "orbital_crucible" -> Optional.of(SHATTERED_EARTH);
+            case "heaven", "hell", "heaven_hell", "heaven_and_hell", "heavenhell" -> Optional.of(HEAVEN_HELL);
+            case "solar", "solar_system", "planets", "sun", "space" -> Optional.of(SOLAR_SYSTEM);
+            case "verity", "smiley", "verity_smiley" -> Optional.of(VERITY);
+            case "ishowspeed", "speed", "cr7", "ronaldo", "soccer" -> Optional.of(ISHOWSPEED);
             default -> Optional.empty();
         };
     }

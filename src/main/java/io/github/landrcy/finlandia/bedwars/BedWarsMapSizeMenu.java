@@ -24,15 +24,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 36-slot waiting-lobby GUI allowing players to choose among all 7 Bed Wars maps:
+ * 45-slot waiting-lobby GUI allowing players to choose among all <b>12 Bed Wars maps</b>:
  * <ul>
  *   <li>Row 1 (2-Team / 1v1 Duel): <b>Ruins</b>, <b>Lighthouse</b>, <b>Temple</b>, <b>Sakura</b></li>
- *   <li>Row 2 (4-Team): <b>Dreamgrove</b> (Small), <b>Eastwood</b> (Medium), <b>Aquarium</b> (Large)</li>
+ *   <li>Row 2 (Classic 4-Team): <b>Dreamgrove</b>, <b>Eastwood</b>, <b>Aquarium</b></li>
+ *   <li>Row 3 (Crazy 4-Team): <b>Orbital Crucible</b>, <b>Heaven &amp; Hell</b>, <b>The Solar System</b>,
+ *       <b>Verity</b>, <b>IShowSpeed Arena</b></li>
  * </ul>
  */
 public final class BedWarsMapSizeMenu extends ChestMenu {
 
-    private static final int SIZE = 36;
+    private static final int SIZE = 45;
     private static final int SLOT_DUEL = 10;
     private static final int SLOT_LIGHTHOUSE = 12;
     private static final int SLOT_TEMPLE = 14;
@@ -41,6 +43,12 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
     private static final int SLOT_SMALL = 20;
     private static final int SLOT_MEDIUM = 22;
     private static final int SLOT_LARGE = 24;
+
+    private static final int SLOT_ORBITAL = 29;
+    private static final int SLOT_HEAVEN_HELL = 30;
+    private static final int SLOT_SOLAR = 31;
+    private static final int SLOT_VERITY = 32;
+    private static final int SLOT_ISHOWSPEED = 33;
 
     private final SimpleContainer container;
     private final ServerPlayer viewer;
@@ -57,7 +65,7 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
             MinecraftServer server,
             FinlandiaArcadeManager arcade
     ) {
-        super(MenuType.GENERIC_9x4, syncId, playerInv, container, 4);
+        super(MenuType.GENERIC_9x5, syncId, playerInv, container, 5);
         this.container = container;
         this.viewer = viewer;
         this.session = session;
@@ -69,7 +77,7 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
     public static void open(ServerPlayer player, BedWarsSession session, MinecraftServer server, FinlandiaArcadeManager arcade) {
         player.openMenu(new SimpleMenuProvider(
                 (syncId, inv, p) -> new BedWarsMapSizeMenu(syncId, inv, new SimpleContainer(SIZE), player, session, server, arcade),
-                Component.literal("• Bed Wars Map Selector (7 Maps) •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                Component.literal("• Bed Wars Map Selector (12 Maps) •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
         ));
     }
 
@@ -89,10 +97,17 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
         placeSizeOption(SLOT_TEMPLE, BedWarsMapSize.TEMPLE, Items.CHISELED_SANDSTONE, ChatFormatting.YELLOW, current == BedWarsMapSize.TEMPLE);
         placeSizeOption(SLOT_SAKURA, BedWarsMapSize.SAKURA, Items.CHERRY_SAPLING, ChatFormatting.LIGHT_PURPLE, current == BedWarsMapSize.SAKURA);
 
-        // Row 2: 3× 4-Team Maps
+        // Row 2: 3× Classic 4-Team Maps
         placeSizeOption(SLOT_SMALL, BedWarsMapSize.SMALL, Items.OAK_SAPLING, ChatFormatting.GREEN, current == BedWarsMapSize.SMALL);
         placeSizeOption(SLOT_MEDIUM, BedWarsMapSize.MEDIUM, Items.RED_SANDSTONE, ChatFormatting.GOLD, current == BedWarsMapSize.MEDIUM);
         placeSizeOption(SLOT_LARGE, BedWarsMapSize.LARGE, Items.PRISMARINE_BRICKS, ChatFormatting.BLUE, current == BedWarsMapSize.LARGE);
+
+        // Row 3: 5× Crazy 4-Team Maps
+        placeSizeOption(SLOT_ORBITAL, BedWarsMapSize.ORBITAL_CRUCIBLE, Items.MAGMA_BLOCK, ChatFormatting.AQUA, current == BedWarsMapSize.ORBITAL_CRUCIBLE);
+        placeSizeOption(SLOT_HEAVEN_HELL, BedWarsMapSize.HEAVEN_HELL, Items.GOLD_BLOCK, ChatFormatting.YELLOW, current == BedWarsMapSize.HEAVEN_HELL);
+        placeSizeOption(SLOT_SOLAR, BedWarsMapSize.SOLAR_SYSTEM, Items.SHROOMLIGHT, ChatFormatting.GOLD, current == BedWarsMapSize.SOLAR_SYSTEM);
+        placeSizeOption(SLOT_VERITY, BedWarsMapSize.VERITY, Items.CONCRETE.yellow(), ChatFormatting.YELLOW, current == BedWarsMapSize.VERITY);
+        placeSizeOption(SLOT_ISHOWSPEED, BedWarsMapSize.ISHOWSPEED, Items.WOOL.red(), ChatFormatting.RED, current == BedWarsMapSize.ISHOWSPEED);
 
         broadcastChanges();
     }
@@ -115,14 +130,6 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
         lore.add(Component.literal("• Mode: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 .append(Component.literal(duel ? "2-Team (1v1 / 2v2 / 3v3 / 4v4)" : "4-Team (1v1v1v1 .. 4v4v4v4)")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD))));
-        lore.add(Component.literal("• Arena Bounds: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal(size.getArenaDiameter() + "x" + size.getArenaDiameter() + " blocks")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))));
-        lore.add(Component.literal("• Generators: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-                .append(Component.literal(size.getTeamCount() + " Forges, "
-                        + size.getDiamondGeneratorCount() + " Diamond, "
-                        + size.getEmeraldGeneratorCount() + " Emerald")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN))));
         lore.add(Component.literal("• Teams: ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 .append(Component.literal(duel ? "Red vs Blue" : "Red, Blue, Green & Yellow")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.WHITE))));
@@ -131,7 +138,7 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
             lore.add(Component.literal("✔ Currently Selected")
                     .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)));
         } else {
-            lore.add(Component.literal("Click to load " + size.getMapName() + " (" + size.getDisplayName() + ")!")
+            lore.add(Component.literal("Click to load " + size.getMapName() + "!")
                     .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)));
         }
 
@@ -153,6 +160,11 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
                 case SLOT_SMALL -> BedWarsMapSize.SMALL;
                 case SLOT_MEDIUM -> BedWarsMapSize.MEDIUM;
                 case SLOT_LARGE -> BedWarsMapSize.LARGE;
+                case SLOT_ORBITAL -> BedWarsMapSize.ORBITAL_CRUCIBLE;
+                case SLOT_HEAVEN_HELL -> BedWarsMapSize.HEAVEN_HELL;
+                case SLOT_SOLAR -> BedWarsMapSize.SOLAR_SYSTEM;
+                case SLOT_VERITY -> BedWarsMapSize.VERITY;
+                case SLOT_ISHOWSPEED -> BedWarsMapSize.ISHOWSPEED;
                 default -> null;
             };
             if (chosen != null) {

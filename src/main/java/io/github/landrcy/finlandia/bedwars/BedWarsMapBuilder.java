@@ -75,25 +75,34 @@ public final class BedWarsMapBuilder {
         // STEP 2: Build the complete 6-sided hollow Nothing Block border shell
         buildNothingBlockBorder(level, center, mapSize);
 
-        // STEP 3: Stamp authentic Hypixel template OR build procedural gallery 1v1 map!
-        if (mapSize.isProcedural()) {
+        // STEP 3 & 4: Stamp authentic Hypixel template, 1v1 procedural gallery map, OR Crazy 4-Team Arena map!
+        Map<BedWarsTeamColor, BedWarsArena.TeamBase> bases = new EnumMap<>(BedWarsTeamColor.class);
+        List<BlockPos> diamondGens = new ArrayList<>(4);
+        List<BlockPos> emeraldGens = new ArrayList<>(4);
+        List<io.github.landrcy.finlandia.core.ArenaLaunchPad> launchPads = List.of();
+
+        io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme crazyTheme = mapSize.getCrazyTheme();
+        if (crazyTheme != null) {
+            var built = io.github.landrcy.finlandia.core.CrazyArenaMaps.buildBedWars(level, center, crazyTheme);
+            bases.putAll(built.bases());
+            diamondGens.addAll(built.diamondGens());
+            emeraldGens.addAll(built.emeraldGens());
+            launchPads = built.launchPads();
+            FinlandiaMod.LOGGER.info("Built crazy 4-Team Bed Wars map '{}' ({}) at {} ({} launch pads).",
+                    mapSize.getMapName(), mapSize.getDisplayName(), center, launchPads.size());
+        } else if (mapSize.isProcedural()) {
             BedWarsProceduralMaps.build(level, center, mapSize);
+            populateRealMapAnchors(center, mapSize, bases, diamondGens, emeraldGens);
             FinlandiaMod.LOGGER.info("Built procedural 1v1 Bed Wars map '{}' ({}) at {}.",
                     mapSize.getMapName(), mapSize.getDisplayName(), center);
         } else {
             int pasted = pasteTemplate(level, center, mapSize);
+            populateRealMapAnchors(center, mapSize, bases, diamondGens, emeraldGens);
             FinlandiaMod.LOGGER.info("Stamped real Hypixel Bed Wars map '{}' ({}) at {} ({} blocks).",
                     mapSize.getMapName(), mapSize.getDisplayName(), center, pasted);
         }
 
-        // STEP 4: Compute exact verified team bases, diamond & emerald generators, and place team beds
-        Map<BedWarsTeamColor, BedWarsArena.TeamBase> bases = new EnumMap<>(BedWarsTeamColor.class);
-        List<BlockPos> diamondGens = new ArrayList<>(4);
-        List<BlockPos> emeraldGens = new ArrayList<>(4);
-
-        populateRealMapAnchors(center, mapSize, bases, diamondGens, emeraldGens);
-
-        // Place all team-colored beds at their exact authentic pedestals
+        // Place all team-colored beds at their exact verified pedestals
         for (BedWarsArena.TeamBase base : bases.values()) {
             placeBed(level, base.bedFootPos(), base.bedHeadPos(), base.bedFacing(), base.color().getBedBlock());
         }
@@ -115,7 +124,8 @@ public final class BedWarsMapBuilder {
                 lobbySpawn,
                 bases,
                 diamondGens,
-                emeraldGens
+                emeraldGens,
+                launchPads
         );
     }
 
@@ -290,6 +300,7 @@ public final class BedWarsMapBuilder {
                     emeraldGens.add(rotPos(center, 0, 0, -9, i));
                 }
             }
+            default -> {}
         }
     }
 
