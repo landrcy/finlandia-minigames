@@ -1516,7 +1516,7 @@ public final class SimulatedPlayerAudit {
                                 }
                             }
 
-                            // Also verify the 5 new v5.6.11 Crazy 4-Team maps (including 18 Orbital Crucible launch pads)!
+                            // Also verify the 5 Crazy 4-Team maps (0 launch pads + full behind-bed defense room)!
                             boolean newCrazyMapsOk = true;
                             for (var crazyMap : List.of(
                                     io.github.landrcy.finlandia.bedwars.BedWarsMapSize.ORBITAL_CRUCIBLE,
@@ -1528,13 +1528,24 @@ public final class SimulatedPlayerAudit {
                                 var ma = bwSess.getArena();
                                 var mHud = bwSess.buildHudPayload(simPlayer, 1);
                                 boolean mHudName = mHud.extraLines().stream().anyMatch(s -> s.contains(crazyMap.getMapName()));
-                                int expectedPads = (crazyMap == io.github.landrcy.finlandia.bedwars.BedWarsMapSize.ORBITAL_CRUCIBLE) ? 18 : 0;
+                                boolean allBedsDefendable = true;
+                                for (var base : ma.getBases().values()) {
+                                    var back = base.bedFacing().getOpposite();
+                                    BlockPos behind1 = base.bedFootPos().relative(back);
+                                    BlockPos behind2 = behind1.relative(back);
+                                    if (ma.getPlacementDenialReason(behind1).isPresent()
+                                            || ma.getPlacementDenialReason(behind2).isPresent()
+                                            || ma.getPlacementDenialReason(base.bedFootPos().above()).isPresent()
+                                            || ma.getPlacementDenialReason(base.bedHeadPos().above()).isPresent()) {
+                                        allBedsDefendable = false;
+                                    }
+                                }
                                 if (!swOk || ma.getMapSize() != crazyMap || ma.getBases().size() != 4
                                         || ma.getDiamondGenerators().size() != 4 || ma.getEmeraldGenerators().size() != 4
-                                        || ma.getLaunchPads().size() != expectedPads || !mHudName) {
-                                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars Crazy map '{}' failed live switch! bases={}, dia={}, em={}, pads={}/{}",
+                                        || !ma.getLaunchPads().isEmpty() || !allBedsDefendable || !mHudName) {
+                                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars Crazy map '{}' failed live switch! bases={}, dia={}, em={}, pads={}, bedDef={}",
                                             crazyMap.getMapName(), ma.getBases().size(), ma.getDiamondGenerators().size(),
-                                            ma.getEmeraldGenerators().size(), ma.getLaunchPads().size(), expectedPads);
+                                            ma.getEmeraldGenerators().size(), ma.getLaunchPads().size(), allBedsDefendable);
                                     newCrazyMapsOk = false;
                                 }
                             }

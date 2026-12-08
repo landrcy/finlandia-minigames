@@ -79,17 +79,14 @@ public final class BedWarsMapBuilder {
         Map<BedWarsTeamColor, BedWarsArena.TeamBase> bases = new EnumMap<>(BedWarsTeamColor.class);
         List<BlockPos> diamondGens = new ArrayList<>(4);
         List<BlockPos> emeraldGens = new ArrayList<>(4);
-        List<io.github.landrcy.finlandia.core.ArenaLaunchPad> launchPads = List.of();
-
         io.github.landrcy.finlandia.core.CrazyArenaMaps.Theme crazyTheme = mapSize.getCrazyTheme();
         if (crazyTheme != null) {
             var built = io.github.landrcy.finlandia.core.CrazyArenaMaps.buildBedWars(level, center, crazyTheme);
             bases.putAll(built.bases());
             diamondGens.addAll(built.diamondGens());
             emeraldGens.addAll(built.emeraldGens());
-            launchPads = built.launchPads();
-            FinlandiaMod.LOGGER.info("Built crazy 4-Team Bed Wars map '{}' ({}) at {} ({} launch pads).",
-                    mapSize.getMapName(), mapSize.getDisplayName(), center, launchPads.size());
+            FinlandiaMod.LOGGER.info("Built crazy 4-Team Bed Wars map '{}' ({}) at {}.",
+                    mapSize.getMapName(), mapSize.getDisplayName(), center);
         } else if (mapSize.isProcedural()) {
             BedWarsProceduralMaps.build(level, center, mapSize);
             populateRealMapAnchors(center, mapSize, bases, diamondGens, emeraldGens);
@@ -125,7 +122,7 @@ public final class BedWarsMapBuilder {
                 bases,
                 diamondGens,
                 emeraldGens,
-                launchPads
+                List.of()
         );
     }
 
@@ -322,7 +319,7 @@ public final class BedWarsMapBuilder {
             BlockPos islandCenter = rotPos(center, 0, 0, baseD, r);
             BlockPos bedFoot = rotPos(center, 0, 1, bedFootZ, r);
             BlockPos bedHead = rotPos(center, 0, 1, bedHeadZ, r);
-            BlockPos spawnBlk = rotPos(center, 0, 1, baseD, r);
+            BlockPos spawnBlk = rotPos(center, 0, 1, forgeZ - 1, r);
             BlockPos forgeBlk = rotPos(center, 0, 1, forgeZ, r);
             BlockPos itemShopBlk = rotPos(center, -4, 1, shopZ, r);
             BlockPos upgradeShopBlk = rotPos(center, 4, 1, shopZ, r);

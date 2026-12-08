@@ -694,19 +694,39 @@ public final class RealMapVerifier {
             int expectedTeams = size.getTeamCount();
             int expectedDia = size.getDiamondGeneratorCount();
             int expectedEm = size.getEmeraldGeneratorCount();
-            int expectedLaunchPads = (size == BedWarsMapSize.ORBITAL_CRUCIBLE) ? 18 : 0;
-            boolean launchPadsOk = arena.getLaunchPads().size() == expectedLaunchPads;
-            FinlandiaMod.LOGGER.info("[VERIFY] Bed Wars '{}' ({}): beds={}/{}, spawnsOk={}/{}, diaGens={}, emGens={}, launchPads={}/{}, borderR={}, expandedOk={}, connectedFencesPanes={}/{}",
+            boolean launchPadsOk = arena.getLaunchPads().isEmpty();
+            int bedDefensesOk = 0;
+            for (BedWarsArena.TeamBase base : arena.getBases().values()) {
+                net.minecraft.core.Direction back = base.bedFacing().getOpposite();
+                net.minecraft.core.Direction left = base.bedFacing().getCounterClockWise();
+                net.minecraft.core.Direction right = base.bedFacing().getClockWise();
+                BlockPos behind1 = base.bedFootPos().relative(back);
+                BlockPos behind2 = behind1.relative(back);
+                boolean allClear = arena.getPlacementDenialReason(behind1).isEmpty()
+                        && arena.getPlacementDenialReason(behind2).isEmpty()
+                        && arena.getPlacementDenialReason(base.bedFootPos().above()).isEmpty()
+                        && arena.getPlacementDenialReason(base.bedHeadPos().above()).isEmpty()
+                        && arena.getPlacementDenialReason(base.bedFootPos().relative(left)).isEmpty()
+                        && arena.getPlacementDenialReason(base.bedFootPos().relative(right)).isEmpty()
+                        && arena.getPlacementDenialReason(base.bedHeadPos().relative(left)).isEmpty()
+                        && arena.getPlacementDenialReason(base.bedHeadPos().relative(right)).isEmpty()
+                        && arena.getPlacementDenialReason(base.bedHeadPos().relative(base.bedFacing())).isEmpty();
+                if (allClear) {
+                    bedDefensesOk++;
+                }
+            }
+            FinlandiaMod.LOGGER.info("[VERIFY] Bed Wars '{}' ({}): beds={}/{}, spawnsOk={}/{}, bedDefOk={}/{}, diaGens={}, emGens={}, launchPads={}, borderR={}, expandedOk={}, connectedFencesPanes={}/{}",
                     size.getMapName(), size.getDisplayName(), bedsOk, expectedTeams, spawnsOk, expectedTeams,
+                    bedDefensesOk, expectedTeams,
                     arena.getDiamondGenerators().size(), arena.getEmeraldGenerators().size(),
-                    arena.getLaunchPads().size(), expectedLaunchPads,
+                    arena.getLaunchPads().size(),
                     size.getBorderRadius(), borderExpandedOk, connectedBlocks, totalConnectable);
-            if (bedsOk != expectedTeams || spawnsOk != expectedTeams
+            if (bedsOk != expectedTeams || spawnsOk != expectedTeams || bedDefensesOk != expectedTeams
                     || arena.getDiamondGenerators().size() != expectedDia
                     || arena.getEmeraldGenerators().size() != expectedEm || !borderExpandedOk
                     || !launchPadsOk
                     || (size == BedWarsMapSize.MEDIUM && connectedBlocks < 200)) {
-                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Bed Wars '{}' anchor/border/launchpads/connected-fences verification failed!", size.getMapName());
+                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Bed Wars '{}' anchor/bedDefense/border/launchpads/connected-fences verification failed!", size.getMapName());
                 failed++;
             }
         }

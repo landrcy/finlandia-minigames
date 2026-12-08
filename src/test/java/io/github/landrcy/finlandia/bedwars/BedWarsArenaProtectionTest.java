@@ -223,8 +223,44 @@ class BedWarsArenaProtectionTest {
             assertEquals(4, built.bases().size(), crazy + " built bases count");
             assertEquals(4, built.diamondGens().size(), crazy + " built diamond gen count");
             assertEquals(4, built.emeraldGens().size(), crazy + " built emerald gen count");
-            int expectedPads = (crazy == BedWarsMapSize.ORBITAL_CRUCIBLE) ? 18 : 0;
-            assertEquals(expectedPads, built.launchPads().size(), crazy + " launch pad count");
+            assertEquals(0, built.launchPads().size(), crazy + " must have 0 launch pads in Bed Wars");
+
+            BedWarsArena builtArena = new BedWarsArena(
+                    "test_" + crazy.getId(),
+                    null,
+                    crazy,
+                    new BlockPos(0, 120, 0),
+                    new Vec3(0.5, 120 + crazy.getLobbyOffsetY() + 1.0, 0.5),
+                    built.bases(),
+                    built.diamondGens(),
+                    built.emeraldGens(),
+                    built.launchPads()
+            );
+            for (BedWarsArena.TeamBase base : builtArena.getBases().values()) {
+                Direction back = base.bedFacing().getOpposite();
+                Direction left = base.bedFacing().getCounterClockWise();
+                Direction right = base.bedFacing().getClockWise();
+                BlockPos[] defensePositions = {
+                        base.bedFootPos().relative(back),
+                        base.bedFootPos().relative(back, 2),
+                        base.bedFootPos().relative(back).above(),
+                        base.bedFootPos().relative(back).relative(left),
+                        base.bedFootPos().relative(back).relative(right),
+                        base.bedFootPos().relative(left),
+                        base.bedFootPos().relative(right),
+                        base.bedFootPos().above(),
+                        base.bedHeadPos().above(),
+                        base.bedHeadPos().relative(left),
+                        base.bedHeadPos().relative(right),
+                        base.bedHeadPos().relative(base.bedFacing()),
+                        base.bedHeadPos().relative(base.bedFacing(), 2)
+                };
+                for (BlockPos defPos : defensePositions) {
+                    assertTrue(builtArena.getPlacementDenialReason(defPos).isEmpty(),
+                            crazy + " " + base.color() + " blocked bed defense at " + defPos
+                                    + ": " + builtArena.getPlacementDenialReason(defPos).orElse(""));
+                }
+            }
         }
 
         for (BedWarsMapSize size : BedWarsMapSize.values()) {

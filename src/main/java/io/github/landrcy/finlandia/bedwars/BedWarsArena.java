@@ -21,9 +21,9 @@ import java.util.Set;
  */
 public final class BedWarsArena {
 
-    public static final double SPAWN_PROTECT_RADIUS_SQ = 4.5 * 4.5;
-    public static final double FORGE_PROTECT_RADIUS_SQ = 3.5 * 3.5;
-    public static final double VILLAGER_PROTECT_RADIUS_SQ = 3.5 * 3.5;
+    public static final double SPAWN_PROTECT_RADIUS_SQ = 3.0 * 3.0;
+    public static final double FORGE_PROTECT_RADIUS_SQ = 2.8 * 2.8;
+    public static final double VILLAGER_PROTECT_RADIUS_SQ = 2.5 * 2.5;
     public static final double GEN_PROTECT_RADIUS_SQ = 2.8 * 2.8;
 
     public record TeamBase(

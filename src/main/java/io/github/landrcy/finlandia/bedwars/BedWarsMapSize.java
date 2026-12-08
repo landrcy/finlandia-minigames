@@ -231,7 +231,7 @@ public enum BedWarsMapSize {
             "4-Team",
             "Orbital Crucible",
             null,
-            "Shattered Earth in space! Jagged split planet, floating molten Core, slanted stair rings & 18 Slime Launch Pads",
+            "Shattered Earth in space! Jagged split planet, floating molten Core & slanted stair rings",
             java.util.List.of(BedWarsTeamColor.RED, BedWarsTeamColor.BLUE, BedWarsTeamColor.GREEN, BedWarsTeamColor.YELLOW),
             4,
             4,

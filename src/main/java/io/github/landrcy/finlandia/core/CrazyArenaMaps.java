@@ -461,23 +461,25 @@ public final class CrazyArenaMaps {
             }
         }
 
-        // 5) 2 Core Escape Launch Pads + 4 Ring-to-Core Launch Pads
-        int pNx = (int) Math.round(-sinA * 37.0), pNz = (int) Math.round(-cosA * 37.0);
-        int pNy = (int) Math.round(evalRingY(CY, ringTiltX, ringTiltZ, pNx, pNz)) + 1;
-        int pSx = (int) Math.round(sinA * 37.0), pSz = (int) Math.round(cosA * 37.0);
-        int pSy = (int) Math.round(evalRingY(CY, ringTiltX, ringTiltZ, pSx, pSz)) + 1;
-        c.buildLaunchPad((int) Math.round(-sinA * 6.8), CY + 2, (int) Math.round(-cosA * 6.8),
-                OBSIDIAN, GOLD, pNx, pNy + 1, pNz, Math.max(CY + 2, pNy) + 14, "Orbital Ring", ChatFormatting.GOLD);
-        c.buildLaunchPad((int) Math.round(sinA * 6.8), CY + 2, (int) Math.round(cosA * 6.8),
-                OBSIDIAN, GOLD, pSx, pSy + 1, pSz, Math.max(CY + 2, pSy) + 14, "Orbital Ring", ChatFormatting.GOLD);
+        // 5) 2 Core Escape Launch Pads + 4 Ring-to-Core Launch Pads (SkyWars ONLY — Bed Wars uses pure bridging!)
+        if (!isBedWars) {
+            int pNx = (int) Math.round(-sinA * 37.0), pNz = (int) Math.round(-cosA * 37.0);
+            int pNy = (int) Math.round(evalRingY(CY, ringTiltX, ringTiltZ, pNx, pNz)) + 1;
+            int pSx = (int) Math.round(sinA * 37.0), pSz = (int) Math.round(cosA * 37.0);
+            int pSy = (int) Math.round(evalRingY(CY, ringTiltX, ringTiltZ, pSx, pSz)) + 1;
+            c.buildLaunchPad((int) Math.round(-sinA * 6.8), CY + 2, (int) Math.round(-cosA * 6.8),
+                    OBSIDIAN, GOLD, pNx, pNy + 1, pNz, Math.max(CY + 2, pNy) + 14, "Orbital Ring", ChatFormatting.GOLD);
+            c.buildLaunchPad((int) Math.round(sinA * 6.8), CY + 2, (int) Math.round(cosA * 6.8),
+                    OBSIDIAN, GOLD, pSx, pSy + 1, pSz, Math.max(CY + 2, pSy) + 14, "Orbital Ring", ChatFormatting.GOLD);
 
-        for (int i = 0; i < 4; i++) {
-            double a = (i * Math.PI / 2.0) + (isBedWars ? Math.PI / 4.0 : 0.0);
-            int rx = (int) Math.round(Math.cos(a) * 37.0);
-            int rz = (int) Math.round(Math.sin(a) * 37.0);
-            int ry = (int) Math.round(evalRingY(CY, ringTiltX, ringTiltZ, rx, rz));
-            c.buildLaunchPad(rx, ry + 1, rz, QUARTZ_BRICKS, DIAMOND,
-                    0, CY + 4, 0, Math.max(ry, CY) + 14, "Molten Core", ChatFormatting.AQUA);
+            for (int i = 0; i < 4; i++) {
+                double a = (i * Math.PI / 2.0);
+                int rx = (int) Math.round(Math.cos(a) * 37.0);
+                int rz = (int) Math.round(Math.sin(a) * 37.0);
+                int ry = (int) Math.round(evalRingY(CY, ringTiltX, ringTiltZ, rx, rz));
+                c.buildLaunchPad(rx, ry + 1, rz, QUARTZ_BRICKS, DIAMOND,
+                        0, CY + 4, 0, Math.max(ry, CY) + 14, "Molten Core", ChatFormatting.AQUA);
+            }
         }
     }
 
@@ -556,13 +558,12 @@ public final class CrazyArenaMaps {
         final double tiltX = -0.26, tiltZ = 0.26;
         buildJaggedShatteredEarthCore(c, true, Math.PI / 4.0, tiltX, tiltZ, 8, emeraldGens, null);
 
-        // 4 OPEN-AIR ORBITAL BASTION TEAM BASES
+        // 4 OPEN-AIR ORBITAL BASTION TEAM BASES (Pure Bridging — Zero Launch Pads!)
         BedWarsTeamColor[] teams = {BedWarsTeamColor.RED, BedWarsTeamColor.BLUE, BedWarsTeamColor.GREEN, BedWarsTeamColor.YELLOW};
         double[] angles = {Math.PI / 2.0, -Math.PI / 2.0, 0.0, Math.PI};
         int[] baseYs = {42, 56, 44, 54};
         int[] wools = {RED_WOOL, BLUE_WOOL, GREEN_WOOL, YELLOW_WOOL};
         int[] trims = {RED_NETHER_BRICKS, PRISMARINE_BRICKS, MOSSY_STONE_BRICKS, SANDSTONE};
-        ChatFormatting[] cols = {ChatFormatting.RED, ChatFormatting.BLUE, ChatFormatting.GREEN, ChatFormatting.YELLOW};
 
         for (int ti = 0; ti < 4; ti++) {
             double ang = angles[ti];
@@ -573,13 +574,13 @@ public final class CrazyArenaMaps {
 
             int by = c.buildAsteroid(bx, baseYs[ti], bz, 11.0, 7.6, 11.0, 320 + ti * 19,
                     DEEPSLATE, BLACKSTONE, POLISHED_BLACKSTONE, STONE_BRICKS, GOLD);
-            c.fillCyl(bx, by, by, bz, 7.2, DEEPSLATE_TILES);
-            c.fillRing(bx, by, bz, 6.0, 7.2, wools[ti]);
-            c.clearBox(bx - 6, by + 1, bz - 6, bx + 6, by + 6, bz + 6);
+            c.fillCyl(bx, by, by, bz, 8.2, DEEPSLATE_TILES);
+            c.fillRing(bx, by, bz, 7.0, 8.2, wools[ti]);
+            c.clearBox(bx - 7, by + 1, bz - 7, bx + 7, by + 6, bz + 7);
 
             // Open-air curved orbital blast-wall behind the forge
             for (int k = -5; k <= 5; k++) {
-                double backOff = 7.0 - Math.abs(k) * 0.28;
+                double backOff = 7.4 - Math.abs(k) * 0.25;
                 int wx = (int) Math.round(bx - inX * backOff + rtX * k);
                 int wz = (int) Math.round(bz - inZ * backOff + rtZ * k);
                 int wallH = 6 - (int) Math.floor(Math.abs(k) * 0.6);
@@ -591,41 +592,27 @@ public final class CrazyArenaMaps {
                 }
             }
             // Twin sweeping orbital antenna ribs
-            double pLx = bx - inX * 6 - rtX * 5, pLz = bz - inZ * 6 - rtZ * 5;
-            double pRx = bx - inX * 6 + rtX * 5, pRz = bz - inZ * 6 + rtZ * 5;
-            double pTx = bx - inX * 4, pTz = bz - inZ * 4;
+            double pLx = bx - inX * 6.5 - rtX * 5, pLz = bz - inZ * 6.5 - rtZ * 5;
+            double pRx = bx - inX * 6.5 + rtX * 5, pRz = bz - inZ * 6.5 + rtZ * 5;
+            double pTx = bx - inX * 5, pTz = bz - inZ * 5;
             c.drawTube(pLx, by + 3, pLz, (pLx + pTx) * 0.5, by + 9, (pLz + pTz) * 0.5, pTx, by + 11, pTz, 0.85, 0.55, (x, y, z, t) -> IRON, 14);
             c.drawTube(pRx, by + 3, pRz, (pRx + pTx) * 0.5, by + 9, (pRz + pTz) * 0.5, pTx, by + 11, pTz, 0.85, 0.55, (x, y, z, t) -> IRON, 14);
             c.setB((int) Math.round(pTx), by + 12, (int) Math.round(pTz), BEACON_CORE);
 
-            // Launch Pad #1 -> Slanted Ring · Launch Pad #2 -> Diamond Comet
-            int rx = (int) Math.round(Math.cos(ang) * 37.0);
-            int rz = (int) Math.round(Math.sin(ang) * 37.0);
-            int ry = (int) Math.round(evalRingY(CY, tiltX, tiltZ, rx, rz));
-            c.buildLaunchPad((int) Math.round(bx + inX * 6.8 + rtX * 3.4), by, (int) Math.round(bz + inZ * 6.8 + rtZ * 3.4),
-                    trims[ti], wools[ti], rx, ry + 2, rz, Math.max(by, ry) + 14, "Orbital Ring", cols[ti]);
-
-            double da = ang - Math.PI / 4.0;
-            int dtx = (int) Math.round(Math.cos(da) * 51.0);
-            int dtz = (int) Math.round(Math.sin(da) * 51.0);
-            int dty = (int) Math.round(evalRingY(CY, tiltX, tiltZ, dtx * 0.7, dtz * 0.7)) + 6;
-            c.buildLaunchPad((int) Math.round(bx + inX * 6.8 - rtX * 3.4), by, (int) Math.round(bz + inZ * 6.8 - rtZ * 3.4),
-                    OBSIDIAN, DIAMOND, dtx, dty + 1, dtz, Math.max(by, dty) + 14, "Diamond Comet", ChatFormatting.AQUA);
-
-            // Guaranteed solid Team Base anchors (Forge, Spawn, Bed, Item Shop, Upgrade Shop)
-            int fx = (int) Math.round(bx - inX * 4.0), fz = (int) Math.round(bz - inZ * 4.0);
+            // Guaranteed solid Team Base anchors with generous behind-bed defense room!
+            int fx = (int) Math.round(bx - inX * 5.0), fz = (int) Math.round(bz - inZ * 5.0);
             c.fillBox(fx - 1, by, fz - 1, fx + 1, by, fz + 1, GOLD);
             c.setB(fx, by, fz, GLOWSTONE);
 
-            int sx = (int) Math.round(bx - inX * 1.0), sz = (int) Math.round(bz - inZ * 1.0);
-            int bedX = (int) Math.round(bx + inX * 2.0), bedZ = (int) Math.round(bz + inZ * 2.0);
-            int shopX = (int) Math.round(bx - inX * 2.0 - rtX * 4.0), shopZ = (int) Math.round(bz - inZ * 2.0 - rtZ * 4.0);
-            int upgX = (int) Math.round(bx - inX * 2.0 + rtX * 4.0), upgZ = (int) Math.round(bz - inZ * 2.0 + rtZ * 4.0);
+            int sx = (int) Math.round(bx - inX * 4.0), sz = (int) Math.round(bz - inZ * 4.0);
+            int bedX = (int) Math.round(bx + inX * 4.0), bedZ = (int) Math.round(bz + inZ * 4.0);
+            int shopX = (int) Math.round(bx - inX * 2.5 - rtX * 5.0), shopZ = (int) Math.round(bz - inZ * 2.5 - rtZ * 5.0);
+            int upgX = (int) Math.round(bx - inX * 2.5 + rtX * 5.0), upgZ = (int) Math.round(bz - inZ * 2.5 + rtZ * 5.0);
 
             registerTeamBase(c, bases, teams[ti], bx, by, bz, sx, sz, fx, fz, bedX, bedZ, shopX, shopZ, upgX, upgZ);
         }
 
-        // 4 Orbiting Diamond Ice-Comet Islands
+        // 4 Orbiting Diamond Ice-Comet Islands (Pure Bridging — Zero Launch Pads!)
         for (int i = 0; i < 4; i++) {
             double a = (i * Math.PI / 2.0) + Math.PI / 4.0;
             int dx = (int) Math.round(Math.cos(a) * 51.0);
@@ -639,12 +626,6 @@ public final class CrazyArenaMaps {
             diamondGens.add(c.toWorld(dx, ty + 1, dz));
             c.setB(dx + 3, ty + 1, dz, TNT);
             c.setB(dx - 3, ty + 1, dz, COBWEB);
-
-            int rx = (int) Math.round(Math.cos(a) * 37.0);
-            int rz = (int) Math.round(Math.sin(a) * 37.0);
-            int ry = (int) Math.round(evalRingY(CY, tiltX, tiltZ, rx, rz));
-            c.buildLaunchPad((int) Math.round(dx - Math.cos(a) * 4.0), ty, (int) Math.round(dz - Math.sin(a) * 4.0),
-                    QUARTZ_BRICKS, DIAMOND, rx, ry + 2, rz, Math.max(ty, ry) + 12, "Orbital Ring", ChatFormatting.AQUA);
         }
     }
 
@@ -746,32 +727,32 @@ public final class CrazyArenaMaps {
                     c.buildIsland(bx, Y0, bz, 10.8, 13, 1200 + ti * 17,
                             SMOOTH_QUARTZ, CALCITE, QUARTZ_BRICKS, QUARTZ_BRICKS, CLOUD_BLOCK, CLOUD_BLOCK, GOLD);
                     c.buildCloudPuff(bx, Y0 - 5, bz, 8.8, 3.4, 8.8, 1210 + ti * 17);
-                    c.fillCyl(bx, Y0, Y0, bz, 6.8, SMOOTH_QUARTZ);
-                    c.fillRing(bx, Y0, bz, 5.6, 6.8, wools[ti]);
-                    int pcx = (int) Math.round(bx - inX * 4.2), pcz = (int) Math.round(bz - inZ * 4.2);
-                    for (int[] off : new int[][]{{-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) {
-                        for (int h = 1; h <= 6; h++) c.setB(pcx + off[0], Y0 + h, pcz + off[1], h == 6 ? GOLD : QUARTZ_PILLAR);
-                        c.setB(pcx + off[0], Y0 + 7, pcz + off[1], GLOWSTONE);
+                    c.fillCyl(bx, Y0, Y0, bz, 7.6, SMOOTH_QUARTZ);
+                    c.fillRing(bx, Y0, bz, 6.4, 7.6, wools[ti]);
+                    int pcx = (int) Math.round(bx - inX * 5.6), pcz = (int) Math.round(bz - inZ * 5.6);
+                    for (double sIn : new double[]{-1.8, 1.8}) {
+                        for (double sRt : new double[]{-3.2, 3.2}) {
+                            int px = (int) Math.round(pcx + inX * sIn + rtX * sRt);
+                            int pz = (int) Math.round(pcz + inZ * sIn + rtZ * sRt);
+                            for (int h = 1; h <= 6; h++) c.setB(px, Y0 + h, pz, h == 6 ? GOLD : QUARTZ_PILLAR);
+                            c.setB(px, Y0 + 7, pz, GLOWSTONE);
+                        }
                     }
-                    c.fillRing(pcx, Y0 + 7, pcz, 2.5, 3.8, GOLD);
-                    for (int dx = -3; dx <= 3; dx++) {
-                        c.setB(pcx + dx, Y0 + 7, pcz - 4, SMOOTH_QUARTZ, SH_STAIR_S);
-                        c.setB(pcx + dx, Y0 + 7, pcz + 4, SMOOTH_QUARTZ, SH_STAIR_N);
-                    }
-                    for (int dz = -3; dz <= 3; dz++) {
-                        c.setB(pcx - 4, Y0 + 7, pcz + dz, SMOOTH_QUARTZ, SH_STAIR_E);
-                        c.setB(pcx + 4, Y0 + 7, pcz + dz, SMOOTH_QUARTZ, SH_STAIR_W);
-                    }
+                    c.fillRing(pcx, Y0 + 7, pcz, 2.2, 3.6, GOLD);
                     c.setB(pcx, Y0, pcz, GOLD);
                 } else {
                     c.buildIsland(bx, Y0, bz, 10.8, 13, 1300 + ti * 17,
                             POLISHED_BLACKSTONE, BLACKSTONE, RED_NETHER_BRICKS, OBSIDIAN, RED_NETHER_BRICKS, OBSIDIAN, MAGMA);
-                    c.fillCyl(bx, Y0, Y0, bz, 6.8, POLISHED_BLACKSTONE);
-                    c.fillRing(bx, Y0, bz, 5.6, 6.8, wools[ti]);
-                    int pcx = (int) Math.round(bx - inX * 4.2), pcz = (int) Math.round(bz - inZ * 4.2);
-                    for (int[] off : new int[][]{{-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) {
-                        for (int h = 1; h <= 6; h++) c.setB(pcx + off[0], Y0 + h, pcz + off[1], h == 6 ? GILDED_BLACKSTONE : OBSIDIAN);
-                        c.setB(pcx + off[0], Y0 + 7, pcz + off[1], SOUL_LANTERN);
+                    c.fillCyl(bx, Y0, Y0, bz, 7.6, POLISHED_BLACKSTONE);
+                    c.fillRing(bx, Y0, bz, 6.4, 7.6, wools[ti]);
+                    int pcx = (int) Math.round(bx - inX * 5.6), pcz = (int) Math.round(bz - inZ * 5.6);
+                    for (double sIn : new double[]{-1.8, 1.8}) {
+                        for (double sRt : new double[]{-3.2, 3.2}) {
+                            int px = (int) Math.round(pcx + inX * sIn + rtX * sRt);
+                            int pz = (int) Math.round(pcz + inZ * sIn + rtZ * sRt);
+                            for (int h = 1; h <= 6; h++) c.setB(px, Y0 + h, pz, h == 6 ? GILDED_BLACKSTONE : OBSIDIAN);
+                            c.setB(px, Y0 + 7, pz, SOUL_LANTERN);
+                        }
                     }
                     c.drawTube(pcx - rtX * 3.5, Y0 + 6, pcz - rtZ * 3.5, pcx - rtX * 5, Y0 + 10, pcz - rtZ * 5,
                             pcx - rtX * 2.5, Y0 + 13, pcz - rtZ * 2.5, 1.0, 0.4, (x, y, z, t) -> t > 0.7 ? CRIMSON_GLOW : OBSIDIAN, 12);
@@ -780,11 +761,12 @@ public final class CrazyArenaMaps {
                     c.setB(pcx, Y0, pcz, MAGMA);
                 }
 
-                int fx = (int) Math.round(bx - inX * 4.2), fz = (int) Math.round(bz - inZ * 4.2);
-                int bedX = (int) Math.round(bx + inX * 2.5), bedZ = (int) Math.round(bz + inZ * 2.5);
-                int shopX = (int) Math.round(bx + inX * 0.5 - rtX * 4.2), shopZ = (int) Math.round(bz + inZ * 0.5 - rtZ * 4.2);
-                int upgX = (int) Math.round(bx + inX * 0.5 + rtX * 4.2), upgZ = (int) Math.round(bz + inZ * 0.5 + rtZ * 4.2);
-                registerTeamBase(c, bases, teams[ti], bx, Y0, bz, bx, bz, fx, fz, bedX, bedZ, shopX, shopZ, upgX, upgZ);
+                int fx = (int) Math.round(bx - inX * 5.6), fz = (int) Math.round(bz - inZ * 5.6);
+                int sx = (int) Math.round(bx - inX * 3.6), sz = (int) Math.round(bz - inZ * 3.6);
+                int bedX = (int) Math.round(bx + inX * 4.5), bedZ = (int) Math.round(bz + inZ * 4.5);
+                int shopX = (int) Math.round(bx - inX * 2.5 - rtX * 5.0), shopZ = (int) Math.round(bz - inZ * 2.5 - rtZ * 5.0);
+                int upgX = (int) Math.round(bx - inX * 2.5 + rtX * 5.0), upgZ = (int) Math.round(bz - inZ * 2.5 + rtZ * 5.0);
+                registerTeamBase(c, bases, teams[ti], bx, Y0, bz, sx, sz, fx, fz, bedX, bedZ, shopX, shopZ, upgX, upgZ);
             }
 
             // 4 DIAMOND ISLANDS (d = 32, Y = 34)
@@ -1148,14 +1130,15 @@ public final class CrazyArenaMaps {
         c.drawTube(pRx, Y0, pRz, (pRx + pTx) * 0.5, Y0 + 7.5, (pRz + pTz) * 0.5, pTx, Y0 + 8.5, pTz, 0.9, 0.6, (x, y, z, t) -> trimBlk, 12);
         c.setB((int) Math.round(pTx), Y0 + 10, (int) Math.round(pTz), lightBlk);
 
-        int fx = (int) Math.round(bx - inX * 4.0), fz = (int) Math.round(bz - inZ * 4.0);
+        int fx = (int) Math.round(bx - inX * 5.2), fz = (int) Math.round(bz - inZ * 5.2);
         c.fillBox(fx - 1, Y0, fz - 1, fx + 1, Y0, fz + 1, IRON);
         c.setB(fx, Y0, fz, GOLD);
 
-        int bedX = (int) Math.round(bx + inX * 2.2), bedZ = (int) Math.round(bz + inZ * 2.2);
-        int shopX = (int) Math.round(bx - inX * 1.0 - rtX * 4.0), shopZ = (int) Math.round(bz - inZ * 1.0 - rtZ * 4.0);
-        int upgX = (int) Math.round(bx - inX * 1.0 + rtX * 4.0), upgZ = (int) Math.round(bz - inZ * 1.0 + rtZ * 4.0);
-        registerTeamBase(c, bases, team, bx, Y0, bz, bx, bz, fx, fz, bedX, bedZ, shopX, shopZ, upgX, upgZ);
+        int sx = (int) Math.round(bx - inX * 3.8), sz = (int) Math.round(bz - inZ * 3.8);
+        int bedX = (int) Math.round(bx + inX * 4.0), bedZ = (int) Math.round(bz + inZ * 4.0);
+        int shopX = (int) Math.round(bx - inX * 2.4 - rtX * 4.8), shopZ = (int) Math.round(bz - inZ * 2.4 - rtZ * 4.8);
+        int upgX = (int) Math.round(bx - inX * 2.4 + rtX * 4.8), upgZ = (int) Math.round(bz - inZ * 2.4 + rtZ * 4.8);
+        registerTeamBase(c, bases, team, bx, Y0, bz, sx, sz, fx, fz, bedX, bedZ, shopX, shopZ, upgX, upgZ);
     }
 
     // =========================================================================
@@ -1381,10 +1364,11 @@ public final class CrazyArenaMaps {
             int fx = (int) Math.round(bx - inX * 6.0), fz = (int) Math.round(bz - inZ * 6.0);
             c.fillBox(fx - 1, Y0, fz - 1, fx + 1, Y0, fz + 1, GOLD);
 
-            int bedX = (int) Math.round(bx + inX * 2.5), bedZ = (int) Math.round(bz + inZ * 2.5);
-            int shopX = (int) Math.round(bx - inX * 3.0 - rtX * 4.5), shopZ = (int) Math.round(bz - inZ * 3.0 - rtZ * 4.5);
-            int upgX = (int) Math.round(bx - inX * 3.0 + rtX * 4.5), upgZ = (int) Math.round(bz - inZ * 3.0 + rtZ * 4.5);
-            registerTeamBase(c, bases, teams[ti], bx, Y0, bz, bx, bz, fx, fz, bedX, bedZ, shopX, shopZ, upgX, upgZ);
+            int sx = (int) Math.round(bx - inX * 4.0), sz = (int) Math.round(bz - inZ * 4.0);
+            int bedX = (int) Math.round(bx + inX * 4.0), bedZ = (int) Math.round(bz + inZ * 4.0);
+            int shopX = (int) Math.round(bx - inX * 2.5 - rtX * 5.0), shopZ = (int) Math.round(bz - inZ * 2.5 - rtZ * 5.0);
+            int upgX = (int) Math.round(bx - inX * 2.5 + rtX * 5.0), upgZ = (int) Math.round(bz - inZ * 2.5 + rtZ * 5.0);
+            registerTeamBase(c, bases, teams[ti], bx, Y0, bz, sx, sz, fx, fz, bedX, bedZ, shopX, shopZ, upgX, upgZ);
         }
     }
 
@@ -1775,12 +1759,13 @@ public final class CrazyArenaMaps {
                 }
             }
 
-            int fx = (int) Math.round(bx - inX * 4.5), fz = (int) Math.round(bz - inZ * 4.5);
+            int fx = (int) Math.round(bx - inX * 5.5), fz = (int) Math.round(bz - inZ * 5.5);
             c.fillBox(fx - 1, Y0, fz - 1, fx + 1, Y0, fz + 1, GOLD);
-            int bedX = (int) Math.round(bx + inX * 2.2), bedZ = (int) Math.round(bz + inZ * 2.2);
-            int shopX = (int) Math.round(bx + inX * 0.5 - rtX * 4.2), shopZ = (int) Math.round(bz + inZ * 0.5 - rtZ * 4.2);
-            int upgX = (int) Math.round(bx + inX * 0.5 + rtX * 4.2), upgZ = (int) Math.round(bz + inZ * 0.5 + rtZ * 4.2);
-            registerTeamBase(c, bases, teams[ti], bx, Y0, bz, bx, bz, fx, fz, bedX, bedZ, shopX, shopZ, upgX, upgZ);
+            int spX = (int) Math.round(bx - inX * 4.0), spZ = (int) Math.round(bz - inZ * 4.0);
+            int bedX = (int) Math.round(bx + inX * 4.0), bedZ = (int) Math.round(bz + inZ * 4.0);
+            int shopX = (int) Math.round(bx - inX * 2.5 - rtX * 5.0), shopZ = (int) Math.round(bz - inZ * 2.5 - rtZ * 5.0);
+            int upgX = (int) Math.round(bx - inX * 2.5 + rtX * 5.0), upgZ = (int) Math.round(bz - inZ * 2.5 + rtZ * 5.0);
+            registerTeamBase(c, bases, teams[ti], bx, Y0, bz, spX, spZ, fx, fz, bedX, bedZ, shopX, shopZ, upgX, upgZ);
         }
     }
 
@@ -1803,12 +1788,32 @@ public final class CrazyArenaMaps {
         int bedHeadX = bedFootX + bedFacing.getStepX();
         int bedHeadZ = bedFootZ + bedFacing.getStepZ();
 
+        int floorFallback = c.getB(bedFootX, baseY, bedFootZ);
+        if (floorFallback == AIR) {
+            floorFallback = STONE_BRICKS;
+        }
+
         // Guarantee solid floor & clean 3-block headroom for Spawn, Forge, Bed & both Shop Villagers!
         for (int[] pt : new int[][]{{spawnX, spawnZ}, {forgeX, forgeZ}, {bedFootX, bedFootZ}, {bedHeadX, bedHeadZ}, {shopX, shopZ}, {upgX, upgZ}}) {
             if (c.getB(pt[0], baseY, pt[1]) == AIR) {
-                c.setB(pt[0], baseY, pt[1], STONE_BRICKS);
+                c.setB(pt[0], baseY, pt[1], floorFallback);
             }
             c.clearHeadroom(pt[0], baseY, pt[1], 3);
+        }
+
+        // Guarantee solid walkable floor & unobstructed 3-block headroom across the entire 1-block
+        // bed-defense ring around BOTH bedFoot and bedHead (behind, left, right & front)!
+        for (int[] bedCell : new int[][]{{bedFootX, bedFootZ}, {bedHeadX, bedHeadZ}}) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    int bx2 = bedCell[0] + dx;
+                    int bz2 = bedCell[1] + dz;
+                    if (c.getB(bx2, baseY, bz2) == AIR) {
+                        c.setB(bx2, baseY, bz2, floorFallback);
+                    }
+                    c.clearHeadroom(bx2, baseY, bz2, 3);
+                }
+            }
         }
 
         BlockPos islandCenter = c.toWorld(islandX, baseY, islandZ);

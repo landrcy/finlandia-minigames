@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.6.12`)
+# • finlandia • Minigames Mod (`v5.6.13`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth / Orbital Crucible** with **18 working parabolic Slime Launch Pads**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** (pure bridging with **0 launch pads** & spacious multi-layer bed defense clearance on every map!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.11` → **`5.6.12`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.12` → **`5.6.13`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.13`
+- **Full Behind-the-Bed Defense Clearance Across All Bed Wars Maps ([`CrazyArenaMaps`](src/main/java/io/github/landrcy/finlandia/core/CrazyArenaMaps.java), [`BedWarsArena`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsArena.java), [`BedWarsMapBuilder`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsMapBuilder.java))**:
+  - Repositioned team spawns back near the Forge (`-3.6` to `-4.0`), flanked Shop/Upgrade villagers near Spawn (`-2.5, ±5.0`), and placed beds cleanly forward (`+4.0` to `+4.5`) with guaranteed solid floor & headroom around every side of the bed across all 5 Crazy Bed Wars maps (plus 1v1 maps Lighthouse, Temple & Sakura) and tightened spawn/forge/villager anti-grief radii (`3.0 / 2.8 / 2.5`) so you can build full multi-layer defenses behind, beside, in front of, and above your bed on every single Bed Wars map!
+- **Removed Launch Pads from ALL Bed Wars Maps**:
+  - Removed all Slime Launch Pads and launch pad mechanics from Bed Wars (`Orbital Crucible` and every other Bed Wars map now have **0 launch pads** for authentic Bed Wars bridging), while keeping all **18 working Slime Launch Pads** on SkyWars `Shattered Earth`.
 
 ## What's New in `v5.6.12`
 - **Removed All Admin Panels**: Completely stripped all admin panel screens, `P`-key keybind mixin, client/server networking payloads, and `AdminPanelService` across the entire mod while keeping all 10 minigames (including Bed Wars and The Pit) untouched and playable.
