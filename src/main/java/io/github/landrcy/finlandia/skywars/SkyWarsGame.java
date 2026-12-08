@@ -226,7 +226,7 @@ public final class SkyWarsGame implements FinlandiaGame {
     public List<String> menuLore() {
         return List.of(
                 "8 Starter Sky Islands (3 chests each) + Grand Mid Citadel (8 chests)",
-                "Every chest has blocks — Mid Island packs the strongest gear!",
+                "Start with Full Leather Armor & Stone Tools (No Axes in SkyWars!)",
                 "Opened chests show a 1:00 timer & restock (+10s each time)",
                 "Swords, Spears, Pearls, Wind Charges, Fireworks & Maces • Solo or 8 Players!"
         );
@@ -562,6 +562,7 @@ public final class SkyWarsGame implements FinlandiaGame {
             sp.getAbilities().mayfly = false;
             sp.getAbilities().flying = false;
             sp.onUpdateAbilities();
+            giveStarterKit(sp);
 
             Vec3 spawn = SkyWarsArenaBuilder.getStarterSpawnPos(islandIdx);
             float yaw = SkyWarsArenaBuilder.getStarterSpawnYaw(islandIdx);
@@ -583,6 +584,22 @@ public final class SkyWarsGame implements FinlandiaGame {
             enterGhostMode(spec, level);
         }
         updateBossBar(server);
+    }
+
+    /**
+     * Equips every SkyWars player at match start with full Leather Armor and Stone Tools
+     * (Stone Sword, Stone Pickaxe, Stone Shovel — strictly NO axes in SkyWars!).
+     */
+    public static void giveStarterKit(ServerPlayer player) {
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
+        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.LEATHER_LEGGINGS));
+        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));
+        player.getInventory().setItem(0, new ItemStack(Items.STONE_SWORD));
+        player.getInventory().setItem(1, new ItemStack(Items.STONE_PICKAXE));
+        player.getInventory().setItem(2, new ItemStack(Items.STONE_SHOVEL));
+        player.getInventory().setSelectedSlot(0);
+        player.containerMenu.broadcastChanges();
     }
 
     private void releaseCagesAndStart(MinecraftServer server) {

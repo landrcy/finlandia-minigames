@@ -3,7 +3,9 @@
   "package": "io.github.landrcy.finlandia.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "GuiGraphicsExtractorCostBadgeMixin"
+    "GuiGraphicsExtractorCostBadgeMixin",
+    "InvisiblePlayerArmorLayerMixin",
+    "InvisiblePlayerWingsLayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

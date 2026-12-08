@@ -63,7 +63,7 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>Up to 8 players — 8 tall indestructible Bedrock pillars over the void, 1 player per pillar</li>
- *   <li>Live BossBar at the top counting down every 10–15 seconds for a random item from EVERY item in Minecraft</li>
+ *   <li>Live BossBar at the top counting down every 1–6 seconds for a random item from EVERY item in Minecraft</li>
  *   <li>Throwable Fireballs (selective soft-block destruction, strong knockback, damages everyone) and
  *       Bridge Eggs (builds a 2-wide wool bridge in mid-air) in the pool at 3&times; normal weight</li>
  *   <li>Last-one-standing PvP with Adventure Ghost Mode AND full Solo Mode support</li>
@@ -106,8 +106,8 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
     }
 
     public static final int MAX_PLAYERS = PillarsArenaBuilder.MAX_PLAYERS;
-    public static final int ITEM_INTERVAL_MIN_SECONDS = 10;
-    public static final int ITEM_INTERVAL_MAX_SECONDS = 15;
+    public static final int ITEM_INTERVAL_MIN_SECONDS = 1;
+    public static final int ITEM_INTERVAL_MAX_SECONDS = 6;
     public static final int ITEM_INTERVAL_MIN_TICKS = ITEM_INTERVAL_MIN_SECONDS * 20;
     public static final int ITEM_INTERVAL_MAX_TICKS = ITEM_INTERVAL_MAX_SECONDS * 20;
     private static final int CAGE_COUNTDOWN_TICKS = 3 * 20;
@@ -152,7 +152,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         this.sharedStates = sharedStates;
     }
 
-    /** Rolls the next random-item interval cleanly between 10 and 15 seconds (200–300 ticks). */
+    /** Rolls the next random-item interval cleanly between 1 and 6 seconds (20–120 ticks). */
     public static int rollNextItemIntervalTicks(RandomSource rng) {
         int seconds = ITEM_INTERVAL_MIN_SECONDS + rng.nextInt(ITEM_INTERVAL_MAX_SECONDS - ITEM_INTERVAL_MIN_SECONDS + 1);
         return seconds * 20;
@@ -202,14 +202,14 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "8 Bedrock pillars over the void • Random item every 10–15s!";
+        return "8 Bedrock pillars over the void • Random item every 1–6s!";
     }
 
     @Override
     public List<String> menuLore() {
         return List.of(
                 "Up to 8 players — 1 player on each tall Bedrock pillar",
-                "BossBar timer: EVERY item in Minecraft every 10–15 seconds!",
+                "BossBar timer: EVERY item in Minecraft every 1–6 seconds!",
                 "3x Fireballs (knockback + soft-block blast) & Bridge Eggs!",
                 "Last one standing wins — or play Solo anytime!"
         );
@@ -473,7 +473,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
 
     @Override
     public void openLobbyConfig(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("Pillars of Fortune: 8 Bedrock Pillars • Random Item every 10–15s • Solo or up to 8 players!")
+        player.sendSystemMessage(Component.literal("Pillars of Fortune: 8 Bedrock Pillars • Random Item every 1–6s • Solo or up to 8 players!")
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 
@@ -596,8 +596,8 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
                     sp,
                     Component.literal("GO!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
                     Component.literal(soloMode
-                            ? "Solo Mode • Random item every 10–15 seconds!"
-                            : "Knock everyone off their pillars • Item every 10–15s!").withStyle(ChatFormatting.AQUA),
+                            ? "Solo Mode • Random item every 1–6 seconds!"
+                            : "Knock everyone off their pillars • Item every 1–6s!").withStyle(ChatFormatting.AQUA),
                     0, 35, 10
             );
             SoundHelper.play(sp, SoundEvents.PLAYER_LEVELUP, 1.0f, 1.15f);
@@ -605,7 +605,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
 
         broadcast(server, Component.literal("========================================").withStyle(ChatFormatting.LIGHT_PURPLE));
         broadcast(server, Component.literal("  PILLARS OF FORTUNE" + (soloMode ? " (SOLO MODE)" : "")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        broadcast(server, Component.literal("  Random item from ALL of Minecraft every 10–15s!").withStyle(ChatFormatting.YELLOW));
+        broadcast(server, Component.literal("  Random item from ALL of Minecraft every 1–6s!").withStyle(ChatFormatting.YELLOW));
         broadcast(server, Component.literal("  Watch for 3x Fireballs & Bridge Eggs!").withStyle(ChatFormatting.AQUA));
         broadcast(server, Component.literal("========================================").withStyle(ChatFormatting.LIGHT_PURPLE));
         updateBossBar(server);
@@ -736,7 +736,7 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
             elapsedMatchSeconds++;
         }
 
-        // 1. 10–15 second random item timer & BossBar
+        // 1. 1–6 second random item timer & BossBar
         ticksUntilNextItem--;
         if (ticksUntilNextItem <= 0) {
             distributeRandomItemWave(server, level, false);

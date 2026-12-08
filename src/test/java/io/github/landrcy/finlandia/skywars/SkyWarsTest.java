@@ -129,4 +129,32 @@ class SkyWarsTest {
         assertEquals(4, SkyWarsGame.requiredReadyCount(6));
         assertEquals(6, SkyWarsGame.requiredReadyCount(8));
     }
+
+    @Test
+    void skyWarsChestsNeverSpawnLeatherArmorOrAxes() {
+        io.github.landrcy.finlandia.TestBootstrap.init();
+
+        RandomSource rng = RandomSource.create(5212026L);
+        int spearsSeen = 0;
+        for (SkyWarsChestTier tier : SkyWarsChestTier.values()) {
+            for (int i = 0; i < 400; i++) {
+                var loot = SkyWarsLootTable.generateLoot(tier, rng, null);
+                boolean hasBlock = false;
+                for (var stack : loot) {
+                    assertFalse(SkyWarsLootTable.isLeatherArmor(stack),
+                            "SkyWars chest (" + tier + ") must NEVER contain leather armor: " + stack);
+                    assertFalse(SkyWarsLootTable.isAxe(stack),
+                            "SkyWars chest (" + tier + ") must NEVER contain an axe: " + stack);
+                    if (stack.getItem() instanceof net.minecraft.world.item.BlockItem) {
+                        hasBlock = true;
+                    }
+                    if (SkyWarsLootTable.isSpear(stack)) {
+                        spearsSeen++;
+                    }
+                }
+                assertTrue(hasBlock, "Every SkyWars chest (" + tier + ") must contain building blocks");
+            }
+        }
+        assertTrue(spearsSeen > 100, "Spears should continue spawning across SkyWars chests");
+    }
 }

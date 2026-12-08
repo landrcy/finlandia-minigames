@@ -239,7 +239,7 @@ public final class BedWarsShopCatalog {
             "jump_pot", "Jump V Potion (45s)", "Leap over bed defenses with ease.",
             Items.POTION, 1, Currency.EMERALD, 1, SpecialKind.POTION_JUMP);
     public static final ShopOffer INVIS_POT = new ShopOffer(
-            "invis_pot", "Invisibility Potion (30s)", "Sneak up on enemy beds unseen.",
+            "invis_pot", "Invisibility Potion (30s)", "Sneak up unseen — hides your body AND worn armor too!",
             Items.POTION, 1, Currency.EMERALD, 2, SpecialKind.POTION_INVIS);
 
     public static final ShopOffer GOLDEN_APPLE = new ShopOffer(

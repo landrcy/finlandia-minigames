@@ -189,6 +189,7 @@ public final class SimulatedPlayerAudit {
         SKYWARS_JOIN,
         SKYWARS_SOLO_ACTIVE,
         BEDWARS_JOIN,
+        FFA_JOIN,
         SURVIVAL_JOIN,
         RETURN_HUB,
         DONE
@@ -239,7 +240,7 @@ public final class SimulatedPlayerAudit {
 
             this.stage = Stage.CONNECT_HUB;
             this.stageTicks = 0;
-            FinlandiaMod.LOGGER.info("[VERIFY-SIM] Connected simulated ServerPlayer '{}' for full 5-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars) + Hub + Survival audit.",
+            FinlandiaMod.LOGGER.info("[VERIFY-SIM] Connected simulated ServerPlayer '{}' for full 6-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA) + Hub + Survival audit.",
                     simPlayer.getPlainTextName());
         } catch (Throwable t) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Could not spawn simulated ServerPlayer: {}",
@@ -354,10 +355,11 @@ public final class SimulatedPlayerAudit {
                     // Verify forced thunderstorm was automatically cleared & rain/thunder are false everywhere!
                     boolean clearWeather = !vl.isRaining() && !vl.isThundering()
                             && !server.overworld().isRaining() && !server.overworld().isThundering();
-                    // Verify Dungeon of the Arbalist is UNVAULTED and registered as the 5th active minigame!
+                    // Verify Dungeon of the Arbalist & FFA are both registered in the 6-game active roster!
                     boolean arbalistRegistered = FinlandiaMod.getArcadeManager().getGame("arbalist").isPresent();
+                    boolean ffaRegistered = FinlandiaMod.getArcadeManager().getGame("ffa").isPresent();
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, encodeErrs={}",
+                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, encodeErrs={}",
                             simPlayer.level().dimension().identifier(),
                             String.format("%.1f", simPlayer.getX()),
                             String.format("%.1f", simPlayer.getY()),
@@ -370,13 +372,14 @@ public final class SimulatedPlayerAudit {
                             bbsCured,
                             clearWeather,
                             arbalistRegistered,
+                            ffaRegistered,
                             conn.encodeErrors);
                     if (simPlayer.level() != vl || !hasSpeed || !hasJump || !bbsCured || !clearWeather
-                            || !arbalistRegistered || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
+                            || !arbalistRegistered || !ffaRegistered || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
                     }
-                    clickMenuSlot(server, "arbalist", 31);
+                    clickMenuSlot(server, "arbalist", 30);
                     transition(Stage.ARBALIST_JOIN);
                 }
             }
@@ -525,7 +528,7 @@ public final class SimulatedPlayerAudit {
                             cobbleSafe, endStoneSafe, terraSafe, bedrockSafe, damagedSelf,
                             String.format("%.2f", kbMag), (conn.motionPackets - motionBefore));
 
-                    if (!solo || drops < 1 || nextTicks < 180 || nextTicks > 300 || invItems < 1
+                    if (!solo || drops < 1 || nextTicks < 1 || nextTicks > 120 || invItems < 1
                             || !woolBroken || !plankBroken || !cobbleSafe || !endStoneSafe || !terraSafe || !bedrockSafe
                             || !damagedSelf || !kbSynced) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Pillars Solo / Fireball test failed!");
@@ -626,10 +629,64 @@ public final class SimulatedPlayerAudit {
                 SkyWarsGame skyWars = FinlandiaMod.getArcadeManager().getSkyWarsGame();
                 if (skyWars.getState() == SkyWarsGame.State.ACTIVE && stageTicks >= 5) {
                     boolean solo = skyWars.isSoloMode();
+
+                    // Verify v5.2.1 starter kit: Full Leather Armor + Stone Sword, Stone Pickaxe, Stone Shovel (ZERO axes!)
+                    boolean starterKitOk = simPlayer.getItemBySlot(EquipmentSlot.HEAD).is(Items.LEATHER_HELMET)
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE)
+                            && simPlayer.getItemBySlot(EquipmentSlot.LEGS).is(Items.LEATHER_LEGGINGS)
+                            && simPlayer.getItemBySlot(EquipmentSlot.FEET).is(Items.LEATHER_BOOTS)
+                            && simPlayer.getInventory().getItem(0).is(Items.STONE_SWORD)
+                            && simPlayer.getInventory().getItem(1).is(Items.STONE_PICKAXE)
+                            && simPlayer.getInventory().getItem(2).is(Items.STONE_SHOVEL);
+                    for (int i = 0; i < simPlayer.getInventory().getContainerSize(); i++) {
+                        if (SkyWarsLootTable.isAxe(simPlayer.getInventory().getItem(i))) {
+                            starterKitOk = false;
+                        }
+                    }
+
+                    // Verify v5.2.1 Invisibility Hides Armor (players only — never non-player mobs!)
+                    boolean invisVisibleBefore = !io.github.landrcy.finlandia.core.InvisibleArmorHelper.shouldHideArmor(simPlayer);
+                    simPlayer.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.INVISIBILITY, 600, 0));
+                    boolean invisHidesPlayerArmor = io.github.landrcy.finlandia.core.InvisibleArmorHelper.shouldHideArmor(simPlayer);
+                    var rawEquipPkt = new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(
+                            simPlayer.getId(),
+                            List.of(
+                                    com.mojang.datafixers.util.Pair.of(EquipmentSlot.HEAD, simPlayer.getItemBySlot(EquipmentSlot.HEAD).copy()),
+                                    com.mojang.datafixers.util.Pair.of(EquipmentSlot.CHEST, simPlayer.getItemBySlot(EquipmentSlot.CHEST).copy()),
+                                    com.mojang.datafixers.util.Pair.of(EquipmentSlot.LEGS, simPlayer.getItemBySlot(EquipmentSlot.LEGS).copy()),
+                                    com.mojang.datafixers.util.Pair.of(EquipmentSlot.FEET, simPlayer.getItemBySlot(EquipmentSlot.FEET).copy()),
+                                    com.mojang.datafixers.util.Pair.of(EquipmentSlot.MAINHAND, simPlayer.getItemBySlot(EquipmentSlot.MAINHAND).copy())
+                            )
+                    );
+                    var maskedPkt = (net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket)
+                            io.github.landrcy.finlandia.core.InvisibleArmorHelper.maskPairingPacket(simPlayer, rawEquipPkt);
+                    boolean maskedAll4Armor = maskedPkt.getSlots().stream()
+                            .filter(p -> io.github.landrcy.finlandia.core.InvisibleArmorHelper.isArmorSlot(p.getFirst()))
+                            .allMatch(p -> p.getSecond().isEmpty());
+                    boolean keptMainhand = maskedPkt.getSlots().stream()
+                            .filter(p -> p.getFirst() == EquipmentSlot.MAINHAND)
+                            .allMatch(p -> p.getSecond().is(Items.STONE_SWORD));
+                    boolean realArmorStillWorn = simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE);
+                    var invisZombie = EntityTypes.ZOMBIE.create(sw, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                    boolean nonPlayerMobUntouched = true;
+                    if (invisZombie != null) {
+                        invisZombie.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.INVISIBILITY, 600, 0));
+                        nonPlayerMobUntouched = !io.github.landrcy.finlandia.core.InvisibleArmorHelper.shouldHideArmor(invisZombie);
+                        invisZombie.discard();
+                    }
+                    simPlayer.removeEffect(MobEffects.INVISIBILITY);
+                    boolean invisRestoresAfter = !io.github.landrcy.finlandia.core.InvisibleArmorHelper.shouldHideArmor(simPlayer)
+                            && io.github.landrcy.finlandia.core.InvisibleArmorHelper.buildArmorSyncList(simPlayer, false)
+                                    .stream().allMatch(p -> !p.getSecond().isEmpty());
+                    boolean invisHidesArmorOk = invisVisibleBefore && invisHidesPlayerArmor && maskedAll4Armor
+                            && keptMainhand && realArmorStillWorn && nonPlayerMobUntouched && invisRestoresAfter;
+
                     int populatedChests = 0;
                     int chestsWithBlocks = 0;
                     int plainVanillaTitles = 0;
                     int mainCommonViolations = 0;
+                    int leakedLeatherArmor = 0;
+                    int leakedAxes = 0;
                     var tiers = skyWars.getLockedChestTiers();
                     for (var anchor : SkyWarsArenaBuilder.getAllChestAnchors()) {
                         SkyWarsChestTier tier = tiers.get(anchor.pos());
@@ -642,9 +699,11 @@ public final class SimulatedPlayerAudit {
                             }
                             boolean nonEmpty = false;
                             for (int i = 0; i < cbe.getContainerSize(); i++) {
-                                if (!cbe.getItem(i).isEmpty()) {
+                                ItemStack st = cbe.getItem(i);
+                                if (!st.isEmpty()) {
                                     nonEmpty = true;
-                                    break;
+                                    if (SkyWarsLootTable.isLeatherArmor(st)) leakedLeatherArmor++;
+                                    if (SkyWarsLootTable.isAxe(st)) leakedAxes++;
                                 }
                             }
                             if (nonEmpty) populatedChests++;
@@ -657,7 +716,7 @@ public final class SimulatedPlayerAudit {
                             e -> e.entityTags().contains(SkyWarsGame.CHEST_TIMER_HOLO_TAG)).size();
 
                     // Roll 60 live top-tier chests + all-tier samples to verify blocks, enchanted Netherite,
-                    // Spears spawning, Mace, Fireworks, and ZERO "legendary"/"rarity" text on any item!
+                    // Spears spawning, Mace, Fireworks, ZERO leather armor, ZERO axes, and ZERO rarity text!
                     int legSamples = 60;
                     int legWithBlocks = 0;
                     int legWithEnchantedNetherite = 0;
@@ -670,6 +729,8 @@ public final class SimulatedPlayerAudit {
                         for (int s = 0; s < 20; s++) {
                             for (ItemStack st : SkyWarsLootTable.generateLoot(t, rng, server.registryAccess())) {
                                 if (SkyWarsLootTable.isSpear(st)) spearsRolled++;
+                                if (SkyWarsLootTable.isLeatherArmor(st)) leakedLeatherArmor++;
+                                if (SkyWarsLootTable.isAxe(st)) leakedAxes++;
                                 String itemNameLower = st.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
                                 if (itemNameLower.contains("legendary") || itemNameLower.contains("rarity")) {
                                     leakedRarityNameItems++;
@@ -687,7 +748,9 @@ public final class SimulatedPlayerAudit {
                         for (ItemStack st : legLoot) {
                             if (st.getItem() instanceof BlockItem) hasBlock = true;
                             if (SkyWarsLootTable.isSpear(st)) spearsRolled++;
-                            if ((st.is(Items.NETHERITE_SWORD) || st.is(Items.NETHERITE_AXE)
+                            if (SkyWarsLootTable.isLeatherArmor(st)) leakedLeatherArmor++;
+                            if (SkyWarsLootTable.isAxe(st)) leakedAxes++;
+                            if ((st.is(Items.NETHERITE_SWORD)
                                     || st.is(Items.NETHERITE_SPEAR)
                                     || st.is(Items.NETHERITE_HELMET) || st.is(Items.NETHERITE_CHESTPLATE)
                                     || st.is(Items.NETHERITE_LEGGINGS) || st.is(Items.NETHERITE_BOOTS))
@@ -750,16 +813,19 @@ public final class SimulatedPlayerAudit {
                             && skyWars.getChestRestockCount(testChestPos) == 3;
 
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] SkyWars LIVE => solo={}, filled={}/32, blocks={}/32, plainTitles={}/32, mainCommon={}, holos(before={},afterOpen={},afterRestock={}), spears={}, leakedRarityNames={}, topTier(blocks={}/{}, enchNeth={}/{}, mace={}, fw={}), respawn={}, tierLocked={}, timers=({}/{}/{}/{}) ok={}",
-                            solo, populatedChests, chestsWithBlocks, plainVanillaTitles, mainCommonViolations,
+                            "[VERIFY-SIM] SkyWars LIVE => solo={}, starterKit(leather+stoneNoAxe)={}, invisHidesArmor(mobSafe={})={}, filled={}/32, blocks={}/32, plainTitles={}/32, mainCommon={}, leakedLeather={}, leakedAxes={}, holos(before={},afterOpen={},afterRestock={}), spears={}, leakedRarityNames={}, topTier(blocks={}/{}, enchNeth={}/{}, mace={}, fw={}), respawn={}, tierLocked={}, timers=({}/{}/{}/{}) ok={}",
+                            solo, starterKitOk, nonPlayerMobUntouched, invisHidesArmorOk,
+                            populatedChests, chestsWithBlocks, plainVanillaTitles, mainCommonViolations,
+                            leakedLeatherArmor, leakedAxes,
                             holosBeforeOpen, holosAfterOpen1, holosAfterRestock1,
                             spearsRolled, leakedRarityNameItems,
                             legWithBlocks, legSamples, legWithEnchantedNetherite, legSamples, legWithMace, legWithFireworks,
                             chestRespawned, tierStayedLocked,
                             timer1Ticks / 20, timer2Ticks / 20, timer3Ticks / 20, timer4Ticks / 20, dynamicTimersOk);
 
-                    if (!solo || populatedChests != 32 || chestsWithBlocks != 32 || plainVanillaTitles != 32
-                            || mainCommonViolations != 0 || holosBeforeOpen != 0 || holosAfterOpen1 != 1
+                    if (!solo || !starterKitOk || !invisHidesArmorOk || populatedChests != 32 || chestsWithBlocks != 32
+                            || plainVanillaTitles != 32 || mainCommonViolations != 0 || leakedLeatherArmor != 0
+                            || leakedAxes != 0 || holosBeforeOpen != 0 || holosAfterOpen1 != 1
                             || holosAfterRestock1 != 0 || spearsRolled < 10 || leakedRarityNameItems != 0
                             || legWithBlocks != legSamples || legWithEnchantedNetherite != legSamples
                             || legWithMace < 1 || legWithFireworks < 1 || !chestRespawned
@@ -1185,6 +1251,39 @@ public final class SimulatedPlayerAudit {
                                 && partyMgr.removeMemberDirect(pLead)
                                 && partyMgr.getParty(pLead) == null;
 
+                        // Verify Bed Wars Void-Fall Drop Prevention (v5.3.0): cannot drop via Q OR inventory throw while falling into void!
+                        Vec3 savedBwPos = simPlayer.position();
+                        boolean savedOnGround = simPlayer.onGround();
+                        simPlayer.setPos(FinlandiaWorlds.BEDWARS_CENTER.getX() + 95.5,
+                                FinlandiaWorlds.BEDWARS_CENTER.getY() + 20.0,
+                                FinlandiaWorlds.BEDWARS_CENTER.getZ() + 95.5);
+                        simPlayer.setOnGround(false);
+                        boolean voidDetectedHigh = bwMgr.isFallingIntoVoid(simPlayer);
+                        simPlayer.getInventory().setItem(0, new ItemStack(Items.EMERALD, 5));
+                        simPlayer.getInventory().setSelectedSlot(0);
+                        AABB dropCheckBox = simPlayer.getBoundingBox().inflate(6.0);
+                        int itemsBeforeVoidDrop = vl.getEntities(EntityTypes.ITEM, dropCheckBox, e -> true).size();
+                        simPlayer.drop(false);
+                        simPlayer.drop(true);
+                        var invDropResult = simPlayer.drop(new ItemStack(Items.EMERALD, 3), false,
+                                net.minecraft.util.Prediction.SERVER_ONLY);
+                        int itemsAfterVoidDrop = vl.getEntities(EntityTypes.ITEM, dropCheckBox, e -> true).size();
+                        int emeraldsAfterVoidDrop = 0;
+                        for (int i = 0; i < simPlayer.getInventory().getContainerSize(); i++) {
+                            ItemStack st = simPlayer.getInventory().getItem(i);
+                            if (st.is(Items.EMERALD)) emeraldsAfterVoidDrop += st.getCount();
+                        }
+                        simPlayer.setPos(savedBwPos.x, savedBwPos.y, savedBwPos.z);
+                        simPlayer.setOnGround(true);
+                        boolean groundAllowsDrop = !bwMgr.isFallingIntoVoid(simPlayer);
+                        simPlayer.setOnGround(savedOnGround);
+                        simPlayer.getInventory().setItem(0, ItemStack.EMPTY);
+                        boolean voidDropBlockedOk = voidDetectedHigh
+                                && itemsAfterVoidDrop == itemsBeforeVoidDrop
+                                && invDropResult == null
+                                && emeraldsAfterVoidDrop >= 5
+                                && groundAllowsDrop;
+
                         boolean bwFbRulesOk = FireballRules.isFireballDestructible(Blocks.WOOL.white().defaultBlockState(), true)
                                 && FireballRules.isFireballDestructible(Blocks.OAK_PLANKS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.END_STONE.defaultBlockState(), true)
@@ -1192,7 +1291,7 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.2.0 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(40i/10g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, fbRules={}",
+                                "[VERIFY-SIM] Bed Wars v5.3.0 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(40i/10g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, fbRules={}",
                                 dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, gameModesOk, duel1v1Ok,
                                 genScaleSplitOk, partyOk, playerFinderLiveOk, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
@@ -1204,17 +1303,121 @@ public final class SimulatedPlayerAudit {
                                 String.format(java.util.Locale.ROOT, "%.2f", nearKbMag),
                                 sonicWallBlocked, sonicFarSafe, sonicLiveOk, (sonicItemOk && sonicLiveOk),
                                 slapDurLost, slapFishOk,
+                                voidDetectedHigh, emeraldsAfterVoidDrop, groundAllowsDrop, voidDropBlockedOk,
                                 bwFbRulesOk);
                         if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !gameModesOk || !duel1v1Ok
                                 || !genScaleSplitOk || !partyOk || !playerFinderLiveOk || !windChargeOk || !spearOk
                                 || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
                                 || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
-                                || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.2.0 checks failed!");
+                                || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !voidDropBlockedOk || !bwFbRulesOk) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.3.0 checks failed!");
                             failedChecks++;
                         }
                     } else {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Failed to spawn Sonic Boom/Slap Fish test targets!");
+                        failedChecks++;
+                    }
+                    clickMenuSlot(server, "ffa", 32);
+                    transition(Stage.FFA_JOIN);
+                }
+            }
+            case FFA_JOIN -> {
+                ServerLevel ffaLevel = server.getLevel(FinlandiaWorlds.FFA_DIMENSION);
+                ChunkPos sp = chunkOf(io.github.landrcy.finlandia.ffa.FfaGame.LOBBY_CENTER);
+                if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("FFA", ffaLevel, sp);
+                    var ffa = FinlandiaMod.getArcadeManager().getFfaGame();
+                    boolean inKitLobby = ffa.getPhase(simPlayer.getUUID()) == io.github.landrcy.finlandia.ffa.FfaGame.Phase.KIT_LOBBY
+                            && simPlayer.gameMode.getGameModeForPlayer() == GameType.CREATIVE;
+                    boolean bossBarSent = conn.bossBarPackets > 0;
+
+                    // 1. Verify NO command / barrier / debug / spawn-egg / nested shulker items allowed in Creative Lobby!
+                    ItemStack badShulker = new ItemStack(Items.SHULKER_BOX);
+                    badShulker.set(DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(
+                            List.of(new ItemStack(Items.STRUCTURE_BLOCK))));
+                    simPlayer.getInventory().setItem(10, new ItemStack(Items.COMMAND_BLOCK));
+                    simPlayer.getInventory().setItem(11, new ItemStack(Items.BARRIER));
+                    simPlayer.getInventory().setItem(12, new ItemStack(Items.DEBUG_STICK));
+                    simPlayer.getInventory().setItem(13, new ItemStack(Items.ZOMBIE_SPAWN_EGG));
+                    simPlayer.getInventory().setItem(14, badShulker);
+                    int strippedCount = io.github.landrcy.finlandia.ffa.FfaKitSanitizer.sanitizePlayer(simPlayer, false);
+                    boolean sanitizerOk = strippedCount == 5
+                            && simPlayer.getInventory().getItem(10).isEmpty()
+                            && simPlayer.getInventory().getItem(11).isEmpty()
+                            && simPlayer.getInventory().getItem(12).isEmpty()
+                            && simPlayer.getInventory().getItem(13).isEmpty()
+                            && simPlayer.getInventory().getItem(14).isEmpty();
+
+                    // 2. Verify non-OP /enchant, /ench, and /ffa enchant ALL work inside FFA Kit-Builder Lobby!
+                    simPlayer.getInventory().setItem(0, new ItemStack(Items.DIAMOND_SWORD));
+                    simPlayer.getInventory().setSelectedSlot(0);
+                    CommandSourceStack nonOpSrc = simPlayer.createCommandSourceStack();
+                    server.getCommands().performPrefixedCommand(nonOpSrc, "enchant minecraft:sharpness 5");
+                    server.getCommands().performPrefixedCommand(nonOpSrc, "ench minecraft:fire_aspect 2");
+                    server.getCommands().performPrefixedCommand(nonOpSrc, "ffa enchant minecraft:unbreaking 3");
+                    var enchReg = server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                    ItemStack enchantedSword = simPlayer.getInventory().getItem(0);
+                    int sharpLvl = enchantedSword.getEnchantments().getLevel(
+                            enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS));
+                    int fireLvl = enchantedSword.getEnchantments().getLevel(
+                            enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT));
+                    int unbLvl = enchantedSword.getEnchantments().getLevel(
+                            enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING));
+                    boolean enchantCmdsOk = sharpLvl == 5 && fireLvl == 2 && unbLvl == 3;
+
+                    // 3. Verify 16-chunk (4x4) randomly generated Overworld arena + 10-minute rotation interval
+                    var arena1 = ffa.getCurrentArena();
+                    boolean arena16ChunksOk = arena1 != null
+                            && arena1.getChunks().size() == 16
+                            && io.github.landrcy.finlandia.ffa.FfaGame.ROTATION_INTERVAL_SECONDS == 600;
+
+                    // 4. Verify Elytra Sky-Drop: high in sky, Survival, Elytra equipped, empty mainhand, 100% INVINCIBLE in sky!
+                    boolean dropped = ffa.dropIntoArena(simPlayer, server);
+                    boolean skyPhaseOk = dropped
+                            && ffa.getPhase(simPlayer.getUUID()) == io.github.landrcy.finlandia.ffa.FfaGame.Phase.SKY_DROPPING
+                            && simPlayer.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)
+                            && simPlayer.getMainHandItem().isEmpty()
+                            && arena1 != null && simPlayer.getY() >= arena1.maxSurfaceY() + 30;
+                    boolean skyInvincibleOk = !ffa.onAllowDamage(simPlayer, ffaLevel.damageSources().fall(), 20.0f)
+                            && !ffa.onAllowDamage(simPlayer, ffaLevel.damageSources().generic(), 20.0f);
+
+                    // 5. Verify Landing equips saved Custom Kit (with our enchanted Diamond Sword + Diamond Armor)!
+                    boolean landed = ffa.completeSkyLandingForTest(simPlayer);
+                    ItemStack landedSword = simPlayer.getInventory().getItem(0);
+                    boolean landedKitOk = landed
+                            && ffa.getPhase(simPlayer.getUUID()) == io.github.landrcy.finlandia.ffa.FfaGame.Phase.FIGHTING
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE)
+                            && landedSword.is(Items.DIAMOND_SWORD)
+                            && landedSword.getEnchantments().getLevel(
+                                    enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS)) == 5
+                            && landedSword.getEnchantments().getLevel(
+                                    enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT)) == 2
+                            && landedSword.getEnchantments().getLevel(
+                                    enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING)) == 3;
+
+                    // 6. Verify 10-minute chunk rotation picks 16 BRAND-NEW random chunks & re-drops active fighters with Elytra!
+                    var arena2 = ffa.rotateArenaSlice(ffaLevel, server, true);
+                    boolean rotationOk = arena1 != null && arena2 != null
+                            && arena2.rotationNumber() == arena1.rotationNumber() + 1
+                            && arena2.getChunks().size() == 16
+                            && (arena2.originChunkX() != arena1.originChunkX() || arena2.originChunkZ() != arena1.originChunkZ())
+                            && ffa.getPhase(simPlayer.getUUID()) == io.github.landrcy.finlandia.ffa.FfaGame.Phase.SKY_DROPPING
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA);
+
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] FFA LIVE => kitLobby(creative)={}, bossBar={}, sanitizer(stripped={})={}, enchantCmds(s={},fa={},u={})={}, arena16Chunks={}, skyDrop(elytra,y={})={}, skyInvincible={}, landedCustomKit={}, rotate16Chunks(rot1=({},{}),rot2=({},{}))={}",
+                            inKitLobby, bossBarSent, strippedCount, sanitizerOk,
+                            sharpLvl, fireLvl, unbLvl, enchantCmdsOk,
+                            arena16ChunksOk, String.format(java.util.Locale.ROOT, "%.1f", simPlayer.getY()),
+                            skyPhaseOk, skyInvincibleOk, landedKitOk,
+                            arena1 != null ? arena1.originChunkX() : 0, arena1 != null ? arena1.originChunkZ() : 0,
+                            arena2 != null ? arena2.originChunkX() : 0, arena2 != null ? arena2.originChunkZ() : 0,
+                            rotationOk);
+
+                    if (!inKitLobby || !bossBarSent || !sanitizerOk || !enchantCmdsOk || !arena16ChunksOk
+                            || !skyPhaseOk || !skyInvincibleOk || !landedKitOk || !rotationOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] FFA LIVE verification failed!");
                         failedChecks++;
                     }
                     clickMenuSlot(server, "survival", 47);
@@ -1229,6 +1432,11 @@ public final class SimulatedPlayerAudit {
                     double bbs = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
                     double atkSpd = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
                     double kbRes = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+                    if (simPlayer.gameMode.getGameModeForPlayer() != GameType.SURVIVAL) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Non-SURVIVAL mode leaked into Survival! mode={}",
+                                simPlayer.gameMode.getGameModeForPlayer());
+                        failedChecks++;
+                    }
                     if (simPlayer.hasEffect(MobEffects.SPEED) || simPlayer.hasEffect(MobEffects.JUMP_BOOST)) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Speed/Jump leaked into Survival!");
                         failedChecks++;
@@ -1265,7 +1473,7 @@ public final class SimulatedPlayerAudit {
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 5-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars) + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 6-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA) + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }

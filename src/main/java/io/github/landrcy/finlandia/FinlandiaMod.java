@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.2.0 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.3.0 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.2.0");
+                .orElse("5.3.0");
     }
 
     public static Identifier id(String path) {
@@ -78,9 +78,9 @@ public final class FinlandiaMod implements ModInitializer {
         // 1. Register Server -> Client HUD Sync Packet
         PayloadTypeRegistry.clientboundPlay().register(ServerHudSyncPayload.TYPE, ServerHudSyncPayload.CODEC);
 
-        // 2. Register Brigadier Commands (/hub, /lobby, /survival, /menu, /play, /leave, /bw, /finlandia)
+        // 2. Register Brigadier Commands (/hub, /lobby, /survival, /menu, /play, /leave, /bw, /ffa, /ench, /finlandia)
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                FinlandiaCommands.register(dispatcher, ARCADE));
+                FinlandiaCommands.register(dispatcher, registryAccess, ARCADE));
 
         // 3. Build Grand Sky Hub, Seed Real-Map Scoreboards, Init Maps & Optional Startup Verification
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {

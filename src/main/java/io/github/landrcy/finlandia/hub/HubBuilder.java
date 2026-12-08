@@ -82,7 +82,7 @@ public final class HubBuilder {
             new IslandTheme("makerswars", "Makers Wars II", "MineMakers v2.4.0 • 9 Arenas", ChatFormatting.GOLD,
                     () -> Blocks.POLISHED_ANDESITE, () -> Blocks.STONE_BRICKS, () -> Blocks.GOLD_BLOCK,
                     () -> Blocks.DEEPSLATE_BRICKS, () -> ParticleTypes.LAVA),
-            new IslandTheme("pillars", "Pillars of Fortune", "8 Bedrock Pillars • Random Item / 10-15s • Solo+", ChatFormatting.LIGHT_PURPLE,
+            new IslandTheme("pillars", "Pillars of Fortune", "8 Bedrock Pillars • Random Item / 1-6s • Solo+", ChatFormatting.LIGHT_PURPLE,
                     () -> Blocks.SMOOTH_STONE, () -> Blocks.POLISHED_DEEPSLATE, () -> Blocks.OBSIDIAN,
                     () -> Blocks.BEDROCK, () -> ParticleTypes.PORTAL),
             new IslandTheme("skywars", "SkyWars", "8 Floating Islands + Mid Citadel • Swords, Spears & Sky PvP!", ChatFormatting.AQUA,
@@ -91,6 +91,9 @@ public final class HubBuilder {
             new IslandTheme("arbalist", "Dungeon of the Arbalist", "Command Realm v1.1.4 • 64+ Crossbows & Bosses!", ChatFormatting.DARK_PURPLE,
                     () -> Blocks.DEEPSLATE_BRICKS, () -> Blocks.CRACKED_DEEPSLATE_BRICKS, () -> Blocks.POLISHED_BLACKSTONE,
                     () -> Blocks.DEEPSLATE_TILES, () -> ParticleTypes.SOUL_FIRE_FLAME),
+            new IslandTheme("ffa", "FFA", "16-Chunk Rotating World • Creative Kits & Elytra Sky-Drop!", ChatFormatting.YELLOW,
+                    () -> Blocks.SMOOTH_QUARTZ, () -> Blocks.POLISHED_BLACKSTONE, () -> Blocks.GOLD_BLOCK,
+                    () -> Blocks.QUARTZ_PILLAR, () -> ParticleTypes.FIREWORK),
             new IslandTheme(TARGET_SURVIVAL, "Survival Overworld", "Warp to Regular Survival World", ChatFormatting.GREEN,
                     () -> Blocks.GRASS_BLOCK, () -> Blocks.MOSS_BLOCK, () -> Blocks.OAK_LOG,
                     () -> Blocks.MOSSY_COBBLESTONE, () -> ParticleTypes.HAPPY_VILLAGER)
@@ -111,10 +114,10 @@ public final class HubBuilder {
 
     public static void ensureHubBuilt(ServerLevel voidLevel) {
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        // v5.2.0 underground beacon + 6-island hexagonal hub marker: BEACON at y-2, REDSTONE_BLOCK at y-4, AIR at y+1.
-        // Older hubs (including 5-island LAPIS_BLOCK) auto-refresh cleanly!
+        // v5.3.0 underground beacon + 7-island heptagonal hub marker: BEACON at y-2, COPPER_BLOCK at y-4, AIR at y+1.
+        // Older hubs (including 6-island REDSTONE_BLOCK & 5-island LAPIS_BLOCK) auto-refresh cleanly!
         boolean hasCurrentHub = voidLevel.getBlockState(c.offset(0, -2, 0)).is(Blocks.BEACON)
-                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.REDSTONE_BLOCK)
+                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().unaffected())
                 && voidLevel.getBlockState(c.offset(0, 1, 0)).isAir();
         if (hubBuilt && !cachedPortals.isEmpty() && hasCurrentHub) {
             return;
@@ -127,7 +130,8 @@ public final class HubBuilder {
 
         boolean isOverworldFallback = voidLevel.dimension().equals(Level.OVERWORLD);
         boolean isLegacyUpgrade = !hasCurrentHub
-                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.LAPIS_BLOCK)
+                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.REDSTONE_BLOCK)
+                || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.LAPIS_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.AMETHYST_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.NETHERITE_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.GOLD_BLOCK)
@@ -154,12 +158,12 @@ public final class HubBuilder {
         // 1. Build Grand Central Sky Island (radius 26) with underground beacon
         buildCentralIsland(voidLevel, cx, cy, cz);
 
-        // 2. Build 6 Massive Hexagonal Floating Islands + Wide Arched Sky-Bridges + Portals + NPCs + Landmarks
+        // 2. Build 7 Massive Heptagonal Floating Islands + Wide Arched Sky-Bridges + Portals + NPCs + Landmarks
         List<IslandPortal> builtPortals = new ArrayList<>();
         int count = ISLAND_THEMES.size();
         for (int i = 0; i < count; i++) {
             IslandTheme theme = ISLAND_THEMES.get(i);
-            // Angle 0 = North (-Z), moving clockwise every 60 degrees across 6 islands
+            // Angle 0 = North (-Z), moving clockwise evenly across all 7 islands
             double angleRad = Math.toRadians(i * (360.0 / count));
             double dirX = Math.sin(angleRad);
             double dirZ = -Math.cos(angleRad);
@@ -214,7 +218,7 @@ public final class HubBuilder {
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                         .append(Component.literal(" v" + FinlandiaMod.getModVersion()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("5 Authentic Minigames + Survival Overworld").withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal("6 Authentic Minigames + Survival Overworld").withStyle(ChatFormatting.WHITE))
                         .append(Component.literal("\n"))
                         .append(Component.literal("Cross any Grand Sky-Bridge or Right-Click ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal("★ Game Selector").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
@@ -347,7 +351,7 @@ public final class HubBuilder {
 
         // Sleek UNDERGROUND emerald beacon monument — buried below the plaza floor so ONLY
         // the flush glowing cyan glass tile & beacon beam rise seamlessly out of the center!
-        set(level, new BlockPos(cx, cy - 4, cz), Blocks.REDSTONE_BLOCK); // v5.2.0 6-island hexagonal hub marker
+        set(level, new BlockPos(cx, cy - 4, cz), Blocks.COPPER_BLOCK.waxed().unaffected()); // v5.3.0 7-island heptagonal hub marker
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 boolean isCenter = (dx == 0 && dz == 0);
@@ -546,6 +550,7 @@ public final class HubBuilder {
             case "islandfall" -> buildIslandFallLandmarks(level, leftWing, rightWing, backFocal);
             case "pillars" -> buildPillarsLandmarks(level, leftWing, rightWing, backFocal);
             case "skywars" -> buildSkyWarsLandmarks(level, leftWing, rightWing, backFocal);
+            case "ffa" -> buildFfaLandmarks(level, leftWing, rightWing, backFocal);
             case "spleef" -> buildSpleefLandmarks(level, leftWing, rightWing, backFocal);
             case "elytrarace" -> buildElytraLandmarks(level, backFocal, leftWing, rightWing, perpX, perpZ);
             case TARGET_SURVIVAL -> buildSurvivalLandmarks(level, leftWing, rightWing, backFocal);
@@ -672,6 +677,37 @@ public final class HubBuilder {
         set(level, back.above(9), Blocks.AIR);
         set(level, back.offset(0, 8, 2), Blocks.ENCHANTING_TABLE);
         set(level, back.offset(0, 1, 0), Blocks.SEA_LANTERN);
+    }
+
+    private static void buildFfaLandmarks(ServerLevel level, BlockPos left, BlockPos right, BlockPos back) {
+        // Twin Quartz & Gold Elytra Sky-Drop launch spires with cyan stained-glass wing crests
+        buildMiniTower(level, left, Blocks.QUARTZ_PILLAR, Blocks.GOLD_BLOCK, Blocks.SEA_LANTERN, 8);
+        buildMiniTower(level, right, Blocks.QUARTZ_PILLAR, Blocks.GOLD_BLOCK, Blocks.SEA_LANTERN, 8);
+        for (int s : new int[]{-2, 2}) {
+            set(level, left.offset(s, 7, 0), Blocks.STAINED_GLASS.cyan());
+            set(level, left.offset(s, 8, 0), Blocks.STAINED_GLASS.lightBlue());
+            set(level, right.offset(s, 7, 0), Blocks.STAINED_GLASS.cyan());
+            set(level, right.offset(s, 8, 0), Blocks.STAINED_GLASS.lightBlue());
+        }
+        // Rear Kit-Builder Forge Pavilion: Enchanting Table, Bookshelves, Anvil & soaring Gold/Diamond crest
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                boolean rim = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+                set(level, back.offset(dx, 0, dz), rim ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ);
+            }
+        }
+        set(level, back.above(1), Blocks.ENCHANTING_TABLE);
+        set(level, back.offset(-2, 1, 0), Blocks.BOOKSHELF);
+        set(level, back.offset(2, 1, 0), Blocks.BOOKSHELF);
+        set(level, back.offset(0, 1, 2), Blocks.ANVIL);
+        for (int[] c : new int[][]{{-2, -2}, {-2, 2}, {2, -2}, {2, 2}}) {
+            for (int h = 1; h <= 4; h++) {
+                set(level, back.offset(c[0], h, c[1]), h == 4 ? Blocks.SEA_LANTERN : Blocks.QUARTZ_PILLAR);
+            }
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            set(level, back.offset(dx, 5, 0), dx == 0 ? Blocks.DIAMOND_BLOCK : Blocks.GOLD_BLOCK);
+        }
     }
 
     private static void buildSpleefLandmarks(ServerLevel level, BlockPos left, BlockPos right, BlockPos back) {

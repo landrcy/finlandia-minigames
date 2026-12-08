@@ -11,8 +11,11 @@
     "BedWarsLightningArrowMixin",
     "BedWarsNoCraftingMixin",
     "BedWarsNoHungerMixin",
+    "EnchantCommandMixin",
+    "InvisiblePlayerArmorMixin",
     "MinecraftServerCreateLevelsMixin",
-    "ProtectedDropMixin"
+    "ProtectedDropMixin",
+    "ServerEntityInvisibleArmorMixin"
   ],
   "injectors": {
     "defaultRequire": 1

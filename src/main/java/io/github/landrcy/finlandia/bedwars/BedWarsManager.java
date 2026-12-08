@@ -341,6 +341,40 @@ public final class BedWarsManager {
         sessionByPlayer.clear();
     }
 
+    /**
+     * Returns true when a BedWars player is airborne over open void (no solid island/bridge block
+     * below them down to {@code voidY}), preventing them from throwing emeralds/diamonds/gear into
+     * the void while falling to their death.
+     */
+    public boolean isFallingIntoVoid(ServerPlayer player) {
+        BedWarsSession session = sessionByPlayer.get(player.getUUID());
+        if (session == null || player.onGround()) {
+            return false;
+        }
+        ServerLevel level = player.level();
+        int voidY = session.getArena().getVoidY();
+        if (player.getY() <= voidY + 12) {
+            return true;
+        }
+        int startY = Math.min(level.getMaxY(), (int) Math.floor(player.getY() - 0.1));
+        int minY = Math.max(level.getMinY(), voidY - 2);
+        double[] offsets = {-0.3, 0.3};
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (double ox : offsets) {
+            for (double oz : offsets) {
+                int bx = (int) Math.floor(player.getX() + ox);
+                int bz = (int) Math.floor(player.getZ() + oz);
+                for (int y = startY; y >= minY; y--) {
+                    var state = level.getBlockState(cursor.set(bx, y, bz));
+                    if (!state.isAir() && !state.is(io.github.landrcy.finlandia.block.FinlandiaBlocks.NOTHING_BLOCK)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
     public void cleanupStalePlayerMappings() {
         sessionByPlayer.entrySet().removeIf(entry -> !entry.getValue().isParticipant(entry.getKey()));
     }

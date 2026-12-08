@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.2.0 (MC 26.3) — Unvaulted Dungeon of the Arbalist (Command Realm v1.1.4, 64+ Crossbows, Procedural 5x5 Dungeons, Adventure Mode Castle & Kingdom, Bosses & Shops, fully audited & bug-fixed for MC 26.3 with isolated per-dimension GameRules and undead sunburn immunity), 6-Island Hexagonal Grand Sky Hub, Haste Pool & Speed Pool, 8 Bed Wars Gamemodes (1v1-4v4v4v4), Player-Count-Scaled & Evenly-Split Generators, /party System, Player Finder Enemy-Only Compass, Authentic Hypixel Bed Wars Maps (Ruins, Dreamgrove, Eastwood, Aquarium), Custom SkyWars, Makers Wars II, and Pillars of Fortune.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.3.0 (MC 26.3) — Brand-New 16-Chunk Rotating FFA (Creative Custom Kit Lobby with NO command items, /enchant & /ench, Elytra Sky-Drop with sky invincibility & instant kit on landing, 10-min random world chunk rotation), Bed Wars Void-Fall Drop Prevention, Invisibility Hides Worn Armor (Server + Client, players only), Faster 1-6s Pillars of Fortune Item Drops, SkyWars Full Leather & Stone Tools Starter Kit + No Leather Armor in Chests + No Axes Anywhere, 7-Island Heptagonal Grand Sky Hub, Unvaulted Dungeon of the Arbalist, Bed Wars (8 Gamemodes, 4 Hypixel Maps, Haste/Speed Pools, Player Finder, /party), Makers Wars II, and Survival Overworld.",
   "authors": [
     "landrcy"
   ],

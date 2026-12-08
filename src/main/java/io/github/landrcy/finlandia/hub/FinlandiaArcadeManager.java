@@ -6,6 +6,7 @@ import io.github.landrcy.finlandia.bedwars.BedWarsManager;
 import io.github.landrcy.finlandia.core.FinlandiaWorlds;
 import io.github.landrcy.finlandia.core.PlayerStateStore;
 import io.github.landrcy.finlandia.core.SoundHelper;
+import io.github.landrcy.finlandia.ffa.FfaGame;
 import io.github.landrcy.finlandia.games.FinlandiaGame;
 import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
 import io.github.landrcy.finlandia.pillars.PillarsOfFortuneGame;
@@ -46,7 +47,8 @@ import java.util.UUID;
 /**
  * Master controller for the • finlandia • Grand Floating-Islands Sky Hub,
  * walk-in island portals, island Villager NPCs, Nether Star Game Selector,
- * Survival Overworld portal, Void Bed Wars, Makers Wars II, Custom Pillars of Fortune, and Custom SkyWars.
+ * Survival Overworld portal, Void Bed Wars, Makers Wars II, Custom Pillars of Fortune,
+ * Custom SkyWars, Dungeon of the Arbalist, and Custom 16-Chunk FFA!
  */
 public final class FinlandiaArcadeManager {
 
@@ -60,6 +62,7 @@ public final class FinlandiaArcadeManager {
     private final BedWarsManager bedWarsManager = new BedWarsManager();
     private final PillarsOfFortuneGame pillarsGame = new PillarsOfFortuneGame(sharedStates);
     private final SkyWarsGame skyWarsGame = new SkyWarsGame(sharedStates);
+    private final FfaGame ffaGame = new FfaGame(sharedStates);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -72,6 +75,7 @@ public final class FinlandiaArcadeManager {
         registerGame(pillarsGame);
         registerGame(skyWarsGame);
         registerGame(new RealMapGame(RealMapSpec.ARBALIST, sharedStates));
+        registerGame(ffaGame);
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -92,6 +96,10 @@ public final class FinlandiaArcadeManager {
 
     public SkyWarsGame getSkyWarsGame() {
         return skyWarsGame;
+    }
+
+    public FfaGame getFfaGame() {
+        return ffaGame;
     }
 
     public boolean isGhost(UUID playerId) {
@@ -133,6 +141,7 @@ public final class FinlandiaArcadeManager {
             case "pof", "pillarsoffortune", "pillars_of_fortune" -> "pillars";
             case "sw", "sky_wars" -> "skywars";
             case "arb", "dungeon", "dungeonofthearbalist", "dungeon_of_the_arbalist" -> "arbalist";
+            case "freeforall", "free_for_all", "kitpvp", "kit" -> "ffa";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));
@@ -209,7 +218,7 @@ public final class FinlandiaArcadeManager {
         SoundHelper.sendTitle(
                 player,
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.literal("5 Minigames + Survival • Walk a Sky-Bridge or use ★ Star!").withStyle(ChatFormatting.AQUA),
+                Component.literal("6 Minigames + Survival • Walk a Sky-Bridge or use ★ Star!").withStyle(ChatFormatting.AQUA),
                 5, 45, 10
         );
         SoundHelper.play(player, SoundEvents.ENDERMAN_TELEPORT, 0.8f, 1.2f);

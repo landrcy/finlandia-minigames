@@ -36,6 +36,8 @@ import java.util.Optional;
  * <ul>
  *   <li>Chest GUI titles stay plain vanilla ("Chest") — tier is 100% invisible to players!</li>
  *   <li>EVERY chest always includes building blocks.</li>
+ *   <li>NEVER spawns leather armor (players spawn with full Leather Armor &amp; Stone Tools!) and
+ *       NEVER spawns axes anywhere in SkyWars!</li>
  *   <li>All 7 Minecraft 26.3 Spears (Wooden, Stone, Golden, Copper, Iron, Diamond, Netherite)
  *       can spawn naturally across the loot tiers with appropriate enchantments (Sharpness / Lunge).</li>
  *   <li>Top-tier chests always include enchanted Netherite gear (weapons/spears + armor) and
@@ -92,24 +94,42 @@ public final class SkyWarsLootTable {
                 || stack.is(Items.NETHERITE_SPEAR);
     }
 
+    public static boolean isLeatherArmor(ItemStack stack) {
+        return stack.is(Items.LEATHER_HELMET)
+                || stack.is(Items.LEATHER_CHESTPLATE)
+                || stack.is(Items.LEATHER_LEGGINGS)
+                || stack.is(Items.LEATHER_BOOTS);
+    }
+
+    public static boolean isAxe(ItemStack stack) {
+        return stack.is(net.minecraft.tags.ItemTags.AXES)
+                || stack.is(Items.WOODEN_AXE)
+                || stack.is(Items.STONE_AXE)
+                || stack.is(Items.GOLDEN_AXE)
+                || stack.is(Items.COPPER_AXE)
+                || stack.is(Items.IRON_AXE)
+                || stack.is(Items.DIAMOND_AXE)
+                || stack.is(Items.NETHERITE_AXE);
+    }
+
     private static List<ItemStack> generateCommon(RandomSource rng) {
         List<ItemStack> loot = new ArrayList<>();
         // Guaranteed building blocks (16..24)
         Item block = pick(rng, Items.OAK_PLANKS, Items.COBBLESTONE, Items.SPRUCE_PLANKS, Items.STONE);
         loot.add(new ItemStack(block, 16 + rng.nextInt(9)));
 
-        // Basic melee weapon (swords, axes, and spears!)
+        // Basic melee weapon (swords & spears ONLY — NO axes in SkyWars!)
         loot.add(new ItemStack(pick(rng,
-                Items.WOODEN_SWORD, Items.STONE_SWORD, Items.STONE_AXE,
-                Items.WOODEN_SPEAR, Items.STONE_SPEAR, Items.GOLDEN_SPEAR)));
-        if (rng.nextInt(100) < 60) {
-            loot.add(new ItemStack(pick(rng, Items.STONE_PICKAXE, Items.WOODEN_PICKAXE)));
+                Items.STONE_SWORD, Items.GOLDEN_SWORD,
+                Items.WOODEN_SPEAR, Items.STONE_SPEAR, Items.GOLDEN_SPEAR, Items.COPPER_SPEAR)));
+        if (rng.nextInt(100) < 45) {
+            loot.add(new ItemStack(pick(rng, Items.IRON_PICKAXE, Items.SHEARS)));
         }
 
-        // 1 basic armor piece (leather or gold)
+        // 1 basic armor upgrade (Golden or Chainmail — NEVER leather armor in chests!)
         loot.add(new ItemStack(pick(rng,
-                Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS,
-                Items.GOLDEN_HELMET, Items.GOLDEN_BOOTS)));
+                Items.GOLDEN_HELMET, Items.GOLDEN_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.GOLDEN_BOOTS,
+                Items.CHAINMAIL_HELMET, Items.CHAINMAIL_BOOTS)));
 
         // Basic food + light throwable/utility
         loot.add(new ItemStack(pick(rng, Items.BREAD, Items.COOKED_BEEF, Items.APPLE), 3 + rng.nextInt(3)));
@@ -127,9 +147,9 @@ public final class SkyWarsLootTable {
         Item block = pick(rng, Items.STONE_BRICKS, Items.OAK_PLANKS, Items.WOOL.white(), Items.COBBLESTONE);
         loot.add(new ItemStack(block, 24 + rng.nextInt(9)));
 
-        // Iron / Copper weapon (swords, axes, spears — occasionally enchanted!)
+        // Iron / Copper weapon (swords & spears ONLY — NO axes!)
         ItemStack weapon = new ItemStack(pick(rng,
-                Items.IRON_SWORD, Items.IRON_AXE, Items.STONE_SWORD,
+                Items.IRON_SWORD, Items.STONE_SWORD,
                 Items.COPPER_SPEAR, Items.IRON_SPEAR));
         if ((weapon.is(Items.IRON_SWORD) || weapon.is(Items.IRON_SPEAR) || weapon.is(Items.COPPER_SPEAR))
                 && rng.nextInt(100) < 35) {
@@ -250,19 +270,17 @@ public final class SkyWarsLootTable {
         loot.add(new ItemStack(pick(rng, Items.STONE_BRICKS, Items.END_STONE, Items.POLISHED_BLACKSTONE_BRICKS),
                 32 + rng.nextInt(17)));
 
-        // High-tier enchanted Diamond weapon (Sword, Spear, or Axe!)
+        // High-tier enchanted Diamond weapon (Sword or Spear ONLY — NO axes!)
         int wRoll = rng.nextInt(100);
         ItemStack weapon;
-        if (wRoll < 45) {
+        if (wRoll < 55) {
             weapon = new ItemStack(Items.DIAMOND_SWORD);
-        } else if (wRoll < 80) {
+        } else {
             weapon = new ItemStack(Items.DIAMOND_SPEAR);
             enchant(weapon, registries, Enchantments.LUNGE, 1 + rng.nextInt(2));
-        } else {
-            weapon = new ItemStack(Items.DIAMOND_AXE);
         }
         enchant(weapon, registries, Enchantments.SHARPNESS, 2 + rng.nextInt(2));
-        if ((weapon.is(Items.DIAMOND_SWORD) || weapon.is(Items.DIAMOND_SPEAR)) && rng.nextInt(100) < 45) {
+        if (rng.nextInt(100) < 45) {
             enchant(weapon, registries, Enchantments.FIRE_ASPECT, 1);
         }
         if (rng.nextInt(100) < 30) {
@@ -304,21 +322,18 @@ public final class SkyWarsLootTable {
                 36 + rng.nextInt(13)));
         loot.add(new ItemStack(Items.OBSIDIAN, 6 + rng.nextInt(5)));
 
-        // GUARANTEED Enchanted Netherite Weapon (Sword, Spear, or Axe!)
+        // GUARANTEED Enchanted Netherite Weapon (Sword or Spear ONLY — NO axes!)
         int nwRoll = rng.nextInt(100);
         ItemStack nethWeapon;
-        if (nwRoll < 45) {
+        if (nwRoll < 55) {
             nethWeapon = new ItemStack(Items.NETHERITE_SWORD);
             enchant(nethWeapon, registries, Enchantments.FIRE_ASPECT, 1 + rng.nextInt(2));
-        } else if (nwRoll < 80) {
+        } else {
             nethWeapon = new ItemStack(Items.NETHERITE_SPEAR);
             enchant(nethWeapon, registries, Enchantments.LUNGE, 2 + rng.nextInt(2));
             if (rng.nextInt(100) < 50) {
                 enchant(nethWeapon, registries, Enchantments.FIRE_ASPECT, 1);
             }
-        } else {
-            nethWeapon = new ItemStack(Items.NETHERITE_AXE);
-            enchant(nethWeapon, registries, Enchantments.EFFICIENCY, 4);
         }
         enchant(nethWeapon, registries, Enchantments.SHARPNESS, 3 + rng.nextInt(2));
         enchant(nethWeapon, registries, Enchantments.UNBREAKING, 3);

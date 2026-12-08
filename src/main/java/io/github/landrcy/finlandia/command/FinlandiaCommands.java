@@ -2,6 +2,7 @@ package io.github.landrcy.finlandia.command;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -13,14 +14,18 @@ import io.github.landrcy.finlandia.bedwars.BedWarsSession;
 import io.github.landrcy.finlandia.bedwars.BedWarsTeamColor;
 import io.github.landrcy.finlandia.core.FinlandiaWorlds;
 import io.github.landrcy.finlandia.core.PartyManager;
+import io.github.landrcy.finlandia.ffa.FfaGame;
 import io.github.landrcy.finlandia.games.FinlandiaGame;
 import io.github.landrcy.finlandia.hub.FinlandiaArcadeManager;
 import io.github.landrcy.finlandia.hub.GameSelectorMenu;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,15 +36,20 @@ import java.util.Optional;
 
 /**
  * Brigadier commands for {@code /hub}, {@code /lobby}, {@code /menu}, {@code /play}, {@code /ready},
- * {@code /party} ({@code /p}, {@code /pc}), {@code /bw}, and {@code /finlandia}.
+ * {@code /party} ({@code /p}, {@code /pc}), {@code /bw}, {@code /ffa}, {@code /ench}, and {@code /finlandia}.
  */
 public final class FinlandiaCommands {
 
     private FinlandiaCommands() {}
 
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, FinlandiaArcadeManager arcade) {
+    public static void register(
+            CommandDispatcher<CommandSourceStack> dispatcher,
+            CommandBuildContext buildContext,
+            FinlandiaArcadeManager arcade
+    ) {
         BedWarsManager bedWars = arcade.getBedWarsManager();
         PartyManager party = arcade.getPartyManager();
+        FfaGame ffa = arcade.getFfaGame();
 
         SuggestionProvider<CommandSourceStack> gameSuggestions = (ctx, builder) -> {
             String rem = builder.getRemaining().toLowerCase(Locale.ROOT);
@@ -166,7 +176,11 @@ public final class FinlandiaCommands {
         // /bw commands
         dispatcher.register(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions, modeSuggestions));
 
-        // /finlandia info + /finlandia bw ... + /finlandia play ... + /finlandia hub + /finlandia survival + /finlandia stopall
+        // /ffa commands & /ench shortcut (FFA Kit-Builder Lobby enchant helper)
+        dispatcher.register(buildFfaTree("ffa", buildContext, arcade, ffa));
+        dispatcher.register(buildFfaEnchantTree("ench", buildContext, ffa));
+
+        // /finlandia info + /finlandia bw ... + /finlandia ffa ... + /finlandia hub + /finlandia survival + /finlandia stopall
         dispatcher.register(Commands.literal("finlandia")
                 .executes(ctx -> {
                     sendServerInfo(ctx.getSource(), arcade);
@@ -202,7 +216,118 @@ public final class FinlandiaCommands {
                                     .withStyle(ChatFormatting.YELLOW), true);
                             return Command.SINGLE_SUCCESS;
                         }))
-                .then(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions, modeSuggestions)));
+                .then(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions, modeSuggestions))
+                .then(buildFfaTree("ffa", buildContext, arcade, ffa)));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildFfaEnchantTree(
+            String literal,
+            CommandBuildContext buildContext,
+            FfaGame ffa
+    ) {
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ctx.getSource().sendSuccess(() -> Component.literal("Usage (in FFA Kit Lobby): ")
+                            .withStyle(ChatFormatting.YELLOW)
+                            .append(Component.literal("/enchant <enchantment> [level]").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD))
+                            .append(Component.literal(" or ").withStyle(ChatFormatting.YELLOW))
+                            .append(Component.literal("/ench clear").withStyle(ChatFormatting.AQUA)), false);
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("clear").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    return ffa.clearHeldEnchantments(player) ? Command.SINGLE_SUCCESS : 0;
+                }))
+                .then(Commands.argument("enchantment", ResourceArgument.resource(buildContext, Registries.ENCHANTMENT))
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            var holder = ResourceArgument.getEnchantment(ctx, "enchantment");
+                            return ffa.enchantHeldItem(player, holder, holder.value().getMaxLevel())
+                                    ? Command.SINGLE_SUCCESS : 0;
+                        })
+                        .then(Commands.argument("level", IntegerArgumentType.integer(0, 10))
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    var holder = ResourceArgument.getEnchantment(ctx, "enchantment");
+                                    int level = IntegerArgumentType.getInteger(ctx, "level");
+                                    return ffa.enchantHeldItem(player, holder, level)
+                                            ? Command.SINGLE_SUCCESS : 0;
+                                })));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildFfaTree(
+            String literal,
+            CommandBuildContext buildContext,
+            FinlandiaArcadeManager arcade,
+            FfaGame ffa
+    ) {
+        Command<CommandSourceStack> dropCmd = ctx -> {
+            ServerPlayer player = ctx.getSource().getPlayerOrException();
+            if (!ffa.isParticipant(player.getUUID())) {
+                arcade.joinGame(player, "ffa", ctx.getSource().getServer());
+                return Command.SINGLE_SUCCESS;
+            }
+            return ffa.dropIntoArena(player, ctx.getSource().getServer()) ? Command.SINGLE_SUCCESS : 0;
+        };
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "ffa", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("help").executes(ctx -> {
+                    sendFfaHelp(ctx.getSource());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("drop").executes(dropCmd))
+                .then(Commands.literal("play").executes(dropCmd))
+                .then(Commands.literal("lobby").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!ffa.isParticipant(player.getUUID())) {
+                        arcade.joinGame(player, "ffa", ctx.getSource().getServer());
+                        return Command.SINGLE_SUCCESS;
+                    }
+                    return ffa.returnToLobby(player, ctx.getSource().getServer()) ? Command.SINGLE_SUCCESS : 0;
+                }))
+                .then(Commands.literal("savekit").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    return ffa.saveCurrentKit(player) ? Command.SINGLE_SUCCESS : 0;
+                }))
+                .then(Commands.literal("starter").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    return ffa.loadStarterKitInLobby(player) ? Command.SINGLE_SUCCESS : 0;
+                }))
+                .then(Commands.literal("clear").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    return ffa.clearLobbyInventory(player) ? Command.SINGLE_SUCCESS : 0;
+                }))
+                .then(buildFfaEnchantTree("enchant", buildContext, ffa))
+                .then(Commands.literal("rotate")
+                        .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)
+                                || (src.getEntity() instanceof ServerPlayer sp
+                                && ffa.isParticipant(sp.getUUID())
+                                && ffa.getParticipantCount() <= 1))
+                        .executes(ctx -> {
+                            ServerLevel ffaLevel = ctx.getSource().getServer().getLevel(FinlandiaWorlds.FFA_DIMENSION);
+                            if (ffaLevel == null) {
+                                ctx.getSource().sendFailure(Component.literal("Dimension finlandia:ffa is unavailable."));
+                                return 0;
+                            }
+                            ffa.rotateArenaSlice(ffaLevel, ctx.getSource().getServer(), true);
+                            return Command.SINGLE_SUCCESS;
+                        }));
+    }
+
+    private static void sendFfaHelp(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("• FFA Commands (16-Chunk Custom Kit PvP) •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+        source.sendSuccess(() -> Component.literal("  /ffa").withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal(" - Join the Creative Kit-Builder Sky Lobby (NO command items!)").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /enchant <enchantment> [level]").withStyle(ChatFormatting.LIGHT_PURPLE)
+                .append(Component.literal(" (or /ench, /ffa enchant) - Enchant your held item in Kit Lobby").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /ffa drop (or /ffa play)").withStyle(ChatFormatting.GREEN)
+                .append(Component.literal(" - Save kit & Sky-Drop with Elytra (invincible -> kit on land!)").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /ffa savekit | /ffa starter | /ffa clear | /ffa lobby").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(" - Manage custom kit or return to Kit Lobby").withStyle(ChatFormatting.GRAY)), false);
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildPartyTree(
@@ -519,7 +644,7 @@ public final class FinlandiaCommands {
             names.append(g.displayName());
         }
         source.sendSuccess(() -> Component.literal("Games (" + arcade.getGames().size() + "): " + names).withStyle(ChatFormatting.GRAY), false);
-        source.sendSuccess(() -> Component.literal("Commands: /hub | /survival | /menu | /play <game> | /party | /ready | /bw mode <1v1..4v4v4v4> | /leave")
+        source.sendSuccess(() -> Component.literal("Commands: /hub | /survival | /menu | /play <game> | /ffa | /enchant | /party | /ready | /bw | /leave")
                 .withStyle(ChatFormatting.YELLOW), false);
     }
 
@@ -530,7 +655,9 @@ public final class FinlandiaCommands {
         source.sendSuccess(() -> Component.literal("  /survival").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Warp back to the regular Survival Overworld").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /menu (or /play <game>)").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal(" - Open the Game Selector menu (4 games)").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal(" - Open the Game Selector menu (6 games)").withStyle(ChatFormatting.GRAY)), false);
+        source.sendSuccess(() -> Component.literal("  /ffa | /ffa drop | /enchant <name> [lvl]").withStyle(ChatFormatting.LIGHT_PURPLE)
+                .append(Component.literal(" - 16-Chunk FFA: Creative Kit Lobby, /enchant & Elytra Sky-Drop!").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /party (or /p)").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Create & lead a party (invite, warp, chat, team together)").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /ready (or /bw ready)").withStyle(ChatFormatting.YELLOW)
