@@ -94,7 +94,9 @@ public final class TntFallGame implements FinlandiaGame {
         NUKE(60, 7.5, 9.5, 16.0f, 2.40, 28, 0.50f),
         BLACK_HOLE(50, 5.2, 6.8, 11.0f, 2.35, 22, 0.50f),
         LANDMINE(0, 3.6, 5.2, 10.5f, 1.55, 14, 0.50f),
-        AIRSTRIKE_BOMB(28, 3.2, 4.6, 8.5f, 1.35, 10, 0.50f);
+        AIRSTRIKE_BOMB(28, 3.2, 4.6, 8.5f, 1.35, 10, 0.50f),
+        TNT_SWORD(0, 2.2, 3.2, 4.5f, 1.20, 6, 0.0f),
+        EXPLOSIVE_MACE(0, 2.8, 4.0, 5.5f, 1.40, 8, 0.0f);
 
         public final int fuseTicks;
         public final double blastRadius;
@@ -1135,28 +1137,81 @@ public final class TntFallGame implements FinlandiaGame {
             UUID ownerId,
             TntType type
     ) {
+        detonateScaledExplosion(
+                server, level, center, ownerId, type,
+                type.blastRadius, type.supportRadius, type.maxDamage, type.knockback, type.flingBlocks, false
+        );
+    }
+
+    /**
+     * Triggers an <b>Explosive Mace</b> seismic blast whose radius, support shatter, flung sand debris,
+     * damage, and knockback scale dynamically with {@code fallDistance} (synergizing with Launch TNT &amp; multi-layer drops!).
+     */
+    public void detonateMaceExplosion(
+            MinecraftServer server,
+            ServerLevel level,
+            Vec3 center,
+            UUID ownerId,
+            double fallDistance
+    ) {
+        double clampedFall = Math.max(0.0, Math.min(14.0, fallDistance));
+        double scale = clampedFall >= 2.0 ? (clampedFall - 1.5) / 12.5 : 0.0; // 0.0 -> 1.0 across 2..14 blocks
+        double blastR = TntType.EXPLOSIVE_MACE.blastRadius + scale * 3.2;     // 2.8 -> 6.0 blocks!
+        double supportR = TntType.EXPLOSIVE_MACE.supportRadius + scale * 3.8; // 4.0 -> 7.8 blocks!
+        float maxDmg = (float) (TntType.EXPLOSIVE_MACE.maxDamage + scale * 8.0); // 5.5 -> 13.5 bonus blast dmg!
+        double kb = TntType.EXPLOSIVE_MACE.knockback + scale * 0.85;          // 1.40 -> 2.25 knockback!
+        int fling = TntType.EXPLOSIVE_MACE.flingBlocks + (int) Math.round(scale * 16.0); // 8 -> 24 chunks!
+        boolean heavy = clampedFall >= 4.0;
+        detonateScaledExplosion(server, level, center, ownerId, TntType.EXPLOSIVE_MACE,
+                blastR, supportR, maxDmg, kb, fling, heavy);
+    }
+
+    private void detonateScaledExplosion(
+            MinecraftServer server,
+            ServerLevel level,
+            Vec3 center,
+            UUID ownerId,
+            TntType type,
+            double blastRadius,
+            double supportRadius,
+            float maxDamage,
+            double knockback,
+            int flingBlocks,
+            boolean heavyMaceSmash
+    ) {
         totalExplosionsTriggered++;
 
         // 1. Visual + Audio explosion punch
-        level.sendParticles(type == TntType.NUKE ? ParticleTypes.EXPLOSION_EMITTER : ParticleTypes.EXPLOSION,
-                center.x, center.y, center.z, type == TntType.NUKE ? 6 : 2,
-                type == TntType.NUKE ? 2.5 : 0.6, type == TntType.NUKE ? 1.8 : 0.6, type == TntType.NUKE ? 2.5 : 0.6, 0.05);
+        boolean bigEmitter = (type == TntType.NUKE) || heavyMaceSmash;
+        level.sendParticles(bigEmitter ? ParticleTypes.EXPLOSION_EMITTER : ParticleTypes.EXPLOSION,
+                center.x, center.y, center.z, type == TntType.NUKE ? 6 : (heavyMaceSmash ? 3 : 2),
+                bigEmitter ? 1.8 : 0.6, bigEmitter ? 1.4 : 0.6, bigEmitter ? 1.8 : 0.6, 0.05);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, center.x, center.y, center.z,
-                type == TntType.NUKE ? 36 : 12, type.blastRadius * 0.4, 0.8, type.blastRadius * 0.4, 0.08);
+                bigEmitter ? 28 : 12, blastRadius * 0.4, 0.8, blastRadius * 0.4, 0.08);
         if (type == TntType.BLACK_HOLE) {
             level.sendParticles(ParticleTypes.SONIC_BOOM, center.x, center.y + 0.5, center.z, 3, 1.2, 0.8, 1.2, 0.0);
             level.playSound(null, center.x, center.y, center.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.BLOCKS, 1.6f, 0.85f);
         } else if (type == TntType.LAUNCH) {
             level.playSound(null, center.x, center.y, center.z, SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.BLOCKS, 1.4f, 1.15f);
             level.playSound(null, center.x, center.y, center.z, SoundEvents.SLIME_BLOCK_BREAK, SoundSource.BLOCKS, 1.2f, 1.25f);
+        } else if (type == TntType.EXPLOSIVE_MACE) {
+            level.playSound(null, center.x, center.y, center.z,
+                    heavyMaceSmash ? SoundEvents.MACE_SMASH_GROUND_HEAVY : SoundEvents.MACE_SMASH_GROUND,
+                    SoundSource.PLAYERS, 1.6f, heavyMaceSmash ? 0.85f : 1.05f);
+            level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(),
+                    SoundSource.BLOCKS, heavyMaceSmash ? 1.75f : 1.2f, heavyMaceSmash ? 0.8f : 1.1f);
+            if (heavyMaceSmash) {
+                level.sendParticles(ParticleTypes.SONIC_BOOM, center.x, center.y + 0.4, center.z, 2, 0.9, 0.4, 0.9, 0.0);
+            }
         } else {
             level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS,
-                    type == TntType.NUKE ? 2.4f : 1.35f, type == TntType.NUKE ? 0.65f : 1.0f);
+                    type == TntType.NUKE ? 2.4f : (type == TntType.TNT_SWORD ? 1.05f : 1.35f),
+                    type == TntType.NUKE ? 0.65f : (type == TntType.TNT_SWORD ? 1.3f : 1.0f));
         }
 
         // 2. Shatter hidden Tinted Glass supports in supportRadius AND fling inner gravity blocks outward!
         int maxLobbyProtectedY = TntFallArenaBuilder.ARENA_ORIGIN.getY() + TntFallArenaBuilder.LOBBY_OFFSET_Y - 3;
-        int ir = (int) Math.ceil(type.supportRadius);
+        int ir = (int) Math.ceil(supportRadius);
         BlockPos origin = BlockPos.containing(center);
         List<BlockPos> gravityCandidates = new ArrayList<>();
         List<BlockPos> supportsToShatter = new ArrayList<>();
@@ -1169,19 +1224,19 @@ public final class TntFallGame implements FinlandiaGame {
                     BlockPos p = origin.offset(dx, dy, dz);
                     if (p.getY() >= maxLobbyProtectedY) continue;
                     double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                    if (dist > type.supportRadius) continue;
+                    if (dist > supportRadius) continue;
 
                     BlockState bs = level.getBlockState(p);
                     if (bs.isAir()) continue;
 
                     if (TntFallArenaBuilder.isSupportBlock(bs)) {
                         supportsToShatter.add(p);
-                    } else if (dist <= type.blastRadius) {
+                    } else if (dist <= blastRadius) {
                         if (TntFallArenaBuilder.isGravityBlock(bs)) {
                             gravityCandidates.add(p);
                         } else if (bs.getBlock() instanceof LeavesBlock) {
                             leavesToBreak.add(p);
-                        } else if (bs.is(Blocks.CHEST) && dist <= type.blastRadius * 0.8) {
+                        } else if (bs.is(Blocks.CHEST) && dist <= blastRadius * 0.8) {
                             chestsToSpill.add(p);
                         } else if (bs.is(Blocks.CRIMSON_PRESSURE_PLATE)) {
                             level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
@@ -1213,12 +1268,12 @@ public final class TntFallGame implements FinlandiaGame {
         // 2c. Fling inner gravity blocks outward as real FallingBlockEntity projectiles + carve crater!
         RandomSource rng = level.getRandom();
         int flung = 0;
-        int stride = Math.max(1, gravityCandidates.size() / Math.max(1, type.flingBlocks));
+        int stride = Math.max(1, gravityCandidates.size() / Math.max(1, flingBlocks));
         for (int i = 0; i < gravityCandidates.size(); i++) {
             BlockPos gp = gravityCandidates.get(i);
             BlockState gs = level.getBlockState(gp);
             if (!TntFallArenaBuilder.isGravityBlock(gs)) continue;
-            if (flung < type.flingBlocks && (i % stride == 0)) {
+            if (flung < flingBlocks && (i % stride == 0)) {
                 FallingBlockEntity fb = FallingBlockEntity.fall(level, gp, gs);
                 fb.disableDrop();
                 Vec3 dir = new Vec3(gp.getX() + 0.5 - center.x, gp.getY() + 0.6 - center.y, gp.getZ() + 0.5 - center.z);
@@ -1250,8 +1305,8 @@ public final class TntFallGame implements FinlandiaGame {
             }
         }
 
-        // 4. Player damage, knockback & void-kill credit (50% self-damage reduction; Launch TNT max 1.5 HP!)
-        double dmgRadius = type.blastRadius + 2.2;
+        // 4. Player damage, knockback & void-kill credit (50% self-damage reduction; Launch TNT max 1.5 HP; TNT Sword/Mace ZERO self-hit!)
+        double dmgRadius = blastRadius + 2.2;
         AABB hitBox = new AABB(
                 center.x - dmgRadius, center.y - dmgRadius, center.z - dmgRadius,
                 center.x + dmgRadius, center.y + dmgRadius, center.z + dmgRadius
@@ -1265,9 +1320,13 @@ public final class TntFallGame implements FinlandiaGame {
             double dist = vPos.distanceTo(center);
             if (dist > dmgRadius) continue;
 
-            double falloff = Math.max(0.25, 1.0 - (dist / dmgRadius));
             boolean isSelf = ownerId != null && ownerId.equals(victim.getUUID());
-            float damage = (float) (type.maxDamage * falloff);
+            if (isSelf && (type == TntType.TNT_SWORD || type == TntType.EXPLOSIVE_MACE)) {
+                continue; // Melee explosive weapons never hurt or knock back their own wielder!
+            }
+
+            double falloff = Math.max(0.25, 1.0 - (dist / dmgRadius));
+            float damage = (float) (maxDamage * falloff);
             if (isSelf) {
                 damage *= type.selfDamageMult;
                 if (type == TntType.LAUNCH) {
@@ -1292,7 +1351,7 @@ public final class TntFallGame implements FinlandiaGame {
                 pushDir = new Vec3(look.x, 0.9, look.z);
             }
             Vec3 norm = pushDir.normalize();
-            double kbMag = type.knockback * (0.45 + 0.55 * falloff);
+            double kbMag = knockback * (0.45 + 0.55 * falloff);
             double vy;
             if (type == TntType.LAUNCH) {
                 Vec3 look = victim.getLookAngle();
@@ -1431,7 +1490,49 @@ public final class TntFallGame implements FinlandiaGame {
         return true;
     }
 
-    // --- Gameplay Hooks (Auto-Lit TNT, 8 Custom TNTs, Leaf-Only Bridges!) ---
+    // --- Gameplay Hooks (TNT Sword, Explosive Mace, Auto-Lit TNT, 8 Custom TNTs, Leaf-Only Bridges!) ---
+
+    @Override
+    public InteractionResult onAttackEntity(ServerPlayer player, Entity target) {
+        if (state != State.ACTIVE || isGhost(player.getUUID()) || target == null || !target.isAlive()) {
+            return InteractionResult.PASS;
+        }
+        if (target instanceof ServerPlayer spTarget && isGhost(spTarget.getUUID())) {
+            return InteractionResult.FAIL;
+        }
+        ItemStack held = player.getMainHandItem();
+        if (held.isEmpty() || player.getCooldowns().isOnCooldown(held)) {
+            return InteractionResult.PASS;
+        }
+        ServerLevel level = (ServerLevel) player.level();
+        MinecraftServer server = level.getServer();
+        if (server == null) return InteractionResult.PASS;
+
+        if (TntFallItems.isTntSword(held)) {
+            player.getCooldowns().addCooldown(held, 30); // 1.5s explosive strike cooldown
+            detonateCustomExplosion(server, level, target.position().add(0.0, 0.5, 0.0),
+                    player.getUUID(), TntType.TNT_SWORD);
+            return InteractionResult.PASS; // Still apply normal iron sword hit!
+        }
+        if (TntFallItems.isExplosiveMace(held)) {
+            double fallDist = player.fallDistance;
+            player.getCooldowns().addCooldown(held, 40); // 2.0s seismic smash cooldown
+            detonateMaceExplosion(server, level, target.position().add(0.0, 0.4, 0.0),
+                    player.getUUID(), fallDist);
+            if (fallDist >= 2.0) {
+                player.fallDistance = 0.0;
+                player.setDeltaMovement(player.getDeltaMovement().x * 0.5, 0.48, player.getDeltaMovement().z * 0.5);
+                if (player.connection != null) {
+                    player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                }
+                SoundHelper.sendActionBar(player,
+                        Component.literal("☄ SEISMIC MACE SMASH! (" + String.format(java.util.Locale.ROOT, "%.1f", fallDist) + "m drop!)")
+                                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            }
+            return InteractionResult.PASS; // Still apply normal Mace hit!
+        }
+        return InteractionResult.PASS;
+    }
 
     @Override
     public InteractionResult onUseItem(ServerPlayer player, InteractionHand hand) {
@@ -1516,6 +1617,22 @@ public final class TntFallGame implements FinlandiaGame {
         // Allow opening chests cleanly!
         if (clickedState.is(Blocks.CHEST) && !player.isShiftKeyDown()) {
             return InteractionResult.PASS;
+        }
+
+        // Explosive Mace Ground Slam when diving onto an island deck (fallDistance >= 2.5m)!
+        if (TntFallItems.isExplosiveMace(held) && !player.getCooldowns().isOnCooldown(held) && player.fallDistance >= 2.5) {
+            MinecraftServer server = level.getServer();
+            if (server != null) {
+                double fallDist = player.fallDistance;
+                player.fallDistance = 0.0;
+                player.getCooldowns().addCooldown(held, 60); // 3.0s ground-slam cooldown
+                detonateMaceExplosion(server, level, Vec3.atCenterOf(clickedPos).add(0.0, 0.5, 0.0),
+                        player.getUUID(), fallDist);
+                SoundHelper.sendActionBar(player,
+                        Component.literal("☄ EXPLOSIVE MACE GROUND SLAM! (" + String.format(java.util.Locale.ROOT, "%.1f", fallDist) + "m!)")
+                                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                return InteractionResult.SUCCESS;
+            }
         }
 
         String id = TntFallItems.getItemId(held);

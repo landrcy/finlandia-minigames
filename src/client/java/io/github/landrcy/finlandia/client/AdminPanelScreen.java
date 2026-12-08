@@ -164,7 +164,7 @@ public final class AdminPanelScreen extends Screen {
                     new ActionDef("give_all_tnts", "☢ Give All 8 Custom TNTs", false),
                     new ActionDef("give_leaves", "🍃 +64 Decaying Leaves", false),
                     new ActionDef("toggle_tnt_rain", "🌧 Toggle TNT Rain Chaos", false),
-                    new ActionDef("give_tnt_bow", "🏹 TNT Bow + 32 Arrows", false)
+                    new ActionDef("give_tnt_bow", "⚔ TNT Sword, Mace & Bow", false)
             ))
     );
 

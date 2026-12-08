@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.6.0`)
+# • finlandia • Minigames Mod (`v5.6.1`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including brand-new **TNT Fall**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **10 bespoke outer realm islands at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **TNT Fall** with **TNT Sword**, **Explosive Mace**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **10 bespoke outer realm islands at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.6` → `5.5.7`).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → **`5.6.0`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.0` → **`5.6.1`**).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.1`
+- **TNT Fall Explosive Melee Weapons (custom 16×16 handheld pixel-art sprites!) ([`TntFallItems`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallItems.java), [`TntFallGame`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallGame.java), [`TntFallLootTable`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallLootTable.java))**:
+  - **TNT Sword** (Unbreakable Iron Sword — Starter, Mid & Refill chests): Every melee hit triggers a snappy explosion right on the enemy (`1.5s` cooldown) that shatters island supports beneath their feet with **zero self-damage & zero self-knockback**!
+  - **☄ Explosive Mace** (Unbreakable Mace — Mid, Refill & rare Starter chests): Melee smashes trigger a **height-scaled seismic explosion** (from `2.8`-block up to a massive `6.0`-block blast & `7.8`-block avalanche shatter on high drops, resetting your fall distance with a rebound bounce!), PLUS **Right-Click Ground Slam** when falling (`>= 2.5m`) to trigger a seismic crater right where you dive — with **zero self-damage**!
+  - Both weapons are also available in 1 click from the **TNT Fall** tab of the `P` Secret Admin Panel!
 
 ## What's New in `v5.6.0`
 - **Brand-New 10th Minigame — *TNT Fall* (`finlandia:tnt_fall`, center slot in `★ Game Selector` & `/play tntfall`) ([`TntFallGame`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallGame.java), [`TntFallArenaBuilder`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallArenaBuilder.java), [`TntFallItems`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallItems.java), [`TntFallLootTable`](src/main/java/io/github/landrcy/finlandia/tntfall/TntFallLootTable.java), [`TntFallArrowMixin`](src/main/java/io/github/landrcy/finlandia/mixin/TntFallArrowMixin.java))**:

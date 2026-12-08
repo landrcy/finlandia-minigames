@@ -1121,7 +1121,7 @@ public final class AdminPanelService {
             }
             case "give_all_tnts" -> {
                 io.github.landrcy.finlandia.tntfall.TntFallItems.giveAllCustomTnts(player);
-                feedback(player, "Granted ALL 8 Custom TNTs + Auto-Lit TNT + Leaves + Arrows!");
+                feedback(player, "Granted TNT Sword, Explosive Mace, ALL 8 Custom TNTs, Auto-Lit TNT & Leaves!");
                 yield true;
             }
             case "give_leaves" -> {
@@ -1136,10 +1136,12 @@ public final class AdminPanelService {
                 yield true;
             }
             case "give_tnt_bow" -> {
+                player.getInventory().add(io.github.landrcy.finlandia.tntfall.TntFallItems.createTntSword());
+                player.getInventory().add(io.github.landrcy.finlandia.tntfall.TntFallItems.createExplosiveMace());
                 player.getInventory().add(io.github.landrcy.finlandia.tntfall.TntFallItems.createTntBow());
                 player.getInventory().add(new ItemStack(Items.ARROW, 32));
                 player.containerMenu.broadcastChanges();
-                feedback(player, "Granted TNT Bow + 32 Explosive Arrows!");
+                feedback(player, "Granted TNT Sword, Explosive Mace & TNT Bow (+32 Arrows)!");
                 yield true;
             }
             default -> false;

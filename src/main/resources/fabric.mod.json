@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.6.0 (MC 26.3) — 10 Active Minigames including brand-new TNT Fall (multi-layered crumbling gravity islands, 8-10s decaying leaf-only bridges, auto-lit TNT & 8 custom explosive items with custom sprites), Organic Alpine Sakura Sky Hub + working Elytra Launch Pad, and Secret 11-Tab Admin Panel open to ALL players via P key.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.6.1 (MC 26.3) — 10 Active Minigames including TNT Fall (multi-layered crumbling gravity islands, 8-10s decaying leaf-only bridges, auto-lit TNT, 8 custom TNTs, TNT Sword & Explosive Mace with custom sprites), Organic Alpine Sakura Sky Hub + working Elytra Launch Pad, and Secret 11-Tab Admin Panel open to ALL players via P key.",
   "authors": [
     "landrcy"
   ],

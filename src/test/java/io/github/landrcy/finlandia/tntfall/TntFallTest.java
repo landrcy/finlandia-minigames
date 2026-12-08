@@ -45,7 +45,7 @@ class TntFallTest {
     }
 
     @Test
-    void allEightCustomExplosivesAndAutoLitTntHaveDistinctTagsAndCustomModels() {
+    void allEightCustomExplosivesPlusMeleeWeaponsHaveDistinctTagsAndCustomModels() {
         List<ItemStack> items = List.of(
                 TntFallItems.createAutoTnt(2),
                 TntFallItems.createThrowableTnt(2),
@@ -55,7 +55,9 @@ class TntFallTest {
                 TntFallItems.createNukeTnt(1),
                 TntFallItems.createBlackHoleTnt(1),
                 TntFallItems.createLandmine(2),
-                TntFallItems.createAirstrikeBeacon(1)
+                TntFallItems.createAirstrikeBeacon(1),
+                TntFallItems.createTntSword(),
+                TntFallItems.createExplosiveMace()
         );
         Set<String> ids = new HashSet<>();
         for (ItemStack st : items) {
@@ -63,9 +65,15 @@ class TntFallTest {
             assertFalse(id.isEmpty(), "Every TNT Fall item must have a finlandia_tntfall_item tag");
             assertTrue(ids.add(id), "Duplicate TNT Fall item tag: " + id);
         }
-        assertEquals(9, ids.size());
+        assertEquals(11, ids.size());
         assertTrue(TntFallItems.isTntBow(TntFallItems.createTntBow()));
         assertFalse(TntFallItems.isTntBow(new ItemStack(Items.BOW)));
+        assertTrue(TntFallItems.isTntSword(TntFallItems.createTntSword()));
+        assertFalse(TntFallItems.isTntSword(new ItemStack(Items.IRON_SWORD)));
+        assertTrue(TntFallItems.isExplosiveMace(TntFallItems.createExplosiveMace()));
+        assertFalse(TntFallItems.isExplosiveMace(new ItemStack(Items.MACE)));
+        assertEquals(0.0f, TntFallGame.TntType.TNT_SWORD.selfDamageMult, 0.001f);
+        assertEquals(0.0f, TntFallGame.TntType.EXPLOSIVE_MACE.selfDamageMult, 0.001f);
     }
 
     @Test
@@ -94,7 +102,7 @@ class TntFallTest {
             }
         }
 
-        // Verify ALL 8 custom TNT items + Auto-Lit TNT + Leaf Bridge appear naturally across the chest tiers!
+        // Verify ALL 8 custom TNT items + Auto-Lit TNT + TNT Sword + Explosive Mace + Leaf Bridge appear naturally!
         for (String expected : List.of(
                 TntFallItems.ID_LEAF_BRIDGE,
                 TntFallItems.ID_AUTO_TNT,
@@ -105,7 +113,9 @@ class TntFallTest {
                 TntFallItems.ID_NUKE_TNT,
                 TntFallItems.ID_BLACKHOLE_TNT,
                 TntFallItems.ID_LANDMINE,
-                TntFallItems.ID_AIRSTRIKE
+                TntFallItems.ID_AIRSTRIKE,
+                TntFallItems.ID_TNT_SWORD,
+                TntFallItems.ID_EXPLOSIVE_MACE
         )) {
             assertTrue(seenCustom.contains(expected), "Missing TNT Fall item from chest loot tables: " + expected);
         }

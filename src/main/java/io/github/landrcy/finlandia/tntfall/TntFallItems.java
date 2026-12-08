@@ -34,6 +34,8 @@ public final class TntFallItems {
     public static final String ID_BLACKHOLE_TNT = "blackhole_tnt";
     public static final String ID_LANDMINE = "landmine";
     public static final String ID_AIRSTRIKE = "airstrike";
+    public static final String ID_TNT_SWORD = "tnt_sword";
+    public static final String ID_EXPLOSIVE_MACE = "explosive_mace";
 
     private TntFallItems() {}
 
@@ -48,6 +50,14 @@ public final class TntFallItems {
         return ID_TNT_BOW.equals(getItemId(stack));
     }
 
+    public static boolean isTntSword(ItemStack stack) {
+        return ID_TNT_SWORD.equals(getItemId(stack));
+    }
+
+    public static boolean isExplosiveMace(ItemStack stack) {
+        return ID_EXPLOSIVE_MACE.equals(getItemId(stack));
+    }
+
     public static boolean isAnyCustomExplosive(ItemStack stack) {
         String id = getItemId(stack);
         return switch (id) {
@@ -55,6 +65,42 @@ public final class TntFallItems {
                     ID_NUKE_TNT, ID_BLACKHOLE_TNT, ID_LANDMINE, ID_AIRSTRIKE -> true;
             default -> false;
         };
+    }
+
+    public static ItemStack createTntSword() {
+        ItemStack sword = tagged(
+                Items.IRON_SWORD,
+                ID_TNT_SWORD,
+                "tntfall_tnt_sword",
+                Component.literal("TNT Sword").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED).withBold(true)),
+                List.of(
+                        Component.literal("Melee hits trigger a blast at the enemy (1.5s CD)!")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                        Component.literal("Shatters island floor under enemies • Zero self-damage!")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+                ),
+                true
+        );
+        sword.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        return sword;
+    }
+
+    public static ItemStack createExplosiveMace() {
+        ItemStack mace = tagged(
+                Items.MACE,
+                ID_EXPLOSIVE_MACE,
+                "tntfall_explosive_mace",
+                Component.literal("☄ Explosive Mace").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)),
+                List.of(
+                        Component.literal("Smash hits trigger a seismic explosion scaling with fall height!")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                        Component.literal("Right-click ground while falling to Seismic Slam • Zero self-dmg!")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+                ),
+                true
+        );
+        mace.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        return mace;
     }
 
     public static ItemStack createLeafBridge(Item leafItem, int count) {
@@ -245,8 +291,10 @@ public final class TntFallItems {
         return pick;
     }
 
-    /** Gives 1 full sandbox set of ALL 8 custom TNT items + Auto-Lit TNT + Leaves + Arrows (for Admin Panel). */
+    /** Gives 1 full sandbox set of ALL 10 custom TNT & weapon items + Auto-Lit TNT + Leaves + Arrows (for Admin Panel). */
     public static void giveAllCustomTnts(ServerPlayer player) {
+        player.getInventory().add(createTntSword());
+        player.getInventory().add(createExplosiveMace());
         player.getInventory().add(createAutoTnt(8));
         player.getInventory().add(createThrowableTnt(8));
         player.getInventory().add(createClusterTnt(4));

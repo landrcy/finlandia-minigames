@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "finlandia:item/tntfall_tnt_sword"
+  }
+}

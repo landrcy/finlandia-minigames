@@ -102,21 +102,21 @@ public final class TntFallLootTable {
             });
         }
 
-        // 4. TNT Bow + Arrows OR Knockback Stick / Stone Sword
+        // 4. TNT Sword, Explosive Mace (rare starter!), TNT Bow + Arrows, or Knockback Stick
         int weaponRoll = rng.nextInt(100);
-        if (weaponRoll < 40) {
+        if (weaponRoll < 32) {
+            out.add(TntFallItems.createTntSword());
+        } else if (weaponRoll < 62) {
             out.add(TntFallItems.createTntBow());
             out.add(new ItemStack(Items.ARROW, 5 + rng.nextInt(5)));
-        } else if (weaponRoll < 75) {
+        } else if (weaponRoll < 78) {
+            out.add(TntFallItems.createExplosiveMace());
+        } else {
             ItemStack kbStick = new ItemStack(Items.STICK);
             kbStick.set(DataComponents.CUSTOM_NAME,
                     Component.literal("Blast-Knock Stick").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)));
             enchant(kbStick, registries, Enchantments.KNOCKBACK, 2);
             out.add(kbStick);
-        } else {
-            ItemStack sword = new ItemStack(Items.STONE_SWORD);
-            enchant(sword, registries, Enchantments.KNOCKBACK, 1);
-            out.add(sword);
         }
 
         // 5. Wind Charges (super fun with falling sand & leaf bridges!)
@@ -172,16 +172,17 @@ public final class TntFallLootTable {
             default -> TntFallItems.createLandmine(3);
         });
 
-        // 4. TNT Bow + Explosive Arrows OR KB III Stick
-        if (rng.nextBoolean()) {
+        // 4. Guaranteed Explosive Melee / Ranged Weapon (Explosive Mace, TNT Sword, or TNT Bow!)
+        int midWeapon = rng.nextInt(3);
+        if (midWeapon == 0) {
+            out.add(TntFallItems.createExplosiveMace());
+        } else if (midWeapon == 1) {
+            ItemStack sword = TntFallItems.createTntSword();
+            enchant(sword, registries, Enchantments.SHARPNESS, 1);
+            out.add(sword);
+        } else {
             out.add(TntFallItems.createTntBow());
             out.add(new ItemStack(Items.ARROW, 10 + rng.nextInt(7)));
-        } else {
-            ItemStack kbStick = new ItemStack(Items.BLAZE_ROD);
-            kbStick.set(DataComponents.CUSTOM_NAME,
-                    Component.literal("Shockwave Rod (KB III)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)));
-            enchant(kbStick, registries, Enchantments.KNOCKBACK, 3);
-            out.add(kbStick);
         }
 
         // 5. Blast-Protection II–III Iron/Diamond Armor

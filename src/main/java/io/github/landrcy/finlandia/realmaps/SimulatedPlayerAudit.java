@@ -2587,19 +2587,66 @@ public final class SimulatedPlayerAudit {
                     boolean explosionsAndClusterOk = autoLitSpawned && throwableOk && clusterSpawned
                             && launchTntOk && tntBowOk && landminePlaced && airstrikeFired && totalExp >= 10;
 
+                    // 4g. Live TNT Sword melee blast + Explosive Mace height-scaled smash & Ground Slam (ZERO self-damage!)
+                    simPlayer.setPos(midDeck.getX() + 0.5, midDeck.getY() + 1.0, midDeck.getZ() + 0.5);
+                    simPlayer.setHealth(simPlayer.getMaxHealth());
+                    var dummyMob = EntityTypes.ZOMBIE.create(tfLvl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                    boolean tntSwordOk = false;
+                    boolean explosiveMaceOk = false;
+                    if (dummyMob != null) {
+                        dummyMob.setNoAi(true);
+                        dummyMob.setPos(midDeck.getX() + 2.0, midDeck.getY() + 1.0, midDeck.getZ() + 0.5);
+                        tfLvl.addFreshEntity(dummyMob);
+
+                        // TNT Sword hit
+                        ItemStack swordStack = io.github.landrcy.finlandia.tntfall.TntFallItems.createTntSword();
+                        simPlayer.setItemInHand(InteractionHand.MAIN_HAND, swordStack);
+                        int expBeforeSword = tf.getTotalExplosionsTriggered();
+                        float hpBeforeSword = simPlayer.getHealth();
+                        tf.onAttackEntity(simPlayer, dummyMob);
+                        tntSwordOk = tf.getTotalExplosionsTriggered() == expBeforeSword + 1
+                                && simPlayer.getCooldowns().isOnCooldown(swordStack)
+                                && Math.abs(simPlayer.getHealth() - hpBeforeSword) < 0.01f;
+
+                        // Explosive Mace 10m smash hit
+                        ItemStack maceStack = io.github.landrcy.finlandia.tntfall.TntFallItems.createExplosiveMace();
+                        simPlayer.setItemInHand(InteractionHand.MAIN_HAND, maceStack);
+                        simPlayer.fallDistance = 10.0;
+                        int expBeforeMace = tf.getTotalExplosionsTriggered();
+                        float hpBeforeMace = simPlayer.getHealth();
+                        tf.onAttackEntity(simPlayer, dummyMob);
+                        boolean maceSmashHit = tf.getTotalExplosionsTriggered() == expBeforeMace + 1
+                                && simPlayer.getCooldowns().isOnCooldown(maceStack)
+                                && simPlayer.fallDistance < 0.1
+                                && Math.abs(simPlayer.getHealth() - hpBeforeMace) < 0.01f;
+
+                        // Explosive Mace Ground Slam (after clearing cooldown with fresh item or ticking)
+                        simPlayer.getCooldowns().removeCooldown(simPlayer.getCooldowns().getCooldownGroup(maceStack));
+                        simPlayer.fallDistance = 8.0;
+                        int expBeforeSlam = tf.getTotalExplosionsTriggered();
+                        boolean groundSlam = tf.onUseBlock(simPlayer, InteractionHand.MAIN_HAND,
+                                new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(midDeck), net.minecraft.core.Direction.UP, midDeck, false))
+                                == net.minecraft.world.InteractionResult.SUCCESS
+                                && tf.getTotalExplosionsTriggered() == expBeforeSlam + 1
+                                && simPlayer.fallDistance < 0.1;
+                        explosiveMaceOk = maceSmashHit && groundSlam;
+                        dummyMob.discard();
+                    }
+
                     // 5. Verify Chest Refill & Island Collapse Wave!
                     int refilledChests = tf.refillAllSurvivingChests(server, tfLvl);
                     int collapsedSupports = tf.triggerCollapseWave(server, tfLvl, 16, false);
                     boolean refillAndCollapseOk = tf.isChestRefillDone() && refilledChests > 0 && collapsedSupports > 0;
 
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] TNT FALL LIVE => maps3(4P/8P/12P)={}, gravity+support={}, active+starter={}, leafOnly+8_10sDecay={}, explosives8(totalExp={},launchDmg={},bow={},mine={},airstrike={})={}, refill({})&collapse({})={}",
+                            "[VERIFY-SIM] TNT FALL LIVE => maps3(4P/8P/12P)={}, gravity+support={}, active+starter={}, leafOnly+8_10sDecay={}, explosives8(totalExp={},launchDmg={},bow={},mine={},airstrike={})={}, melee(tntSword={},explosiveMace={})={}, refill({})&collapse({})={}",
                             all3MapsOk, gravityAndSupportOk, activeStartedOk, leafDecayedOk,
                             totalExp, String.format(java.util.Locale.ROOT, "%.2f", launchSelfDmg),
                             tntBowOk, landminePlaced, airstrikeFired, explosionsAndClusterOk,
+                            tntSwordOk, explosiveMaceOk, (tntSwordOk && explosiveMaceOk),
                             refilledChests, collapsedSupports, refillAndCollapseOk);
                     if (!all3MapsOk || !gravityAndSupportOk || !activeStartedOk || !leafDecayedOk
-                            || !explosionsAndClusterOk || !refillAndCollapseOk) {
+                            || !explosionsAndClusterOk || !tntSwordOk || !explosiveMaceOk || !refillAndCollapseOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] TNT FALL LIVE verification failed!");
                         failedChecks++;
                     }
