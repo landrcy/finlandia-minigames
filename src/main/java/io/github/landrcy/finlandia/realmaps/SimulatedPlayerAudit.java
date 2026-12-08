@@ -893,7 +893,7 @@ public final class SimulatedPlayerAudit {
                             && fireAspectLvl == 3
                             && specialOffers.contains(BedWarsShopCatalog.BLAZE_ROD);
 
-                    // Verify 2 Banded Knockback Sticks (KB I = 40 Iron purple, KB II = 10 Gold yellow; KB III removed!)
+                    // Verify 2 Banded Knockback Sticks (KB I = 80 Iron purple, KB II = 20 Gold yellow; KB III removed!)
                     ItemStack kb1 = BedWarsShopCatalog.createKnockbackStick(simPlayer, 1);
                     ItemStack kb2 = BedWarsShopCatalog.createKnockbackStick(simPlayer, 2);
                     var kbHolder = enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.KNOCKBACK);
@@ -904,9 +904,9 @@ public final class SimulatedPlayerAudit {
                             && Boolean.TRUE.equals(kb2.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))
                             && FinlandiaMod.id("kb_stick_1").equals(kb1.get(DataComponents.ITEM_MODEL))
                             && FinlandiaMod.id("kb_stick_2").equals(kb2.get(DataComponents.ITEM_MODEL))
-                            && BedWarsShopCatalog.KB_STICK.cost() == 40
+                            && BedWarsShopCatalog.KB_STICK.cost() == 80
                             && BedWarsShopCatalog.KB_STICK.currency() == BedWarsShopCatalog.Currency.IRON
-                            && BedWarsShopCatalog.KB_STICK_2.cost() == 10
+                            && BedWarsShopCatalog.KB_STICK_2.cost() == 20
                             && BedWarsShopCatalog.KB_STICK_2.currency() == BedWarsShopCatalog.Currency.GOLD
                             && meleeOffers.stream().noneMatch(o -> "kb_stick_3".equals(o.id()))
                             && specialOffers.stream().noneMatch(o -> "kb_stick_3".equals(o.id()));
@@ -1054,14 +1054,14 @@ public final class SimulatedPlayerAudit {
                     int crackPktsDelta = conn.blockDestructionPackets - crackPktsBefore;
                     boolean decayLiveOk = dg0 && dg1 && dg2 && dg3 && dgPauseOk && dgVanished && crackPktsDelta >= 3;
 
-                    // Verify Sonic Boom (Warden's Heart): 2 Emeralds, 1 use, 1s Slowness zoom charge, 20-block range,
+                    // Verify Sonic Boom (Warden's Heart): 4 Emeralds, 1 use, 20s cooldown, 1s Slowness zoom charge, 20-block range,
                     // EXACT 7 hearts (14.0 HP) piercing FULL Diamond Armor, massive knockback, BLOCKED BY SOLID WALLS!
                     ItemStack sonicItem = BedWarsShopCatalog.createSonicBoom();
                     boolean sonicItemOk = sonicItem.getCount() == 1
                             && "Sonic Boom".equals(sonicItem.getHoverName().getString())
                             && BedWarsShopCatalog.isSonicBoom(sonicItem)
                             && FinlandiaMod.id("sonic_boom").equals(sonicItem.get(DataComponents.ITEM_MODEL))
-                            && BedWarsShopCatalog.SONIC_BOOM.cost() == 2
+                            && BedWarsShopCatalog.SONIC_BOOM.cost() == 4
                             && BedWarsShopCatalog.SONIC_BOOM.currency() == BedWarsShopCatalog.Currency.EMERALD
                             && specialOffers.contains(BedWarsShopCatalog.SONIC_BOOM);
 
@@ -1077,6 +1077,7 @@ public final class SimulatedPlayerAudit {
                     var wallTarget = EntityTypes.ZOMBIE.create(vl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
                     var farTarget = EntityTypes.ZOMBIE.create(vl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
                     boolean sonicLiveOk = false;
+                    boolean sonicCooldownOk = false;
                     float nearDmgDealt = 0.0f;
                     double nearKbMag = 0.0;
                     boolean sonicZoomOk = false;
@@ -1138,7 +1139,16 @@ public final class SimulatedPlayerAudit {
                         sonicWallBlocked = Math.abs(wallTarget.getHealth() - wallHpBefore) < 0.01f;
                         sonicFarSafe = Math.abs(farTarget.getHealth() - farHpBefore) < 0.01f;
 
-                        sonicLiveOk = sonicZoomOk && midUnfired && sonicZoomCleared
+                        // Verify 20-second (400-tick) Sonic Boom cooldown: blocked ticks 120..519, re-enabled at tick 520!
+                        sonicCooldownOk = sonicAbility.isOnCooldown(simPlayer.getUUID(), 120L)
+                                && sonicAbility.getRemainingCooldownTicks(simPlayer.getUUID(), 120L) == 400L
+                                && !sonicAbility.startCharge(vl, simPlayer, 200L)
+                                && sonicAbility.isOnCooldown(simPlayer.getUUID(), 519L)
+                                && !sonicAbility.isOnCooldown(simPlayer.getUUID(), 520L)
+                                && sonicAbility.startCharge(vl, simPlayer, 520L);
+                        sonicAbility.clearAll(vl);
+
+                        sonicLiveOk = sonicZoomOk && midUnfired && sonicZoomCleared && sonicCooldownOk
                                 && Math.abs(nearDmgDealt - 14.0f) < 0.05f // EXACT 7 hearts piercing full Diamond Armor!
                                 && nearKbMag >= 2.8
                                 && sonicWallBlocked
@@ -1291,14 +1301,14 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.3.0 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(40i/10g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, fbRules={}",
+                                "[VERIFY-SIM] Bed Wars v5.3.1 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, fbRules={}",
                                 dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, gameModesOk, duel1v1Ok,
                                 genScaleSplitOk, partyOk, playerFinderLiveOk, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
                                 lightningStrikeOk, (lightningItemOk && lightningStrikeOk),
                                 hasInstDmg2, tooltipWrapOk, strengthPotOk, baseUpgradesOk,
                                 decayItemOk, decayLiveOk, dgPauseOk, crackPktsDelta, (decayItemOk && decayLiveOk),
-                                sonicItemOk, sonicZoomOk, sonicZoomCleared,
+                                sonicItemOk, sonicZoomOk, sonicZoomCleared, sonicCooldownOk,
                                 String.format(java.util.Locale.ROOT, "%.1f", nearDmgDealt),
                                 String.format(java.util.Locale.ROOT, "%.2f", nearKbMag),
                                 sonicWallBlocked, sonicFarSafe, sonicLiveOk, (sonicItemOk && sonicLiveOk),
@@ -1310,7 +1320,7 @@ public final class SimulatedPlayerAudit {
                                 || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
                                 || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
                                 || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !voidDropBlockedOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.3.0 checks failed!");
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.3.1 checks failed!");
                             failedChecks++;
                         }
                     } else {
@@ -1664,15 +1674,61 @@ public final class SimulatedPlayerAudit {
         boolean noBelowNameLeak = sb.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.BELOW_NAME) == null;
         boolean zeroSatOk = simPlayer.getFoodData().getSaturationLevel() <= 0.01f;
 
+        // 9. Arbalist MC 26.3 Mob Hitboxes & Arrow Hit-Registration Fixes (v5.3.1):
+        //    (a) ProjectileUtil.computeMargin == 0.3F at tickCount=0 in finlandia:arbalist (vs 0.0F in Overworld!)
+        //    (b) Grazing shot (+0.45Z outside zombie's 0.30 half-width) connects cleanly during active i-frames
+        //        (damageCooldownTime=20, Resistance 127) without bouncing off, AND applies Luck with full duration=2 ticks!
+        var arbProbe = new net.minecraft.world.entity.projectile.arrow.Arrow(arb, simPlayer, tippedArrow.copy(), new ItemStack(Items.CROSSBOW));
+        var owProbe = new net.minecraft.world.entity.projectile.arrow.Arrow(server.overworld(), simPlayer, tippedArrow.copy(), new ItemStack(Items.CROSSBOW));
+        float arbMargin0 = net.minecraft.world.entity.projectile.ProjectileUtil.computeMargin(arbProbe);
+        float owMargin0 = net.minecraft.world.entity.projectile.ProjectileUtil.computeMargin(owProbe);
+        boolean marginIsolatedOk = Math.abs(arbMargin0 - 0.3F) < 0.001F && Math.abs(owMargin0) < 0.001F;
+
+        boolean arbalistHitboxLiveOk = false;
+        int luckAppliedDur = -1;
+        var hitZombie = EntityTypes.ZOMBIE.create(arb, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (hitZombie != null) {
+            hitZombie.setNoAi(true);
+            hitZombie.setPos(simPlayer.getX() + 2.0, simPlayer.getY(), simPlayer.getZ());
+            hitZombie.addTag("enemy");
+            hitZombie.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.RESISTANCE, 200, 127, false, false));
+            hitZombie.damageCooldownTime = 20; // Simulate active 10-tick i-frames from rapid crossbow fire!
+            hitZombie.hurtTime = 10;
+            arb.addFreshEntity(hitZombie);
+
+            ItemStack scaledTipped = tippedArrow.copy();
+            scaledTipped.set(DataComponents.POTION_DURATION_SCALE, 0.125F); // Vanilla MC 26.3 tipped-arrow 1/8th scale
+            var hitArrow = new net.minecraft.world.entity.projectile.arrow.Arrow(arb, simPlayer, scaledTipped, new ItemStack(Items.CROSSBOW));
+            hitArrow.setNoGravity(true);
+            // Graze at Z+0.45 (outside zombie's 0.30 half-width, inside 0.30 + 0.30 = 0.60 Arbalist hitbox margin!)
+            hitArrow.setPos(simPlayer.getX() + 0.5, simPlayer.getY() + 1.0, simPlayer.getZ() + 0.45);
+            hitArrow.setDeltaMovement(2.0, 0.0, 0.0);
+            arb.addFreshEntity(hitArrow);
+            hitArrow.tick();
+
+            var appliedLuck = hitZombie.getEffect(MobEffects.LUCK);
+            luckAppliedDur = appliedLuck != null ? appliedLuck.getDuration() : -1;
+            arbalistHitboxLiveOk = marginIsolatedOk
+                    && hitArrow.isRemoved()
+                    && appliedLuck != null
+                    && appliedLuck.getAmplifier() == 27
+                    && luckAppliedDur == 2;
+            if (!hitArrow.isRemoved()) hitArrow.discard();
+            hitZombie.discard();
+        }
+
         simPlayer.getInventory().clearContent();
         FinlandiaMod.LOGGER.info(
-                "[VERIFY-SIM] Arbalist LIVE Mechanics => rulesIsolated(arb={},ow={}), sunburnImmune={}, tntFuseKiller={}, shootCrossbowId={}, enemyDamage={}, dmgIndFmt={}, shopPurchase(fullComp,0shulker)={}, advCompass(x={})={}, witchLingering={}, noBelowNameLeak={}, zeroSat={}",
+                "[VERIFY-SIM] Arbalist LIVE Mechanics => rulesIsolated(arb={},ow={}), sunburnImmune={}, tntFuseKiller={}, shootCrossbowId={}, enemyDamage={}, dmgIndFmt={}, shopPurchase(fullComp,0shulker)={}, advCompass(x={})={}, witchLingering={}, noBelowNameLeak={}, zeroSat={}, mobHitboxFix(arbM={},owM={},luckDur={})={}",
                 arbRulesOk, owRulesUntouched, sunburnImmuneOk, tntKillerOk, shootCrossbowIdOk,
                 enemyDamageOk, damageIndicatorFmtOk, shopPurchaseOk, compX, advCompassOk,
-                witchLingeringOk, noBelowNameLeak, zeroSatOk);
+                witchLingeringOk, noBelowNameLeak, zeroSatOk,
+                String.format(java.util.Locale.ROOT, "%.2f", arbMargin0),
+                String.format(java.util.Locale.ROOT, "%.2f", owMargin0),
+                luckAppliedDur, arbalistHitboxLiveOk);
         if (!arbRulesOk || !owRulesUntouched || !sunburnImmuneOk || !tntKillerOk || !shootCrossbowIdOk
                 || !enemyDamageOk || !damageIndicatorFmtOk || !shopPurchaseOk || !advCompassOk
-                || !witchLingeringOk || !noBelowNameLeak || !zeroSatOk) {
+                || !witchLingeringOk || !noBelowNameLeak || !zeroSatOk || !arbalistHitboxLiveOk) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Arbalist LIVE mechanics audit failed!");
             failedChecks++;
         }

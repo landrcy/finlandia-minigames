@@ -25,9 +25,11 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Bed Wars <b>Sonic Boom</b> ability (Warden's Heart — 1 use, 2 Emeralds):
+ * Bed Wars <b>Sonic Boom</b> ability (Warden's Heart — 1 use, 4 Emeralds, 20-second cooldown):
  * <ul>
  *     <li>Right-clicking consumes 1 Warden's Heart and starts a 1-second ({@value #CHARGE_TICKS}-tick) charge-up.</li>
+ *     <li>Enforces a {@value #COOLDOWN_SECONDS}-second ({@value #COOLDOWN_TICKS}-tick) per-player cooldown after firing
+ *         (plus vanilla item-cooldown overlay synced on remaining Warden's Hearts).</li>
  *     <li>Applies high-level {@link MobEffects#SLOWNESS} during the 1s charge so the caster's camera zooms in smoothly while aiming.</li>
  *     <li>Plays the Warden's {@link SoundEvents#WARDEN_SONIC_CHARGE} wind-up and focuses sculk energy along the caster's live sightline.</li>
  *     <li>At 1.0 second, clears Slowness (instant FOV snap-back) and unleashes the real Warden's {@link ParticleTypes#SONIC_BOOM}
@@ -39,6 +41,8 @@ import java.util.UUID;
 public final class SonicBoomAbility {
 
     public static final int CHARGE_TICKS = 20;               // 1.0 second charge
+    public static final int COOLDOWN_SECONDS = 20;           // 20-second cooldown after firing
+    public static final int COOLDOWN_TICKS = COOLDOWN_SECONDS * 20; // 400 ticks
     public static final double RANGE_BLOCKS = 20.0;          // 20-block beam range
     public static final float DAMAGE_HP = 14.0f;             // 7 full hearts (pierces armor)
     public static final double HIT_RADIUS = 1.45;            // Generous beam corridor around ray
@@ -49,9 +53,22 @@ public final class SonicBoomAbility {
     private record ChargeEntry(UUID casterUuid, long startTick, long fireTick) {}
 
     private final Map<UUID, ChargeEntry> activeCharges = new LinkedHashMap<>();
+    private final Map<UUID, Long> cooldownUntilTick = new LinkedHashMap<>();
 
     public boolean isCharging(UUID playerUuid) {
         return activeCharges.containsKey(playerUuid);
+    }
+
+    public boolean isOnCooldown(UUID playerUuid, long currentTick) {
+        return getRemainingCooldownTicks(playerUuid, currentTick) > 0L;
+    }
+
+    public long getRemainingCooldownTicks(UUID playerUuid, long currentTick) {
+        Long until = cooldownUntilTick.get(playerUuid);
+        if (until == null) {
+            return 0L;
+        }
+        return Math.max(0L, until - currentTick);
     }
 
     public int activeChargeCount() {
@@ -62,11 +79,21 @@ public final class SonicBoomAbility {
      * Begins a 1-second Sonic Boom charge for {@code caster}, zooming in their camera via Slowness
      * and playing the Warden sonic charge sound.
      *
-     * @return {@code true} if the charge started; {@code false} if this player is already charging.
+     * @return {@code true} if the charge started; {@code false} if this player is already charging
+     *         or still on the 20-second Sonic Boom cooldown.
      */
     public boolean startCharge(ServerLevel level, ServerPlayer caster, long currentTick) {
         UUID uuid = caster.getUUID();
         if (activeCharges.containsKey(uuid)) {
+            return false;
+        }
+        long cdRemaining = getRemainingCooldownTicks(uuid, currentTick);
+        if (cdRemaining > 0L) {
+            String secs = String.format(java.util.Locale.ROOT, "%.1fs", cdRemaining / 20.0);
+            SoundHelper.sendActionBar(caster,
+                    Component.literal("⏱ Sonic Boom on cooldown (" + secs + ")!")
+                            .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            SoundHelper.play(caster, SoundEvents.NOTE_BLOCK_BASS.value(), 0.7f, 0.7f);
             return false;
         }
         activeCharges.put(uuid, new ChargeEntry(uuid, currentTick, currentTick + CHARGE_TICKS));
@@ -114,14 +141,22 @@ public final class SonicBoomAbility {
 
     public void clearAll(ServerLevel level) {
         if (level != null && level.getServer() != null) {
+            var echoKey = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(net.minecraft.world.item.Items.ECHO_SHARD);
             for (UUID uuid : activeCharges.keySet()) {
                 ServerPlayer sp = level.getServer().getPlayerList().getPlayer(uuid);
                 if (sp != null) {
                     sp.removeEffect(MobEffects.SLOWNESS);
                 }
             }
+            for (UUID uuid : cooldownUntilTick.keySet()) {
+                ServerPlayer sp = level.getServer().getPlayerList().getPlayer(uuid);
+                if (sp != null) {
+                    sp.getCooldowns().removeCooldown(echoKey);
+                }
+            }
         }
         activeCharges.clear();
+        cooldownUntilTick.clear();
     }
 
     /**
@@ -150,6 +185,8 @@ public final class SonicBoomAbility {
             if (remaining <= 0L) {
                 it.remove();
                 caster.removeEffect(MobEffects.SLOWNESS);
+                cooldownUntilTick.put(caster.getUUID(), currentTick + COOLDOWN_TICKS);
+                caster.getCooldowns().addCooldown(BedWarsShopCatalog.createSonicBoom(), COOLDOWN_TICKS);
                 if (readyToFire == null) {
                     readyToFire = new ArrayList<>();
                 }

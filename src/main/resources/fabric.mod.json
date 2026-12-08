@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.3.0 (MC 26.3) — Brand-New 16-Chunk Rotating FFA (Creative Custom Kit Lobby with NO command items, /enchant & /ench, Elytra Sky-Drop with sky invincibility & instant kit on landing, 10-min random world chunk rotation), Bed Wars Void-Fall Drop Prevention, Invisibility Hides Worn Armor (Server + Client, players only), Faster 1-6s Pillars of Fortune Item Drops, SkyWars Full Leather & Stone Tools Starter Kit + No Leather Armor in Chests + No Axes Anywhere, 7-Island Heptagonal Grand Sky Hub, Unvaulted Dungeon of the Arbalist, Bed Wars (8 Gamemodes, 4 Hypixel Maps, Haste/Speed Pools, Player Finder, /party), Makers Wars II, and Survival Overworld.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.3.1 (MC 26.3) — Dungeon of the Arbalist Mob Hitbox & Arrow Hit-Registration Fixes (restored classic 0.3F close-range hitbox margin, eliminated rapid-crossbow/Multishot i-frame arrow deflection, restored full custom_effects arrow durations), Bed Wars Balance (Sonic Boom 20s Cooldown & 4 Emeralds, Knockback Stick I = 80 Iron & II = 20 Gold, Void-Fall Drop Prevention), 16-Chunk Rotating FFA, Invisibility Hides Worn Armor, 1-6s Pillars of Fortune, SkyWars Overhaul, 7-Island Heptagonal Grand Sky Hub, Makers Wars II, and Survival Overworld.",
   "authors": [
     "landrcy"
   ],

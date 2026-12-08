@@ -1464,10 +1464,12 @@ public final class BedWarsSession {
         if (!BedWarsShopCatalog.isSonicBoom(stack)) {
             return InteractionResult.PASS;
         }
+        if (!sonicBooms.startCharge(getLevel(), player, tickCount)) {
+            return InteractionResult.SUCCESS;
+        }
         if (!player.isCreative()) {
             stack.shrink(1);
         }
-        sonicBooms.startCharge(getLevel(), player, tickCount);
         return InteractionResult.SUCCESS;
     }
 

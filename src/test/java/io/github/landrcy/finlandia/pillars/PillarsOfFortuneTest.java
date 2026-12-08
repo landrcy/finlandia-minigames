@@ -184,10 +184,10 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.SpecialKind.DECAY_GRATE, BedWarsShopCatalog.DECAY_GRATE.special());
         assertFalse(BedWarsShopCatalog.DECAY_GRATE.name().toLowerCase().contains("copper"));
 
-        // 9-10. Banded Knockback Sticks I & II doubled pricing (KB III removed!)
-        assertEquals(40, BedWarsShopCatalog.KB_STICK.cost());
+        // 9-10. Banded Knockback Sticks I & II doubled pricing (80 Iron / 20 Gold; KB III removed!)
+        assertEquals(80, BedWarsShopCatalog.KB_STICK.cost());
         assertEquals(BedWarsShopCatalog.Currency.IRON, BedWarsShopCatalog.KB_STICK.currency());
-        assertEquals(10, BedWarsShopCatalog.KB_STICK_2.cost());
+        assertEquals(20, BedWarsShopCatalog.KB_STICK_2.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.KB_STICK_2.currency());
         assertTrue(meleeOffers.contains(BedWarsShopCatalog.KB_STICK));
         assertTrue(meleeOffers.contains(BedWarsShopCatalog.KB_STICK_2));
@@ -195,10 +195,10 @@ class PillarsOfFortuneTest {
         assertFalse(meleeOffers.stream().anyMatch(o -> "kb_stick_3".equals(o.id())));
         assertFalse(specialOffers.stream().anyMatch(o -> "kb_stick_3".equals(o.id())));
 
-        // 11. Sonic Boom (Warden's Heart): 1 use, 2 Emeralds, 1s Slowness zoom charge, 20-block range, 7 hearts (14 HP)
+        // 11. Sonic Boom (Warden's Heart): 1 use, 4 Emeralds, 20s cooldown, 1s Slowness zoom charge, 20-block range, 7 hearts (14 HP)
         assertEquals("Sonic Boom", BedWarsShopCatalog.SONIC_BOOM.name());
         assertEquals(1, BedWarsShopCatalog.SONIC_BOOM.amount());
-        assertEquals(2, BedWarsShopCatalog.SONIC_BOOM.cost());
+        assertEquals(4, BedWarsShopCatalog.SONIC_BOOM.cost());
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.SONIC_BOOM.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.SONIC_BOOM, BedWarsShopCatalog.SONIC_BOOM.special());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.SONIC_BOOM));
@@ -208,6 +208,8 @@ class PillarsOfFortuneTest {
             assertTrue(line.length() <= 34, "Wrapped tooltip line too wide: " + line);
         }
         assertEquals(20, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.CHARGE_TICKS);
+        assertEquals(20, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.COOLDOWN_SECONDS);
+        assertEquals(400, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.COOLDOWN_TICKS);
         assertEquals(20.0, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.RANGE_BLOCKS);
         assertEquals(14.0f, io.github.landrcy.finlandia.bedwars.SonicBoomAbility.DAMAGE_HP);
         assertTrue(io.github.landrcy.finlandia.bedwars.SonicBoomAbility.KNOCKBACK_HORIZONTAL >= 2.8);

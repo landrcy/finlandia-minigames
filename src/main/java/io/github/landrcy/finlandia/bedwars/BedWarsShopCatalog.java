@@ -194,10 +194,10 @@ public final class BedWarsShopCatalog {
             Items.DIAMOND_SWORD, 1, Currency.EMERALD, 4, SpecialKind.SWORD);
     public static final ShopOffer KB_STICK = new ShopOffer(
             "kb_stick", "Stick (Knockback I)", "Purple-grip Knockback I stick — send enemies flying into the void!",
-            Items.STICK, 1, Currency.IRON, 40, SpecialKind.KNOCKBACK_STICK);
+            Items.STICK, 1, Currency.IRON, 80, SpecialKind.KNOCKBACK_STICK);
     public static final ShopOffer KB_STICK_2 = new ShopOffer(
             "kb_stick_2", "Stick (Knockback II)", "Yellow-band Knockback II stick — heavy knockback punch!",
-            Items.STICK, 1, Currency.GOLD, 10, SpecialKind.KNOCKBACK_STICK_2);
+            Items.STICK, 1, Currency.GOLD, 20, SpecialKind.KNOCKBACK_STICK_2);
 
     public static final ShopOffer CHAIN_ARMOR = new ShopOffer(
             "chain_armor", "Permanent Chainmail Armor", "Chainmail leggings & boots that persist on respawn.",
@@ -285,8 +285,8 @@ public final class BedWarsShopCatalog {
             "decay_grate", "Decay Grate", "Rapidly oxidizes, briefly pauses, then cracks & vanishes in ~3.7s!",
             Items.COPPER_GRATE.weathering().unaffected(), 8, Currency.GOLD, 2, SpecialKind.DECAY_GRATE);
     public static final ShopOffer SONIC_BOOM = new ShopOffer(
-            "sonic_boom", "Sonic Boom", "1-use Warden's Heart! Zooms in 1s, then blasts 20 blocks (7 hearts, pierces armor, huge KB, hits teammates — stops at walls!).",
-            Items.ECHO_SHARD, 1, Currency.EMERALD, 2, SpecialKind.SONIC_BOOM);
+            "sonic_boom", "Sonic Boom", "1-use Warden's Heart (20s cooldown)! Zooms in 1s, then blasts 20 blocks (7 hearts, pierces armor, huge KB, hits teammates — stops at walls!).",
+            Items.ECHO_SHARD, 1, Currency.EMERALD, 4, SpecialKind.SONIC_BOOM);
     public static final ShopOffer SLAP_FISH = new ShopOffer(
             "slap_fish", "Slap Fish", "7-durability Knockback IV fish! Sends enemies flying on every slap.",
             Items.COD, 1, Currency.EMERALD, 3, SpecialKind.SLAP_FISH);
@@ -555,7 +555,7 @@ public final class BedWarsShopCatalog {
     }
 
     /**
-     * Creates the 1-use Bed Wars Sonic Boom item (Warden's Heart custom sprite, 2 Emeralds):
+     * Creates the 1-use Bed Wars Sonic Boom item (Warden's Heart custom sprite, 4 Emeralds, 20s cooldown):
      * right-click to zoom in with Slowness for 1s, then fire a 20-block Warden Sonic Boom
      * dealing 7 hearts (armor-piercing) + massive knockback (hits enemies AND teammates!).
      */
@@ -564,7 +564,7 @@ public final class BedWarsShopCatalog {
         heart.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Sonic Boom").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         heart.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("1-Use Warden's Heart • 20 Block Range")
+                Component.literal("1-Use Warden's Heart • 20 Block Range • 20s Cooldown")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
                 Component.literal("Right-click: Slowness camera zoom + 1s charge")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
