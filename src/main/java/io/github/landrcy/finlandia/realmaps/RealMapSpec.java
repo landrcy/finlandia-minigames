@@ -71,18 +71,18 @@ public record RealMapSpec(
     );
 
     /**
-     * Vaulted in v5.0.10: full MC 26.3 ported world &amp; datapacks are preserved in
-     * {@code realms-imports/vault/arbalist/} so it can be unvaulted anytime.
+     * Unvaulted in v5.2.0: full MC 26.3 ported &amp; deeply bug-fixed Command Realm roguelite crossbow dungeon.
      */
     public static final RealMapSpec ARBALIST = new RealMapSpec(
             "arbalist",
             "arbalist",
             "Dungeon of the Arbalist",
             "Command Realm v1.1.4",
-            "Vaulted — Roguelite crossbow dungeon (returning in a future update).",
+            "Roguelite crossbow dungeon! 64+ custom crossbows, bosses & 3 modes.",
             List.of(
-                    "Official Command Realm map (v1.1.4, polished for 26.3)",
-                    "Currently Vaulted in the Finlandia Vault"
+                    "Official Command Realm map (v1.1.4, fully ported to 26.3)",
+                    "3 Modes: Procedural Dungeon, Invaded Castle & Fallen Kingdom",
+                    "64+ elemental crossbows, shops, upgrades, revives & bosses!"
             ),
             () -> Items.CROSSBOW,
             FinlandiaWorlds.ARBALIST_DIMENSION,
@@ -100,10 +100,10 @@ public record RealMapSpec(
     );
 
     /**
-     * Active mounted real maps (Makers Wars II). Dungeon of the Arbalist is vaulted;
-     * Island Fall, Ultimate Spleef, and Elytra Race have been removed.
+     * Active mounted authentic community maps: Makers Wars II + Dungeon of the Arbalist!
      */
     public static final List<RealMapSpec> ALL = List.of(
-            MAKERS_WARS
+            MAKERS_WARS,
+            ARBALIST
     );
 }

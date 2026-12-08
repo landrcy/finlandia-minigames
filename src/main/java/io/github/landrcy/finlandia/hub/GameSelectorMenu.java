@@ -29,9 +29,8 @@ import java.util.Map;
  */
 public final class GameSelectorMenu extends ChestMenu {
 
-    // 4 symmetric showcase slots centered on row 2 (Bed Wars, Makers Wars II, Pillars of Fortune, SkyWars)
-    private static final int[] GAME_SLOTS = {10, 12, 14, 16};
-    private static final int SLOT_VAULTED_ARBALIST = 31;
+    // 5 symmetric showcase slots (Bed Wars, Makers Wars II, Pillars of Fortune, SkyWars, Dungeon of the Arbalist)
+    private static final int[] GAME_SLOTS = {10, 12, 14, 16, 31};
     private static final int SLOT_SURVIVAL = 47;
     private static final int SLOT_WARP_HUB = 49;
     private static final int SLOT_LEAVE_GAME = 51;
@@ -52,7 +51,7 @@ public final class GameSelectorMenu extends ChestMenu {
     public static void open(ServerPlayer player, FinlandiaArcadeManager arcade) {
         player.openMenu(new SimpleMenuProvider(
                 (syncId, inv, p) -> new GameSelectorMenu(syncId, inv, new SimpleContainer(54), player, arcade),
-                Component.literal("• finlandia • Game Selector (4 Games)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                Component.literal("• finlandia • Game Selector (5 Games)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
         ));
     }
 
@@ -100,20 +99,6 @@ public final class GameSelectorMenu extends ChestMenu {
             container.setItem(slot, icon);
         }
 
-        // Vaulted Game Showcase: Dungeon of the Arbalist
-        ItemStack vaulted = new ItemStack(Items.CROSSBOW);
-        vaulted.set(DataComponents.CUSTOM_NAME, Component.literal("🔒 Dungeon of the Arbalist (VAULTED)")
-                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_PURPLE).withBold(true)));
-        vaulted.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Currently resting safely in the Finlandia Vault!")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("All polished MC 26.3 dungeon data is preserved")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_GRAY)),
-                Component.literal("and ready to unvault in a future update.")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_GRAY))
-        )));
-        container.setItem(SLOT_VAULTED_ARBALIST, vaulted);
-
         // Survival Overworld button
         ItemStack survBtn = new ItemStack(Items.GRASS_BLOCK);
         survBtn.set(DataComponents.CUSTOM_NAME, Component.literal("Survival Overworld")
@@ -152,14 +137,6 @@ public final class GameSelectorMenu extends ChestMenu {
         }
         if (slotId < 54) {
             var server = viewer.level().getServer();
-            if (slotId == SLOT_VAULTED_ARBALIST) {
-                SoundHelper.play(viewer, SoundEvents.VILLAGER_NO, 0.9f, 1.0f);
-                viewer.sendSystemMessage(Component.literal("🔒 Dungeon of the Arbalist ")
-                        .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD)
-                        .append(Component.literal("is currently Vaulted and will return in a future update!")
-                                .withStyle(ChatFormatting.GRAY)));
-                return;
-            }
             if (slotId == SLOT_SURVIVAL) {
                 viewer.closeContainer();
                 io.github.landrcy.finlandia.FinlandiaMod.scheduleNextTick(server, () -> {

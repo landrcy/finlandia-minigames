@@ -71,6 +71,7 @@ public final class FinlandiaArcadeManager {
         registerGame(new RealMapGame(RealMapSpec.MAKERS_WARS, sharedStates));
         registerGame(pillarsGame);
         registerGame(skyWarsGame);
+        registerGame(new RealMapGame(RealMapSpec.ARBALIST, sharedStates));
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -131,6 +132,7 @@ public final class FinlandiaArcadeManager {
             case "mw", "makers_wars" -> "makerswars";
             case "pof", "pillarsoffortune", "pillars_of_fortune" -> "pillars";
             case "sw", "sky_wars" -> "skywars";
+            case "arb", "dungeon", "dungeonofthearbalist", "dungeon_of_the_arbalist" -> "arbalist";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));
@@ -207,7 +209,7 @@ public final class FinlandiaArcadeManager {
         SoundHelper.sendTitle(
                 player,
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.literal("4 Minigames + Survival • Walk a Sky-Bridge or use ★ Star!").withStyle(ChatFormatting.AQUA),
+                Component.literal("5 Minigames + Survival • Walk a Sky-Bridge or use ★ Star!").withStyle(ChatFormatting.AQUA),
                 5, 45, 10
         );
         SoundHelper.play(player, SoundEvents.ENDERMAN_TELEPORT, 0.8f, 1.2f);
@@ -276,14 +278,6 @@ public final class FinlandiaArcadeManager {
         if (HubBuilder.TARGET_SURVIVAL.equalsIgnoreCase(gameId)) {
             sendToSurvival(player, server);
             return true;
-        }
-        if (gameId != null && gameId.trim().equalsIgnoreCase("arbalist")) {
-            SoundHelper.play(player, SoundEvents.VILLAGER_NO, 0.9f, 1.0f);
-            player.sendSystemMessage(Component.literal("🔒 Dungeon of the Arbalist ")
-                    .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD)
-                    .append(Component.literal("is currently Vaulted and will return in a future update!")
-                            .withStyle(ChatFormatting.GRAY)));
-            return false;
         }
         Optional<FinlandiaGame> targetOpt = getGame(gameId);
         if (targetOpt.isEmpty()) {

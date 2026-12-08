@@ -72,7 +72,8 @@ public final class RealMapVerifier {
                 && !"true".equalsIgnoreCase(System.getenv("FINLANDIA_VERIFY_COMMANDS"))) {
             return;
         }
-        FinlandiaMod.LOGGER.info("========== FINLANDIA v5.0.0 REAL-MAP 26.3 VERIFICATION START ==========");
+        FinlandiaMod.LOGGER.info("========== FINLANDIA v{} REAL-MAP 26.3 VERIFICATION START ==========",
+                FinlandiaMod.getModVersion());
         CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
         int totalChecked = 0;
         int totalFailed = 0;
@@ -205,25 +206,25 @@ public final class RealMapVerifier {
         // 4. LIVE REAL HYPIXEL BED WARS MAPS VERIFICATION (Dreamgrove, Eastwood, Aquarium)!
         totalFailed += verifyBedWarsRealMaps(server);
 
-        // 5. Verify 5-Island Grand Sky Hub + Underground Beacon + Clean Sky!
+        // 5. Verify 6-Island Hexagonal Grand Sky Hub + Underground Beacon + Clean Sky!
         int hubPortals = HubBuilder.getPortals().size();
         ServerLevel hubLvl = FinlandiaWorlds.getVoidLevel(server);
         BlockPos hc = FinlandiaWorlds.HUB_CENTER;
         boolean beaconOk = hubLvl.getBlockState(hc.offset(0, -2, 0)).is(Blocks.BEACON)
                 && hubLvl.getBlockState(hc.offset(0, -3, 0)).is(Blocks.EMERALD_BLOCK)
-                && hubLvl.getBlockState(hc.offset(0, -4, 0)).is(Blocks.LAPIS_BLOCK)
+                && hubLvl.getBlockState(hc.offset(0, -4, 0)).is(Blocks.REDSTONE_BLOCK)
                 && hubLvl.getBlockState(hc).is(Blocks.STAINED_GLASS.lightBlue())
                 && hubLvl.getBlockState(hc.offset(0, 1, 0)).isAir();
         AABB hubMobBox = new AABB(hc.getX() - 125, hc.getY() - 30, hc.getZ() - 125,
                 hc.getX() + 125, hc.getY() + 160, hc.getZ() + 125);
         long strayHubMobs = hubLvl.getEntities((net.minecraft.world.entity.Entity) null, hubMobBox,
                 e -> e instanceof net.minecraft.world.entity.Mob && !e.entityTags().contains("finlandia_hub_entity")).size();
-        if (hubPortals != 5 || !beaconOk || strayHubMobs > 0) {
+        if (hubPortals != 6 || !beaconOk || strayHubMobs > 0) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Grand Sky Hub check failed: portals={}, undergroundBeacon={}, strayMobs={}!",
                     hubPortals, beaconOk, strayHubMobs);
             totalFailed++;
         } else {
-            FinlandiaMod.LOGGER.info("[VERIFY] Grand Sky Hub v{} verified: {} pentagonal mega islands (r={}), central plaza (r={}), underground beacon flush, 0 stray sky mobs.",
+            FinlandiaMod.LOGGER.info("[VERIFY] Grand Sky Hub v{} verified: {} hexagonal mega islands (r={}), central plaza (r={}), underground beacon flush, 0 stray sky mobs.",
                     FinlandiaMod.getModVersion(), hubPortals, HubBuilder.SATELLITE_RADIUS, HubBuilder.MAIN_RADIUS);
         }
 
@@ -259,15 +260,18 @@ public final class RealMapVerifier {
             FinlandiaMod.LOGGER.info("[VERIFY] GameRules.COMMAND_BLOCKS_WORK verified: true.");
         }
 
+        // 8. Verify Arbalist custom map artworks (map_0..map_56), lobby signs, RNG chest, & arm live 5x5 dungeon generation!
+        totalFailed += verifyArbalistLobbyAndArmLiveGen(server);
+
         pendingTotalChecked = totalChecked;
         pendingTotalFailed = totalFailed;
-
-        // 8. Start the live simulated ServerPlayer audit across Hub + all 3 active minigames + Vaulted Arbalist + Survival!
-        SIM_AUDIT.start(server);
-        if (!SIM_AUDIT.isRunning()) {
-            pendingTotalFailed += SIM_AUDIT.getFailedChecks();
-            FinlandiaMod.LOGGER.info("========== FINLANDIA v{} REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
-                    FinlandiaMod.getModVersion(), pendingTotalChecked, pendingTotalFailed);
+        if (!arbalistLiveRunning) {
+            SIM_AUDIT.start(server);
+            if (!SIM_AUDIT.isRunning()) {
+                pendingTotalFailed += SIM_AUDIT.getFailedChecks();
+                FinlandiaMod.LOGGER.info("========== FINLANDIA v{} REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
+                        FinlandiaMod.getModVersion(), pendingTotalChecked, pendingTotalFailed);
+            }
         }
     }
 
@@ -322,6 +326,20 @@ public final class RealMapVerifier {
         // C. Verify lobby:pregame/not_enough_players exists (was broken pregame: typo)
         if (server.getFunctions().get(Identifier.fromNamespaceAndPath("lobby", "pregame/not_enough_players")).isEmpty()) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Missing lobby:pregame/not_enough_players!");
+            failed++;
+        }
+
+        // C2. Verify all 57 custom Arbalist map artworks (map IDs 0..56) loaded into MC 26.3 MapItemSavedData!
+        int mapsLoaded = 0;
+        for (int mapId = 0; mapId <= 56; mapId++) {
+            MapItemSavedData data = server.overworld().getMapData(new MapId(mapId));
+            if (data != null) {
+                mapsLoaded++;
+            }
+        }
+        FinlandiaMod.LOGGER.info("[VERIFY] Arbalist custom map artworks loaded: {}/57", mapsLoaded);
+        if (mapsLoaded < 57) {
+            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Only {}/57 Arbalist custom map artworks loaded!", mapsLoaded);
             failed++;
         }
 
@@ -455,12 +473,12 @@ public final class RealMapVerifier {
 
         pendingTotalFailed += failed;
 
-        // Now start the live simulated ServerPlayer 7-game audit!
+        // Now start the live simulated ServerPlayer 5-game + Hub + Survival audit!
         SIM_AUDIT.start(server);
         if (!SIM_AUDIT.isRunning()) {
             pendingTotalFailed += SIM_AUDIT.getFailedChecks();
-            FinlandiaMod.LOGGER.info("========== FINLANDIA v5.0.2 REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
-                    pendingTotalChecked, pendingTotalFailed);
+            FinlandiaMod.LOGGER.info("========== FINLANDIA v{} REAL-MAP 26.3 VERIFICATION END: checked={}, failed={} ==========",
+                    FinlandiaMod.getModVersion(), pendingTotalChecked, pendingTotalFailed);
         }
     }
 

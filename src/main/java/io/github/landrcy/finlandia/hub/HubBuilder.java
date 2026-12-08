@@ -76,7 +76,7 @@ public final class HubBuilder {
     ) {}
 
     private static final List<IslandTheme> ISLAND_THEMES = List.of(
-            new IslandTheme("bedwars", "Bed Wars", "Real Hypixel Maps: Dreamgrove • Eastwood • Aquarium", ChatFormatting.RED,
+            new IslandTheme("bedwars", "Bed Wars", "Real Hypixel Maps: Ruins • Dreamgrove • Eastwood • Aquarium", ChatFormatting.RED,
                     () -> Blocks.STONE_BRICKS, () -> Blocks.SMOOTH_STONE, () -> Blocks.DYED_TERRACOTTA.red(),
                     () -> Blocks.RED_NETHER_BRICKS, () -> ParticleTypes.FLAME),
             new IslandTheme("makerswars", "Makers Wars II", "MineMakers v2.4.0 • 9 Arenas", ChatFormatting.GOLD,
@@ -88,6 +88,9 @@ public final class HubBuilder {
             new IslandTheme("skywars", "SkyWars", "8 Floating Islands + Mid Citadel • Swords, Spears & Sky PvP!", ChatFormatting.AQUA,
                     () -> Blocks.GRASS_BLOCK, () -> Blocks.SMOOTH_QUARTZ, () -> Blocks.DIAMOND_BLOCK,
                     () -> Blocks.QUARTZ_BRICKS, () -> ParticleTypes.END_ROD),
+            new IslandTheme("arbalist", "Dungeon of the Arbalist", "Command Realm v1.1.4 • 64+ Crossbows & Bosses!", ChatFormatting.DARK_PURPLE,
+                    () -> Blocks.DEEPSLATE_BRICKS, () -> Blocks.CRACKED_DEEPSLATE_BRICKS, () -> Blocks.POLISHED_BLACKSTONE,
+                    () -> Blocks.DEEPSLATE_TILES, () -> ParticleTypes.SOUL_FIRE_FLAME),
             new IslandTheme(TARGET_SURVIVAL, "Survival Overworld", "Warp to Regular Survival World", ChatFormatting.GREEN,
                     () -> Blocks.GRASS_BLOCK, () -> Blocks.MOSS_BLOCK, () -> Blocks.OAK_LOG,
                     () -> Blocks.MOSSY_COBBLESTONE, () -> ParticleTypes.HAPPY_VILLAGER)
@@ -108,10 +111,10 @@ public final class HubBuilder {
 
     public static void ensureHubBuilt(ServerLevel voidLevel) {
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        // v5.1.2 underground beacon + 5-island hub marker: BEACON at y-2, LAPIS_BLOCK at y-4, AIR at y+1.
-        // Older hubs auto-refresh cleanly!
+        // v5.2.0 underground beacon + 6-island hexagonal hub marker: BEACON at y-2, REDSTONE_BLOCK at y-4, AIR at y+1.
+        // Older hubs (including 5-island LAPIS_BLOCK) auto-refresh cleanly!
         boolean hasCurrentHub = voidLevel.getBlockState(c.offset(0, -2, 0)).is(Blocks.BEACON)
-                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.LAPIS_BLOCK)
+                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.REDSTONE_BLOCK)
                 && voidLevel.getBlockState(c.offset(0, 1, 0)).isAir();
         if (hubBuilt && !cachedPortals.isEmpty() && hasCurrentHub) {
             return;
@@ -124,7 +127,8 @@ public final class HubBuilder {
 
         boolean isOverworldFallback = voidLevel.dimension().equals(Level.OVERWORLD);
         boolean isLegacyUpgrade = !hasCurrentHub
-                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.AMETHYST_BLOCK)
+                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.LAPIS_BLOCK)
+                || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.AMETHYST_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.NETHERITE_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.GOLD_BLOCK)
                 || voidLevel.getBlockState(c.offset(0, -1, 0)).is(Blocks.DIAMOND_BLOCK)
@@ -150,12 +154,12 @@ public final class HubBuilder {
         // 1. Build Grand Central Sky Island (radius 26) with underground beacon
         buildCentralIsland(voidLevel, cx, cy, cz);
 
-        // 2. Build 5 Massive Pentagonal Floating Islands + Wide Arched Sky-Bridges + Portals + NPCs + Landmarks
+        // 2. Build 6 Massive Hexagonal Floating Islands + Wide Arched Sky-Bridges + Portals + NPCs + Landmarks
         List<IslandPortal> builtPortals = new ArrayList<>();
         int count = ISLAND_THEMES.size();
         for (int i = 0; i < count; i++) {
             IslandTheme theme = ISLAND_THEMES.get(i);
-            // Angle 0 = North (-Z), moving clockwise every 72 degrees across 5 islands
+            // Angle 0 = North (-Z), moving clockwise every 60 degrees across 6 islands
             double angleRad = Math.toRadians(i * (360.0 / count));
             double dirX = Math.sin(angleRad);
             double dirZ = -Math.cos(angleRad);
@@ -210,7 +214,7 @@ public final class HubBuilder {
                 Component.literal("• " + FinlandiaMod.SERVER_NAME + " •").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                         .append(Component.literal(" v" + FinlandiaMod.getModVersion()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                         .append(Component.literal("\n"))
-                        .append(Component.literal("4 Authentic Minigames + Survival Overworld").withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal("5 Authentic Minigames + Survival Overworld").withStyle(ChatFormatting.WHITE))
                         .append(Component.literal("\n"))
                         .append(Component.literal("Cross any Grand Sky-Bridge or Right-Click ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal("★ Game Selector").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
@@ -343,7 +347,7 @@ public final class HubBuilder {
 
         // Sleek UNDERGROUND emerald beacon monument — buried below the plaza floor so ONLY
         // the flush glowing cyan glass tile & beacon beam rise seamlessly out of the center!
-        set(level, new BlockPos(cx, cy - 4, cz), Blocks.LAPIS_BLOCK); // v5.1.2 5-island hub marker
+        set(level, new BlockPos(cx, cy - 4, cz), Blocks.REDSTONE_BLOCK); // v5.2.0 6-island hexagonal hub marker
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 boolean isCenter = (dx == 0 && dz == 0);

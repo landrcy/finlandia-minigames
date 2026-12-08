@@ -114,6 +114,7 @@ public final class RealMapGame implements FinlandiaGame {
         PlayerStateStore.resetPlayerAttributes(player);
         player.setHealth(player.getMaxHealth());
         player.getFoodData().setFoodLevel(20);
+        player.getFoodData().setSaturation(0.0f);
         player.setExperienceLevels(0);
         player.setExperiencePoints(0);
         player.setGameMode(spec.defaultGameMode());
@@ -133,6 +134,11 @@ public final class RealMapGame implements FinlandiaGame {
         // Force respawn inside THIS map's dimension so dying never sends the player to the Overworld!
         applyMapRespawnPoint(player);
         player.teleportTo(targetLevel, sp.x, sp.y, sp.z, Set.of(), spec.spawnYaw(), spec.spawnPitch(), true);
+        if ("arbalist".equals(spec.id())) {
+            // Match authentic Arbalist doImmediateRespawn=true on the client while in finlandia:arbalist
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundGameEventPacket(
+                    net.minecraft.network.protocol.game.ClientboundGameEventPacket.IMMEDIATE_RESPAWN, 1.0f));
+        }
 
         // Defer the real map's own join function (e.g. mw:event/player_joined, general:join_game, island_fall:intro)
         // by 1 server tick so ClientboundRespawnPacket + LEVEL_CHUNKS_LOAD_START + spawn chunks flush cleanly first!
@@ -231,12 +237,44 @@ public final class RealMapGame implements FinlandiaGame {
         player.removeTag(spec.playerTag());
         if ("arbalist".equals(spec.id())) {
             for (String tag : List.of("playing", "mechanics", "in_generation", "parkour", "tutorial",
-                    "in_boss_room", "holding_map", "shown_item_message", "temporary_tag")) {
+                    "in_boss_room", "holding_map", "shown_item_message", "temporary_tag", "spectatorable",
+                    "needs_spectator_fix", "needs_effect_description")) {
                 player.removeTag(tag);
             }
-            var readyObj = server.getScoreboard().getObjective("ready");
+            var sb = server.getScoreboard();
+            var readyObj = sb.getObjective("ready");
             if (readyObj != null) {
-                server.getScoreboard().getOrCreatePlayerScore(player, readyObj, true).set(0);
+                sb.getOrCreatePlayerScore(player, readyObj, true).set(0);
+            }
+            var joinedObj = sb.getObjective("has_joined");
+            if (joinedObj != null) {
+                sb.resetSinglePlayerScore(player, joinedObj);
+            }
+            // Restore global IMMEDIATE_RESPAWN setting on client upon leaving Arbalist
+            boolean globalImm = Boolean.TRUE.equals(server.getGameRules().get(
+                    net.minecraft.world.level.gamerules.GameRules.IMMEDIATE_RESPAWN));
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundGameEventPacket(
+                    net.minecraft.network.protocol.game.ClientboundGameEventPacket.IMMEDIATE_RESPAWN,
+                    globalImm ? 1.0f : 0.0f));
+
+            // If the last player left mid-run, cleanly end & reset the Arbalist dungeon so next join is fresh!
+            if (participants.isEmpty()) {
+                var stateObj = sb.getObjective("state");
+                int gameState = stateObj != null
+                        ? sb.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly("$game"), stateObj, true).get()
+                        : 0;
+                if (gameState == 1) {
+                    ServerLevel arbLevel = server.getLevel(spec.dimension());
+                    if (arbLevel != null) {
+                        server.getFunctions().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("game", "end"))
+                                .ifPresent(fn -> {
+                                    CommandSourceStack src = server.getFunctions().getGameLoopSender()
+                                            .withLevel(arbLevel)
+                                            .withPosition(spec.spawnPos());
+                                    server.getFunctions().execute(fn, src);
+                                });
+                    }
+                }
             }
         }
         server.getScoreboard().removePlayerFromTeam(player.getScoreboardName());
@@ -302,10 +340,12 @@ public final class RealMapGame implements FinlandiaGame {
             return;
         }
 
-        // Guarantee Arbalist's RNG chest chunk (0, 0) stays force-loaded even across game resets!
+        // Guarantee Arbalist's RNG chest chunk (0, 0) & lobby spawn chunks stay force-loaded even across game resets!
+        boolean isArbalist = "arbalist".equals(spec.id());
         boolean checkLobbyStar = (tickCounter % 20L) == 0L;
-        if (checkLobbyStar && "arbalist".equals(spec.id())) {
+        if (checkLobbyStar && isArbalist) {
             level.setChunkForced(0, 0, true);
+            level.setChunkForced(0, 1, true);
         }
 
         // Remove disconnected players or living players who manually teleported out of this dimension
@@ -323,6 +363,11 @@ public final class RealMapGame implements FinlandiaGame {
                 return true;
             }
             sp.addTag(spec.playerTag());
+            if (isArbalist) {
+                // Keep full sprint hunger with ZERO saturation (no passive regen — authentic Arbalist healing!)
+                sp.getFoodData().setFoodLevel(20);
+                sp.getFoodData().setSaturation(0.0f);
+            }
             if (checkLobbyStar) {
                 ensureLobbyMenuStarIfSafe(sp);
             }

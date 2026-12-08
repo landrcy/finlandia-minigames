@@ -180,6 +180,8 @@ public final class SimulatedPlayerAudit {
     private enum Stage {
         IDLE,
         CONNECT_HUB,
+        ARBALIST_JOIN,
+        ARBALIST_TREASURE_WAIT,
         MAKERS_WARS_JOIN,
         PILLARS_JOIN,
         PILLARS_SOLO_START,
@@ -237,7 +239,7 @@ public final class SimulatedPlayerAudit {
 
             this.stage = Stage.CONNECT_HUB;
             this.stageTicks = 0;
-            FinlandiaMod.LOGGER.info("[VERIFY-SIM] Connected simulated ServerPlayer '{}' for full 4-game (incl. SkyWars) + Vault + Hub + Survival audit.",
+            FinlandiaMod.LOGGER.info("[VERIFY-SIM] Connected simulated ServerPlayer '{}' for full 5-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars) + Hub + Survival audit.",
                     simPlayer.getPlainTextName());
         } catch (Throwable t) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Could not spawn simulated ServerPlayer: {}",
@@ -352,10 +354,10 @@ public final class SimulatedPlayerAudit {
                     // Verify forced thunderstorm was automatically cleared & rain/thunder are false everywhere!
                     boolean clearWeather = !vl.isRaining() && !vl.isThundering()
                             && !server.overworld().isRaining() && !server.overworld().isThundering();
-                    // Verify Vaulted Arbalist slot 31 refuses warp cleanly!
-                    boolean arbalistBlocked = !FinlandiaMod.getArcadeManager().joinGame(simPlayer, "arbalist", server);
+                    // Verify Dungeon of the Arbalist is UNVAULTED and registered as the 5th active minigame!
+                    boolean arbalistRegistered = FinlandiaMod.getArcadeManager().getGame("arbalist").isPresent();
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistVaulted={}, encodeErrs={}",
+                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, encodeErrs={}",
                             simPlayer.level().dimension().identifier(),
                             String.format("%.1f", simPlayer.getX()),
                             String.format("%.1f", simPlayer.getY()),
@@ -367,12 +369,45 @@ public final class SimulatedPlayerAudit {
                             String.format("%.2f", bbs),
                             bbsCured,
                             clearWeather,
-                            arbalistBlocked,
+                            arbalistRegistered,
                             conn.encodeErrors);
                     if (simPlayer.level() != vl || !hasSpeed || !hasJump || !bbsCured || !clearWeather
-                            || !arbalistBlocked || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
+                            || !arbalistRegistered || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
+                    }
+                    clickMenuSlot(server, "arbalist", 31);
+                    transition(Stage.ARBALIST_JOIN);
+                }
+            }
+            case ARBALIST_JOIN -> {
+                ServerLevel arb = server.getLevel(FinlandiaWorlds.ARBALIST_DIMENSION);
+                ChunkPos sp = chunkOf(BlockPos.containing(RealMapSpec.ARBALIST.spawnPos()));
+                if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("Dungeon of the Arbalist", arb, sp);
+                    if (simPlayer.hasEffect(MobEffects.SPEED) || simPlayer.hasEffect(MobEffects.JUMP_BOOST)) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Speed/Jump leaked into Arbalist!");
+                        failedChecks++;
+                    }
+                    if (arb.isRaining() || arb.isThundering()) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Weather active in Arbalist!");
+                        failedChecks++;
+                    }
+                    runArbalistMechanicsAudit(server, arb);
+                    runArbalistTreasureTestStart(server, arb);
+                    transition(Stage.ARBALIST_TREASURE_WAIT);
+                }
+            }
+            case ARBALIST_TREASURE_WAIT -> {
+                ServerLevel arb = server.getLevel(FinlandiaWorlds.ARBALIST_DIMENSION);
+                if (stageTicks >= 5) {
+                    verifyArbalistTreasureResult(server, arb);
+                    // Intentionally set $game state = 1 right before leaving so we verify RealMapGame#leaveInternal
+                    // automatically runs game:end when the last player exits mid-run!
+                    var sb = server.getScoreboard();
+                    Objective stateObj = sb.getObjective("state");
+                    if (stateObj != null) {
+                        sb.getOrCreatePlayerScore(ScoreHolder.forNameOnly("$game"), stateObj, true).set(1);
                     }
                     clickMenuSlot(server, "makerswars", 12);
                     transition(Stage.MAKERS_WARS_JOIN);
@@ -383,6 +418,25 @@ public final class SimulatedPlayerAudit {
                 ChunkPos sp = chunkOf(BlockPos.containing(RealMapSpec.MAKERS_WARS.spawnPos()));
                 if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
                     checkChunkDelivery("Makers Wars II", mw, sp);
+                    // Verify zero cross-game leakage from Arbalist (attack_speed=4.0, knockback_resistance=0.0, $game=0, no below_name)!
+                    double atkSpd = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
+                    double kbRes = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+                    var sb = server.getScoreboard();
+                    Objective stateObj = sb.getObjective("state");
+                    int arbGameState = stateObj != null
+                            ? sb.getOrCreatePlayerScore(ScoreHolder.forNameOnly("$game"), stateObj, true).get()
+                            : -1;
+                    boolean noBelowName = sb.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.BELOW_NAME) == null;
+                    boolean cleanTransition = Math.abs(atkSpd - 4.0) < 0.05 && Math.abs(kbRes) < 0.01
+                            && arbGameState == 0 && noBelowName;
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Post-Arbalist isolation => atkSpd={}, kbRes={}, arbStateReset={}, noBelowNameLeak={}, ok={}",
+                            String.format(java.util.Locale.ROOT, "%.2f", atkSpd),
+                            String.format(java.util.Locale.ROOT, "%.2f", kbRes),
+                            arbGameState == 0, noBelowName, cleanTransition);
+                    if (!cleanTransition) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Arbalist leaked attributes/state/below_name into Makers Wars II!");
+                        failedChecks++;
+                    }
                     if (simPlayer.hasEffect(MobEffects.SPEED) || simPlayer.hasEffect(MobEffects.JUMP_BOOST)) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Speed/Jump leaked into Makers Wars II!");
                         failedChecks++;
@@ -1138,7 +1192,7 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.1.11 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(40i/10g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, fbRules={}",
+                                "[VERIFY-SIM] Bed Wars v5.2.0 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(40i/10g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(item={},zoom={},cleared={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, fbRules={}",
                                 dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, gameModesOk, duel1v1Ok,
                                 genScaleSplitOk, partyOk, playerFinderLiveOk, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
@@ -1156,7 +1210,7 @@ public final class SimulatedPlayerAudit {
                                 || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
                                 || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
                                 || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.1.11 checks failed!");
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.2.0 checks failed!");
                             failedChecks++;
                         }
                     } else {
@@ -1173,12 +1227,15 @@ public final class SimulatedPlayerAudit {
                 if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
                     checkChunkDelivery("Survival Overworld", ow, sp);
                     double bbs = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
+                    double atkSpd = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
+                    double kbRes = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
                     if (simPlayer.hasEffect(MobEffects.SPEED) || simPlayer.hasEffect(MobEffects.JUMP_BOOST)) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub Speed/Jump leaked into Survival!");
                         failedChecks++;
                     }
-                    if (Math.abs(bbs - 1.0) >= 0.01) {
-                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Leaked block_break_speed={} in Survival!", bbs);
+                    if (Math.abs(bbs - 1.0) >= 0.01 || Math.abs(atkSpd - 4.0) >= 0.05 || Math.abs(kbRes) >= 0.01) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Leaked attributes in Survival! bbs={}, atkSpd={}, kbRes={}",
+                                bbs, atkSpd, kbRes);
                         failedChecks++;
                     }
                     if (ow.isRaining() || ow.isThundering()) {
@@ -1208,11 +1265,208 @@ public final class SimulatedPlayerAudit {
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 4-game (incl. SkyWars) + Vault + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 5-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars) + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }
             default -> {}
+        }
+    }
+
+    private void runArbalistMechanicsAudit(MinecraftServer server, ServerLevel arb) {
+        var sb = server.getScoreboard();
+        var arbRules = arb.getGameRules();
+        var owRules = server.overworld().getGameRules();
+
+        // 1. Per-dimension GameRules isolation: authentic Arbalist rules without touching Overworld!
+        boolean arbRulesOk = !Boolean.TRUE.equals(arbRules.get(net.minecraft.world.level.gamerules.GameRules.NATURAL_HEALTH_REGENERATION))
+                && Boolean.TRUE.equals(arbRules.get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY))
+                && Boolean.TRUE.equals(arbRules.get(net.minecraft.world.level.gamerules.GameRules.IMMEDIATE_RESPAWN))
+                && !Boolean.TRUE.equals(arbRules.get(net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING))
+                && !Boolean.TRUE.equals(arbRules.get(net.minecraft.world.level.gamerules.GameRules.MOB_DROPS))
+                && !Boolean.TRUE.equals(arbRules.get(net.minecraft.world.level.gamerules.GameRules.BLOCK_DROPS))
+                && !Boolean.TRUE.equals(arbRules.get(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS));
+        boolean owRulesUntouched = Boolean.TRUE.equals(owRules.get(net.minecraft.world.level.gamerules.GameRules.NATURAL_HEALTH_REGENERATION))
+                && !Boolean.TRUE.equals(owRules.get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY))
+                && Boolean.TRUE.equals(owRules.get(net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING))
+                && Boolean.TRUE.equals(owRules.get(net.minecraft.world.level.gamerules.GameRules.BLOCK_DROPS));
+
+        // 2. Undead sunburn immunity under open sky in finlandia:arbalist (ArbalistNoSunBurnMixin)
+        boolean sunburnImmuneOk = false;
+        var sunZombie = EntityTypes.ZOMBIE.create(arb, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (sunZombie != null) {
+            sunZombie.setPos(simPlayer.getX(), 140.0, simPlayer.getZ());
+            arb.addFreshEntity(sunZombie);
+            for (int i = 0; i < 3; i++) sunZombie.tick();
+            sunburnImmuneOk = !sunZombie.isOnFire();
+            sunZombie.discard();
+        }
+
+        // 3. TNT fuse:1s safety killer fix (general:_dim/main kills PrimedTnt at fuse=1s in MC 26.3!)
+        boolean tntKillerOk = false;
+        var testTnt = EntityTypes.TNT.create(arb, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (testTnt != null) {
+            testTnt.setPos(simPlayer.getX(), simPlayer.getY() + 2.0, simPlayer.getZ());
+            testTnt.setFuse(1);
+            arb.addFreshEntity(testTnt);
+            CommandSourceStack dimSrc = server.getFunctions().getGameLoopSender()
+                    .withLevel(arb).withPosition(simPlayer.position());
+            server.getFunctions().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("general", "_dim/main"))
+                    .ifPresent(fn -> server.getFunctions().execute(fn, dimSrc));
+            tntKillerOk = testTnt.isRemoved() || !testTnt.isAlive();
+            if (!tntKillerOk) testTnt.discard();
+        }
+
+        // 4. Crossbow shooter-ID tagging (shoot_crossbow.mcfunction) + Enemy damage scaling + formatted CustomName indicator!
+        boolean shootCrossbowIdOk = false;
+        boolean enemyDamageOk = false;
+        boolean damageIndicatorFmtOk = false;
+        CommandSourceStack playerSrc = server.getFunctions().getGameLoopSender()
+                .withLevel(arb).withEntity(simPlayer).withPosition(simPlayer.position());
+        simPlayer.addTag("playing");
+        simPlayer.addTag("mechanics");
+        var gameTeam = sb.getPlayerTeam("game");
+        if (gameTeam != null) sb.addPlayerToTeam(simPlayer.getScoreboardName(), gameTeam);
+        Objective idObj = sb.getObjective("id");
+        Objective quiverObj = sb.getObjective("quiver");
+        Objective boostDmgObj = sb.getObjective("boost_damage");
+        if (idObj != null) sb.getOrCreatePlayerScore(simPlayer, idObj, true).set(7);
+        if (quiverObj != null) sb.getOrCreatePlayerScore(simPlayer, quiverObj, true).set(5);
+        if (boostDmgObj != null) sb.getOrCreatePlayerScore(simPlayer, boostDmgObj, true).set(2);
+        server.getCommands().performPrefixedCommand(playerSrc, "loot replace entity @s hotbar.0 loot game:crossbow/default");
+
+        ItemStack tippedArrow = new ItemStack(Items.TIPPED_ARROW);
+        tippedArrow.set(DataComponents.POTION_CONTENTS, new net.minecraft.world.item.alchemy.PotionContents(
+                java.util.Optional.empty(),
+                java.util.Optional.of(8224125),
+                List.of(new net.minecraft.world.effect.MobEffectInstance(MobEffects.LUCK, 2, 27)),
+                java.util.Optional.empty()
+        ));
+        var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(arb, simPlayer, tippedArrow, new ItemStack(Items.CROSSBOW));
+        arrow.setPos(simPlayer.getX(), simPlayer.getY() + 1.5, simPlayer.getZ());
+        arb.addFreshEntity(arrow);
+        server.getFunctions().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("game", "mechanics/shoot_crossbow"))
+                .ifPresent(fn -> server.getFunctions().execute(fn, playerSrc));
+        var arrowPot = arrow.getPickupItemStackOrigin().get(DataComponents.POTION_CONTENTS);
+        if (arrowPot != null) {
+            boolean hasDolphinId7 = arrowPot.customEffects().stream().anyMatch(e ->
+                    e.getEffect().equals(MobEffects.DOLPHINS_GRACE) && e.getAmplifier() == 7);
+            shootCrossbowIdOk = hasDolphinId7 && arrow.entityTags().contains("player_arrow");
+        }
+        arrow.discard();
+
+        var enemy = EntityTypes.ZOMBIE.create(arb, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (enemy != null) {
+            enemy.setPos(simPlayer.getX() + 2.0, simPlayer.getY(), simPlayer.getZ());
+            enemy.addTag("enemy");
+            var enemyTeam = sb.getPlayerTeam("enemy");
+            if (enemyTeam != null) sb.addPlayerToTeam(enemy.getScoreboardName(), enemyTeam);
+            arb.addFreshEntity(enemy);
+            Objective ehObj = sb.getObjective("enemy_health");
+            if (ehObj != null) sb.getOrCreatePlayerScore(enemy, ehObj, true).set(200);
+            enemy.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.LUCK, 20, 27));
+            enemy.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DOLPHINS_GRACE, 20, 7));
+            CommandSourceStack enemySrc = server.getFunctions().getGameLoopSender()
+                    .withLevel(arb).withEntity(enemy).withPosition(enemy.position());
+            server.getFunctions().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("game", "enemy/take_damage"))
+                    .ifPresent(fn -> server.getFunctions().execute(fn, enemySrc));
+            int remainingHp = ehObj != null ? sb.getOrCreatePlayerScore(enemy, ehObj, true).get() : 200;
+            enemyDamageOk = remainingHp < 200 && remainingHp > 0;
+            var indicators = arb.getEntities(EntityTypes.ARMOR_STAND, enemy.getBoundingBox().inflate(4.0),
+                    e -> e.entityTags().contains("damage_indicator"));
+            if (!indicators.isEmpty() && indicators.get(0).getCustomName() != null) {
+                String cname = indicators.get(0).getCustomName().getString();
+                damageIndicatorFmtOk = !cname.isBlank() && !cname.startsWith("[{") && !cname.startsWith("{");
+            }
+            for (var ind : indicators) ind.discard();
+            enemy.discard();
+        }
+        if (boostDmgObj != null) sb.getOrCreatePlayerScore(simPlayer, boostDmgObj, true).set(0);
+
+        // 5. Shop purchase full-component preservation (purchase.mcfunction with BLOCK_DROPS=false)!
+        boolean shopPurchaseOk = false;
+        simPlayer.getInventory().clearContent();
+        Objective treasObj = sb.getObjective("treasure");
+        Objective priceObj = sb.getObjective("item_price");
+        Objective qtyObj = sb.getObjective("item_quantity");
+        if (treasObj != null) sb.getOrCreatePlayerScore(simPlayer, treasObj, true).set(50);
+        ItemStack shopPot = new ItemStack(Items.POTION);
+        shopPot.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Healing Tonic"));
+        shopPot.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
+                List.of(net.minecraft.network.chat.Component.literal("Restores 4 Hearts"))));
+        shopPot.set(DataComponents.POTION_CONTENTS, new net.minecraft.world.item.alchemy.PotionContents(
+                net.minecraft.world.item.alchemy.Potions.HEALING));
+        var shopTag = new net.minecraft.nbt.CompoundTag();
+        shopTag.putInt("shop_test", 42);
+        shopPot.set(DataComponents.CUSTOM_DATA, CustomData.of(shopTag));
+        ItemEntity shopEntity = new ItemEntity(arb, simPlayer.getX(), simPlayer.getY(), simPlayer.getZ(), shopPot);
+        shopEntity.setPickUpDelay(32767);
+        shopEntity.addTag("shop_item");
+        arb.addFreshEntity(shopEntity);
+        if (priceObj != null) sb.getOrCreatePlayerScore(shopEntity, priceObj, true).set(10);
+        if (qtyObj != null) sb.getOrCreatePlayerScore(shopEntity, qtyObj, true).set(1);
+        server.getFunctions().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("game", "shops/raycast/purchase"))
+                .ifPresent(fn -> server.getFunctions().execute(fn, playerSrc));
+        int treasAfter = treasObj != null ? sb.getOrCreatePlayerScore(simPlayer, treasObj, true).get() : -1;
+        boolean gotIntactPotion = false;
+        for (int i = 0; i < simPlayer.getInventory().getContainerSize(); i++) {
+            ItemStack st = simPlayer.getInventory().getItem(i);
+            if (st.is(Items.POTION)) {
+                var pc = st.get(DataComponents.POTION_CONTENTS);
+                var cd = st.get(DataComponents.CUSTOM_DATA);
+                if ("Healing Tonic".equals(st.getHoverName().getString())
+                        && pc != null && pc.is(net.minecraft.world.item.alchemy.Potions.HEALING)
+                        && cd != null && cd.copyTag().getIntOr("shop_test", 0) == 42) {
+                    gotIntactPotion = true;
+                }
+            }
+        }
+        int strayShulkers = arb.getEntities(EntityTypes.ITEM, new AABB(-2, 0, -2, 2, 5, 2),
+                ie -> ie.getItem().is(Items.SHULKER_BOX)).size();
+        shopPurchaseOk = treasAfter == 40 && gotIntactPotion && strayShulkers == 0 && shopEntity.isRemoved();
+        if (!shopEntity.isRemoved()) shopEntity.discard();
+
+        // 6. Adventure Mode Compass fix (reads lodestone_tracker.target.pos[0..2] from slot 8!)
+        ItemStack advCompass = new ItemStack(Items.COMPASS);
+        advCompass.set(DataComponents.LODESTONE_TRACKER, new net.minecraft.world.item.component.LodestoneTracker(
+                java.util.Optional.of(net.minecraft.core.GlobalPos.of(
+                        FinlandiaWorlds.ARBALIST_DIMENSION, new BlockPos(123, 64, -45))), false));
+        simPlayer.getInventory().setItem(8, advCompass);
+        Objective calcObj = sb.getObjective("calculate");
+        if (calcObj != null) sb.getOrCreatePlayerScore(ScoreHolder.forNameOnly("$calculate"), calcObj, true).set(0);
+        server.getCommands().performPrefixedCommand(playerSrc,
+                "execute store result score $calculate calculate run data get entity @s Inventory[{Slot:8b}].components.'minecraft:lodestone_tracker'.target.pos[0]");
+        int compX = calcObj != null ? sb.getOrCreatePlayerScore(ScoreHolder.forNameOnly("$calculate"), calcObj, true).get() : 0;
+        server.getFunctions().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("game", "adventure/compass/start"))
+                .ifPresent(fn -> server.getFunctions().execute(fn, playerSrc));
+        boolean advCompassOk = compX == 123;
+        simPlayer.getInventory().setItem(8, ItemStack.EMPTY);
+
+        // 7. Witch lingering potion entity split fix (summon minecraft:lingering_potion)
+        AABB witchBox = simPlayer.getBoundingBox().inflate(6.0);
+        server.getFunctions().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("game", "enemy/witch/throw_potion"))
+                .ifPresent(fn -> server.getFunctions().execute(fn, playerSrc));
+        var lingPotions = arb.getEntities(EntityTypes.LINGERING_POTION, witchBox, e -> e.entityTags().contains("potion"));
+        boolean witchLingeringOk = !lingPotions.isEmpty();
+        for (var lp : lingPotions) lp.discard();
+
+        // 8. No global below_name scoreboard leak + authentic zero saturation (no passive regen!)
+        server.getFunctions().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("game", "mechanics/change_below_name"))
+                .ifPresent(fn -> server.getFunctions().execute(fn, playerSrc));
+        boolean noBelowNameLeak = sb.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.BELOW_NAME) == null;
+        boolean zeroSatOk = simPlayer.getFoodData().getSaturationLevel() <= 0.01f;
+
+        simPlayer.getInventory().clearContent();
+        FinlandiaMod.LOGGER.info(
+                "[VERIFY-SIM] Arbalist LIVE Mechanics => rulesIsolated(arb={},ow={}), sunburnImmune={}, tntFuseKiller={}, shootCrossbowId={}, enemyDamage={}, dmgIndFmt={}, shopPurchase(fullComp,0shulker)={}, advCompass(x={})={}, witchLingering={}, noBelowNameLeak={}, zeroSat={}",
+                arbRulesOk, owRulesUntouched, sunburnImmuneOk, tntKillerOk, shootCrossbowIdOk,
+                enemyDamageOk, damageIndicatorFmtOk, shopPurchaseOk, compX, advCompassOk,
+                witchLingeringOk, noBelowNameLeak, zeroSatOk);
+        if (!arbRulesOk || !owRulesUntouched || !sunburnImmuneOk || !tntKillerOk || !shootCrossbowIdOk
+                || !enemyDamageOk || !damageIndicatorFmtOk || !shopPurchaseOk || !advCompassOk
+                || !witchLingeringOk || !noBelowNameLeak || !zeroSatOk) {
+            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Arbalist LIVE mechanics audit failed!");
+            failedChecks++;
         }
     }
 

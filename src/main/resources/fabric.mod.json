@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.1.11 (MC 26.3) — Haste Pool (1 Diamond, stacks with Maniac Miner up to Haste III) & Speed Pool (3 Diamonds), 8 Bed Wars Gamemodes (1v1/2v2/3v3/4v4 + 1v1v1v1/2v2v2v2/3v3v3v3/4v4v4v4), Player-Count-Scaled & Evenly-Split Generators, /party System with Party Leader & Team Grouping, Player Finder Enemy-Only Compass (3 Emeralds, Steve-infused icon + live enemy skin face overlay & right-click target cycling), Thinner Shading-Matched Knockback Sticks I-II (40 Iron / 10 Gold, KB III removed), Fixed Infinite Saturation, Authentic Hypixel Bed Wars Maps (Ruins, Dreamgrove, Eastwood, Aquarium), Custom SkyWars, Makers Wars II, Pillars of Fortune, and Vaulted Arbalist.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.2.0 (MC 26.3) — Unvaulted Dungeon of the Arbalist (Command Realm v1.1.4, 64+ Crossbows, Procedural 5x5 Dungeons, Adventure Mode Castle & Kingdom, Bosses & Shops, fully audited & bug-fixed for MC 26.3 with isolated per-dimension GameRules and undead sunburn immunity), 6-Island Hexagonal Grand Sky Hub, Haste Pool & Speed Pool, 8 Bed Wars Gamemodes (1v1-4v4v4v4), Player-Count-Scaled & Evenly-Split Generators, /party System, Player Finder Enemy-Only Compass, Authentic Hypixel Bed Wars Maps (Ruins, Dreamgrove, Eastwood, Aquarium), Custom SkyWars, Makers Wars II, and Pillars of Fortune.",
   "authors": [
     "landrcy"
   ],
