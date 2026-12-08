@@ -246,8 +246,8 @@ public final class FfaKitSanitizer {
             main.add(ItemStack.EMPTY);
         }
         main.set(0, cleanCopy(new ItemStack(Items.DIAMOND_SWORD)));
-        main.set(1, cleanCopy(new ItemStack(Items.BOW)));
-        main.set(2, cleanCopy(new ItemStack(Items.DIAMOND_PICKAXE)));
+        main.set(1, cleanCopy(new ItemStack(Items.DIAMOND_AXE)));
+        main.set(2, cleanCopy(new ItemStack(Items.BOW)));
         main.set(3, new ItemStack(Items.GOLDEN_APPLE, 64));
         main.set(4, new ItemStack(Items.ENDER_PEARL, 16));
         main.set(5, new ItemStack(Items.WIND_CHARGE, 64));
@@ -255,6 +255,7 @@ public final class FfaKitSanitizer {
         main.set(7, new ItemStack(Items.COBBLESTONE, 64));
         main.set(8, new ItemStack(Items.WATER_BUCKET));
         main.set(9, new ItemStack(Items.ARROW, 64));
+        main.set(10, cleanCopy(new ItemStack(Items.DIAMOND_PICKAXE)));
 
         return new KitSnapshot(
                 main,

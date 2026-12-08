@@ -155,6 +155,9 @@ class FfaTest {
         assertFalse(def.isEmpty());
         assertEquals(36, def.mainSlots().size());
         assertTrue(def.mainSlots().get(0).is(Items.DIAMOND_SWORD));
+        assertTrue(def.mainSlots().get(1).is(Items.DIAMOND_AXE));
+        assertTrue(def.mainSlots().get(2).is(Items.BOW));
+        assertTrue(def.mainSlots().get(10).is(Items.DIAMOND_PICKAXE));
         assertTrue(def.head().is(Items.DIAMOND_HELMET));
         assertTrue(def.chest().is(Items.DIAMOND_CHESTPLATE));
         assertTrue(def.legs().is(Items.DIAMOND_LEGGINGS));
@@ -165,8 +168,9 @@ class FfaTest {
 
         // All damageable armor, weapons, tools & shields MUST be stamped Unbreakable!
         assertTrue(def.mainSlots().get(0).has(DataComponents.UNBREAKABLE), "Diamond sword must be Unbreakable");
-        assertTrue(def.mainSlots().get(1).has(DataComponents.UNBREAKABLE), "Bow must be Unbreakable");
-        assertTrue(def.mainSlots().get(2).has(DataComponents.UNBREAKABLE), "Pickaxe must be Unbreakable");
+        assertTrue(def.mainSlots().get(1).has(DataComponents.UNBREAKABLE), "Diamond axe must be Unbreakable");
+        assertTrue(def.mainSlots().get(2).has(DataComponents.UNBREAKABLE), "Bow must be Unbreakable");
+        assertTrue(def.mainSlots().get(10).has(DataComponents.UNBREAKABLE), "Pickaxe must be Unbreakable");
         assertTrue(def.head().has(DataComponents.UNBREAKABLE), "Helmet must be Unbreakable");
         assertTrue(def.chest().has(DataComponents.UNBREAKABLE), "Chestplate must be Unbreakable");
         assertTrue(def.legs().has(DataComponents.UNBREAKABLE), "Leggings must be Unbreakable");

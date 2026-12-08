@@ -1,11 +1,15 @@
-# • finlandia • Minigames Mod (`v5.6.13`)
+# • finlandia • Minigames Mod (`v5.6.14`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** (pure bridging with **0 launch pads** & spacious multi-layer bed defense clearance on every map!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** (pure bridging with **0 launch pads** & spacious multi-layer bed defense clearance on every map!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), **FFA** with an **Unbreakable Diamond Axe** in the default PvP kit, an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.12` → **`5.6.13`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.13` → **`5.6.14`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.14`
+- **FFA Default PvP Kit — Added Unbreakable Diamond Axe ([`FfaKitSanitizer`](src/main/java/io/github/landrcy/finlandia/ffa/FfaKitSanitizer.java))**:
+  - Added an **Unbreakable Diamond Axe** to hotbar **Slot 2** (right beside the Diamond Sword for instant shield-breaking, moving Bow to Slot 3 and Diamond Pickaxe to Inventory Slot 10 alongside Arrows).
 
 ## What's New in `v5.6.13`
 - **Full Behind-the-Bed Defense Clearance Across All Bed Wars Maps ([`CrazyArenaMaps`](src/main/java/io/github/landrcy/finlandia/core/CrazyArenaMaps.java), [`BedWarsArena`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsArena.java), [`BedWarsMapBuilder`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsMapBuilder.java))**:
