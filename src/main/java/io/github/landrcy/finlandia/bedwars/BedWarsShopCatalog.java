@@ -138,6 +138,11 @@ public final class BedWarsShopCatalog {
         POTION_STRENGTH,
         FIREBALL,
         BRIDGE_EGG,
+        POPUP_TOWER,
+        DREAM_DEFENDER,
+        BEDBUG,
+        MAGIC_MILK,
+        SPONGE,
         LUNGE_SPEAR,
         FIRE_BLAZE_ROD,
         MACE,
@@ -146,7 +151,10 @@ public final class BedWarsShopCatalog {
         DECAY_GRATE,
         SONIC_BOOM,
         SLAP_FISH,
-        PLAYER_FINDER
+        PLAYER_FINDER,
+        VOID_TOTEM,
+        FROZEN_FIREBALL,
+        TURRET
     }
 
     public record ShopOffer(
@@ -157,8 +165,83 @@ public final class BedWarsShopCatalog {
             int amount,
             Currency currency,
             int cost,
-            SpecialKind special
-    ) {}
+            SpecialKind special,
+            Item extraCostItem,
+            int extraCostAmount,
+            String extraCostLabel
+    ) {
+        public ShopOffer(
+                String id,
+                String name,
+                String description,
+                Item icon,
+                int amount,
+                Currency currency,
+                int cost,
+                SpecialKind special
+        ) {
+            this(id, name, description, icon, amount, currency, cost, special, null, 0, "");
+        }
+
+        public boolean hasExtraCost() {
+            return extraCostItem != null && extraCostAmount > 0;
+        }
+
+        public int countExtraIn(ServerPlayer player) {
+            if (!hasExtraCost()) {
+                return 0;
+            }
+            Inventory inv = player.getInventory();
+            int total = 0;
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack stack = inv.getItem(i);
+                if (matchesExtraCostItem(stack)) {
+                    total += stack.getCount();
+                }
+            }
+            return total;
+        }
+
+        private boolean matchesExtraCostItem(ItemStack stack) {
+            if (stack.isEmpty() || !stack.is(extraCostItem)) {
+                return false;
+            }
+            // Never allow spending an already-Frozen Fireball as the regular Fireball ingredient!
+            if (extraCostItem == Items.FIRE_CHARGE && isFrozenFireball(stack)) {
+                return false;
+            }
+            return true;
+        }
+
+        public boolean canAfford(ServerPlayer player) {
+            if (currency.countIn(player) < cost) {
+                return false;
+            }
+            return !hasExtraCost() || countExtraIn(player) >= extraCostAmount;
+        }
+
+        public boolean consumeCost(ServerPlayer player) {
+            if (!canAfford(player)) {
+                return false;
+            }
+            if (!currency.consume(player, cost)) {
+                return false;
+            }
+            if (hasExtraCost()) {
+                Inventory inv = player.getInventory();
+                int remaining = extraCostAmount;
+                for (int i = 0; i < inv.getContainerSize() && remaining > 0; i++) {
+                    ItemStack stack = inv.getItem(i);
+                    if (matchesExtraCostItem(stack)) {
+                        int take = Math.min(remaining, stack.getCount());
+                        stack.shrink(take);
+                        remaining -= take;
+                    }
+                }
+            }
+            return true;
+        }
+    }
 
     // --- Item Shop Offers (Hypixel BedWars Standard Pricing) ---
 
@@ -261,6 +344,21 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer WATER_BUCKET = new ShopOffer(
             "water_bucket", "Water Bucket", "Break falls or slow down enemies.",
             Items.WATER_BUCKET, 1, Currency.GOLD, 3, SpecialKind.NONE);
+    public static final ShopOffer POPUP_TOWER = new ShopOffer(
+            "popup_tower", "Compact Pop-Up Tower", "Place to rapidly erect a team-wool sniper tower with an interior ladder!",
+            Items.CHEST, 1, Currency.IRON, 24, SpecialKind.POPUP_TOWER);
+    public static final ShopOffer BEDBUG = new ShopOffer(
+            "bedbug", "Bedbug", "Throw to spawn a team-loyal Silverfish that hunts enemies and auto-dies after 15s!",
+            Items.SNOWBALL, 1, Currency.IRON, 40, SpecialKind.BEDBUG);
+    public static final ShopOffer DREAM_DEFENDER = new ShopOffer(
+            "dream_defender", "Dream Defender", "Place to summon a team-loyal Iron Golem that defends your base for 120s!",
+            Items.IRON_GOLEM_SPAWN_EGG, 1, Currency.IRON, 120, SpecialKind.DREAM_DEFENDER);
+    public static final ShopOffer MAGIC_MILK = new ShopOffer(
+            "magic_milk", "Magic Milk", "Drink to avoid triggering enemy base traps for 30s (keeps your potion buffs!).",
+            Items.MILK_BUCKET, 1, Currency.GOLD, 4, SpecialKind.MAGIC_MILK);
+    public static final ShopOffer SPONGE = new ShopOffer(
+            "sponge", "Sponge", "Place to instantly dry enemy water defenses with a steam burst!",
+            Items.SPONGE, 4, Currency.GOLD, 3, SpecialKind.SPONGE);
 
     // --- Finlandia Special Shop Offers (Custom Non-Hypixel Items — ONLY in ★ Special Tab!) ---
 
@@ -297,6 +395,16 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer PLAYER_FINDER = new ShopOffer(
             "player_finder", "Player Finder", "Tracks enemy players (never teammates or yourself) with their face on the compass! Right-click to swap target.",
             Items.COMPASS, 1, Currency.EMERALD, 3, SpecialKind.PLAYER_FINDER);
+    public static final ShopOffer VOID_TOTEM = new ShopOffer(
+            "void_totem", "Void Totem", "Saves you when knocked into the void! Teleports you back to your base with 1s Blindness & 3 Hearts HP.",
+            Items.TOTEM_OF_UNDYING, 1, Currency.EMERALD, 2, SpecialKind.VOID_TOTEM);
+    public static final ShopOffer FROZEN_FIREBALL = new ShopOffer(
+            "frozen_fireball", "Frozen Fireball", "Turns blast blocks into fragile insta-mine ice that cracks when walked on! Inflicts Slowness II for 3s.",
+            Items.FIRE_CHARGE, 1, Currency.DIAMOND, 2, SpecialKind.FROZEN_FIREBALL,
+            Items.FIRE_CHARGE, 1, "Fireball");
+    public static final ShopOffer TURRET = new ShopOffer(
+            "turret", "Skeleton Turret", "Places a stationary Iron-Helmet Skeleton that shoots enemies 2x slower for 40s!",
+            Items.SKELETON_SKULL, 1, Currency.GOLD, 12, SpecialKind.TURRET);
 
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
         return switch (tab) {
@@ -313,11 +421,15 @@ public final class BedWarsShopCatalog {
             case TOOLS -> List.of(SHEARS, PICKAXE, AXE);
             case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
             case POTIONS -> List.of(SPEED_POT, JUMP_POT, INVIS_POT);
-            case UTILITY -> List.of(GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, BRIDGE_EGG, WATER_BUCKET);
+            case UTILITY -> List.of(
+                    GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, BRIDGE_EGG, WATER_BUCKET,
+                    POPUP_TOWER, BEDBUG, DREAM_DEFENDER, MAGIC_MILK, SPONGE
+            );
             case SPECIAL -> List.of(
                     WIND_CHARGE, LUNGE_SPEAR, BLAZE_ROD, MACE,
                     TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE,
-                    KB_STICK_2, SONIC_BOOM, SLAP_FISH, PLAYER_FINDER
+                    KB_STICK_2, SONIC_BOOM, SLAP_FISH, PLAYER_FINDER,
+                    VOID_TOTEM, FROZEN_FIREBALL, TURRET
             );
         };
     }
@@ -665,6 +777,169 @@ public final class BedWarsShopCatalog {
         return compass;
     }
 
+    public static final String ID_POPUP_TOWER = "popup_tower";
+    public static final String ID_BEDBUG = "bedbug";
+    public static final String ID_DREAM_DEFENDER = "dream_defender";
+    public static final String ID_MAGIC_MILK = "magic_milk";
+    public static final String ID_SPONGE = "sponge";
+    public static final String ID_VOID_TOTEM = "void_totem";
+    public static final String ID_FROZEN_FIREBALL = "frozen_fireball";
+    public static final String ID_TURRET = "turret";
+
+    public static ItemStack createPopUpTower() {
+        ItemStack stack = new ItemStack(Items.CHEST, 1);
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Compact Pop-Up Tower").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Right-click a block to erect!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Builds a team-wool sniper tower with an interior ladder.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_POPUP_TOWER);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
+    public static ItemStack createBedbug() {
+        ItemStack stack = new ItemStack(Items.SNOWBALL, 1);
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Bedbug").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Right-click to throw!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Spawns a team Silverfish that hunts enemies (15s lifetime).")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_BEDBUG);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
+    public static ItemStack createDreamDefender() {
+        ItemStack stack = new ItemStack(Items.IRON_GOLEM_SPAWN_EGG, 1);
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Dream Defender").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.WHITE).withBold(true)));
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Right-click to summon!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Team-loyal Iron Golem that hunts enemies (120s lifetime).")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_DREAM_DEFENDER);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
+    public static ItemStack createMagicMilk() {
+        ItemStack stack = new ItemStack(Items.MILK_BUCKET, 1);
+        stack.remove(DataComponents.USE_REMAINDER);
+        stack.set(DataComponents.CONSUMABLE, net.minecraft.world.item.component.Consumables.DEFAULT_DRINK);
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Magic Milk").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)));
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Drink for 30s of Trap Immunity!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Never clears your Speed, Jump, or Invis buffs.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_MAGIC_MILK);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
+    public static ItemStack createSponges(int amount) {
+        ItemStack stack = new ItemStack(Items.SPONGE, Math.max(1, amount));
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Sponge").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Place to instantly dry enemy water!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                Component.literal("Vanishes cleanly with a steam burst.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_SPONGE);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
+    public static ItemStack createVoidTotemPreview() {
+        ItemStack stack = new ItemStack(Items.TOTEM_OF_UNDYING, 1);
+        stack.remove(DataComponents.DEATH_PROTECTION);
+        stack.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("void_totem"));
+        return stack;
+    }
+
+    public static ItemStack createVoidTotem() {
+        ItemStack stack = createVoidTotemPreview();
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Void Totem").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Keep anywhere in your inventory!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)),
+                Component.literal("When knocked into the void: teleports you to base")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                Component.literal("with 1s Blindness & sets HP to 3 Hearts!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_VOID_TOTEM);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
+    public static ItemStack createFrozenFireballPreview() {
+        ItemStack stack = new ItemStack(Items.FIRE_CHARGE, 1);
+        stack.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("frozen_fireball"));
+        return stack;
+    }
+
+    public static ItemStack createFrozenFireball() {
+        ItemStack stack = createFrozenFireballPreview();
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Frozen Fireball").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Right-click to launch an icy blast!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                Component.literal("Turns blocks into fragile insta-mine ice that cracks when walked on.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                Component.literal("Inflicts Slowness II for 3 seconds!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_FROZEN_FIREBALL);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
+    public static ItemStack createTurret() {
+        ItemStack stack = new ItemStack(Items.SKELETON_SKULL, 1);
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Skeleton Turret").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Right-click a block to deploy!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal("Stationary Iron-Helmet Skeleton • Shoots enemies 2x slower")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                Component.literal("Lasts 40 seconds.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_TURRET);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
     public static boolean isLightningArrow(ItemStack stack) {
         return ID_LIGHTNING_ARROW.equals(getCustomTag(stack));
     }
@@ -683,6 +958,38 @@ public final class BedWarsShopCatalog {
 
     public static boolean isBridgeEgg(ItemStack stack) {
         return ID_BRIDGE_EGG.equals(getCustomTag(stack));
+    }
+
+    public static boolean isPopUpTower(ItemStack stack) {
+        return ID_POPUP_TOWER.equals(getCustomTag(stack));
+    }
+
+    public static boolean isBedbug(ItemStack stack) {
+        return ID_BEDBUG.equals(getCustomTag(stack));
+    }
+
+    public static boolean isDreamDefender(ItemStack stack) {
+        return ID_DREAM_DEFENDER.equals(getCustomTag(stack));
+    }
+
+    public static boolean isMagicMilk(ItemStack stack) {
+        return ID_MAGIC_MILK.equals(getCustomTag(stack));
+    }
+
+    public static boolean isSponge(ItemStack stack) {
+        return ID_SPONGE.equals(getCustomTag(stack));
+    }
+
+    public static boolean isVoidTotem(ItemStack stack) {
+        return ID_VOID_TOTEM.equals(getCustomTag(stack));
+    }
+
+    public static boolean isFrozenFireball(ItemStack stack) {
+        return ID_FROZEN_FIREBALL.equals(getCustomTag(stack));
+    }
+
+    public static boolean isTurret(ItemStack stack) {
+        return ID_TURRET.equals(getCustomTag(stack));
     }
 
     private static String getCustomTag(ItemStack stack) {
@@ -709,6 +1016,16 @@ public final class BedWarsShopCatalog {
     public static Component formatCostLine(Currency currency, int cost) {
         return Component.literal("Cost: ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(cost + " " + currency.getDisplayName()).withStyle(currency.getColor()));
+    }
+
+    public static Component formatDualCostLine(ShopOffer offer) {
+        if (!offer.hasExtraCost()) {
+            return formatCostLine(offer.currency(), offer.cost());
+        }
+        return Component.literal("Cost: ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(offer.extraCostAmount() + " " + offer.extraCostLabel()).withStyle(ChatFormatting.GOLD))
+                .append(Component.literal(" + ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(offer.cost() + " " + offer.currency().getDisplayName()).withStyle(offer.currency().getColor()));
     }
 
     /**

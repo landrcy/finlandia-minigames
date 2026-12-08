@@ -215,7 +215,9 @@ public final class BedWarsShopMenu extends ChestMenu {
             }
             case SONIC_BOOM -> BedWarsShopCatalog.createSonicBoomPreview();
             case PLAYER_FINDER -> BedWarsShopCatalog.createPlayerFinderPreview();
-            case BRIDGE_EGG -> {
+            case VOID_TOTEM -> BedWarsShopCatalog.createVoidTotemPreview();
+            case FROZEN_FIREBALL -> BedWarsShopCatalog.createFrozenFireballPreview();
+            case BRIDGE_EGG, POPUP_TOWER, BEDBUG, DREAM_DEFENDER, MAGIC_MILK, TURRET -> {
                 ItemStack preview = new ItemStack(displayItem, Math.max(1, count));
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
                 yield preview;
@@ -230,7 +232,8 @@ public final class BedWarsShopMenu extends ChestMenu {
             default -> new ItemStack(displayItem, Math.max(1, count));
         };
 
-        boolean canAfford = !alreadyOwned && !maxed && currency.countIn(viewer) >= cost;
+        boolean canAfford = !alreadyOwned && !maxed
+                && (offer.hasExtraCost() ? offer.canAfford(viewer) : currency.countIn(viewer) >= cost);
         ChatFormatting nameColor = (alreadyOwned || maxed)
                 ? ChatFormatting.GREEN
                 : (canAfford ? ChatFormatting.GREEN : ChatFormatting.RED);
@@ -240,8 +243,13 @@ public final class BedWarsShopMenu extends ChestMenu {
 
         List<Component> lore = new ArrayList<>();
         if (!maxed) {
-            lore.add(BedWarsShopCatalog.formatCostLine(currency, cost)
-                    .copy().withStyle(style -> style.withItalic(false)));
+            if (offer.hasExtraCost()) {
+                lore.add(BedWarsShopCatalog.formatDualCostLine(offer)
+                        .copy().withStyle(style -> style.withItalic(false)));
+            } else {
+                lore.add(BedWarsShopCatalog.formatCostLine(currency, cost)
+                        .copy().withStyle(style -> style.withItalic(false)));
+            }
         }
         lore.add(Component.empty());
         for (String line : BedWarsShopCatalog.wrapDescription(offer.description(), 34)) {
@@ -256,6 +264,10 @@ public final class BedWarsShopMenu extends ChestMenu {
             lore.add(Component.literal("UNLOCKED").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)));
         } else if (canAfford) {
             lore.add(Component.literal("Click to purchase!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)));
+        } else if (offer.hasExtraCost() && offer.countExtraIn(viewer) < offer.extraCostAmount()) {
+            lore.add(Component.literal("Need " + offer.extraCostAmount() + " " + offer.extraCostLabel()
+                            + " (" + offer.countExtraIn(viewer) + "/" + offer.extraCostAmount() + ")!")
+                    .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED)));
         } else {
             int have = currency.countIn(viewer);
             lore.add(Component.literal("You don't have enough " + currency.getDisplayName() + "! (" + have + "/" + cost + ")")
@@ -377,9 +389,14 @@ public final class BedWarsShopMenu extends ChestMenu {
             default -> {}
         }
 
-        // Standard consumable / weapon / block purchases
-        if (!offer.currency().consume(viewer, offer.cost())) {
-            failNotEnough(offer.currency(), offer.cost());
+        // Standard consumable / weapon / block purchases (supports dual-cost offers like Frozen Fireball!)
+        if (!offer.consumeCost(viewer)) {
+            if (offer.hasExtraCost() && offer.countExtraIn(viewer) < offer.extraCostAmount()) {
+                int needExtra = Math.max(1, offer.extraCostAmount() - offer.countExtraIn(viewer));
+                failPurchase("You need " + needExtra + " more " + offer.extraCostLabel() + "!");
+            } else {
+                failNotEnough(offer.currency(), offer.cost());
+            }
             return;
         }
 
@@ -427,6 +444,11 @@ public final class BedWarsShopMenu extends ChestMenu {
                 yield fb;
             }
             case BRIDGE_EGG -> BedWarsShopCatalog.createBridgeEgg();
+            case POPUP_TOWER -> BedWarsShopCatalog.createPopUpTower();
+            case BEDBUG -> BedWarsShopCatalog.createBedbug();
+            case DREAM_DEFENDER -> BedWarsShopCatalog.createDreamDefender();
+            case MAGIC_MILK -> BedWarsShopCatalog.createMagicMilk();
+            case SPONGE -> BedWarsShopCatalog.createSponges(offer.amount());
             case LUNGE_SPEAR -> BedWarsShopCatalog.createLungeSpear(viewer);
             case FIRE_BLAZE_ROD -> BedWarsShopCatalog.createFireBlazeRod(viewer);
             case MACE -> BedWarsShopCatalog.createMace();
@@ -436,6 +458,9 @@ public final class BedWarsShopMenu extends ChestMenu {
             case SONIC_BOOM -> BedWarsShopCatalog.createSonicBoom();
             case SLAP_FISH -> BedWarsShopCatalog.createSlapFish(viewer);
             case PLAYER_FINDER -> BedWarsShopCatalog.createPlayerFinder();
+            case VOID_TOTEM -> BedWarsShopCatalog.createVoidTotem();
+            case FROZEN_FIREBALL -> BedWarsShopCatalog.createFrozenFireball();
+            case TURRET -> BedWarsShopCatalog.createTurret();
             default -> {
                 ItemStack item = new ItemStack(offer.icon(), offer.amount());
                 if (item.is(Items.BOW)) {

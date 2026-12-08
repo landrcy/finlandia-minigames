@@ -22,6 +22,7 @@ public final class BedWarsPlayerState {
     private boolean permanentlyEliminated = false;
     private int respawnTicks = 0;
     private int spawnProtectTicks = 0;
+    private int magicMilkTicks = 0;
 
     private UUID lastAttackerUuid;
     private long lastAttackGameTick;
@@ -119,6 +120,18 @@ public final class BedWarsPlayerState {
 
     public void setSpawnProtectTicks(int spawnProtectTicks) {
         this.spawnProtectTicks = Math.max(0, spawnProtectTicks);
+    }
+
+    public boolean hasMagicMilk() {
+        return magicMilkTicks > 0;
+    }
+
+    public int getMagicMilkTicks() {
+        return magicMilkTicks;
+    }
+
+    public void setMagicMilkTicks(int magicMilkTicks) {
+        this.magicMilkTicks = Math.max(0, magicMilkTicks);
     }
 
     public void recordDamageFrom(UUID attackerUuid, long gameTick) {

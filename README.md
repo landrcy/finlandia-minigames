@@ -1,11 +1,21 @@
-# • finlandia • Minigames Mod (`v5.5.3`)
+# • finlandia • Minigames Mod (`v5.5.4`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **9 Active Minigames** on a **10-Island Grand Realms Sky Hub** (`d = 72`, **20 working grounded Slime Launch Pads**, sculpted `9×9` Gothic portals & colossal 3D Sky Icons), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 10-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 9 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.2` → **`5.5.3`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.5.3` → **`5.5.4`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.4.1` → `5.5.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.5.4`
+- **8 Brand-New Bed Wars Shop Items (5 Classic Utility + 3 Custom `★ Special`) ([`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java), [`PopUpTowerBuilder`](src/main/java/io/github/landrcy/finlandia/bedwars/PopUpTowerBuilder.java), [`BedWarsMobTracker`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsMobTracker.java), [`FrozenIceTracker`](src/main/java/io/github/landrcy/finlandia/bedwars/FrozenIceTracker.java), [`BedWarsMagicMilkMixin`](src/main/java/io/github/landrcy/finlandia/mixin/BedWarsMagicMilkMixin.java))**:
+  - **Compact Pop-Up Tower (`24 Iron`, Utility)**: Progressively erects a team-colored wool sniper tower with an open doorway, interior climbing ladder, `5×5` deck & crenellated battlements (respects arena protections; fully breakable & auto-reset).
+  - **Dream Defender (`120 Iron`, Utility)** & **Bedbug (`40 Iron`, Utility)**: Team-loyal Iron Golem (**auto-dies at `120s`**) and throwable Silverfish snowball (**auto-dies at `15s`**, never burrows into stone) that hunt enemies only and ignore teammates.
+  - **Magic Milk (`4 Gold`, Utility)**: Drink for **`30s` of Enemy Trap Immunity** without wiping Speed/Jump/Invis potions or leaving an empty bucket.
+  - **Sponge ×4 (`3 Gold`, Utility)**: Instantly dries enemy water defenses within 4 blocks with a steam burst and vanishes cleanly.
+  - **Void Totem (`2 Emeralds`, `★ Special`, custom purple Ender-Totem sprite)**: Keep anywhere in your inventory — when knocked into the void, consumes 1 Void Totem, teleports you straight back to your base spawn with **Blindness for `1s`**, and sets your HP to **3 Hearts (`6.0` HP)**!
+  - **Frozen Fireball (`1 Fireball + 2 Diamonds`, `★ Special`, dual-cost + custom icy Fire Charge sprite)**: Flies straight like a Fireball, turns blast blocks into fragile **insta-mine Ice** instead of destroying them, **cracks with block-breaking animation when walked on** before shattering cleanly with zero water, and inflicts **Slowness II for `3s`**!
+  - **Skeleton Turret (`12 Gold`, `★ Special`)**: Deploys a **stationary Iron-Helmet Skeleton** locked onto the exact block you placed it, shooting enemies only at **`2×` slower cadence (`4.0s` per shot)** and auto-dying after **`40s`**!
 
 ## What's New in `v5.5.3`
 - **Bed Wars *Bridge Eggs* (`1 Emerald`, Utility & Quick Buy) + Brand-New Every-Tick Gap-Free Bridge Egg Engine ([`BridgeEggTracker`](src/main/java/io/github/landrcy/finlandia/core/BridgeEggTracker.java), [`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java), [`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java), [`PillarsOfFortuneGame`](src/main/java/io/github/landrcy/finlandia/pillars/PillarsOfFortuneGame.java))**:

@@ -123,7 +123,8 @@ class PillarsOfFortuneTest {
         var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
         var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
         var meleeOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.MELEE);
-        assertEquals(12, specialOffers.size());
+        assertEquals(15, specialOffers.size());
+        assertEquals(11, utilityOffers.size());
 
         // 1. Wind Charge: 16 for 6 Gold
         assertEquals(Items.WIND_CHARGE, BedWarsShopCatalog.WIND_CHARGE.icon());
@@ -281,7 +282,83 @@ class PillarsOfFortuneTest {
         assertTrue(io.github.landrcy.finlandia.core.BridgeEggTracker.INTERP_STEP_BLOCKS <= 0.35);
         assertEquals(2, io.github.landrcy.finlandia.core.BridgeEggTracker.BRIDGE_WIDTH);
 
-        // ALL 12 custom items live ONLY in ★ Special (or Melee for KB II) — NEVER on Quick Buy or classic Utility!
+        // 15. Classic Utility additions: Pop-Up Tower (24i), Bedbug (40i, 15s), Dream Defender (120i, 120s), Magic Milk (4g, 30s), Sponge x4 (3g)
+        assertEquals(24, BedWarsShopCatalog.POPUP_TOWER.cost());
+        assertEquals(BedWarsShopCatalog.Currency.IRON, BedWarsShopCatalog.POPUP_TOWER.currency());
+        assertTrue(utilityOffers.contains(BedWarsShopCatalog.POPUP_TOWER));
+        assertTrue(BedWarsShopCatalog.isPopUpTower(BedWarsShopCatalog.createPopUpTower()));
+
+        assertEquals(40, BedWarsShopCatalog.BEDBUG.cost());
+        assertEquals(BedWarsShopCatalog.Currency.IRON, BedWarsShopCatalog.BEDBUG.currency());
+        assertTrue(utilityOffers.contains(BedWarsShopCatalog.BEDBUG));
+        assertTrue(BedWarsShopCatalog.isBedbug(BedWarsShopCatalog.createBedbug()));
+        assertEquals(15, io.github.landrcy.finlandia.bedwars.BedWarsMobTracker.BEDBUG_LIFETIME_SECONDS);
+
+        assertEquals(120, BedWarsShopCatalog.DREAM_DEFENDER.cost());
+        assertEquals(BedWarsShopCatalog.Currency.IRON, BedWarsShopCatalog.DREAM_DEFENDER.currency());
+        assertTrue(utilityOffers.contains(BedWarsShopCatalog.DREAM_DEFENDER));
+        assertTrue(BedWarsShopCatalog.isDreamDefender(BedWarsShopCatalog.createDreamDefender()));
+        assertEquals(120, io.github.landrcy.finlandia.bedwars.BedWarsMobTracker.DREAM_DEFENDER_LIFETIME_SECONDS);
+
+        assertEquals(4, BedWarsShopCatalog.MAGIC_MILK.cost());
+        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.MAGIC_MILK.currency());
+        assertTrue(utilityOffers.contains(BedWarsShopCatalog.MAGIC_MILK));
+        var milkStack = BedWarsShopCatalog.createMagicMilk();
+        assertTrue(BedWarsShopCatalog.isMagicMilk(milkStack));
+        assertFalse(milkStack.has(net.minecraft.core.component.DataComponents.USE_REMAINDER));
+        assertEquals(30 * 20, io.github.landrcy.finlandia.bedwars.BedWarsSession.MAGIC_MILK_DURATION_TICKS);
+
+        assertEquals(4, BedWarsShopCatalog.SPONGE.amount());
+        assertEquals(3, BedWarsShopCatalog.SPONGE.cost());
+        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.SPONGE.currency());
+        assertTrue(utilityOffers.contains(BedWarsShopCatalog.SPONGE));
+        assertTrue(BedWarsShopCatalog.isSponge(BedWarsShopCatalog.createSponges(4)));
+
+        // 16. Void Totem (2 Emeralds, ★ Special, 1s Blindness, 3 Hearts HP, no vanilla DEATH_PROTECTION!)
+        assertEquals(2, BedWarsShopCatalog.VOID_TOTEM.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.VOID_TOTEM.currency());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.VOID_TOTEM));
+        var voidTotem = BedWarsShopCatalog.createVoidTotem();
+        assertTrue(BedWarsShopCatalog.isVoidTotem(voidTotem));
+        assertFalse(voidTotem.has(net.minecraft.core.component.DataComponents.DEATH_PROTECTION));
+        assertEquals(20, io.github.landrcy.finlandia.bedwars.BedWarsSession.VOID_TOTEM_BLINDNESS_TICKS);
+        assertEquals(6.0f, io.github.landrcy.finlandia.bedwars.BedWarsSession.VOID_TOTEM_RESCUE_HP);
+
+        // 17. Frozen Fireball (1 Fireball + 2 Diamonds, ★ Special, Slowness II 3s, walking crack stages 0..9!)
+        assertEquals(2, BedWarsShopCatalog.FROZEN_FIREBALL.cost());
+        assertEquals(BedWarsShopCatalog.Currency.DIAMOND, BedWarsShopCatalog.FROZEN_FIREBALL.currency());
+        assertTrue(BedWarsShopCatalog.FROZEN_FIREBALL.hasExtraCost());
+        assertEquals(Items.FIRE_CHARGE, BedWarsShopCatalog.FROZEN_FIREBALL.extraCostItem());
+        assertEquals(1, BedWarsShopCatalog.FROZEN_FIREBALL.extraCostAmount());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.FROZEN_FIREBALL));
+        assertTrue(BedWarsShopCatalog.isFrozenFireball(BedWarsShopCatalog.createFrozenFireball()));
+        assertEquals(60, io.github.landrcy.finlandia.bedwars.FrozenIceTracker.SLOWNESS_TICKS);
+        assertEquals(1, io.github.landrcy.finlandia.bedwars.FrozenIceTracker.SLOWNESS_AMPLIFIER);
+        assertEquals(0, io.github.landrcy.finlandia.bedwars.FrozenIceTracker.crackStageForWalkTicks(1));
+        assertEquals(9, io.github.landrcy.finlandia.bedwars.FrozenIceTracker.crackStageForWalkTicks(
+                io.github.landrcy.finlandia.bedwars.FrozenIceTracker.WALK_SHATTER_TICKS - 1));
+
+        // 18. Skeleton Turret (12 Gold, ★ Special, 40s lifetime, 2x slower 80t fire cadence!)
+        assertEquals(12, BedWarsShopCatalog.TURRET.cost());
+        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.TURRET.currency());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.TURRET));
+        assertTrue(BedWarsShopCatalog.isTurret(BedWarsShopCatalog.createTurret()));
+        assertEquals(40, io.github.landrcy.finlandia.bedwars.BedWarsMobTracker.TURRET_LIFETIME_SECONDS);
+        assertEquals(80, io.github.landrcy.finlandia.bedwars.BedWarsMobTracker.TURRET_SHOT_INTERVAL_TICKS);
+
+        // Verify custom Frozen Fireball & Void Totem textures + MC 26.3 item/model JSONs exist on classpath
+        for (String extraAsset : new String[]{
+                "assets/finlandia/textures/item/frozen_fireball.png",
+                "assets/finlandia/textures/item/void_totem.png",
+                "assets/finlandia/items/frozen_fireball.json",
+                "assets/finlandia/items/void_totem.json",
+                "assets/finlandia/models/item/frozen_fireball.json",
+                "assets/finlandia/models/item/void_totem.json"
+        }) {
+            assertTrue(getClass().getClassLoader().getResource(extraAsset) != null, "Missing custom asset: " + extraAsset);
+        }
+
+        // ALL 15 custom items live ONLY in ★ Special (or Melee for KB II) — NEVER on Quick Buy or classic Utility!
         for (BedWarsShopCatalog.ShopOffer custom : specialOffers) {
             assertFalse(quickBuyOffers.contains(custom), "Custom item should not appear on Quick Buy: " + custom.id());
             assertFalse(utilityOffers.contains(custom), "Custom item should not appear in Utility: " + custom.id());

@@ -996,12 +996,12 @@ public final class SimulatedPlayerAudit {
                     long dayTick = Math.floorMod(owClockInst.totalTicks(), 24000L);
                     boolean permanentDayOk = advanceTimeOff && owClockInst.isPaused() && dayTick >= 1000L && dayTick <= 11000L;
 
-                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 12 custom items ONLY in Special, NOT Quick Buy!)
+                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 15 custom items ONLY in Special, NOT Quick Buy!)
                     boolean nearBw = Math.abs(simPlayer.getX() - FinlandiaWorlds.BEDWARS_CENTER.getX()) < 150;
                     boolean toggled = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
                     var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
                     var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
-                    boolean specialOnlyOk = specialOffers.size() == 12
+                    boolean specialOnlyOk = specialOffers.size() == 15
                             && specialOffers.stream().noneMatch(quickBuyOffers::contains);
 
                     boolean windChargeOk = BedWarsShopCatalog.WIND_CHARGE.amount() == 16
@@ -1462,6 +1462,14 @@ public final class SimulatedPlayerAudit {
                         int bwBridgeTicksLived = 0;
                         int bwBridgeGaps = -1;
                         boolean bwBridgeAllMarked = false;
+                        boolean bwPopUpTowerOk = false;
+                        boolean bwSpongeOk = false;
+                        boolean bwMagicMilkOk = false;
+                        boolean bwDreamDefenderOk = false;
+                        boolean bwBedbugOk = false;
+                        boolean bwTurretOk = false;
+                        boolean bwVoidTotemOk = false;
+                        boolean bwFrozenFireballOk = false;
                         if (bwSessOpt.isPresent() && bwSessOpt.get().forceStart()) {
                             var bwSess = bwSessOpt.get();
                             var bwArena = bwSess.getArena();
@@ -1515,6 +1523,217 @@ public final class SimulatedPlayerAudit {
                             }
                             bwBridgeAllMarked = foundWool >= 36 && allMarked;
                             bwSess.getBridgeEggs().clearAll(vl);
+
+                            // --- Verify ALL 8 NEW Bed Wars v5.5.4 Shop Items LIVE ---
+                            int itemTestY = Math.min(bwC.getY() + 14, bwArena.getMaxBuildY() - 9);
+
+                            // 1. Compact Pop-Up Tower (24 Iron): progressive team-wool tower + climbing ladder, all player-placed!
+                            BlockPos towerBase = new BlockPos(bwC.getX() + 20, itemTestY - 1, bwC.getZ() - 20);
+                            BlockPos towerOrigin = towerBase.above();
+                            vl.setBlock(towerBase, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                            simPlayer.teleportTo(vl, towerOrigin.getX() + 0.5, towerOrigin.getY(), towerOrigin.getZ() + 2.5, Set.of(), 180.0f, 0.0f, true);
+                            simPlayer.setYRot(180.0f);
+                            simPlayer.getInventory().setItem(0, BedWarsShopCatalog.createPopUpTower());
+                            simPlayer.getInventory().setSelectedSlot(0);
+                            var towerHit = new net.minecraft.world.phys.BlockHitResult(
+                                    Vec3.atCenterOf(towerBase), net.minecraft.core.Direction.UP, towerBase, false);
+                            var towerRes = bwSess.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, towerHit);
+                            for (int t = 0; t < 40; t++) {
+                                bwSess.getPopUpTowers().tick(vl, bwArena);
+                            }
+                            int towerWoolCount = 0;
+                            int towerLadderCount = 0;
+                            boolean towerAllMarked = true;
+                            for (int tx = towerOrigin.getX() - 4; tx <= towerOrigin.getX() + 4; tx++) {
+                                for (int ty = towerOrigin.getY(); ty <= towerOrigin.getY() + 8; ty++) {
+                                    for (int tz = towerOrigin.getZ() - 4; tz <= towerOrigin.getZ() + 4; tz++) {
+                                        BlockPos tp = new BlockPos(tx, ty, tz);
+                                        var st = vl.getBlockState(tp);
+                                        if (Blocks.WOOL.asList().contains(st.getBlock())) {
+                                            towerWoolCount++;
+                                            if (!bwArena.isPlayerPlaced(tp)) towerAllMarked = false;
+                                        } else if (st.is(Blocks.LADDER)) {
+                                            towerLadderCount++;
+                                            if (!bwArena.isPlayerPlaced(tp)) towerAllMarked = false;
+                                        }
+                                    }
+                                }
+                            }
+                            bwPopUpTowerOk = towerRes == net.minecraft.world.InteractionResult.SUCCESS
+                                    && towerWoolCount >= 55 && towerLadderCount >= 6 && towerAllMarked
+                                    && BedWarsShopCatalog.POPUP_TOWER.cost() == 24
+                                    && BedWarsShopCatalog.POPUP_TOWER.currency() == BedWarsShopCatalog.Currency.IRON
+                                    && utilityOffers.contains(BedWarsShopCatalog.POPUP_TOWER);
+
+                            // 2. Sponge x4 (3 Gold): instantly dries nearby enemy water & vanishes cleanly
+                            BlockPos spongeFloor = new BlockPos(bwC.getX() - 20, itemTestY - 1, bwC.getZ() - 20);
+                            BlockPos spongePlace = spongeFloor.above();
+                            vl.setBlock(spongeFloor, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                            BlockPos w1 = spongePlace.east(1);
+                            BlockPos w2 = spongePlace.west(2);
+                            BlockPos w3 = spongePlace.north(2);
+                            vl.setBlock(w1, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+                            vl.setBlock(w2, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+                            vl.setBlock(w3, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+                            simPlayer.getInventory().setItem(0, BedWarsShopCatalog.createSponges(4));
+                            simPlayer.getInventory().setSelectedSlot(0);
+                            var spongeHit = new net.minecraft.world.phys.BlockHitResult(
+                                    Vec3.atCenterOf(spongeFloor), net.minecraft.core.Direction.UP, spongeFloor, false);
+                            var spongeRes = bwSess.onUseBlock(simPlayer, InteractionHand.MAIN_HAND, spongeHit);
+                            bwSpongeOk = spongeRes == net.minecraft.world.InteractionResult.SUCCESS
+                                    && vl.getBlockState(w1).isAir()
+                                    && vl.getBlockState(w2).isAir()
+                                    && vl.getBlockState(w3).isAir()
+                                    && !vl.getBlockState(spongePlace).is(Blocks.SPONGE)
+                                    && simPlayer.getInventory().getItem(0).getCount() == 3
+                                    && BedWarsShopCatalog.SPONGE.amount() == 4
+                                    && BedWarsShopCatalog.SPONGE.cost() == 3
+                                    && BedWarsShopCatalog.SPONGE.currency() == BedWarsShopCatalog.Currency.GOLD
+                                    && utilityOffers.contains(BedWarsShopCatalog.SPONGE);
+
+                            // 3. Magic Milk (4 Gold): 30s trap immunity without clearing Speed/Jump/Invis or leaving bucket
+                            ItemStack milkItem = BedWarsShopCatalog.createMagicMilk();
+                            simPlayer.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.SPEED, 200, 1));
+                            bwSess.onDrinkMagicMilk(simPlayer);
+                            var psMilk = bwSess.getPlayerGameState(simPlayer.getUUID());
+                            bwMagicMilkOk = psMilk != null && psMilk.hasMagicMilk() && psMilk.getMagicMilkTicks() == 600
+                                    && simPlayer.hasEffect(MobEffects.SPEED)
+                                    && !milkItem.has(DataComponents.USE_REMAINDER)
+                                    && BedWarsShopCatalog.MAGIC_MILK.cost() == 4
+                                    && BedWarsShopCatalog.MAGIC_MILK.currency() == BedWarsShopCatalog.Currency.GOLD
+                                    && utilityOffers.contains(BedWarsShopCatalog.MAGIC_MILK);
+
+                            // 4. Dream Defender (120 Iron, auto-dies at 120s = 2400t)
+                            var bwTeam = bwSess.getTeamOf(simPlayer.getUUID());
+                            Vec3 mobSpot = new Vec3(bwC.getX() - 22.5, itemTestY, bwC.getZ() + 22.5);
+                            var ddRec = bwSess.getMobs().spawnDreamDefender(vl, mobSpot, bwTeam, bwSess);
+                            boolean ddAliveAtStart = vl.getEntity(ddRec.getEntityUuid()) != null;
+                            for (int t = 0; t < 2399; t++) {
+                                bwSess.getMobs().tick(vl, bwSess, List.of(simPlayer));
+                            }
+                            boolean ddAliveAt2399 = vl.getEntity(ddRec.getEntityUuid()) != null;
+                            bwSess.getMobs().tick(vl, bwSess, List.of(simPlayer));
+                            boolean ddDeadAt2400 = vl.getEntity(ddRec.getEntityUuid()) == null;
+                            bwDreamDefenderOk = ddAliveAtStart && ddAliveAt2399 && ddDeadAt2400
+                                    && BedWarsShopCatalog.DREAM_DEFENDER.cost() == 120
+                                    && BedWarsShopCatalog.DREAM_DEFENDER.currency() == BedWarsShopCatalog.Currency.IRON
+                                    && utilityOffers.contains(BedWarsShopCatalog.DREAM_DEFENDER);
+
+                            // 5. Bedbug (40 Iron, auto-dies at 15s = 300t)
+                            var bugRec = bwSess.getMobs().spawnBedbug(vl, mobSpot, bwTeam, bwSess);
+                            boolean bugAliveAtStart = vl.getEntity(bugRec.getEntityUuid()) != null;
+                            for (int t = 0; t < 299; t++) {
+                                bwSess.getMobs().tick(vl, bwSess, List.of(simPlayer));
+                            }
+                            boolean bugAliveAt299 = vl.getEntity(bugRec.getEntityUuid()) != null;
+                            bwSess.getMobs().tick(vl, bwSess, List.of(simPlayer));
+                            boolean bugDeadAt300 = vl.getEntity(bugRec.getEntityUuid()) == null;
+                            bwBedbugOk = bugAliveAtStart && bugAliveAt299 && bugDeadAt300
+                                    && BedWarsShopCatalog.BEDBUG.cost() == 40
+                                    && BedWarsShopCatalog.BEDBUG.currency() == BedWarsShopCatalog.Currency.IRON
+                                    && utilityOffers.contains(BedWarsShopCatalog.BEDBUG);
+
+                            // 6. Skeleton Turret (12 Gold, Iron Helmet, stationary, 2x slower 80t shots, auto-dies at 40s = 800t)
+                            var turretRec = bwSess.getMobs().spawnTurret(vl, mobSpot, bwTeam);
+                            var turretEnt = vl.getEntity(turretRec.getEntityUuid());
+                            boolean turretGearOk = turretEnt instanceof net.minecraft.world.entity.monster.skeleton.Skeleton sk
+                                    && sk.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)
+                                    && sk.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW);
+                            if (turretEnt != null) {
+                                turretEnt.setPos(mobSpot.x + 1.5, mobSpot.y, mobSpot.z - 1.5);
+                            }
+                            bwSess.getMobs().tick(vl, bwSess, List.of(simPlayer)); // tick 1 -> snaps back to exact anchor!
+                            boolean turretStationaryOk = turretEnt != null && turretEnt.position().distanceTo(mobSpot) < 0.05;
+                            for (int t = 1; t < 799; t++) {
+                                bwSess.getMobs().tick(vl, bwSess, List.of(simPlayer));
+                            }
+                            boolean turretAliveAt799 = vl.getEntity(turretRec.getEntityUuid()) != null;
+                            bwSess.getMobs().tick(vl, bwSess, List.of(simPlayer));
+                            boolean turretDeadAt800 = vl.getEntity(turretRec.getEntityUuid()) == null;
+                            bwTurretOk = turretGearOk && turretStationaryOk && turretAliveAt799 && turretDeadAt800
+                                    && io.github.landrcy.finlandia.bedwars.BedWarsMobTracker.TURRET_SHOT_INTERVAL_TICKS == 80
+                                    && BedWarsShopCatalog.TURRET.cost() == 12
+                                    && BedWarsShopCatalog.TURRET.currency() == BedWarsShopCatalog.Currency.GOLD
+                                    && specialOffers.contains(BedWarsShopCatalog.TURRET);
+
+                            // 7. Void Totem (2 Emeralds): base TP + 1s Blindness + 3 Hearts (6.0 HP) when falling into void!
+                            ItemStack voidTotemItem = BedWarsShopCatalog.createVoidTotem();
+                            boolean voidTotemItemOk = !voidTotemItem.has(DataComponents.DEATH_PROTECTION)
+                                    && BedWarsShopCatalog.isVoidTotem(voidTotemItem)
+                                    && BedWarsShopCatalog.VOID_TOTEM.cost() == 2
+                                    && BedWarsShopCatalog.VOID_TOTEM.currency() == BedWarsShopCatalog.Currency.EMERALD
+                                    && specialOffers.contains(BedWarsShopCatalog.VOID_TOTEM);
+                            simPlayer.getInventory().setItem(5, voidTotemItem);
+                            simPlayer.setHealth(20.0f);
+                            simPlayer.removeEffect(MobEffects.BLINDNESS);
+                            simPlayer.teleportTo(vl, bwC.getX() + 0.5, bwC.getY() + 12.0, bwC.getZ() + 0.5, Set.of(), 0.0f, 0.0f, true);
+                            bwSess.handleNothingBlockTouch(simPlayer);
+                            var bwTeamBase = bwArena.getBase(bwTeam);
+                            var blindEff = simPlayer.getEffect(MobEffects.BLINDNESS);
+                            var psVoid = bwSess.getPlayerGameState(simPlayer.getUUID());
+                            bwVoidTotemOk = voidTotemItemOk
+                                    && psVoid != null && !psVoid.isRespawning() && !psVoid.isPermanentlyEliminated()
+                                    && simPlayer.getInventory().getItem(5).isEmpty()
+                                    && bwTeamBase != null && simPlayer.position().distanceTo(bwTeamBase.spawnPos()) < 1.5
+                                    && Math.abs(simPlayer.getHealth() - 6.0f) < 0.01f
+                                    && blindEff != null && blindEff.getDuration() > 0 && blindEff.getDuration() <= 20;
+
+                            // 8. Frozen Fireball (1 Fireball + 2 Diamonds dual-cost): turns blocks to fragile walking-crack insta-mine ice + Slowness II 3s!
+                            simPlayer.setHealth(20.0f);
+                            simPlayer.removeEffect(MobEffects.BLINDNESS);
+                            simPlayer.removeEffect(MobEffects.SLOWNESS);
+                            if (psVoid != null) {
+                                psVoid.setSpawnProtectTicks(0);
+                            }
+                            simPlayer.getInventory().clearContent();
+                            simPlayer.getInventory().setItem(1, new ItemStack(Items.DIAMOND, 2));
+                            simPlayer.getInventory().setItem(2, BedWarsShopCatalog.createFrozenFireball());
+                            boolean frozenRejectsSelfAsIngredient = !BedWarsShopCatalog.FROZEN_FIREBALL.canAfford(simPlayer);
+                            simPlayer.getInventory().setItem(3, new ItemStack(Items.FIRE_CHARGE, 1));
+                            boolean frozenAcceptsDualCost = BedWarsShopCatalog.FROZEN_FIREBALL.canAfford(simPlayer);
+                            boolean frozenConsumedOk = BedWarsShopCatalog.FROZEN_FIREBALL.consumeCost(simPlayer)
+                                    && simPlayer.getInventory().getItem(1).isEmpty()
+                                    && simPlayer.getInventory().getItem(3).isEmpty()
+                                    && !simPlayer.getInventory().getItem(2).isEmpty();
+                            BlockPos icePos1 = new BlockPos(bwC.getX() - 16, itemTestY, bwC.getZ() + 20);
+                            BlockPos icePos2 = new BlockPos(bwC.getX() - 15, itemTestY, bwC.getZ() + 20);
+                            vl.setBlock(icePos1, Blocks.WOOL.white().defaultBlockState(), Block.UPDATE_ALL);
+                            vl.setBlock(icePos2, Blocks.WOOL.white().defaultBlockState(), Block.UPDATE_ALL);
+                            bwArena.markPlayerPlaced(icePos1);
+                            bwArena.markPlayerPlaced(icePos2);
+                            simPlayer.teleportTo(vl, icePos1.getX() + 0.5, icePos1.getY() + 1.0, icePos1.getZ() + 0.5, Set.of(), 0.0f, 0.0f, true);
+                            int frozenBlocks = bwSess.detonateFrozenFireballBlast(vl, Vec3.atCenterOf(icePos1), simPlayer);
+                            boolean bothFrozenToIce = frozenBlocks >= 2
+                                    && vl.getBlockState(icePos1).is(Blocks.ICE)
+                                    && vl.getBlockState(icePos2).is(Blocks.ICE)
+                                    && bwSess.getFrozenIce().isTracked(icePos1)
+                                    && bwSess.getFrozenIce().isTracked(icePos2);
+                            var slowEff = simPlayer.getEffect(MobEffects.SLOWNESS);
+                            boolean frozenSlow2Ok = slowEff != null && slowEff.getAmplifier() == 1
+                                    && slowEff.getDuration() > 0 && slowEff.getDuration() <= 60;
+                            // Re-place simPlayer directly on top of icePos1 and walk-tick to verify crack stage progression & shatter
+                            simPlayer.teleportTo(vl, icePos1.getX() + 0.5, icePos1.getY() + 1.0, icePos1.getZ() + 0.5, Set.of(), 0.0f, 0.0f, true);
+                            for (int t = 0; t < 6; t++) {
+                                bwSess.getFrozenIce().tick(vl, bwArena, List.of(simPlayer));
+                            }
+                            int midCrackStage = bwSess.getFrozenIce().getCrackStage(icePos1);
+                            for (int t = 0; t < 6; t++) {
+                                bwSess.getFrozenIce().tick(vl, bwArena, List.of(simPlayer));
+                            }
+                            boolean walkCrackAndShatterOk = midCrackStage >= 4
+                                    && vl.getBlockState(icePos1).isAir()
+                                    && !bwSess.getFrozenIce().isTracked(icePos1);
+                            var instaMineRes = bwSess.onAttackBlock(simPlayer, icePos2);
+                            boolean frozenInstaMineOk = instaMineRes == net.minecraft.world.InteractionResult.SUCCESS
+                                    && vl.getBlockState(icePos2).isAir()
+                                    && !bwSess.getFrozenIce().isTracked(icePos2);
+                            bwFrozenFireballOk = frozenRejectsSelfAsIngredient && frozenAcceptsDualCost && frozenConsumedOk
+                                    && bothFrozenToIce && frozenSlow2Ok && walkCrackAndShatterOk && frozenInstaMineOk
+                                    && specialOffers.contains(BedWarsShopCatalog.FROZEN_FIREBALL);
+
+                            bwSess.getPopUpTowers().clearAll();
+                            bwSess.getFrozenIce().clearAll(vl, bwArena);
+                            bwSess.getMobs().clearAll(vl);
                         }
                         boolean bwBridgeEggOk = bwBridgeOfferOk
                                 && bwBridgeTicksLived == 18
@@ -1530,8 +1749,8 @@ public final class SimulatedPlayerAudit {
                                 && !FireballRules.isFireballDestructible(Blocks.GLASS.defaultBlockState(), true)
                                 && !FireballRules.isFireballDestructible(Blocks.OBSIDIAN.defaultBlockState(), true);
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] Bed Wars v5.5.3 checks: permDay(tick={})={}, specialOnly(12)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins+Lighthouse+Temple+Sakura)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, bridgeEgg(1em,ticks={}/{},blks={},gaps={},marked={})={}, fbRules={}",
-                                dayTick, permanentDayOk, specialOnlyOk, nearBw, toggled, gameModesOk, duel1v1Ok,
+                                "[VERIFY-SIM] Bed Wars v5.5.4 checks: permDay(tick={})={}, specialOnly(15)={}, util(11)={}, nearArena={}, readyToggled={}, modes8={}, duel1v1(Ruins+Lighthouse+Temple+Sakura)={}, genScaleSplit={}, party={}, playerFinder(3em,enemyOnly)={}, windCharge={}, lungeSpear={}, fireStick(fa={})={}, kbSticks12(80i/20g,noKB3)={}, noInfSatZeroHunger={}, mace={}, trident(badge={})={}, lightning(strike={})={}, berserkPot(instDmg2={},wrap={})={}, pools(speed3d,haste1d+stack)={}, decayGrate(74t,item={},live={},pause={},crackPkts=+{})={}, sonicBoom(4em,item={},zoom={},cleared={},cd20s={},dmg={},kb={},wallBlocked={},farSafe={},live={})={}, slapFish(kb4,dur7,used1={})={}, voidDropBlocked(high={},em={},groundOk={})={}, bridgeEgg(1em,ticks={}/{},blks={},gaps={},marked={})={}, popUpTower(24i)={}, sponge(4x3g)={}, magicMilk(4g,30s)={}, dreamDefender(120i,120s)={}, bedbug(40i,15s)={}, turret(12g,40s,helmet,80t)={}, voidTotem(2em,baseTP,1sBlind,3hp)={}, frozenFb(1fb+2d,iceCrack+instaMine+slow2)={}, fbRules={}",
+                                dayTick, permanentDayOk, specialOnlyOk, (utilityOffers.size() == 11), nearBw, toggled, gameModesOk, duel1v1Ok,
                                 genScaleSplitOk, partyOk, playerFinderLiveOk, windChargeOk, spearOk,
                                 fireAspectLvl, fireStickOk, kbSticksOk, zeroHungerOk, maceOk, badgeTagOk, tridentOk,
                                 lightningStrikeOk, (lightningItemOk && lightningStrikeOk),
@@ -1544,14 +1763,18 @@ public final class SimulatedPlayerAudit {
                                 slapDurLost, slapFishOk,
                                 voidDetectedHigh, emeraldsAfterVoidDrop, groundAllowsDrop, voidDropBlockedOk,
                                 bwBridgeTicksPlaced, bwBridgeTicksLived, bwBridgeBlocks, bwBridgeGaps, bwBridgeAllMarked, bwBridgeEggOk,
+                                bwPopUpTowerOk, bwSpongeOk, bwMagicMilkOk, bwDreamDefenderOk, bwBedbugOk,
+                                bwTurretOk, bwVoidTotemOk, bwFrozenFireballOk,
                                 bwFbRulesOk);
-                        if (!permanentDayOk || !specialOnlyOk || !nearBw || !toggled || !gameModesOk || !duel1v1Ok
+                        if (!permanentDayOk || !specialOnlyOk || utilityOffers.size() != 11 || !nearBw || !toggled || !gameModesOk || !duel1v1Ok
                                 || !genScaleSplitOk || !partyOk || !playerFinderLiveOk || !windChargeOk || !spearOk
                                 || !fireStickOk || !kbSticksOk || !zeroHungerOk || !maceOk || !tridentOk || !lightningItemOk
                                 || !lightningStrikeOk || !strengthPotOk || !baseUpgradesOk || !decayItemOk
                                 || !decayLiveOk || !sonicItemOk || !sonicLiveOk || !slapFishOk || !voidDropBlockedOk
-                                || !bwBridgeEggOk || !bwFbRulesOk) {
-                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.5.3 checks failed!");
+                                || !bwBridgeEggOk || !bwPopUpTowerOk || !bwSpongeOk || !bwMagicMilkOk
+                                || !bwDreamDefenderOk || !bwBedbugOk || !bwTurretOk || !bwVoidTotemOk
+                                || !bwFrozenFireballOk || !bwFbRulesOk) {
+                            FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Bed Wars v5.5.4 checks failed!");
                             failedChecks++;
                         }
                     } else {

@@ -34,7 +34,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.5.3 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.5.4 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -48,7 +48,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.5.3");
+                .orElse("5.5.4");
     }
 
     public static Identifier id(String path) {
@@ -160,7 +160,14 @@ public final class FinlandiaMod implements ModInitializer {
             return ARCADE.onUseItem(sp, hand);
         });
 
-        // 9. Bed Destruction & Arena Protection
+        // 9. Bed Destruction, Frozen Ice Insta-Mine & Arena Protection
+        net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+            if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
+                return InteractionResult.PASS;
+            }
+            return ARCADE.onAttackBlock(sp, pos);
+        });
+
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
                 return true;

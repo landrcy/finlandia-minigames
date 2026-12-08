@@ -89,6 +89,10 @@ public final class BedWarsSession {
     private static final long COMBAT_CREDIT_WINDOW_TICKS = 10 * 20;
     private static final long FIREBALL_COOLDOWN_TICKS = 8L;
     private static final long BRIDGE_EGG_COOLDOWN_TICKS = 6L;
+    private static final long BEDBUG_COOLDOWN_TICKS = 6L;
+    public static final int MAGIC_MILK_DURATION_TICKS = 30 * 20;
+    public static final int VOID_TOTEM_BLINDNESS_TICKS = 20;
+    public static final float VOID_TOTEM_RESCUE_HP = 6.0f; // 3 Hearts!
 
     private final MinecraftServer server;
     private BedWarsArena arena;
@@ -102,6 +106,7 @@ public final class BedWarsSession {
     private final Map<UUID, BedWarsPlayerState> playerGameStates = new LinkedHashMap<>();
     private final Map<UUID, Long> lastFireballTick = new HashMap<>();
     private final Map<UUID, Long> lastBridgeEggTick = new HashMap<>();
+    private final Map<UUID, Long> lastBedbugTick = new HashMap<>();
 
     private final Map<UUID, ShopNpcKind> shopNpcs = new HashMap<>();
     private final List<UUID> hologramEntities = new ArrayList<>();
@@ -112,6 +117,9 @@ public final class BedWarsSession {
     private final SonicBoomAbility sonicBooms = new SonicBoomAbility();
     private final PlayerFinderTracker playerFinders = new PlayerFinderTracker();
     private final BridgeEggTracker bridgeEggs = new BridgeEggTracker();
+    private final PopUpTowerBuilder popUpTowers = new PopUpTowerBuilder();
+    private final FrozenIceTracker frozenIce = new FrozenIceTracker();
+    private final BedWarsMobTracker mobs = new BedWarsMobTracker();
     private BedWarsGameMode gameMode = BedWarsGameMode.DEFAULT;
 
     private long tickCount = 0L;
@@ -159,6 +167,23 @@ public final class BedWarsSession {
 
     public BridgeEggTracker getBridgeEggs() {
         return bridgeEggs;
+    }
+
+    public PopUpTowerBuilder getPopUpTowers() {
+        return popUpTowers;
+    }
+
+    public FrozenIceTracker getFrozenIce() {
+        return frozenIce;
+    }
+
+    public BedWarsMobTracker getMobs() {
+        return mobs;
+    }
+
+    public BedWarsTeamColor getTeamOf(UUID uuid) {
+        BedWarsPlayerState ps = playerGameStates.get(uuid);
+        return ps != null ? ps.getTeam() : null;
     }
 
     public State getState() {
@@ -835,7 +860,11 @@ public final class BedWarsSession {
         decayGrates.clearAll(level);
         sonicBooms.clearAll(level);
         bridgeEggs.clearAll(level);
+        popUpTowers.clearAll();
+        frozenIce.clearAll(level, arena);
+        mobs.clearAll(level);
         lastBridgeEggTick.clear();
+        lastBedbugTick.clear();
 
         // Sweep any stray dropped resources or BedWars-tagged entities inside the Nothing Block shell
         BlockPos c = arena.getCenter();
@@ -1123,10 +1152,13 @@ public final class BedWarsSession {
             }
         }
 
-        // 3b. Tick Decay Grates, Sonic Boom charges, and Player Finder enemy-only compasses
+        // 3b. Tick Decay Grates, Sonic Boom charges, Player Finder compasses, Pop-Up Towers, Frozen Ice & Defender Mobs
         decayGrates.tick(level, arena, tickCount);
         sonicBooms.tick(level, this, tickCount);
         playerFinders.tick(level, this, tickCount);
+        popUpTowers.tick(level, arena);
+        frozenIce.tick(level, arena, alivePlayers);
+        mobs.tick(level, this, alivePlayers);
 
         // 4. Tick players: keep hunger full (no starvation / Lunge III zero hunger) WITHOUT infinite saturation!
         for (ServerPlayer player : onlineParticipants) {
@@ -1142,6 +1174,14 @@ public final class BedWarsSession {
 
             if (pState.getSpawnProtectTicks() > 0) {
                 pState.setSpawnProtectTicks(pState.getSpawnProtectTicks() - 1);
+            }
+            if (pState.getMagicMilkTicks() > 0) {
+                int nextMilk = pState.getMagicMilkTicks() - 1;
+                pState.setMagicMilkTicks(nextMilk);
+                if (nextMilk == 0) {
+                    player.sendSystemMessage(Component.literal("Magic Milk wore off — enemy traps can now trigger on you!")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
             }
 
             if (pState.isRespawning()) {
@@ -1193,6 +1233,22 @@ public final class BedWarsSession {
         }
     }
 
+    /** Grants 30 seconds of enemy-trap immunity when a player finishes drinking Magic Milk. */
+    public void onDrinkMagicMilk(ServerPlayer player) {
+        if (state != State.ACTIVE || player == null) {
+            return;
+        }
+        BedWarsPlayerState pState = playerGameStates.get(player.getUUID());
+        if (pState == null || pState.isPermanentlyEliminated() || pState.isRespawning()) {
+            return;
+        }
+        pState.setMagicMilkTicks(MAGIC_MILK_DURATION_TICKS);
+        SoundHelper.play(player, SoundEvents.PLAYER_LEVELUP, 0.7f, 1.45f);
+        player.sendSystemMessage(Component.literal("✦ Magic Milk active! ")
+                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
+                .append(Component.literal("You won't trigger enemy traps for 30 seconds!").withStyle(ChatFormatting.AQUA)));
+    }
+
     private void tickBaseEffectsAndTraps() {
         double healRadiusSq = arena.getMapSize().getHealPoolRadius() * arena.getMapSize().getHealPoolRadius();
         double trapRadiusSq = arena.getMapSize().getTrapTriggerRadius() * arena.getMapSize().getTrapTriggerRadius();
@@ -1229,13 +1285,14 @@ public final class BedWarsSession {
                 }
             }
 
-            // Check intruder traps
+            // Check intruder traps (skipped cleanly while intruder has active Magic Milk!)
             if (!tState.getTraps().isEmpty() && tState.getTrapCooldownTicks() <= 0) {
                 Vec3 bedCenter = Vec3.atCenterOf(base.bedFootPos());
                 for (ServerPlayer other : getOnlineParticipants()) {
                     BedWarsPlayerState otherPs = playerGameStates.get(other.getUUID());
                     if (otherPs == null || otherPs.getTeam() == color
-                            || otherPs.isPermanentlyEliminated() || otherPs.isRespawning()) {
+                            || otherPs.isPermanentlyEliminated() || otherPs.isRespawning()
+                            || otherPs.hasMagicMilk()) {
                         continue;
                     }
                     if (other.position().distanceToSqr(bedCenter) <= trapRadiusSq) {
@@ -1370,11 +1427,14 @@ public final class BedWarsSession {
         if (state != State.ACTIVE || isGhost(player.getUUID())) {
             return InteractionResult.FAIL;
         }
+        BedWarsPlayerState attackerState = playerGameStates.get(player.getUUID());
+        if (attackerState != null && mobs.isFriendlyMob(target.getUUID(), attackerState.getTeam())) {
+            return InteractionResult.FAIL; // Never let teammates hit their own Dream Defenders, Bedbugs, or Turrets!
+        }
         if (target instanceof ServerPlayer targetSp) {
             if (isGhost(targetSp.getUUID())) {
                 return InteractionResult.FAIL;
             }
-            BedWarsPlayerState attackerState = playerGameStates.get(player.getUUID());
             BedWarsPlayerState targetState = playerGameStates.get(targetSp.getUUID());
             if (attackerState != null && targetState != null && attackerState.getTeam() == targetState.getTeam()) {
                 return InteractionResult.FAIL;
@@ -1416,6 +1476,10 @@ public final class BedWarsSession {
 
         ItemStack held = player.getItemInHand(hand);
 
+        // Intercept Frozen Fireball BEFORE regular Fire Charge!
+        if (BedWarsShopCatalog.isFrozenFireball(held)) {
+            return launchFrozenFireball(player, hand);
+        }
         // BUG FIX: Intercept Fire Charge BEFORE vanilla FireChargeItem#useOn so it NEVER lights blocks on fire!
         if (held.is(Items.FIRE_CHARGE)) {
             return launchFireball(player, hand);
@@ -1423,6 +1487,10 @@ public final class BedWarsSession {
         // Intercept Bridge Egg BEFORE vanilla EggItem so it lays a continuous team-wool bridge every tick!
         if (BedWarsShopCatalog.isBridgeEgg(held) || held.is(Items.EGG)) {
             return launchBridgeEgg(player, hand);
+        }
+        // Intercept Bedbug Snowball BEFORE vanilla SnowballItem
+        if (BedWarsShopCatalog.isBedbug(held)) {
+            return launchBedbug(player, hand, pState);
         }
         // Intercept 1-use Sonic Boom (Warden's Heart) before block interaction
         if (BedWarsShopCatalog.isSonicBoom(held)) {
@@ -1449,6 +1517,26 @@ public final class BedWarsSession {
             return InteractionResult.FAIL;
         }
 
+        BlockPos placePos = clickedState.canBeReplaced()
+                ? clickedPos
+                : clickedPos.relative(hit.getDirection());
+
+        // Intercept Dream Defender (Iron Golem, 120s) & Skeleton Turret (Stationary Iron-Helmet Skeleton, 40s)
+        if (BedWarsShopCatalog.isDreamDefender(held)) {
+            return placeDreamDefender(player, held, placePos, pState);
+        }
+        if (BedWarsShopCatalog.isTurret(held)) {
+            return placeTurret(player, held, placePos, pState);
+        }
+        // Intercept Pop-Up Tower (Compact Chest -> progressive team wool sniper tower!)
+        if (BedWarsShopCatalog.isPopUpTower(held)) {
+            return placePopUpTower(player, held, placePos, pState);
+        }
+        // Intercept Sponge (instantly dries nearby enemy water & vanishes with steam burst!)
+        if (BedWarsShopCatalog.isSponge(held) || held.is(Items.SPONGE)) {
+            return useSponge(player, held, placePos);
+        }
+
         boolean isPlacingBlock = held.getItem() instanceof BlockItem;
         boolean isPlacingLiquid = held.is(Items.WATER_BUCKET) || held.is(Items.LAVA_BUCKET) || held.is(Items.POWDER_SNOW_BUCKET);
         if (!isPlacingBlock && !isPlacingLiquid) {
@@ -1461,10 +1549,6 @@ public final class BedWarsSession {
             SoundHelper.play(player, SoundEvents.VILLAGER_NO, 0.8f, 1.0f);
             return InteractionResult.FAIL;
         }
-
-        BlockPos placePos = clickedState.canBeReplaced()
-                ? clickedPos
-                : clickedPos.relative(hit.getDirection());
 
         Optional<String> denied = arena.getPlacementDenialReason(placePos);
         if (denied.isPresent()) {
@@ -1518,10 +1602,240 @@ public final class BedWarsSession {
         if (BedWarsShopCatalog.isBridgeEgg(stack) || stack.is(Items.EGG)) {
             return launchBridgeEgg(player, hand);
         }
+        if (BedWarsShopCatalog.isBedbug(stack)) {
+            return launchBedbug(player, hand, pState);
+        }
+        if (BedWarsShopCatalog.isFrozenFireball(stack)) {
+            return launchFrozenFireball(player, hand);
+        }
         if (!stack.is(Items.FIRE_CHARGE)) {
             return InteractionResult.PASS;
         }
         return launchFireball(player, hand);
+    }
+
+    private InteractionResult launchBedbug(ServerPlayer player, InteractionHand hand, BedWarsPlayerState pState) {
+        long lastTick = lastBedbugTick.getOrDefault(player.getUUID(), -100L);
+        if (tickCount - lastTick < BEDBUG_COOLDOWN_TICKS) {
+            return InteractionResult.SUCCESS;
+        }
+        lastBedbugTick.put(player.getUUID(), tickCount);
+
+        ItemStack stack = player.getItemInHand(hand);
+        if (!player.isCreative()) {
+            stack.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        mobs.launchBedbugSnowball(getLevel(), player, pState.getTeam(), this);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult placeDreamDefender(ServerPlayer player, ItemStack held, BlockPos placePos, BedWarsPlayerState pState) {
+        if (!arena.isInsideNothingBorder(placePos) || placePos.getY() < arena.getMinBuildY()) {
+            player.sendSystemMessage(Component.literal("You can't summon a Dream Defender outside the arena!").withStyle(ChatFormatting.RED));
+            SoundHelper.play(player, SoundEvents.VILLAGER_NO, 0.8f, 1.0f);
+            return InteractionResult.FAIL;
+        }
+        if (!player.isCreative()) {
+            held.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        mobs.spawnDreamDefender(getLevel(), new Vec3(placePos.getX() + 0.5, placePos.getY(), placePos.getZ() + 0.5), pState.getTeam(), this);
+        player.sendSystemMessage(Component.literal("✦ Summoned Dream Defender (lasts 120s)!").withStyle(ChatFormatting.GREEN));
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult placeTurret(ServerPlayer player, ItemStack held, BlockPos placePos, BedWarsPlayerState pState) {
+        if (!arena.isInsideNothingBorder(placePos) || placePos.getY() < arena.getMinBuildY()) {
+            player.sendSystemMessage(Component.literal("You can't deploy a Skeleton Turret outside the arena!").withStyle(ChatFormatting.RED));
+            SoundHelper.play(player, SoundEvents.VILLAGER_NO, 0.8f, 1.0f);
+            return InteractionResult.FAIL;
+        }
+        if (!player.isCreative()) {
+            held.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        mobs.spawnTurret(getLevel(), new Vec3(placePos.getX() + 0.5, placePos.getY(), placePos.getZ() + 0.5), pState.getTeam());
+        player.sendSystemMessage(Component.literal("✦ Deployed Skeleton Turret (lasts 40s)!").withStyle(ChatFormatting.GOLD));
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult placePopUpTower(ServerPlayer player, ItemStack held, BlockPos placePos, BedWarsPlayerState pState) {
+        Optional<String> denied = arena.getPlacementDenialReason(placePos);
+        if (denied.isPresent()) {
+            player.sendSystemMessage(Component.literal(denied.get()).withStyle(ChatFormatting.RED));
+            SoundHelper.play(player, SoundEvents.VILLAGER_NO, 0.8f, 1.0f);
+            return InteractionResult.FAIL;
+        }
+        if (!player.isCreative()) {
+            held.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        popUpTowers.startTower(placePos, player.getDirection(), pState.getTeam());
+        SoundHelper.play(player, SoundEvents.WOOL_PLACE, 0.9f, 1.0f);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult useSponge(ServerPlayer player, ItemStack held, BlockPos placePos) {
+        Optional<String> denied = arena.getPlacementDenialReason(placePos);
+        if (denied.isPresent()) {
+            player.sendSystemMessage(Component.literal(denied.get()).withStyle(ChatFormatting.RED));
+            SoundHelper.play(player, SoundEvents.VILLAGER_NO, 0.8f, 1.0f);
+            return InteractionResult.FAIL;
+        }
+        if (!player.isCreative()) {
+            held.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        ServerLevel level = getLevel();
+        int r = 4;
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dy = -r; dy <= r; dy++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (dx * dx + dy * dy + dz * dz > r * r) {
+                        continue;
+                    }
+                    BlockPos bp = placePos.offset(dx, dy, dz);
+                    BlockState st = level.getBlockState(bp);
+                    if (st.is(Blocks.WATER)) {
+                        level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                        arena.unmarkPlayerPlaced(bp);
+                    } else if (st.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)
+                            && st.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
+                        level.setBlock(bp, st.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false), Block.UPDATE_ALL);
+                    }
+                }
+            }
+        }
+        level.sendParticles(ParticleTypes.CLOUD, placePos.getX() + 0.5, placePos.getY() + 0.5, placePos.getZ() + 0.5,
+                28, 1.8, 1.2, 1.8, 0.05);
+        level.sendParticles(ParticleTypes.SPLASH, placePos.getX() + 0.5, placePos.getY() + 0.5, placePos.getZ() + 0.5,
+                16, 1.4, 0.8, 1.4, 0.08);
+        level.playSound(null, placePos, SoundEvents.SPONGE_ABSORB, net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
+        return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Launches a Bed Wars <b>Frozen Fireball</b> (1 Fireball + 2 Diamonds): flies straight like a Fireball,
+     * trails snowflakes, turns blast blocks into fragile insta-mine cracking ice (no block destruction!),
+     * and inflicts Slowness II for 3 seconds!
+     */
+    private InteractionResult launchFrozenFireball(ServerPlayer player, InteractionHand hand) {
+        long lastTick = lastFireballTick.getOrDefault(player.getUUID(), -100L);
+        if (tickCount - lastTick < FIREBALL_COOLDOWN_TICKS) {
+            return InteractionResult.SUCCESS;
+        }
+        lastFireballTick.put(player.getUUID(), tickCount);
+
+        ItemStack stack = player.getItemInHand(hand);
+        ServerLevel level = getLevel();
+        if (!player.isCreative()) {
+            stack.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 spawnPos = player.getEyePosition().add(look.scale(1.6));
+        LargeFireball iceball = new LargeFireball(level, player, look.scale(1.25), 0) {
+            @Override
+            public void tick() {
+                super.tick();
+                if (!this.level().isClientSide()) {
+                    ((ServerLevel) this.level()).sendParticles(ParticleTypes.SNOWFLAKE,
+                            this.getX(), this.getY(), this.getZ(), 4, 0.2, 0.2, 0.2, 0.02);
+                    if (this.tickCount > 200) {
+                        this.discard();
+                    }
+                }
+            }
+
+            @Override
+            protected boolean canHitEntity(Entity target) {
+                if (target == player && this.tickCount <= 3) {
+                    return false;
+                }
+                if (isProtectedEntity(target)) {
+                    return false;
+                }
+                if (target instanceof ServerPlayer sp && isGhost(sp.getUUID())) {
+                    return false;
+                }
+                return super.canHitEntity(target);
+            }
+
+            @Override
+            protected void onHitEntity(EntityHitResult entityHitResult) {
+                // Handled exclusively by onHit() below
+            }
+
+            @Override
+            protected void onHit(HitResult hitResult) {
+                if (!this.level().isClientSide()) {
+                    if (hitResult instanceof EntityHitResult ehr && ehr.getEntity() == player && this.tickCount <= 3) {
+                        return;
+                    }
+                    detonateFrozenFireballBlast((ServerLevel) this.level(), this.position(), player);
+                    this.discard();
+                }
+            }
+        };
+        iceball.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+        iceball.setDeltaMovement(look.scale(1.25));
+        iceball.addTag("finlandia_bw_entity");
+        level.addFreshEntity(iceball);
+        SoundHelper.play(player, SoundEvents.SNOW_GOLEM_SHOOT, 1.0f, 0.85f);
+        SoundHelper.play(player, SoundEvents.GHAST_SHOOT, 0.55f, 1.55f);
+        return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Detonates a Bed Wars Frozen Fireball: freezes blocks within 2.6b into fragile insta-mine cracking ice
+     * (never destroys blocks!), inflicts Slowness II for 3 seconds (60 ticks), and pushes nearby players.
+     */
+    public int detonateFrozenFireballBlast(ServerLevel level, Vec3 origin, ServerPlayer shooter) {
+        int frozen = frozenIce.freezeBlast(level, origin, arena);
+        level.sendParticles(ParticleTypes.SNOWFLAKE, origin.x, origin.y, origin.z, 36, 1.6, 1.2, 1.6, 0.08);
+        level.sendParticles(ParticleTypes.CLOUD, origin.x, origin.y, origin.z, 16, 1.2, 0.8, 1.2, 0.04);
+        level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.GLASS_BREAK,
+                net.minecraft.sounds.SoundSource.BLOCKS, 1.1f, 0.9f);
+        level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.WIND_CHARGE_BURST.value(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.9f, 1.25f);
+
+        double r = FrozenIceTracker.SPLASH_RADIUS;
+        AABB area = new AABB(origin.x - r, origin.y - r, origin.z - r, origin.x + r, origin.y + r, origin.z + r);
+        for (Entity entity : level.getEntities((Entity) null, area, e -> e instanceof ServerPlayer)) {
+            ServerPlayer victim = (ServerPlayer) entity;
+            if (!victim.isAlive() || isGhost(victim.getUUID()) || !participants.contains(victim.getUUID())) {
+                continue;
+            }
+            double dist = victim.position().distanceTo(origin);
+            if (dist > r) {
+                continue;
+            }
+            // Apply Slowness II for 3 seconds (60 ticks)
+            victim.addEffect(new MobEffectInstance(
+                    MobEffects.SLOWNESS,
+                    FrozenIceTracker.SLOWNESS_TICKS,
+                    FrozenIceTracker.SLOWNESS_AMPLIFIER,
+                    false, true, true
+            ));
+            boolean selfHit = shooter != null && victim.getUUID().equals(shooter.getUUID());
+            double falloff = Math.max(0.25, 1.0 - (dist / (r + 0.5)));
+            float damage = (float) (4.0 * falloff * (selfHit ? 0.5 : 1.0));
+            DamageSource dmgSource = shooter != null
+                    ? level.damageSources().playerAttack(shooter)
+                    : level.damageSources().freeze();
+            applyingFireballBlastDamage = true;
+            try {
+                victim.hurtServer(level, dmgSource, damage);
+            } finally {
+                applyingFireballBlastDamage = false;
+            }
+            if (victim.isAlive() && !isGhost(victim.getUUID())) {
+                FireballRules.applyFireballKnockback(victim, origin, r, 1.35, 0.85);
+            }
+        }
+        return frozen;
     }
 
     /**
@@ -1644,6 +1958,21 @@ public final class BedWarsSession {
         return InteractionResult.SUCCESS;
     }
 
+    /** Instant 1-tap mining for Frozen Fireball ice blocks (zero water spawned!). */
+    public InteractionResult onAttackBlock(ServerPlayer player, BlockPos pos) {
+        if (state != State.ACTIVE) {
+            return InteractionResult.PASS;
+        }
+        BedWarsPlayerState pState = playerGameStates.get(player.getUUID());
+        if (pState == null || pState.isPermanentlyEliminated() || pState.isRespawning()) {
+            return InteractionResult.PASS;
+        }
+        if (frozenIce.instaMine(getLevel(), arena, pos)) {
+            return InteractionResult.SUCCESS;
+        }
+        return InteractionResult.PASS;
+    }
+
     public boolean onBeforeBlockBreak(ServerPlayer player, BlockPos pos) {
         if (state != State.ACTIVE) {
             return false;
@@ -1653,6 +1982,11 @@ public final class BedWarsSession {
             return false;
         }
         if (FinlandiaBlocks.NOTHING_BLOCK != null && getLevel().getBlockState(pos).is(FinlandiaBlocks.NOTHING_BLOCK)) {
+            return false;
+        }
+
+        // Frozen Fireball ice is always insta-mine and shatters cleanly with zero water!
+        if (frozenIce.instaMine(getLevel(), arena, pos)) {
             return false;
         }
 
@@ -1700,6 +2034,11 @@ public final class BedWarsSession {
             return false;
         }
         if (victimState.getSpawnProtectTicks() > 0) {
+            return false;
+        }
+
+        // Never allow friendly Dream Defenders, Bedbugs, or Turrets to damage their own team!
+        if (source.getEntity() != null && mobs.isFriendlyMob(source.getEntity().getUUID(), victimState.getTeam())) {
             return false;
         }
 
@@ -1810,10 +2149,65 @@ public final class BedWarsSession {
         }
     }
 
+    /**
+     * Checks if {@code victim} carries a <b>Void Totem</b> when falling/knocked into the void.
+     * Consumes 1 Void Totem, warps them directly back to their base spawn with 1s Blindness
+     * and sets their HP to 3 Hearts (6.0 HP)!
+     */
+    private boolean tryTriggerVoidTotem(ServerPlayer victim, BedWarsPlayerState victimState) {
+        ItemStack found = null;
+        ItemStack offhand = victim.getOffhandItem();
+        if (BedWarsShopCatalog.isVoidTotem(offhand)) {
+            found = offhand;
+        } else {
+            Inventory inv = victim.getInventory();
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack st = inv.getItem(i);
+                if (BedWarsShopCatalog.isVoidTotem(st)) {
+                    found = st;
+                    break;
+                }
+            }
+        }
+        if (found == null || found.isEmpty()) {
+            return false;
+        }
+
+        BedWarsArena.TeamBase base = arena.getBase(victimState.getTeam());
+        if (base == null) {
+            return false;
+        }
+        found.shrink(1);
+        victim.containerMenu.broadcastChanges();
+
+        ServerLevel level = getLevel();
+        Vec3 spawn = base.spawnPos();
+        victim.setDeltaMovement(Vec3.ZERO);
+        victim.fallDistance = 0.0;
+        victim.clearFire();
+        victim.teleportTo(level, spawn.x, spawn.y, spawn.z, Set.of(), base.spawnYaw(), 0.0f, true);
+        victim.setHealth(VOID_TOTEM_RESCUE_HP);
+        victim.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, VOID_TOTEM_BLINDNESS_TICKS, 0, false, true, true));
+
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, spawn.x, spawn.y + 1.0, spawn.z, 32, 0.5, 0.7, 0.5, 0.25);
+        SoundHelper.play(victim, SoundEvents.TOTEM_USE, 0.9f, 1.1f);
+        SoundHelper.sendTitle(
+                victim,
+                Component.literal("VOID TOTEM!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD),
+                Component.literal("Returned to base with 3 Hearts!").withStyle(ChatFormatting.AQUA),
+                2, 30, 8
+        );
+        victim.sendSystemMessage(Component.literal("✦ Your Void Totem saved you from the void (3 ♥)!").withStyle(ChatFormatting.LIGHT_PURPLE));
+        return true;
+    }
+
     private void handlePlayerDeath(ServerPlayer victim, ServerPlayer killer, boolean voidDeath) {
         sonicBooms.cancelCharge(victim);
         BedWarsPlayerState victimState = playerGameStates.get(victim.getUUID());
         if (victimState == null || victimState.isPermanentlyEliminated() || victimState.isRespawning()) {
+            return;
+        }
+        if (voidDeath && tryTriggerVoidTotem(victim, victimState)) {
             return;
         }
         BedWarsTeamState victimTeam = teamStates.get(victimState.getTeam());
@@ -2116,7 +2510,11 @@ public final class BedWarsSession {
         decayGrates.clearAll(level);
         sonicBooms.clearAll(level);
         bridgeEggs.clearAll(level);
+        popUpTowers.clearAll();
+        frozenIce.clearAll(level, arena);
+        mobs.clearAll(level);
         lastBridgeEggTick.clear();
+        lastBedbugTick.clear();
         despawnManagedEntities(level);
         BedWarsMapBuilder.resetArenaBlocks(level, arena);
 

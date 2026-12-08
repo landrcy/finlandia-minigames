@@ -317,6 +317,21 @@ public final class BedWarsManager {
         return session.onBeforeBlockBreak(player, pos);
     }
 
+    public InteractionResult onAttackBlock(ServerPlayer player, BlockPos pos) {
+        BedWarsSession session = sessionByPlayer.get(player.getUUID());
+        if (session == null) {
+            return InteractionResult.PASS;
+        }
+        return session.onAttackBlock(player, pos);
+    }
+
+    public void onDrinkMagicMilk(ServerPlayer player) {
+        BedWarsSession session = sessionByPlayer.get(player.getUUID());
+        if (session != null) {
+            session.onDrinkMagicMilk(player);
+        }
+    }
+
     public boolean onAllowDamage(ServerPlayer victim, DamageSource source, float amount) {
         BedWarsSession session = sessionByPlayer.get(victim.getUUID());
         if (session == null) {

@@ -824,6 +824,10 @@ public final class FinlandiaArcadeManager {
         return !isInVoidHub(player);
     }
 
+    public InteractionResult onAttackBlock(ServerPlayer player, BlockPos pos) {
+        return bedWarsManager.onAttackBlock(player, pos);
+    }
+
     public boolean onAllowDamage(ServerPlayer victim, DamageSource source, float amount) {
         FinlandiaGame game = resolveGameFor(victim.getUUID());
         if (game != null) {
