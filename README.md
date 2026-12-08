@@ -1,11 +1,18 @@
-# • finlandia • Minigames Mod (`v5.6.3`)
+# • finlandia • Minigames Mod (`v5.6.4`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **TNT Fall** with **TNT Sword**, **Explosive Mace**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **TNT Fall** with **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.2` → **`5.6.3`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.3` → **`5.6.4`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.4`
+- **4-Frame Animated TNT Bow (`items/tntfall_tnt_bow.json` + `pulling_0/1/2`)**:
+  - Idle bow now cleanly shows **NO arrow** when not drawing (`tntfall_tnt_bow.png`), then smoothly animates through vanilla MC 26.3's `using_item` + `use_duration` draw stages (`pulling_0` → `pulling_1` → `pulling_2`) as the limbs flex, string draws back, and the red-and-white TNT arrow ignites with a blazing full-charge fuse spark!
+- **Vanilla Base-Model TNT Sword & Explosive Mace (`tntfall_tnt_sword.png`, `tntfall_explosive_mace.png`)**:
+  - **TNT Sword**: Modeled directly pixel-for-pixel off vanilla `iron_sword.png` with a crisp perpendicular Red/White `"TNT"` band wrapped around the steel blade and red/white TNT accents on the crossguard & pommel!
+  - **Explosive Mace**: Modeled directly pixel-for-pixel off vanilla `mace.png` (preserving the exact vanilla Heavy Core steel head & Breeze Rod shaft) with crisp Red & White TNT core accents inside the front panel, diagonal side vent, collar & pommel!
 
 ## What's New in `v5.6.3`
 - **9 Brand-New Handcrafted Outer Minigame Islands ([`OuterIslandsBuilder`](src/main/java/io/github/landrcy/finlandia/hub/OuterIslandsBuilder.java), [`HubBuilder`](src/main/java/io/github/landrcy/finlandia/hub/HubBuilder.java))**:

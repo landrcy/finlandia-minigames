@@ -137,4 +137,32 @@ class TntFallTest {
         assertEquals(6, TntFallGame.requiredReadyCount(8));
         assertEquals(8, TntFallGame.requiredReadyCount(12));
     }
+
+    @Test
+    void tntBowHasAllFourPullAnimationAssets() throws Exception {
+        ClassLoader cl = TntFallItems.class.getClassLoader();
+        try (var in = cl.getResourceAsStream("assets/finlandia/items/tntfall_tnt_bow.json")) {
+            assertTrue(in != null, "Missing items/tntfall_tnt_bow.json");
+            String json = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(json.contains("minecraft:using_item"), "TNT Bow must switch on using_item");
+            assertTrue(json.contains("minecraft:use_duration"), "TNT Bow must dispatch on use_duration");
+            assertTrue(json.contains("finlandia:item/tntfall_tnt_bow_pulling_0"));
+            assertTrue(json.contains("finlandia:item/tntfall_tnt_bow_pulling_1"));
+            assertTrue(json.contains("finlandia:item/tntfall_tnt_bow_pulling_2"));
+        }
+        for (String res : List.of(
+                "assets/finlandia/models/item/tntfall_tnt_bow.json",
+                "assets/finlandia/models/item/tntfall_tnt_bow_pulling_0.json",
+                "assets/finlandia/models/item/tntfall_tnt_bow_pulling_1.json",
+                "assets/finlandia/models/item/tntfall_tnt_bow_pulling_2.json",
+                "assets/finlandia/textures/item/tntfall_tnt_bow.png",
+                "assets/finlandia/textures/item/tntfall_tnt_bow_pulling_0.png",
+                "assets/finlandia/textures/item/tntfall_tnt_bow_pulling_1.png",
+                "assets/finlandia/textures/item/tntfall_tnt_bow_pulling_2.png",
+                "assets/finlandia/textures/item/tntfall_tnt_sword.png",
+                "assets/finlandia/textures/item/tntfall_explosive_mace.png"
+        )) {
+            assertTrue(cl.getResource(res) != null, "Missing TNT Fall sprite/model resource: " + res);
+        }
+    }
 }
