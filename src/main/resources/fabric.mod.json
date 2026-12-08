@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.6.6 (MC 26.3) — 10 Active Minigames including Bed Wars (crisp 4x4 pixel-art shop currency/ingredient cost icons), TNT Fall (98%+ pure-floating gravity islands with cascading avalanches, 4-frame animated TNT Bow + vanilla-based TNT Sword & Explosive Mace), Organic Alpine Sakura Sky Hub + working Elytra Launch Pad + 9 Sculpted Outer Minigame Islands + Survival Overworld, and Secret 11-Tab Admin Panel open to ALL players via P key.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.6.7 (MC 26.3) — Custom Animated Tooltips (moving 3D cubes & glowing octagons + item-themed MC particles like flames, ender swirls & sculk souls!), 10 Active Minigames including Bed Wars (crisp 4x4 pixel-art shop cost icons), TNT Fall (98%+ pure-floating gravity islands), Organic Alpine Sakura Sky Hub + working Elytra Launch Pad + 9 Sculpted Outer Minigame Islands + Survival Overworld, and Secret 11-Tab Admin Panel open to ALL players via P key.",
   "authors": [
     "landrcy"
   ],

@@ -1,11 +1,16 @@
-# • finlandia • Minigames Mod (`v5.6.6`)
+# • finlandia • Minigames Mod (`v5.6.7`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames** (including **Bed Wars** with crisp **4×4 pixel-art shop currency icons**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **Custom Animated Tooltips** (moving 3D cubes, drifting octagons & item-themed vanilla Minecraft particles!), **10 Active Minigames** (including **Bed Wars** with crisp **4×4 pixel-art shop currency icons**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, **TNT Sword**, **Explosive Mace**, **4-Frame Animated TNT Bow**, **Auto-Lit TNT** & **8 Custom TNTs**!), the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island with Colossal Pure-Pink Sakura World-Tree, **working South Overlook Vertical Elytra Sky-Launch Pad**, **9 Brand-New Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**, **20 grounded Slime Launch Pads**), **8 SkyWars Maps** (Mini 4P → Mega 16P), **7 Bed Wars Maps**, plus a **Secret 11-Tab Admin Panel (`P` key)** accessible to **ALL players** covering **Global/Hub + ALL 10 minigames**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.5` → **`5.6.6`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.6` → **`5.6.7`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.7`
+- **Custom Animated Cube & Octagon Tooltips + Item-Themed Minecraft Particles ([`CustomTooltipRenderer`](src/client/java/io/github/landrcy/finlandia/client/CustomTooltipRenderer.java), [`TooltipRenderUtilMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/TooltipRenderUtilMixin.java), [`GuiGraphicsExtractorTooltipMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/GuiGraphicsExtractorTooltipMixin.java))**:
+  - **Moving 3D Cubes & Pulsing Octagons**: Every item tooltip now renders a deep themed dark gradient with smoothly drifting 3D-shaded beveled Minecraft cubes and glowing chamfered geometric octagons scissored cleanly behind the text, framed by a gradient border and pulsing corner gems!
+  - **Real Minecraft Particles Around Tooltips**: Automatically matches the hovered item (both vanilla & custom Finlandia items!) and animates real vanilla MC 26.3 particle sprites around the tooltip border — **Fireball / TNT / Blaze** → rising flames & lava embers; **Frozen Fireball** → dual icy soul flames, orange flames & cyan frost glitters; **Ender Pearl / Ride Pearl / Black-Hole / Void Totem** → swirling purple/magenta ender portal particles; **Sonic Boom / Sculk** → rising sculk souls & sonic charge motes; **Wind Charge** → wind gusts; **Potions** → color-matched potion swirls; **Water / Trident** → rising bubbles; **Golden Apple / Totem** → golden hearts & sparkles; **Diamond / Emerald / Leaves / Weapons** → matching glints, petals, and combat sparks!
 
 ## What's New in `v5.6.6`
 - **Crisp 4×4 Pixel-Art Bed Wars Shop Cost Icons ([`ShopCostBadgeRenderer`](src/client/java/io/github/landrcy/finlandia/client/ShopCostBadgeRenderer.java))**:
