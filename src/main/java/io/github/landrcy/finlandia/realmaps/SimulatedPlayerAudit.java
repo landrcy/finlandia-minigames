@@ -194,6 +194,9 @@ public final class SimulatedPlayerAudit {
         BEDWARS_JOIN,
         FFA_JOIN,
         THE_PIT_JOIN,
+        ADV_HUNTERS_JOIN,
+        MANHUNT_JOIN,
+        MANHUNT_MATCH2,
         SURVIVAL_JOIN,
         RETURN_HUB,
         DONE
@@ -208,6 +211,7 @@ public final class SimulatedPlayerAudit {
     private HubBuilder.LaunchPad testLaunchPad = null;
     private boolean sawLaunchActive = false;
     private double launchPeakY = 0.0;
+    private long manhuntSeed1 = 0L;
 
     public boolean isRunning() {
         return stage != Stage.IDLE && stage != Stage.DONE;
@@ -247,7 +251,7 @@ public final class SimulatedPlayerAudit {
 
             this.stage = Stage.CONNECT_HUB;
             this.stageTicks = 0;
-            FinlandiaMod.LOGGER.info("[VERIFY-SIM] Connected simulated ServerPlayer '{}' for full 7-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit) + Hub + Survival audit.",
+            FinlandiaMod.LOGGER.info("[VERIFY-SIM] Connected simulated ServerPlayer '{}' for full 9-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt) + Hub + Survival audit.",
                     simPlayer.getPlainTextName());
         } catch (Throwable t) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Could not spawn simulated ServerPlayer: {}",
@@ -362,12 +366,16 @@ public final class SimulatedPlayerAudit {
                     // Verify forced thunderstorm was automatically cleared & rain/thunder are false everywhere!
                     boolean clearWeather = !vl.isRaining() && !vl.isThundering()
                             && !server.overworld().isRaining() && !server.overworld().isThundering();
-                    // Verify Dungeon of the Arbalist, FFA & The Pit are all registered in the 7-game active roster!
-                    boolean arbalistRegistered = FinlandiaMod.getArcadeManager().getGame("arbalist").isPresent();
-                    boolean ffaRegistered = FinlandiaMod.getArcadeManager().getGame("ffa").isPresent();
-                    boolean pitRegistered = FinlandiaMod.getArcadeManager().getGame("pit").isPresent();
+                    // Verify ALL 9 games are registered in the active roster!
+                    var arcadeMgr = FinlandiaMod.getArcadeManager();
+                    boolean arbalistRegistered = arcadeMgr.getGame("arbalist").isPresent();
+                    boolean ffaRegistered = arcadeMgr.getGame("ffa").isPresent();
+                    boolean pitRegistered = arcadeMgr.getGame("pit").isPresent();
+                    boolean advHuntRegistered = arcadeMgr.getGame("advancementhunters").isPresent();
+                    boolean manhuntRegistered = arcadeMgr.getGame("manhunt").isPresent();
+                    boolean nineGamesOk = arcadeMgr.getGames().size() == 9;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, encodeErrs={}",
+                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, totalGames={}, encodeErrs={}",
                             simPlayer.level().dimension().identifier(),
                             String.format("%.1f", simPlayer.getX()),
                             String.format("%.1f", simPlayer.getY()),
@@ -382,9 +390,13 @@ public final class SimulatedPlayerAudit {
                             arbalistRegistered,
                             ffaRegistered,
                             pitRegistered,
+                            advHuntRegistered,
+                            manhuntRegistered,
+                            arcadeMgr.getGames().size(),
                             conn.encodeErrors);
                     if (simPlayer.level() != vl || !hasSpeed || !hasJump || !bbsCured || !clearWeather
                             || !arbalistRegistered || !ffaRegistered || !pitRegistered
+                            || !advHuntRegistered || !manhuntRegistered || !nineGamesOk
                             || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
@@ -1720,6 +1732,231 @@ public final class SimulatedPlayerAudit {
                         failedChecks++;
                     }
 
+                    clickMenuSlot(server, "advancementhunters", 27);
+                    transition(Stage.ADV_HUNTERS_JOIN);
+                }
+            }
+            case ADV_HUNTERS_JOIN -> {
+                ServerLevel vl = FinlandiaWorlds.getVoidLevel(server);
+                ChunkPos sp = chunkOf(FinlandiaWorlds.ADV_LOBBY_CENTER);
+                if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("Advancement Hunters Lobby", vl, sp);
+                    var adv = FinlandiaMod.getArcadeManager().getAdvancementHuntersGame();
+                    boolean inLobby = adv.getState() == io.github.landrcy.finlandia.advancementhunt.AdvancementHuntersGame.State.WAITING
+                            && simPlayer.position().distanceTo(Vec3.atCenterOf(FinlandiaWorlds.ADV_LOBBY_CENTER)) <= 5.0;
+                    adv.openLobbyConfig(simPlayer);
+                    boolean configGuiOk = simPlayer.containerMenu instanceof io.github.landrcy.finlandia.advancementhunt.AdvancementConfigMenu;
+                    simPlayer.closeContainer();
+
+                    // Verify live AdvancementPool filtering against MC 26.3's real vanilla advancement registry!
+                    int easyOwCount = io.github.landrcy.finlandia.advancementhunt.AdvancementPool.buildFilteredPool(
+                            server,
+                            io.github.landrcy.finlandia.advancementhunt.AdvancementDimensionFilter.OVERWORLD_ONLY,
+                            io.github.landrcy.finlandia.advancementhunt.AdvancementDifficultyFilter.EASY,
+                            io.github.landrcy.finlandia.advancementhunt.AdvancementCategoryFilter.ALL_TABS,
+                            Set.of()).size();
+                    int allCount = io.github.landrcy.finlandia.advancementhunt.AdvancementPool.buildFilteredPool(
+                            server,
+                            io.github.landrcy.finlandia.advancementhunt.AdvancementDimensionFilter.ALL_DIMENSIONS,
+                            io.github.landrcy.finlandia.advancementhunt.AdvancementDifficultyFilter.ALL,
+                            io.github.landrcy.finlandia.advancementhunt.AdvancementCategoryFilter.ALL_TABS,
+                            Set.of()).size();
+                    boolean poolsOk = easyOwCount >= 15 && allCount >= 100;
+
+                    // Configure 2-point Easy Overworld match & start fresh random-seed world trio!
+                    adv.setPointsToWin(2, simPlayer, server);
+                    adv.setDimensionFilter(io.github.landrcy.finlandia.advancementhunt.AdvancementDimensionFilter.OVERWORLD_ONLY, simPlayer, server);
+                    adv.setDifficultyFilter(io.github.landrcy.finlandia.advancementhunt.AdvancementDifficultyFilter.EASY, simPlayer, server);
+                    adv.setCategoryFilter(io.github.landrcy.finlandia.advancementhunt.AdvancementCategoryFilter.ALL_TABS, simPlayer, server);
+                    boolean started = adv.startMatch(server);
+
+                    ServerLevel advOw = server.getLevel(FinlandiaWorlds.ADV_OVERWORLD_DIMENSION);
+                    ServerLevel advNether = server.getLevel(FinlandiaWorlds.ADV_NETHER_DIMENSION);
+                    ServerLevel advEnd = server.getLevel(FinlandiaWorlds.ADV_END_DIMENSION);
+                    boolean worldSpawnOk = started && advOw != null && advNether != null && advEnd != null
+                            && adv.getActiveSeed() != 0L
+                            && advOw.getSeed() == adv.getActiveSeed()
+                            && simPlayer.level() == advOw
+                            && simPlayer.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
+                            && adv.getCurrentTarget() != null
+                            && FinlandiaMod.getArcadeManager().shouldAllowNaturalDayNight();
+
+                    // Verify Nether & End portals route strictly inside finlandia:adv_* (NEVER vanilla Survival!)
+                    boolean portalRoutingOk = false;
+                    if (advOw != null) {
+                        var netherTrans = ((net.minecraft.world.level.block.NetherPortalBlock) Blocks.NETHER_PORTAL)
+                                .getPortalDestination(advOw, simPlayer, adv.getMatchSpawnPos());
+                        var endTrans = ((net.minecraft.world.level.block.EndPortalBlock) Blocks.END_PORTAL)
+                                .getPortalDestination(advOw, simPlayer, adv.getMatchSpawnPos());
+                        portalRoutingOk = netherTrans != null
+                                && FinlandiaWorlds.ADV_NETHER_DIMENSION.equals(netherTrans.newLevel().dimension())
+                                && endTrans != null
+                                && FinlandiaWorlds.ADV_END_DIMENSION.equals(endTrans.newLevel().dimension());
+                    }
+
+                    // Complete Target #1 via real PlayerAdvancements.award -> assert instant +1 point & new target rolled!
+                    var target1 = adv.getCurrentTarget();
+                    boolean point1Ok = false;
+                    if (target1 != null) {
+                        var prog = simPlayer.getAdvancements().getOrStartProgress(target1);
+                        for (String crit : new ArrayList<>(List.copyOf(java.util.stream.StreamSupport.stream(prog.getRemainingCriteria().spliterator(), false).toList()))) {
+                            simPlayer.getAdvancements().award(target1, crit);
+                        }
+                        point1Ok = adv.getScore(simPlayer.getUUID()) == 1
+                                && adv.getCurrentTarget() != null
+                                && !adv.getCurrentTarget().id().equals(target1.id());
+                    }
+
+                    // Test /ah skip vote -> rolls a fresh distinct target!
+                    var target2 = adv.getCurrentTarget();
+                    boolean skipOk = adv.voteSkipTarget(simPlayer, server)
+                            && adv.getCurrentTarget() != null
+                            && target2 != null
+                            && !adv.getCurrentTarget().id().equals(target2.id());
+
+                    // Complete Target #3 -> reaches 2/2 points -> Match Victory (State.ENDING)!
+                    var target3 = adv.getCurrentTarget();
+                    boolean winOk = false;
+                    if (target3 != null) {
+                        var prog = simPlayer.getAdvancements().getOrStartProgress(target3);
+                        for (String crit : new ArrayList<>(List.copyOf(java.util.stream.StreamSupport.stream(prog.getRemainingCriteria().spliterator(), false).toList()))) {
+                            simPlayer.getAdvancements().award(target3, crit);
+                        }
+                        winOk = adv.getScore(simPlayer.getUUID()) == 2
+                                && adv.getState() == io.github.landrcy.finlandia.advancementhunt.AdvancementHuntersGame.State.ENDING;
+                    }
+
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] ADVANCEMENT HUNTERS LIVE => lobby={}, configGui={}, pools(easyOw={},all={})={}, worldSpawn(seed={})={}, isolatedPortals={}, point1Award={}, skipVote={}, matchWin={}",
+                            inLobby, configGuiOk, easyOwCount, allCount, poolsOk,
+                            adv.getActiveSeed(), worldSpawnOk, portalRoutingOk, point1Ok, skipOk, winOk);
+                    if (!inLobby || !configGuiOk || !poolsOk || !worldSpawnOk || !portalRoutingOk
+                            || !point1Ok || !skipOk || !winOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] ADVANCEMENT HUNTERS LIVE verification failed!");
+                        failedChecks++;
+                    }
+
+                    clickMenuSlot(server, "manhunt", 35);
+                    transition(Stage.MANHUNT_JOIN);
+                }
+            }
+            case MANHUNT_JOIN -> {
+                ServerLevel vl = FinlandiaWorlds.getVoidLevel(server);
+                ChunkPos sp = chunkOf(FinlandiaWorlds.MANHUNT_LOBBY_CENTER);
+                if (stageTicks >= 8 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("Manhunt Lobby", vl, sp);
+                    var mh = FinlandiaMod.getArcadeManager().getManhuntGame();
+                    boolean inLobby = mh.getState() == io.github.landrcy.finlandia.manhunt.ManhuntGame.State.WAITING
+                            && simPlayer.position().distanceTo(Vec3.atCenterOf(FinlandiaWorlds.MANHUNT_LOBBY_CENTER)) <= 5.0;
+                    mh.openLobbyConfig(simPlayer);
+                    boolean configGuiOk = simPlayer.containerMenu instanceof io.github.landrcy.finlandia.manhunt.ManhuntConfigMenu;
+                    simPlayer.closeContainer();
+
+                    // Customize Runner Head Start (45s) & start Match #1 on random seed
+                    mh.setHeadStartSeconds(45, simPlayer, server);
+                    boolean headStartConfigOk = mh.getHeadStartSeconds() == 45;
+                    mh.setPreferredRole(simPlayer, io.github.landrcy.finlandia.manhunt.ManhuntRole.RUNNER, server);
+                    boolean started1 = mh.startMatch(server);
+                    long seed1 = mh.getActiveSeed();
+
+                    ServerLevel mhOw = server.getLevel(FinlandiaWorlds.MANHUNT_OVERWORLD_DIMENSION);
+                    ServerLevel mhNether = server.getLevel(FinlandiaWorlds.MANHUNT_NETHER_DIMENSION);
+                    ServerLevel mhEnd = server.getLevel(FinlandiaWorlds.MANHUNT_END_DIMENSION);
+                    boolean worldAndDragonOk = started1 && mhOw != null && mhNether != null && mhEnd != null
+                            && seed1 != 0L && mhOw.getSeed() == seed1
+                            && mhEnd.getDragonFight() != null
+                            && simPlayer.level() == mhOw
+                            && mh.isAliveRunner(simPlayer.getUUID())
+                            && FinlandiaMod.getArcadeManager().shouldAllowNaturalDayNight();
+
+                    // Verify isolated Manhunt Nether/End portal routing + Runner portal tracking!
+                    boolean portalAndRecordOk = false;
+                    if (mhOw != null) {
+                        BlockPos testPortalPos = mh.getMatchSpawnPos();
+                        var netherTrans = ((net.minecraft.world.level.block.NetherPortalBlock) Blocks.NETHER_PORTAL)
+                                .getPortalDestination(mhOw, simPlayer, testPortalPos);
+                        var endTrans = ((net.minecraft.world.level.block.EndPortalBlock) Blocks.END_PORTAL)
+                                .getPortalDestination(mhOw, simPlayer, testPortalPos);
+                        BlockPos recorded = mh.getRecordedPortalPos(simPlayer.getUUID(), FinlandiaWorlds.MANHUNT_OVERWORLD_DIMENSION);
+                        portalAndRecordOk = netherTrans != null
+                                && FinlandiaWorlds.MANHUNT_NETHER_DIMENSION.equals(netherTrans.newLevel().dimension())
+                                && endTrans != null
+                                && FinlandiaWorlds.MANHUNT_END_DIMENSION.equals(endTrans.newLevel().dimension())
+                                && testPortalPos.equals(recorded);
+                    }
+
+                    // Verify Tracking Compass cross-dimension LodestoneTracker + ProtectedDropMixin drop block!
+                    io.github.landrcy.finlandia.manhunt.ManhuntCompass.ensureHunterHasCompass(simPlayer);
+                    BlockPos trackedPos = new BlockPos(12, 64, -34);
+                    io.github.landrcy.finlandia.manhunt.ManhuntCompass.pointCompassTo(simPlayer, FinlandiaWorlds.MANHUNT_NETHER_DIMENSION, trackedPos);
+                    int compassSlot = -1;
+                    for (int i = 0; i < 9; i++) {
+                        if (io.github.landrcy.finlandia.manhunt.ManhuntCompass.isTrackingCompass(simPlayer.getInventory().getItem(i))) {
+                            compassSlot = i;
+                            break;
+                        }
+                    }
+                    boolean compassOk = false;
+                    if (compassSlot >= 0) {
+                        ItemStack cmp = simPlayer.getInventory().getItem(compassSlot);
+                        var lt = cmp.get(DataComponents.LODESTONE_TRACKER);
+                        boolean trackerOk = lt != null && !lt.tracked() && lt.target().isPresent()
+                                && FinlandiaWorlds.MANHUNT_NETHER_DIMENSION.equals(lt.target().get().dimension())
+                                && trackedPos.equals(lt.target().get().pos());
+                        simPlayer.getInventory().setSelectedSlot(compassSlot);
+                        simPlayer.drop(false);
+                        boolean dropBlocked = io.github.landrcy.finlandia.manhunt.ManhuntCompass.isTrackingCompass(
+                                simPlayer.getInventory().getItem(compassSlot));
+                        compassOk = trackerOk && dropBlocked;
+                    }
+
+                    // Verify Ender Dragon kill triggers RUNNERS WIN!
+                    boolean dragonWinOk = false;
+                    if (mhEnd != null) {
+                        var dragon = EntityTypes.ENDER_DRAGON.create(mhEnd, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                        if (dragon != null) {
+                            mh.onLivingDeath(dragon, mhEnd.damageSources().generic(), server);
+                            dragonWinOk = mh.getState() == io.github.landrcy.finlandia.manhunt.ManhuntGame.State.ENDING;
+                            dragon.discard();
+                        }
+                    }
+
+                    this.manhuntSeed1 = seed1;
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] MANHUNT LIVE (Match #1) => lobby={}, configGui={}, headStart45s={}, world+dragonFight(seed1={})={}, isolatedPortals+record={}, compass+noDrop={}, dragonRunnersWin={}",
+                            inLobby, configGuiOk, headStartConfigOk, seed1, worldAndDragonOk,
+                            portalAndRecordOk, compassOk, dragonWinOk);
+                    if (!inLobby || !configGuiOk || !headStartConfigOk || !worldAndDragonOk
+                            || !portalAndRecordOk || !compassOk || !dragonWinOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] MANHUNT LIVE Match #1 verification failed!");
+                        failedChecks++;
+                    }
+                    transition(Stage.MANHUNT_MATCH2);
+                }
+            }
+            case MANHUNT_MATCH2 -> {
+                if (stageTicks >= 3) {
+                    var mh = FinlandiaMod.getArcadeManager().getManhuntGame();
+                    // Reset & start Match #2 -> verify brand-new distinct random seed + Runner elimination triggers HUNTERS WIN!
+                    mh.adminResetMatch(server);
+                    mh.setCustomSeed(java.util.OptionalLong.empty(), simPlayer, server);
+                    boolean started2 = mh.startMatch(server);
+                    long seed2 = mh.getActiveSeed();
+                    boolean distinctRandomSeedOk = started2 && seed2 != 0L && seed2 != this.manhuntSeed1;
+                    ServerLevel mhOw2 = server.getLevel(FinlandiaWorlds.MANHUNT_OVERWORLD_DIMENSION);
+                    boolean hunterWinOk = false;
+                    if (mhOw2 != null) {
+                        mh.onAllowDeath(simPlayer, mhOw2.damageSources().generic(), 20.0f);
+                        hunterWinOk = mh.isGhost(simPlayer.getUUID())
+                                && mh.getState() == io.github.landrcy.finlandia.manhunt.ManhuntGame.State.ENDING;
+                    }
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] MANHUNT LIVE (Match #2) => randomSeed2(seed1={}, seed2={})={}, elimHuntersWin={}",
+                            this.manhuntSeed1, seed2, distinctRandomSeedOk, hunterWinOk);
+                    if (!distinctRandomSeedOk || !hunterWinOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] MANHUNT LIVE Match #2 verification failed!");
+                        failedChecks++;
+                    }
                     clickMenuSlot(server, "survival", 47);
                     transition(Stage.SURVIVAL_JOIN);
                 }
@@ -1746,6 +1983,10 @@ public final class SimulatedPlayerAudit {
                                 bbs, atkSpd, kbRes);
                         failedChecks++;
                     }
+                    if (FinlandiaMod.getArcadeManager().shouldAllowNaturalDayNight()) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Natural day/night flag leaked after leaving Manhunt/Advancement Hunters!");
+                        failedChecks++;
+                    }
                     if (ow.isRaining() || ow.isThundering()) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Weather active in Survival Overworld!");
                         failedChecks++;
@@ -1768,14 +2009,14 @@ public final class SimulatedPlayerAudit {
                                 hasSpeed, hasJump);
                         failedChecks++;
                     }
-                    // Live Secret Admin Panel audit (non-OP denied, OP authorized across Global + all 7 minigames, clean deop)
+                    // Live Secret Admin Panel audit (non-OP denied, OP authorized across Global + all 9 minigames, clean deop)
                     runSecretAdminPanelAudit(server);
                     // Clean disconnect
                     FinlandiaMod.getArcadeManager().onPlayerDisconnect(simPlayer, server);
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 7-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit) + Secret Admin Panel + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 9-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt) + Secret Admin Panel + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }
@@ -1792,7 +2033,7 @@ public final class SimulatedPlayerAudit {
                 && !io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "global", "toggle_flight", "")
                 && !io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "pit", "add_gold_500", "");
 
-        // 2. Grant OP -> verify authorization & real execution across Global + all 7 games
+        // 2. Grant OP -> verify authorization & real execution across Global + all 9 games
         server.getPlayerList().op(profile);
         boolean opGranted = io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server);
         String hubScope = io.github.landrcy.finlandia.admin.AdminPanelService.resolveCurrentScope(simPlayer, arcade);
@@ -1830,17 +2071,21 @@ public final class SimulatedPlayerAudit {
         boolean arbalistOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "arbalist", "add_treasure", "")
                 && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "arbalist", "give_speed", "");
         boolean mwOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "makerswars", "give_blocks", "");
+        boolean advOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "advancementhunters", "give_tools", "")
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "advancementhunters", "cycle_dim", "");
+        boolean mhOk = io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "manhunt", "give_compass", "")
+                && io.github.landrcy.finlandia.admin.AdminPanelService.executeAction(simPlayer, server, arcade, "manhunt", "cycle_headstart", "");
 
         // 3. Revoke OP and confirm denial restored cleanly
         server.getPlayerList().deop(profile);
         boolean deopRestored = !io.github.landrcy.finlandia.admin.AdminPanelService.isAdmin(simPlayer, server);
 
         FinlandiaMod.LOGGER.info(
-                "[VERIFY-SIM] SECRET ADMIN PANEL (P) LIVE => nonOpDenied={}, opGranted={}, hubScope={}, global={}, bedwars={}, skywars={}, pillars={}, ffa={}, pit={}, arbalist={}, makerswars={}, deopRestored={}",
-                nonOpDenied, opGranted, hubScope, globalOk, bwOk, swOk, pillarsOk, ffaOk, pitOk, arbalistOk, mwOk, deopRestored);
+                "[VERIFY-SIM] SECRET ADMIN PANEL (P) LIVE => nonOpDenied={}, opGranted={}, hubScope={}, global={}, bedwars={}, skywars={}, pillars={}, ffa={}, pit={}, arbalist={}, makerswars={}, advHunt={}, manhunt={}, deopRestored={}",
+                nonOpDenied, opGranted, hubScope, globalOk, bwOk, swOk, pillarsOk, ffaOk, pitOk, arbalistOk, mwOk, advOk, mhOk, deopRestored);
 
         if (!nonOpDenied || !opGranted || !"global".equals(hubScope) || !globalOk || !bwOk || !swOk
-                || !pillarsOk || !ffaOk || !pitOk || !arbalistOk || !mwOk || !deopRestored) {
+                || !pillarsOk || !ffaOk || !pitOk || !arbalistOk || !mwOk || !advOk || !mhOk || !deopRestored) {
             FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Secret Admin Panel LIVE verification failed!");
             failedChecks++;
         }

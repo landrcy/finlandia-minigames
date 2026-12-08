@@ -77,8 +77,8 @@ public final class HubBuilder {
     private static final String HUB_ENTITY_TAG = "finlandia_hub_entity";
 
     public static final int MAIN_RADIUS = 24;
-    public static final int SATELLITE_DIST = 68;
-    public static final int SATELLITE_RADIUS = 19;
+    public static final int SATELLITE_DIST = 72;
+    public static final int SATELLITE_RADIUS = 17;
     private static final int SKY_CLEAR_RADIUS = SATELLITE_DIST + SATELLITE_RADIUS + 34;
     // Always wipe the full historical radius (covers older v5.3.2/v5.4.0 d=92 islands & hanging chains!)
     private static final int LEGACY_WIPE_RADIUS = 160;
@@ -175,6 +175,18 @@ public final class HubBuilder {
                     () -> Blocks.SANDSTONE_STAIRS, () -> Blocks.SANDSTONE_WALL,
                     () -> Blocks.GLOWSTONE, () -> Blocks.STAINED_GLASS_PANE.orange(), () -> Blocks.STAINED_GLASS.orange(),
                     () -> Blocks.LANTERN, () -> ParticleTypes.FLAME),
+            new IslandTheme("advancementhunters", "Advancement Hunters", "Random-Seed World • Race Random Advancements • Custom Pools",
+                    ChatFormatting.GREEN, 2, 0x10B981,
+                    () -> Blocks.PRISMARINE_BRICKS, () -> Blocks.EMERALD_BLOCK,
+                    () -> Blocks.PRISMARINE_BRICK_STAIRS, () -> Blocks.PRISMARINE_WALL,
+                    () -> Blocks.VERDANT_FROGLIGHT, () -> Blocks.STAINED_GLASS_PANE.lime(), () -> Blocks.STAINED_GLASS.lime(),
+                    () -> Blocks.LANTERN, () -> ParticleTypes.ENCHANT),
+            new IslandTheme("manhunt", "Manhunt", "Classic Speedrunner vs Hunters • Random Seed & Tracking Compass",
+                    ChatFormatting.DARK_RED, 3, 0xEF4444,
+                    () -> Blocks.CRYING_OBSIDIAN, () -> Blocks.END_STONE_BRICKS,
+                    () -> Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, () -> Blocks.POLISHED_BLACKSTONE_BRICK_WALL,
+                    () -> Blocks.SEA_LANTERN, () -> Blocks.STAINED_GLASS_PANE.red(), () -> Blocks.STAINED_GLASS.red(),
+                    () -> Blocks.SOUL_LANTERN, () -> ParticleTypes.PORTAL),
             new IslandTheme(TARGET_SURVIVAL, "Survival Overworld", "Snow Peak • Windmill • Golden Wheat • Farmhouse",
                     ChatFormatting.GREEN, 2, 0x4ADE80,
                     () -> Blocks.STONE_BRICKS, () -> Blocks.EMERALD_BLOCK,
@@ -208,16 +220,16 @@ public final class HubBuilder {
         markNeedsRebuild();
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
         // Clear marker so ensureHubBuilt performs a full clean-slate wipe & rebuild
-        setBlock(voidLevel, c.offset(0, -4, 0), Blocks.CUT_COPPER.waxed().oxidized());
+        setBlock(voidLevel, c.offset(0, -4, 0), Blocks.CHISELED_COPPER.waxed().oxidized());
         ensureHubBuilt(voidLevel);
     }
 
     public static void ensureHubBuilt(ServerLevel voidLevel) {
         BlockPos c = FinlandiaWorlds.HUB_CENTER;
-        // v5.4.1 Closer Bug-Free 8-Realm Grand Sky Hub marker: BEACON at y-2, WAXED OXIDIZED CHISELED COPPER at y-4, AIR at y+1.
-        // Older hubs (v5.4.0 CUT_COPPER, v5.3.2 COPPER_BLOCK, etc.) auto-upgrade & fully wipe legacy d=92 islands cleanly!
+        // v5.5.0 Closer 10-Realm Decagonal Grand Sky Hub marker: BEACON at y-2, WAXED OXIDIZED COPPER GRATE at y-4, AIR at y+1.
+        // Older hubs (v5.4.1 CHISELED_COPPER, v5.4.0 CUT_COPPER, v5.3.2 COPPER_BLOCK, etc.) auto-upgrade & wipe cleanly!
         boolean hasCurrentHub = voidLevel.getBlockState(c.offset(0, -2, 0)).is(Blocks.BEACON)
-                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.CHISELED_COPPER.waxed().oxidized())
+                && voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_GRATE.waxed().oxidized())
                 && voidLevel.getBlockState(c.offset(0, 1, 0)).isAir();
         if (hubBuilt && !cachedPortals.isEmpty() && !cachedLaunchPads.isEmpty() && hasCurrentHub) {
             return;
@@ -231,7 +243,8 @@ public final class HubBuilder {
 
         boolean isOverworldFallback = voidLevel.dimension().equals(Level.OVERWORLD);
         boolean isLegacyUpgrade = !hasCurrentHub
-                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.CUT_COPPER.waxed().oxidized())
+                && (voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.CHISELED_COPPER.waxed().oxidized())
+                || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.CUT_COPPER.waxed().oxidized())
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().oxidized())
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.COPPER_BLOCK.waxed().unaffected())
                 || voidLevel.getBlockState(c.offset(0, -4, 0)).is(Blocks.REDSTONE_BLOCK)
@@ -293,7 +306,7 @@ public final class HubBuilder {
             int hubPadZ = cz + (int) Math.round(dirZ * 20.0);
             BlockPos hubPadPos = new BlockPos(hubPadX, cy, hubPadZ);
 
-            double returnRimDist = "skywars".equals(theme.targetId()) ? 12.5 : 14.5;
+            double returnRimDist = "skywars".equals(theme.targetId()) ? 12.0 : 13.5;
             int islPadX = ix - (int) Math.round(dirX * returnRimDist);
             int islPadZ = iz - (int) Math.round(dirZ * returnRimDist);
             BlockPos islPadPos = new BlockPos(islPadX, iy, islPadZ);
@@ -455,31 +468,31 @@ public final class HubBuilder {
                     : (t < 0.72 ? Blocks.CUT_COPPER.waxed().oxidized() : Blocks.CUT_COPPER.waxed().weathered());
         };
         int count = ISLAND_THEMES.size();
-        for (int i : new int[]{0, 2, 4, 6}) {
+        for (int i = 0; i < count; i += 2) {
             double midAng = Math.toRadians((i + 0.5) * (360.0 / count));
-            int sx = cx + (int) Math.round(Math.sin(midAng) * 15.0);
-            int sz = cz + (int) Math.round(-Math.cos(midAng) * 15.0);
-            buildGothicSpire(level, sx, cy, sz, 2.5, 11, 8,
+            int sx = cx + (int) Math.round(Math.sin(midAng) * 15.5);
+            int sz = cz + (int) Math.round(-Math.cos(midAng) * 15.5);
+            buildGothicSpire(level, sx, cy, sz, 2.3, 11, 8,
                     hubWall, copperRoof, Blocks.DEEPSLATE_TILES, Blocks.DEEPSLATE_TILE_STAIRS,
                     Blocks.DEEPSLATE_TILE_WALL, Blocks.OCHRE_FROGLIGHT, Blocks.LANTERN, dirty);
         }
 
-        // 4 Organic Cherry & Ancient Oak Trees + Safe Flower Beds + Real Cascading Cliff Waterfalls
-        // in the other 4 alternating half-angle wedges (67.5°, 157.5°, 247.5°, 337.5°)!
-        for (int idx = 0; idx < 4; idx++) {
-            int wedge = idx * 2 + 1;
+        // 5 Organic Cherry & Ancient Oak Trees + Safe Flower Beds + Real Cascading Cliff Waterfalls
+        // in the other 5 alternating half-angle wedges!
+        int treeIdx = 0;
+        for (int wedge = 1; wedge < count; wedge += 2) {
             double midAng = Math.toRadians((wedge + 0.5) * (360.0 / count));
             int tx = cx + (int) Math.round(Math.sin(midAng) * 15.5);
             int tz = cz + (int) Math.round(-Math.cos(midAng) * 15.5);
-            if ((idx & 1) == 0) {
-                buildOrganicTree(level, tx, cy + 1, tz, Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES, Blocks.CHERRY_LEAVES, 7, 3.6, dirty);
+            if ((treeIdx & 1) == 0) {
+                buildOrganicTree(level, tx, cy + 1, tz, Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES, Blocks.CHERRY_LEAVES, 7, 3.4, dirty);
             } else {
-                buildOrganicTree(level, tx, cy + 1, tz, Blocks.OAK_LOG, Blocks.OAK_LEAVES, Blocks.FLOWERING_AZALEA_LEAVES, 7, 3.6, dirty);
+                buildOrganicTree(level, tx, cy + 1, tz, Blocks.OAK_LOG, Blocks.OAK_LEAVES, Blocks.FLOWERING_AZALEA_LEAVES, 7, 3.4, dirty);
             }
             // Safe flowers planted ONLY on lush grass/moss!
             int fx = cx + (int) Math.round(Math.sin(midAng) * 11.8);
             int fz = cz + (int) Math.round(-Math.cos(midAng) * 11.8);
-            plantFlowerIfGrass(level, fx, cy, fz, (idx & 1) == 0 ? Blocks.FLOWERING_AZALEA : Blocks.CORNFLOWER);
+            plantFlowerIfGrass(level, fx, cy, fz, (treeIdx & 1) == 0 ? Blocks.FLOWERING_AZALEA : Blocks.CORNFLOWER);
             plantFlowerIfGrass(level, fx + 1, cy, fz, Blocks.BLUE_ORCHID);
             plantFlowerIfGrass(level, fx, cy, fz + 1, Blocks.POPPY);
 
@@ -489,6 +502,7 @@ public final class HubBuilder {
             for (int wy = cy; wy >= cy - 18; wy--) {
                 setSectionFast(level, wx, wy, wz, Blocks.WATER.defaultBlockState(), dirty);
             }
+            treeIdx++;
         }
 
         // Colossal 3D Royal Finlandia Emerald & Gold Crown hovering majestically above the Hub!
@@ -505,8 +519,8 @@ public final class HubBuilder {
     }
 
     private static void buildCentralBeaconMedallion(ServerLevel level, int cx, int cy, int cz) {
-        // v5.4.1 Closer Bug-Free 8-Realm Grand Sky Hub marker at y - 4
-        setBlock(level, new BlockPos(cx, cy - 4, cz), Blocks.CHISELED_COPPER.waxed().oxidized());
+        // v5.5.0 Closer 10-Realm Decagonal Grand Sky Hub marker at y - 4
+        setBlock(level, new BlockPos(cx, cy - 4, cz), Blocks.COPPER_GRATE.waxed().oxidized());
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 boolean inner = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
@@ -566,6 +580,8 @@ public final class HubBuilder {
             case "makerswars" -> buildMakersWarsRealm(level, center, dirX, dirZ, dirty);
             case "ffa" -> buildFfaRealm(level, center, dirX, dirZ, dirty);
             case "pit" -> buildPitRealm(level, center, dirX, dirZ, dirty);
+            case "advancementhunters" -> buildAdvancementHuntersRealm(level, center, dirX, dirZ, dirty);
+            case "manhunt" -> buildManhuntRealm(level, center, dirX, dirZ, dirty);
             case TARGET_SURVIVAL -> buildSurvivalRealm(level, center, dirX, dirZ, dirty);
             default -> center.above();
         };
@@ -1313,6 +1329,153 @@ public final class HubBuilder {
                     Block b = d < 1.3 ? Blocks.GLOWSTONE : (d > 2.4 ? Blocks.GOLD_BLOCK : Blocks.RED_NETHER_BRICKS);
                     setSectionFast(level, cx + dx, cy + dy, cz - 1, b.defaultBlockState(), dirty);
                     setSectionFast(level, cx + dx, cy + dy, cz + 2, b.defaultBlockState(), dirty);
+                }
+            }
+        }
+    }
+
+    // --- REALM 9: ADVANCEMENT HUNTERS — EMERALD TROPHY SANCTUARY & ENCHANTED LIBRARY ---
+    private static BlockPos buildAdvancementHuntersRealm(ServerLevel level, BlockPos c, double dirX, double dirZ, Set<Long> dirty) {
+        int aX = c.getX(), aY = c.getY(), aZ = c.getZ();
+        sculptOrganicIsland(level, aX, aY, aZ, 17.5, 18, 911, 22.0, 0.0,
+                (x, y, z, d, ef) -> {
+                    if (d < 4.5) return ((x + z) & 1) == 0 ? Blocks.EMERALD_BLOCK : Blocks.PRISMARINE_BRICKS;
+                    if (ef < 0.16) return Blocks.MOSS_BLOCK;
+                    return hash2(x, z, 919) < 0.25 ? Blocks.MOSS_BLOCK : Blocks.GRASS_BLOCK;
+                },
+                HubBuilder::standardCliff,
+                false, true, 0.14, dirty);
+
+        // Rear Enchanted Library Pavilion cleanly behind the portal!
+        BlockPos lib = offsetLocal(aX, aY, aZ, dirX, dirZ, 9.5, 0.0);
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                boolean rim = Math.abs(dx) == 4 || Math.abs(dz) == 4;
+                setSectionFast(level, lib.getX() + dx, aY, lib.getZ() + dz,
+                        (rim ? Blocks.PRISMARINE_BRICKS : Blocks.SMOOTH_QUARTZ).defaultBlockState(), dirty);
+                if (Math.abs(dx) == 4 && Math.abs(dz) == 4) {
+                    for (int h = 1; h <= 6; h++) {
+                        setSectionFast(level, lib.getX() + dx, aY + h, lib.getZ() + dz, Blocks.DARK_PRISMARINE.defaultBlockState(), dirty);
+                    }
+                    setBlock(level, lib.offset(dx, 7, dz), Blocks.VERDANT_FROGLIGHT);
+                }
+                if (Math.abs(dx) <= 3 && Math.abs(dz) <= 3 && (Math.abs(dx) == 3 || Math.abs(dz) == 3)) {
+                    for (int h = 1; h <= 2; h++) {
+                        setSectionFast(level, lib.getX() + dx, aY + h, lib.getZ() + dz, Blocks.BOOKSHELF.defaultBlockState(), dirty);
+                    }
+                }
+            }
+        }
+        setBlock(level, lib.above(1), Blocks.ENCHANTING_TABLE);
+        // Emerald Pedestals flanking the portal
+        for (double side : new double[]{-8.0, 8.0}) {
+            BlockPos ped = offsetLocal(aX, aY, aZ, dirX, dirZ, 3.0, side);
+            for (int h = 1; h <= 3; h++) {
+                setBlock(level, ped.above(h), h == 3 ? Blocks.GOLD_BLOCK : Blocks.EMERALD_BLOCK);
+            }
+            setBlock(level, ped.above(4), Blocks.VERDANT_FROGLIGHT);
+        }
+
+        // Colossal 3D Golden Advancement Trophy Cup Sky Icon!
+        buildSkyIconTrophy(level, aX, aY + 28, aZ, dirty);
+        return offsetLocal(aX, aY + 1, aZ, dirX, dirZ, -1.5, 0.0);
+    }
+
+    private static void buildSkyIconTrophy(ServerLevel level, int cx, int cy, int cz, Set<Long> dirty) {
+        // Pedestal base
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                setSectionFast(level, cx + dx, cy - 5, cz + dz, Blocks.EMERALD_BLOCK.defaultBlockState(), dirty);
+            }
+        }
+        // Stem
+        for (int y = -4; y <= -1; y++) {
+            setSectionFast(level, cx, cy + y, cz, Blocks.GOLD_BLOCK.defaultBlockState(), dirty);
+            setSectionFast(level, cx + 1, cy + y, cz, Blocks.GOLD_BLOCK.defaultBlockState(), dirty);
+            setSectionFast(level, cx - 1, cy + y, cz, Blocks.GOLD_BLOCK.defaultBlockState(), dirty);
+        }
+        // Golden chalice bowl + twin handles + glowing emerald gem
+        for (int y = 0; y <= 6; y++) {
+            int rad = y < 2 ? 2 : (y < 5 ? 3 : 4);
+            for (int dx = -rad; dx <= rad; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    boolean shell = Math.abs(dx) == rad || Math.abs(dz) == 2 || y == 0;
+                    if (shell) {
+                        Block b = (y == 3 && dx == 0) ? Blocks.EMERALD_BLOCK : (y == 6 ? Blocks.OCHRE_FROGLIGHT : Blocks.GOLD_BLOCK);
+                        setSectionFast(level, cx + dx, cy + y, cz + dz, b.defaultBlockState(), dirty);
+                    }
+                }
+            }
+            if (y >= 2 && y <= 5) {
+                setSectionFast(level, cx - (rad + 2), cy + y, cz, Blocks.GOLD_BLOCK.defaultBlockState(), dirty);
+                setSectionFast(level, cx + (rad + 2), cy + y, cz, Blocks.GOLD_BLOCK.defaultBlockState(), dirty);
+            }
+        }
+    }
+
+    // --- REALM 10: MANHUNT — SPLIT OVERWORLD / NETHER / END SPEEDRUN CRAG ---
+    private static BlockPos buildManhuntRealm(ServerLevel level, BlockPos c, double dirX, double dirZ, Set<Long> dirty) {
+        int mX = c.getX(), mY = c.getY(), mZ = c.getZ();
+        double perpX = -dirZ, perpZ = dirX;
+        sculptOrganicIsland(level, mX, mY, mZ, 17.5, 18, 977, 22.0, 0.0,
+                (x, y, z, d, ef) -> {
+                    double side = (x - mX) * perpX + (z - mZ) * perpZ;
+                    if (d < 4.5) return ((x + z) & 1) == 0 ? Blocks.LODESTONE : Blocks.POLISHED_BLACKSTONE_BRICKS;
+                    if (side < -1.5) return hash2(x, z, 983) < 0.25 ? Blocks.CRIMSON_NYLIUM : Blocks.NETHERRACK;
+                    if (side > 1.5) return hash2(x, z, 991) < 0.30 ? Blocks.END_STONE_BRICKS : Blocks.END_STONE;
+                    return Blocks.CRYING_OBSIDIAN;
+                },
+                (x, y, z, dTop, under) -> dTop < 4 ? Blocks.OBSIDIAN : Blocks.DEEPSLATE_TILES,
+                true, false, 0.14, dirty);
+
+        // Rear Miniature Ruined Nether Portal + End Portal Altar cleanly behind the portal!
+        BlockPos shrine = offsetLocal(mX, mY, mZ, dirX, dirZ, 9.5, 0.0);
+        for (int h = 1; h <= 6; h++) {
+            setSectionFast(level, shrine.getX() - 2, mY + h, shrine.getZ(), Blocks.OBSIDIAN.defaultBlockState(), dirty);
+            setSectionFast(level, shrine.getX() + 2, mY + h, shrine.getZ(), Blocks.CRYING_OBSIDIAN.defaultBlockState(), dirty);
+        }
+        for (int dx = -2; dx <= 2; dx++) {
+            setSectionFast(level, shrine.getX() + dx, mY + 6, shrine.getZ(), Blocks.OBSIDIAN.defaultBlockState(), dirty);
+            if (Math.abs(dx) <= 1) {
+                for (int h = 1; h <= 5; h++) {
+                    setSectionFast(level, shrine.getX() + dx, mY + h, shrine.getZ(), Blocks.STAINED_GLASS_PANE.purple().defaultBlockState(), dirty);
+                }
+            }
+        }
+        // Twin Speedrun Pillars: Crimson Netherrack Torch (left) & End Crystal Pillar (right)
+        BlockPos leftP = offsetLocal(mX, mY, mZ, dirX, dirZ, 3.0, -8.5);
+        BlockPos rightP = offsetLocal(mX, mY, mZ, dirX, dirZ, 3.0, 8.5);
+        for (int h = 1; h <= 5; h++) {
+            setBlock(level, leftP.above(h), h == 5 ? Blocks.SHROOMLIGHT : Blocks.RED_NETHER_BRICKS);
+            setBlock(level, rightP.above(h), h == 5 ? Blocks.SEA_LANTERN : Blocks.OBSIDIAN);
+        }
+
+        // Colossal 3D Hunter's Tracking Compass & Eye of Ender Sky Icon!
+        buildSkyIconCompass(level, mX, mY + 28, mZ, dirty);
+        return offsetLocal(mX, mY + 1, mZ, dirX, dirZ, -1.5, 0.0);
+    }
+
+    private static void buildSkyIconCompass(ServerLevel level, int cx, int cy, int cz, Set<Long> dirty) {
+        // Circular iron/obsidian compass bezel with blazing red tracking needle pointing North!
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dy = -6; dy <= 6; dy++) {
+                double d = Math.hypot(dx, dy);
+                if (d > 6.3) continue;
+                Block b;
+                if (d >= 4.8) {
+                    b = ((dx + dy) & 1) == 0 ? Blocks.IRON_BLOCK : Blocks.DEEPSLATE_TILES;
+                } else if (dx == 0 && dy >= 0 && dy <= 4) {
+                    b = Blocks.REDSTONE_BLOCK; // Glowing Red Hunter Needle!
+                } else if (dx == 0 && dy < 0 && dy >= -4) {
+                    b = Blocks.QUARTZ_BLOCK;
+                } else if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) {
+                    b = Blocks.SEA_LANTERN; // Glowing Eye of Ender center
+                } else {
+                    b = Blocks.POLISHED_BLACKSTONE_BRICKS;
+                }
+                setSectionFast(level, cx + dx, cy + dy, cz, b.defaultBlockState(), dirty);
+                if (d >= 4.8) {
+                    setSectionFast(level, cx + dx, cy + dy, cz + 1, b.defaultBlockState(), dirty);
                 }
             }
         }

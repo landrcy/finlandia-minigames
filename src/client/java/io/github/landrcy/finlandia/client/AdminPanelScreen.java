@@ -129,6 +129,30 @@ public final class AdminPanelScreen extends Screen {
                     new ActionDef("give_pearls", "🟣 +16 Ender Pearls", false),
                     new ActionDef("toggle_flight", "✈ Toggle Flight", false),
                     new ActionDef("tp_hub", "⌂ Return to Sky Hub", true)
+            )),
+            new TabDef("advancementhunters", "Adv. Hunt", 0xFF4ADE80, List.of(
+                    new ActionDef("join", "★ Join Adv. Hunters", true),
+                    new ActionDef("force_start", "▶ Force Start Hunt", true),
+                    new ActionDef("force_stop", "⏹ Reset to Lobby", false),
+                    new ActionDef("reroll_target", "🎲 Reroll Target Now", false),
+                    new ActionDef("complete_target", "✔ Score Current Target", false),
+                    new ActionDef("toggle_pvp", "⚔ Toggle PvP", false),
+                    new ActionDef("cycle_dim", "🌍 Cycle Dimension Pool", false),
+                    new ActionDef("cycle_diff", "⭐ Cycle Difficulty", false),
+                    new ActionDef("give_tools", "⛏ Starter Iron Kit + Food", false),
+                    new ActionDef("tp_spawn", "⌂ Warp to World Spawn", true)
+            )),
+            new TabDef("manhunt", "Manhunt", 0xFFDC2626, List.of(
+                    new ActionDef("join", "🧭 Join Manhunt", true),
+                    new ActionDef("force_start", "▶ Force Start Manhunt", true),
+                    new ActionDef("force_stop", "⏹ Reset to Lobby", false),
+                    new ActionDef("skip_headstart", "⏭ Release Hunters Now", false),
+                    new ActionDef("cycle_role", "🎭 Cycle Role Pref", false),
+                    new ActionDef("give_compass", "🧭 Give Tracking Compass", false),
+                    new ActionDef("give_speedrun", "⚔ Speedrun Iron Kit", false),
+                    new ActionDef("give_end_eyes", "👁 +12 Eyes & Blaze Rods", false),
+                    new ActionDef("tp_end", "🐉 Warp to Manhunt End", true),
+                    new ActionDef("cycle_headstart", "⏱ Cycle Head Start Time", false)
             ))
     );
 
@@ -181,20 +205,20 @@ public final class AdminPanelScreen extends Screen {
                 .bounds(px + PANEL_W - 22, py + 4, 18, 16)
                 .build());
 
-        // 2 rows × 4 tab buttons (all 8 tabs cleanly visible at every GUI scale!)
-        int tabW = 92;
+        // 2 rows × 5 tab buttons (all 10 tabs cleanly visible at every GUI scale!)
+        int tabW = 73;
         int tabH = 16;
         int tabGap = 4;
         int tabStartX = px + 6;
         int tabStartY = py + 28;
         for (int i = 0; i < TABS.size(); i++) {
             TabDef tab = TABS.get(i);
-            int row = i / 4;
-            int col = i % 4;
+            int row = i / 5;
+            int col = i % 5;
             int tx = tabStartX + col * (tabW + tabGap);
             int ty = tabStartY + row * (tabH + 3);
             boolean active = tab.id().equals(selectedTabId);
-            Component label = Component.literal((active ? "▸ " : "") + tab.label())
+            Component label = Component.literal((active ? "▸" : "") + tab.label())
                     .withStyle(active ? ChatFormatting.GOLD : ChatFormatting.GRAY, active ? ChatFormatting.BOLD : ChatFormatting.RESET);
             this.addRenderableWidget(Button.builder(label, btn -> {
                         this.selectedTabId = tab.id();

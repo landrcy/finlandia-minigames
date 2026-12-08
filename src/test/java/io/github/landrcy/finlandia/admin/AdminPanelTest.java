@@ -13,7 +13,7 @@ class AdminPanelTest {
     void coversGlobalAndEveryRegisteredMinigame() {
         FinlandiaArcadeManager arcade = new FinlandiaArcadeManager();
 
-        assertEquals(8, AdminPanelService.ALL_SCOPES.size());
+        assertEquals(10, AdminPanelService.ALL_SCOPES.size());
         assertTrue(AdminPanelService.ALL_SCOPES.contains("global"));
         for (String gameId : arcade.getGameIds()) {
             assertTrue(AdminPanelService.ALL_SCOPES.contains(gameId),

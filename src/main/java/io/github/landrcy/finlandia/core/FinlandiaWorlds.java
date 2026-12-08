@@ -13,15 +13,17 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gamerules.GameRules;
 
 /**
- * Resolves all 7 dedicated isolated Finlandia dimensions for v5.0.0:
+ * Resolves all dedicated isolated Finlandia dimensions for v5.5.0:
  * <ul>
- *   <li>{@code finlandia:void_arena} — Grand Floating-Islands Sky Hub (8 Mega Islands) &amp; Real Hypixel Bed Wars Maps</li>
+ *   <li>{@code finlandia:void_arena} — Grand Floating-Islands Sky Hub (10 Mega Islands), Bed Wars, &amp; Waiting Lobbies</li>
  *   <li>{@code finlandia:makers_wars} — Makers Wars II (MineMakers v2.4.0)</li>
- *   <li>{@code finlandia:arbalist} — Dungeon of the Arbalist (Command Realm v1.1.4, fully polished for MC 26.3)</li>
- *   <li>{@code finlandia:island_fall} — Island Fall (The Minermen Realms map)</li>
+ *   <li>{@code finlandia:arbalist} — Dungeon of the Arbalist (Command Realm v1.1.4, fully ported to MC 26.3)</li>
  *   <li>{@code finlandia:pillars_of_fortune} — Custom Native Java Pillars of Fortune</li>
- *   <li>{@code finlandia:spleef} — Ultimate Spleef (TheSwagUnicorn v1.5.1, native 26.3 Realms)</li>
- *   <li>{@code finlandia:elytra_race} — Elytra Racing! (kingzonas v1.5)</li>
+ *   <li>{@code finlandia:skywars} — Custom Native Java SkyWars (Cherry Shrine / Frostspire / Magma Forge)</li>
+ *   <li>{@code finlandia:ffa} &amp; {@code finlandia:ffa_source} — 16×16 Chunk Open-Void FFA</li>
+ *   <li>{@code finlandia:the_pit} — Standalone The Pit (Gladiator Ring Colosseum)</li>
+ *   <li>{@code finlandia:adv_overworld}, {@code finlandia:adv_nether}, {@code finlandia:adv_end} — Random-Seed Advancement Hunters</li>
+ *   <li>{@code finlandia:manhunt_overworld}, {@code finlandia:manhunt_nether}, {@code finlandia:manhunt_end} — Random-Seed Manhunt</li>
  * </ul>
  */
 public final class FinlandiaWorlds {
@@ -35,11 +37,19 @@ public final class FinlandiaWorlds {
     public static final ResourceKey<Level> FFA_DIMENSION = dim("ffa");
     public static final ResourceKey<Level> FFA_SOURCE_DIMENSION = dim("ffa_source");
     public static final ResourceKey<Level> THE_PIT_DIMENSION = dim("the_pit");
+    public static final ResourceKey<Level> ADV_OVERWORLD_DIMENSION = dim("adv_overworld");
+    public static final ResourceKey<Level> ADV_NETHER_DIMENSION = dim("adv_nether");
+    public static final ResourceKey<Level> ADV_END_DIMENSION = dim("adv_end");
+    public static final ResourceKey<Level> MANHUNT_OVERWORLD_DIMENSION = dim("manhunt_overworld");
+    public static final ResourceKey<Level> MANHUNT_NETHER_DIMENSION = dim("manhunt_nether");
+    public static final ResourceKey<Level> MANHUNT_END_DIMENSION = dim("manhunt_end");
     public static final ResourceKey<Level> SPLEEF_DIMENSION = dim("spleef");
     public static final ResourceKey<Level> ELYTRA_RACE_DIMENSION = dim("elytra_race");
 
     public static final BlockPos HUB_CENTER = new BlockPos(0, 100, 0);
     public static final BlockPos BEDWARS_CENTER = new BlockPos(1000, 100, 0);
+    public static final BlockPos ADV_LOBBY_CENTER = new BlockPos(-1000, 145, 0);
+    public static final BlockPos MANHUNT_LOBBY_CENTER = new BlockPos(0, 145, 1000);
     public static final long PERMANENT_DAY_TICKS = 6000L; // Bright sunny noon
 
     private FinlandiaWorlds() {}
@@ -66,11 +76,85 @@ public final class FinlandiaWorlds {
     }
 
     /**
-     * Locks the server permanently to sunny midday (6000 ticks) with daylight progression paused
-     * AND disables all rain/thunder weather across every dimension so every game is always bright daytime &amp; clear.
+     * Returns the paired Nether/Overworld destination for our isolated survival-minigame dimensions,
+     * or {@code null} for vanilla/other dimensions so vanilla portal logic remains 100% untouched.
+     */
+    public static ResourceKey<Level> getNetherPortalTarget(ResourceKey<Level> current) {
+        if (ADV_OVERWORLD_DIMENSION.equals(current)) return ADV_NETHER_DIMENSION;
+        if (ADV_NETHER_DIMENSION.equals(current)) return ADV_OVERWORLD_DIMENSION;
+        if (MANHUNT_OVERWORLD_DIMENSION.equals(current)) return MANHUNT_NETHER_DIMENSION;
+        if (MANHUNT_NETHER_DIMENSION.equals(current)) return MANHUNT_OVERWORLD_DIMENSION;
+        return null;
+    }
+
+    /**
+     * Returns the paired End/Overworld destination for our isolated survival-minigame dimensions,
+     * or {@code null} for vanilla/other dimensions.
+     */
+    public static ResourceKey<Level> getEndPortalTarget(ResourceKey<Level> current) {
+        if (ADV_OVERWORLD_DIMENSION.equals(current)) return ADV_END_DIMENSION;
+        if (ADV_END_DIMENSION.equals(current)) return ADV_OVERWORLD_DIMENSION;
+        if (MANHUNT_OVERWORLD_DIMENSION.equals(current)) return MANHUNT_END_DIMENSION;
+        if (MANHUNT_END_DIMENSION.equals(current)) return MANHUNT_OVERWORLD_DIMENSION;
+        return null;
+    }
+
+    public static boolean isCustomOverworld(ResourceKey<Level> key) {
+        return ADV_OVERWORLD_DIMENSION.equals(key) || MANHUNT_OVERWORLD_DIMENSION.equals(key);
+    }
+
+    public static boolean isCustomNether(ResourceKey<Level> key) {
+        return ADV_NETHER_DIMENSION.equals(key) || MANHUNT_NETHER_DIMENSION.equals(key);
+    }
+
+    public static boolean isCustomEnd(ResourceKey<Level> key) {
+        return ADV_END_DIMENSION.equals(key) || MANHUNT_END_DIMENSION.equals(key);
+    }
+
+    public static boolean isAdvancementHuntersDimension(ResourceKey<Level> key) {
+        return ADV_OVERWORLD_DIMENSION.equals(key) || ADV_NETHER_DIMENSION.equals(key) || ADV_END_DIMENSION.equals(key);
+    }
+
+    public static boolean isManhuntDimension(ResourceKey<Level> key) {
+        return MANHUNT_OVERWORLD_DIMENSION.equals(key) || MANHUNT_NETHER_DIMENSION.equals(key) || MANHUNT_END_DIMENSION.equals(key);
+    }
+
+    /**
+     * Aliases our isolated Advancement Hunters &amp; Manhunt dimension keys to their vanilla
+     * counterpart ONLY for advancement triggers &amp; location predicates so all 126 vanilla MC 26.3
+     * advancements (including "We Need to Go Deeper", "The End?", "Feels Like Home", etc.) work natively!
+     */
+    public static ResourceKey<Level> aliasToVanillaDimension(ResourceKey<Level> key) {
+        if (isCustomOverworld(key)) return Level.OVERWORLD;
+        if (isCustomNether(key)) return Level.NETHER;
+        if (isCustomEnd(key)) return Level.END;
+        return key;
+    }
+
+    /**
+     * Locks the server to sunny midday (6000 ticks) &amp; clear skies whenever only arena/hub games
+     * are active, while automatically allowing natural day/night progression while an active
+     * Advancement Hunters or Manhunt survival match is in progress (restoring midday as soon as it ends!).
      */
     public static void enforcePermanentDaytime(MinecraftServer server) {
+        boolean allowDayNight = FinlandiaMod.getArcadeManager().shouldAllowNaturalDayNight();
         GameRules rules = server.getGameRules();
+        if (allowDayNight) {
+            if (!Boolean.TRUE.equals(rules.get(GameRules.ADVANCE_TIME))) {
+                rules.set(GameRules.ADVANCE_TIME, true, server);
+            }
+            server.registryAccess()
+                    .lookup(Registries.WORLD_CLOCK)
+                    .flatMap(reg -> reg.get(WorldClocks.OVERWORLD))
+                    .ifPresent(overworldClock -> {
+                        ServerClockManager clocks = server.clockManager();
+                        if (clocks.getInstance(overworldClock).isPaused()) {
+                            clocks.setPaused(overworldClock, false);
+                        }
+                    });
+            return;
+        }
+
         if (Boolean.TRUE.equals(rules.get(GameRules.ADVANCE_TIME))) {
             rules.set(GameRules.ADVANCE_TIME, false, server);
         }

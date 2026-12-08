@@ -12,11 +12,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ArcadeRegistrationTest {
 
     @Test
-    void registersSevenActiveMinigamesAndExcludesRemovedGames() {
+    void registersNineActiveMinigamesAndExcludesRemovedGames() {
         FinlandiaArcadeManager arcade = new FinlandiaArcadeManager();
         Set<String> ids = arcade.getGameIds();
 
-        assertEquals(7, ids.size());
+        assertEquals(9, ids.size());
         assertTrue(ids.contains("bedwars"));
         assertTrue(ids.contains("makerswars"));
         assertTrue(ids.contains("pillars"));
@@ -24,6 +24,8 @@ class ArcadeRegistrationTest {
         assertTrue(ids.contains("arbalist"));
         assertTrue(ids.contains("ffa"));
         assertTrue(ids.contains("pit"));
+        assertTrue(ids.contains("advancementhunters"));
+        assertTrue(ids.contains("manhunt"));
 
         // Removed games must not be registered in active rotation
         assertFalse(ids.contains("islandfall"));
@@ -51,12 +53,16 @@ class ArcadeRegistrationTest {
         assertEquals("pit", arcade.getGame("thepit").orElseThrow().id());
         assertEquals("pit", arcade.getGame("the_pit").orElseThrow().id());
         assertEquals("pit", arcade.getGame("gladiator").orElseThrow().id());
-        assertEquals("pit", arcade.getGame("colosseum").orElseThrow().id());
-        assertEquals("pit", arcade.getGame("gladiator_ring").orElseThrow().id());
+        assertEquals("advancementhunters", arcade.getGame("ah").orElseThrow().id());
+        assertEquals("advancementhunters", arcade.getGame("adv").orElseThrow().id());
+        assertEquals("advancementhunters", arcade.getGame("advancement").orElseThrow().id());
+        assertEquals("manhunt", arcade.getGame("mh").orElseThrow().id());
+        assertEquals("manhunt", arcade.getGame("speedrun").orElseThrow().id());
+        assertEquals("manhunt", arcade.getGame("hunt").orElseThrow().id());
     }
 
     @Test
-    void activeRealMapSpecsAreValidAndHubHasEightOctagonalMegaIslands() {
+    void activeRealMapSpecsAreValidAndHubHasTenDecagonalIslands() {
         assertEquals(2, RealMapSpec.ALL.size());
         assertEquals("makerswars", RealMapSpec.ALL.get(0).id());
         assertEquals("arbalist", RealMapSpec.ALL.get(1).id());
@@ -65,9 +71,9 @@ class ArcadeRegistrationTest {
             assertTrue(spec.minForcedChunkX() <= spec.maxForcedChunkX(), spec.id() + " invalid forced chunk X range");
             assertTrue(spec.minForcedChunkZ() <= spec.maxForcedChunkZ(), spec.id() + " invalid forced chunk Z range");
         }
-        assertEquals(8, HubBuilder.getIslandCount());
+        assertEquals(10, HubBuilder.getIslandCount());
         assertEquals(24, HubBuilder.MAIN_RADIUS, "Main Sky Hub island should be r=24");
-        assertEquals(19, HubBuilder.SATELLITE_RADIUS, "Satellite realm islands should be r=19");
-        assertEquals(68, HubBuilder.SATELLITE_DIST, "Satellite realms should sit closer at d=68 (25b sky gap)");
+        assertEquals(17, HubBuilder.SATELLITE_RADIUS, "Satellite realm islands should be r=17");
+        assertEquals(72, HubBuilder.SATELLITE_DIST, "10 decagonal satellite realms should sit cleanly at d=72");
     }
 }

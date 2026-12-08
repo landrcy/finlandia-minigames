@@ -65,7 +65,9 @@ public final class AdminPanelService {
             "ffa",
             "pit",
             "arbalist",
-            "makerswars"
+            "makerswars",
+            "advancementhunters",
+            "manhunt"
     );
 
     private AdminPanelService() {}
@@ -102,6 +104,8 @@ public final class AdminPanelService {
         if (dim.equals(FinlandiaWorlds.THE_PIT_DIMENSION)) return "pit";
         if (dim.equals(FinlandiaWorlds.SKYWARS_DIMENSION)) return "skywars";
         if (dim.equals(FinlandiaWorlds.PILLARS_OF_FORTUNE_DIMENSION)) return "pillars";
+        if (FinlandiaWorlds.isAdvancementHuntersDimension(dim)) return "advancementhunters";
+        if (FinlandiaWorlds.isManhuntDimension(dim)) return "manhunt";
         return "global";
     }
 
@@ -151,6 +155,8 @@ public final class AdminPanelService {
             case "pit" -> handlePit(player, server, arcade, action, arg);
             case "arbalist" -> handleArbalist(player, server, arcade, action, arg);
             case "makerswars" -> handleMakersWars(player, server, arcade, action, arg);
+            case "advancementhunters" -> handleAdvancementHunters(player, server, arcade, action, arg);
+            case "manhunt" -> handleManhunt(player, server, arcade, action, arg);
             default -> false;
         };
 
@@ -225,7 +231,7 @@ public final class AdminPanelService {
             case "rebuild_hub" -> {
                 ServerLevel voidLevel = FinlandiaWorlds.getVoidLevel(server);
                 HubBuilder.forceRebuild(voidLevel);
-                feedback(player, "Rebuilt Grand Sky Hub cleanly (closer 8-island layout)!");
+                feedback(player, "Rebuilt Grand Sky Hub cleanly (10-island decagonal layout)!");
                 yield true;
             }
             case "stop_all" -> {
@@ -859,6 +865,173 @@ public final class AdminPanelService {
             case "tp_hub" -> {
                 arcade.sendToHub(player, server);
                 feedback(player, "Returned to Finlandia Sky Hub.");
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
+    // --- 9. Advancement Hunters ---
+
+    private static boolean handleAdvancementHunters(
+            ServerPlayer player,
+            MinecraftServer server,
+            FinlandiaArcadeManager arcade,
+            String action,
+            String arg
+    ) {
+        var adv = arcade.getAdvancementHuntersGame();
+        return switch (action) {
+            case "join" -> {
+                arcade.joinGame(player, "advancementhunters", server);
+                feedback(player, "Warped to Advancement Hunters!");
+                yield true;
+            }
+            case "force_start" -> {
+                if (!adv.isParticipant(player.getUUID())) {
+                    arcade.joinGame(player, "advancementhunters", server);
+                }
+                if (adv.adminForceStart(server)) {
+                    feedback(player, "Force-started Advancement Hunters (fresh random seed)!");
+                } else {
+                    feedback(player, "Advancement Hunters match is already running.");
+                }
+                yield true;
+            }
+            case "force_stop" -> {
+                adv.adminResetMatch(server);
+                feedback(player, "Reset Advancement Hunters back to lobby.");
+                yield true;
+            }
+            case "reroll_target" -> {
+                if (adv.adminRerollTarget(server)) {
+                    feedback(player, "Rerolled target advancement immediately!");
+                } else {
+                    feedback(player, "Start an Advancement Hunters match first.");
+                }
+                yield true;
+            }
+            case "complete_target" -> {
+                if (adv.adminCompleteCurrentTarget(player, server)) {
+                    feedback(player, "Awarded current target advancement point!");
+                } else {
+                    feedback(player, "Join an active Advancement Hunters match first.");
+                }
+                yield true;
+            }
+            case "toggle_pvp" -> {
+                adv.togglePvp(player, server);
+                yield true;
+            }
+            case "cycle_dim" -> {
+                adv.cycleDimensionFilter(player, server);
+                yield true;
+            }
+            case "cycle_diff" -> {
+                adv.cycleDifficultyFilter(player, server);
+                yield true;
+            }
+            case "give_tools" -> {
+                player.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+                player.getInventory().add(new ItemStack(Items.IRON_AXE));
+                player.getInventory().add(new ItemStack(Items.IRON_SWORD));
+                player.getInventory().add(new ItemStack(Items.COOKED_BEEF, 32));
+                player.getInventory().add(new ItemStack(Items.TORCH, 32));
+                player.containerMenu.broadcastChanges();
+                feedback(player, "Granted Iron Tools + 32 Steak + 32 Torches.");
+                yield true;
+            }
+            case "tp_spawn" -> {
+                if (adv.adminTeleportToSpawn(player, server)) {
+                    feedback(player, "Warped to Advancement Hunters Overworld spawn.");
+                } else {
+                    feedback(player, "Start a match first to warp to world spawn.");
+                }
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
+    // --- 10. Manhunt ---
+
+    private static boolean handleManhunt(
+            ServerPlayer player,
+            MinecraftServer server,
+            FinlandiaArcadeManager arcade,
+            String action,
+            String arg
+    ) {
+        var mh = arcade.getManhuntGame();
+        return switch (action) {
+            case "join" -> {
+                arcade.joinGame(player, "manhunt", server);
+                feedback(player, "Warped to Manhunt!");
+                yield true;
+            }
+            case "force_start" -> {
+                if (!mh.isParticipant(player.getUUID())) {
+                    arcade.joinGame(player, "manhunt", server);
+                }
+                if (mh.adminForceStart(server)) {
+                    feedback(player, "Force-started Manhunt on a fresh random seed!");
+                } else {
+                    feedback(player, "Manhunt match is already running.");
+                }
+                yield true;
+            }
+            case "force_stop" -> {
+                mh.adminResetMatch(server);
+                feedback(player, "Reset Manhunt back to waiting lobby.");
+                yield true;
+            }
+            case "skip_headstart" -> {
+                if (mh.adminSkipHeadStart(server)) {
+                    feedback(player, "Released Hunters immediately!");
+                } else {
+                    feedback(player, "No active Head Start timer right now.");
+                }
+                yield true;
+            }
+            case "cycle_role" -> {
+                mh.cyclePreferredRole(player, server);
+                yield true;
+            }
+            case "give_compass" -> {
+                io.github.landrcy.finlandia.manhunt.ManhuntCompass.ensureHunterHasCompass(player);
+                mh.updateHunterCompass(player, server, true);
+                feedback(player, "Granted Hunter's Tracking Compass!");
+                yield true;
+            }
+            case "give_speedrun" -> {
+                player.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+                player.getInventory().add(new ItemStack(Items.IRON_AXE));
+                player.getInventory().add(new ItemStack(Items.SHIELD));
+                player.getInventory().add(new ItemStack(Items.WATER_BUCKET));
+                player.getInventory().add(new ItemStack(Items.COOKED_BEEF, 32));
+                player.containerMenu.broadcastChanges();
+                feedback(player, "Granted Speedrun Starter Kit!");
+                yield true;
+            }
+            case "give_end_eyes" -> {
+                player.getInventory().add(new ItemStack(Items.ENDER_EYE, 12));
+                player.getInventory().add(new ItemStack(Items.BLAZE_ROD, 6));
+                player.getInventory().add(new ItemStack(Items.OBSIDIAN, 10));
+                player.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL));
+                player.containerMenu.broadcastChanges();
+                feedback(player, "Granted 12 Eyes of Ender, 6 Blaze Rods, 10 Obsidian & Flint and Steel!");
+                yield true;
+            }
+            case "tp_end" -> {
+                if (mh.adminWarpToEnd(player, server)) {
+                    feedback(player, "Warped to Manhunt End dimension!");
+                } else {
+                    feedback(player, "Start a Manhunt match first.");
+                }
+                yield true;
+            }
+            case "cycle_headstart" -> {
+                mh.cycleHeadStartSeconds(player, server);
                 yield true;
             }
             default -> false;

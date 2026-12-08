@@ -72,8 +72,9 @@ public final class ProtectedDropMixin {
 
     @Unique
     private static boolean finlandia$shouldBlockDrop(ServerPlayer self, ItemStack stack) {
-        // 1. Never drop Hub / Lobby stars or selector items
-        if (!HubItems.getItemId(stack).isEmpty()) {
+        // 1. Never drop Hub / Lobby stars, selector items, or Manhunt Hunter's Tracking Compass
+        if (!HubItems.getItemId(stack).isEmpty()
+                || io.github.landrcy.finlandia.manhunt.ManhuntCompass.isTrackingCompass(stack)) {
             return true;
         }
 

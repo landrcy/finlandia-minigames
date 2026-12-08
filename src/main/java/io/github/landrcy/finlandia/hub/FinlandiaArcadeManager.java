@@ -62,7 +62,7 @@ public final class FinlandiaArcadeManager {
     private static final int HUB_BUFF_DURATION_TICKS = 80;
     private static final int LAUNCH_DURATION_TICKS = 26; // 1.3s snappy parabolic arc for closer d=68 realms!
     private static final long LAUNCH_COOLDOWN_TICKS = 30L;
-    private static final int HUB_SAFE_RADIUS = 120;
+    private static final int HUB_SAFE_RADIUS = 125;
 
     private static final class ActiveLaunch {
         final HubBuilder.LaunchPad pad;
@@ -88,6 +88,10 @@ public final class FinlandiaArcadeManager {
     private final SkyWarsGame skyWarsGame = new SkyWarsGame(sharedStates);
     private final FfaGame ffaGame = new FfaGame(sharedStates);
     private final PitGame pitGame = new PitGame(sharedStates);
+    private final io.github.landrcy.finlandia.advancementhunt.AdvancementHuntersGame advancementHuntersGame =
+            new io.github.landrcy.finlandia.advancementhunt.AdvancementHuntersGame(sharedStates);
+    private final io.github.landrcy.finlandia.manhunt.ManhuntGame manhuntGame =
+            new io.github.landrcy.finlandia.manhunt.ManhuntGame(sharedStates);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -104,6 +108,8 @@ public final class FinlandiaArcadeManager {
         registerGame(new RealMapGame(RealMapSpec.ARBALIST, sharedStates));
         registerGame(ffaGame);
         registerGame(pitGame);
+        registerGame(advancementHuntersGame);
+        registerGame(manhuntGame);
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -134,6 +140,20 @@ public final class FinlandiaArcadeManager {
         return pitGame;
     }
 
+    public io.github.landrcy.finlandia.advancementhunt.AdvancementHuntersGame getAdvancementHuntersGame() {
+        return advancementHuntersGame;
+    }
+
+    public io.github.landrcy.finlandia.manhunt.ManhuntGame getManhuntGame() {
+        return manhuntGame;
+    }
+
+    public boolean shouldAllowNaturalDayNight() {
+        return advancementHuntersGame.getState() == io.github.landrcy.finlandia.advancementhunt.AdvancementHuntersGame.State.ACTIVE
+                || manhuntGame.getState() == io.github.landrcy.finlandia.manhunt.ManhuntGame.State.HEAD_START
+                || manhuntGame.getState() == io.github.landrcy.finlandia.manhunt.ManhuntGame.State.ACTIVE;
+    }
+
     public boolean isLaunching(UUID playerId) {
         return activeLaunches.containsKey(playerId);
     }
@@ -149,7 +169,8 @@ public final class FinlandiaArcadeManager {
     public boolean isGhost(UUID playerId) {
         return bedWarsManager.isGhost(playerId)
                 || pillarsGame.isGhost(playerId)
-                || skyWarsGame.isGhost(playerId);
+                || skyWarsGame.isGhost(playerId)
+                || manhuntGame.isGhost(playerId);
     }
 
     public boolean toggleReady(ServerPlayer player, MinecraftServer server) {
@@ -162,6 +183,20 @@ public final class FinlandiaArcadeManager {
         }
         if (skyWarsGame.isParticipant(player.getUUID())) {
             boolean ok = skyWarsGame.toggleReady(player, server);
+            if (ok) {
+                syncHudToAll(server);
+            }
+            return ok;
+        }
+        if (advancementHuntersGame.isParticipant(player.getUUID())) {
+            boolean ok = advancementHuntersGame.toggleReady(player, server);
+            if (ok) {
+                syncHudToAll(server);
+            }
+            return ok;
+        }
+        if (manhuntGame.isParticipant(player.getUUID())) {
+            boolean ok = manhuntGame.toggleReady(player, server);
             if (ok) {
                 syncHudToAll(server);
             }
@@ -187,6 +222,8 @@ public final class FinlandiaArcadeManager {
             case "arb", "dungeon", "dungeonofthearbalist", "dungeon_of_the_arbalist" -> "arbalist";
             case "freeforall", "free_for_all", "kitpvp", "kit" -> "ffa";
             case "thepit", "the_pit", "gladiator", "colosseum", "gladiator_ring" -> "pit";
+            case "ah", "adv", "advancement", "advancements", "advancement_hunters", "advancementhunt", "hunters" -> "advancementhunters";
+            case "mh", "man_hunt", "speedrun", "hunt" -> "manhunt";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));

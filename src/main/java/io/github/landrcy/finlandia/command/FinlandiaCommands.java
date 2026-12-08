@@ -202,6 +202,16 @@ public final class FinlandiaCommands {
         // /pit commands (Standalone The Pit: shop, perks, spawn, stats!)
         dispatcher.register(buildPitTree("pit", arcade, pit));
 
+        // /ah & /advancementhunters commands (Advancement Hunters!)
+        var advGame = arcade.getAdvancementHuntersGame();
+        dispatcher.register(buildAdvancementHuntersTree("ah", arcade, advGame));
+        dispatcher.register(buildAdvancementHuntersTree("advancementhunters", arcade, advGame));
+
+        // /mh & /manhunt commands (Classic Minecraft Manhunt!)
+        var manhuntGame = arcade.getManhuntGame();
+        dispatcher.register(buildManhuntTree("mh", arcade, manhuntGame));
+        dispatcher.register(buildManhuntTree("manhunt", arcade, manhuntGame));
+
         // /ffa commands & /ench shortcut (FFA Kit-Builder Lobby enchant helper)
         dispatcher.register(buildFfaTree("ffa", buildContext, arcade, ffa));
         dispatcher.register(buildFfaEnchantTree("ench", buildContext, ffa));
@@ -245,7 +255,9 @@ public final class FinlandiaCommands {
                 .then(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions, modeSuggestions))
                 .then(buildSkyWarsTree("sw", arcade, skyWars, swMapSuggestions))
                 .then(buildPitTree("pit", arcade, pit))
-                .then(buildFfaTree("ffa", buildContext, arcade, ffa)));
+                .then(buildFfaTree("ffa", buildContext, arcade, ffa))
+                .then(buildAdvancementHuntersTree("ah", arcade, advGame))
+                .then(buildManhuntTree("mh", arcade, manhuntGame)));
 
         // Hidden OP / Singleplayer-Host secret Admin Panel command fallback (also opened via P key!)
         dispatcher.register(Commands.literal("fadmin")
@@ -344,6 +356,184 @@ public final class FinlandiaCommands {
                             .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
                     return Command.SINGLE_SUCCESS;
                 }))
+                .then(Commands.literal("leave").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.leaveCurrentGame(player, ctx.getSource().getServer(), false);
+                    return Command.SINGLE_SUCCESS;
+                }));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildAdvancementHuntersTree(
+            String literal,
+            FinlandiaArcadeManager arcade,
+            io.github.landrcy.finlandia.advancementhunt.AdvancementHuntersGame adv
+    ) {
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "advancementhunters", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("config").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    adv.openLobbyConfig(player);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("ready").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    adv.toggleReady(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("target").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    adv.announceCurrentTargetToPlayer(player);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("skip").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    return adv.voteSkipTarget(player, ctx.getSource().getServer()) ? Command.SINGLE_SUCCESS : 0;
+                }))
+                .then(Commands.literal("points")
+                        .then(Commands.argument("points", IntegerArgumentType.integer(1, 50))
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    adv.setPointsToWin(IntegerArgumentType.getInteger(ctx, "points"), player, ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("dim")
+                        .then(Commands.argument("filter", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    var opt = io.github.landrcy.finlandia.advancementhunt.AdvancementDimensionFilter.fromName(StringArgumentType.getString(ctx, "filter"));
+                                    if (opt.isEmpty()) {
+                                        player.sendSystemMessage(Component.literal("Valid dimensions: overworld, nether, all").withStyle(ChatFormatting.RED));
+                                        return 0;
+                                    }
+                                    adv.setDimensionFilter(opt.get(), player, ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("diff")
+                        .then(Commands.argument("difficulty", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    var opt = io.github.landrcy.finlandia.advancementhunt.AdvancementDifficultyFilter.fromName(StringArgumentType.getString(ctx, "difficulty"));
+                                    if (opt.isEmpty()) {
+                                        player.sendSystemMessage(Component.literal("Valid difficulties: easy, normal, hard, challenge, all").withStyle(ChatFormatting.RED));
+                                        return 0;
+                                    }
+                                    adv.setDifficultyFilter(opt.get(), player, ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("category")
+                        .then(Commands.argument("cat", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    var opt = io.github.landrcy.finlandia.advancementhunt.AdvancementCategoryFilter.fromName(StringArgumentType.getString(ctx, "cat"));
+                                    if (opt.isEmpty()) {
+                                        player.sendSystemMessage(Component.literal("Valid categories: all, story, adventure, husbandry, nether, end").withStyle(ChatFormatting.RED));
+                                        return 0;
+                                    }
+                                    adv.setCategoryFilter(opt.get(), player, ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("pvp").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    adv.togglePvp(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("keepinv").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    adv.toggleKeepInventory(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("seed")
+                        .then(Commands.argument("seed", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    String raw = StringArgumentType.getString(ctx, "seed");
+                                    if ("random".equalsIgnoreCase(raw)) {
+                                        adv.setCustomSeed(java.util.OptionalLong.empty(), player, ctx.getSource().getServer());
+                                    } else {
+                                        long val;
+                                        try { val = Long.parseLong(raw); } catch (NumberFormatException ex) { val = raw.hashCode(); }
+                                        adv.setCustomSeed(java.util.OptionalLong.of(val), player, ctx.getSource().getServer());
+                                    }
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("leave").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.leaveCurrentGame(player, ctx.getSource().getServer(), false);
+                    return Command.SINGLE_SUCCESS;
+                }));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildManhuntTree(
+            String literal,
+            FinlandiaArcadeManager arcade,
+            io.github.landrcy.finlandia.manhunt.ManhuntGame mh
+    ) {
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "manhunt", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("config").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    mh.openLobbyConfig(player);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("ready").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    mh.toggleReady(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("runner").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    mh.setPreferredRole(player, io.github.landrcy.finlandia.manhunt.ManhuntRole.RUNNER, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("hunter").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    mh.setPreferredRole(player, io.github.landrcy.finlandia.manhunt.ManhuntRole.HUNTER, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("auto").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    mh.setPreferredRole(player, io.github.landrcy.finlandia.manhunt.ManhuntRole.AUTO, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("headstart")
+                        .then(Commands.argument("seconds", IntegerArgumentType.integer(0, 300))
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    mh.setHeadStartSeconds(IntegerArgumentType.getInteger(ctx, "seconds"), player, ctx.getSource().getServer());
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("compass").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    mh.toggleAutoUpdateCompass(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("ff").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    mh.toggleHunterFriendlyFire(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("seed")
+                        .then(Commands.argument("seed", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    String raw = StringArgumentType.getString(ctx, "seed");
+                                    if ("random".equalsIgnoreCase(raw)) {
+                                        mh.setCustomSeed(java.util.OptionalLong.empty(), player, ctx.getSource().getServer());
+                                    } else {
+                                        long val;
+                                        try { val = Long.parseLong(raw); } catch (NumberFormatException ex) { val = raw.hashCode(); }
+                                        mh.setCustomSeed(java.util.OptionalLong.of(val), player, ctx.getSource().getServer());
+                                    }
+                                    return Command.SINGLE_SUCCESS;
+                                })))
                 .then(Commands.literal("leave").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     arcade.leaveCurrentGame(player, ctx.getSource().getServer(), false);
@@ -775,7 +965,7 @@ public final class FinlandiaCommands {
             names.append(g.displayName());
         }
         source.sendSuccess(() -> Component.literal("Games (" + arcade.getGames().size() + "): " + names).withStyle(ChatFormatting.GRAY), false);
-        source.sendSuccess(() -> Component.literal("Commands: /hub | /survival | /menu | /play <game> | /pit | /sw | /ffa | /enchant | /party | /ready | /bw | /leave")
+        source.sendSuccess(() -> Component.literal("Commands: /hub | /survival | /menu | /play <game> | /ah | /mh | /pit | /sw | /ffa | /enchant | /party | /ready | /bw | /leave")
                 .withStyle(ChatFormatting.YELLOW), false);
     }
 
