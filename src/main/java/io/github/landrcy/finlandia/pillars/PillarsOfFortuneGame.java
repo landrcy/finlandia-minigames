@@ -1254,6 +1254,37 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         if (PillarsLootPool.isFireballItem(held)) {
             return launchFireball(player, hand);
         }
+        if (BedWarsShopCatalog.isBouncyBridgeEgg(held)) {
+            if (!player.isCreative()) {
+                held.shrink(1);
+                player.containerMenu.broadcastChanges();
+            }
+            bridgeEggs.launchBouncy(
+                    player.level(),
+                    player,
+                    Blocks.WOOL.pink().defaultBlockState(),
+                    (lvl, bp) -> !PillarsArenaBuilder.isProtectedPillarBlock(bp) && lvl.getBlockState(bp).isAir(),
+                    placedBlocks::add,
+                    target -> !(target instanceof ServerPlayer sp && isGhost(sp.getUUID())),
+                    PillarsArenaBuilder.VOID_Y + 4,
+                    "finlandia_pof_entity",
+                    BedWarsShopCatalog.createBouncyBridgeEgg(1)
+            );
+            return InteractionResult.SUCCESS;
+        }
+        if (BedWarsShopCatalog.isBouncyBall(held)) {
+            if (!player.isCreative()) {
+                held.shrink(1);
+                player.containerMenu.broadcastChanges();
+            }
+            io.github.landrcy.finlandia.core.BouncyBallHelper.launchHandThrown(
+                    player.level(),
+                    player,
+                    target -> !(target instanceof ServerPlayer sp && isGhost(sp.getUUID())),
+                    "finlandia_pof_entity"
+            );
+            return InteractionResult.SUCCESS;
+        }
         if (PillarsLootPool.isBridgeEggItem(held)) {
             return launchBridgeEgg(player, hand);
         }
@@ -1291,6 +1322,8 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         ItemStack held = player.getItemInHand(hand);
         if (BedWarsShopCatalog.isFrozenFireball(held)
                 || PillarsLootPool.isFireballItem(held)
+                || BedWarsShopCatalog.isBouncyBridgeEgg(held)
+                || BedWarsShopCatalog.isBouncyBall(held)
                 || PillarsLootPool.isBridgeEggItem(held)
                 || BedWarsShopCatalog.isSonicBoom(held)
                 || BedWarsShopCatalog.isRidePearl(held)

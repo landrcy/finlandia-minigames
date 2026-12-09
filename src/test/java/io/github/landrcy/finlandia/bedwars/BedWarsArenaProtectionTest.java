@@ -421,13 +421,40 @@ class BedWarsArenaProtectionTest {
     @Test
     void defenseBlocksShopAndElectricFenceBreakTiming() {
         var blocksTab = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.BLOCKS);
-        assertEquals(10, blocksTab.size(), "Blocks tab should include all 7 classic blocks + 3 new defense blocks");
-        assertTrue(blocksTab.contains(BedWarsShopCatalog.ELECTRIC_FENCE));
-        assertTrue(blocksTab.contains(BedWarsShopCatalog.BRAMBLE_BRICK));
-        assertTrue(blocksTab.contains(BedWarsShopCatalog.AEGIS_BLOCK));
+        var specialTab = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
+        assertEquals(7, blocksTab.size(), "Blocks tab should hold the 7 classic blocks sorted least-to-greatest");
+        assertFalse(blocksTab.contains(BedWarsShopCatalog.ELECTRIC_FENCE));
+        assertFalse(blocksTab.contains(BedWarsShopCatalog.BRAMBLE_BRICK));
+        assertFalse(blocksTab.contains(BedWarsShopCatalog.AEGIS_BLOCK));
 
-        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.ELECTRIC_FENCE.currency());
-        assertEquals(2, BedWarsShopCatalog.ELECTRIC_FENCE.cost());
+        assertTrue(specialTab.contains(BedWarsShopCatalog.ELECTRIC_FENCE));
+        assertTrue(specialTab.contains(BedWarsShopCatalog.BRAMBLE_BRICK));
+        assertTrue(specialTab.contains(BedWarsShopCatalog.AEGIS_BLOCK));
+
+        // Electric Fence: gives 3, crafted with 9 Gold (3x replaced Diamonds) + 16 Iron
+        assertEquals(3, BedWarsShopCatalog.ELECTRIC_FENCE.amount());
+        assertEquals(2, BedWarsShopCatalog.ELECTRIC_FENCE.costs().size());
+        assertEquals(net.minecraft.world.item.Items.GOLD_INGOT, BedWarsShopCatalog.ELECTRIC_FENCE.costs().get(0).item());
+        assertEquals(9, BedWarsShopCatalog.ELECTRIC_FENCE.costs().get(0).amount());
+        assertEquals(net.minecraft.world.item.Items.IRON_INGOT, BedWarsShopCatalog.ELECTRIC_FENCE.costs().get(1).item());
+        assertEquals(16, BedWarsShopCatalog.ELECTRIC_FENCE.costs().get(1).amount());
+
+        // Bramble Brick: gives 4, crafted with 4 Wood + 8 Ladders
+        assertEquals(4, BedWarsShopCatalog.BRAMBLE_BRICK.amount());
+        assertEquals(2, BedWarsShopCatalog.BRAMBLE_BRICK.costs().size());
+        assertEquals(net.minecraft.world.item.Items.OAK_PLANKS, BedWarsShopCatalog.BRAMBLE_BRICK.costs().get(0).item());
+        assertEquals(4, BedWarsShopCatalog.BRAMBLE_BRICK.costs().get(0).amount());
+        assertEquals(net.minecraft.world.item.Items.LADDER, BedWarsShopCatalog.BRAMBLE_BRICK.costs().get(1).item());
+        assertEquals(8, BedWarsShopCatalog.BRAMBLE_BRICK.costs().get(1).amount());
+
+        // Aegis Block: gives 12, crafted with 4 Gold + 12 End Stone
+        assertEquals(12, BedWarsShopCatalog.AEGIS_BLOCK.amount());
+        assertEquals(2, BedWarsShopCatalog.AEGIS_BLOCK.costs().size());
+        assertEquals(net.minecraft.world.item.Items.GOLD_INGOT, BedWarsShopCatalog.AEGIS_BLOCK.costs().get(0).item());
+        assertEquals(4, BedWarsShopCatalog.AEGIS_BLOCK.costs().get(0).amount());
+        assertEquals(net.minecraft.world.item.Items.END_STONE, BedWarsShopCatalog.AEGIS_BLOCK.costs().get(1).item());
+        assertEquals(12, BedWarsShopCatalog.AEGIS_BLOCK.costs().get(1).amount());
+
         assertEquals(2.0f, io.github.landrcy.finlandia.block.ElectricFenceBlock.TOUCH_DAMAGE, 0.0001f);
         assertTrue(io.github.landrcy.finlandia.block.ElectricFenceBlock.KNOCKBACK_HORIZONTAL > 0.1
                 && io.github.landrcy.finlandia.block.ElectricFenceBlock.KNOCKBACK_HORIZONTAL < 0.5,

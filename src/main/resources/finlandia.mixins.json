@@ -16,6 +16,7 @@
     "BedWarsMagicMilkMixin",
     "BedWarsNoCraftingMixin",
     "BedWarsNoHungerMixin",
+    "BouncyBallBowMixin",
     "ChangeDimensionTriggerMixin",
     "CustomSeedServerLevelMixin",
     "CustomSeedWorldGenMixin",

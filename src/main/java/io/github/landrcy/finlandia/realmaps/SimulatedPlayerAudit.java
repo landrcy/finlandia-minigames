@@ -651,8 +651,8 @@ public final class SimulatedPlayerAudit {
                     }
                     int normalItems = PillarsLootPool.getNormalItemCount();
                     int customItems = PillarsLootPool.getCustomItemCount();
-                    boolean customPoolOk = customItems == 37
-                            && PillarsLootPool.getCustomTotalWeight() == 37 * 3
+                    boolean customPoolOk = customItems == 39
+                            && PillarsLootPool.getCustomTotalWeight() == 39 * 3
                             && PillarsLootPool.getCustomItems().stream().allMatch(e -> !e.factory().apply(server.registryAccess()).isEmpty());
                     boolean bossBarSent = conn.bossBarPackets > 0;
                     boolean readyOk = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
@@ -1121,12 +1121,12 @@ public final class SimulatedPlayerAudit {
                     long dayTick = Math.floorMod(owClockInst.totalTicks(), 24000L);
                     boolean permanentDayOk = advanceTimeOff && owClockInst.isPaused() && dayTick >= 1000L && dayTick <= 11000L;
 
-                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 17 custom items ONLY in Special, NOT Quick Buy!)
+                    // 2. Verify Bed Wars lobby, Ready toggle, & ★ Special Shop (ALL 22 custom items ONLY in Special, NOT Quick Buy!)
                     boolean nearBw = Math.abs(simPlayer.getX() - FinlandiaWorlds.BEDWARS_CENTER.getX()) < 150;
                     boolean toggled = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
                     var specialOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.SPECIAL);
                     var quickBuyOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.QUICK_BUY);
-                    boolean specialOnlyOk = specialOffers.size() == 17
+                    boolean specialOnlyOk = specialOffers.size() == 22
                             && specialOffers.stream().noneMatch(quickBuyOffers::contains);
 
                     boolean windChargeOk = BedWarsShopCatalog.WIND_CHARGE.amount() == 16
@@ -1182,13 +1182,13 @@ public final class SimulatedPlayerAudit {
                             && simPlayer.getFoodData().getFoodLevel() == 20
                             && simPlayer.getFoodData().getSaturationLevel() <= 0.01f;
 
-                    // Verify Mace (1 Emerald, 1 durability)
+                    // Verify Mace (2 Emeralds, 1 durability)
                     ItemStack mace = BedWarsShopCatalog.createMace();
                     boolean maceOk = mace.is(Items.MACE)
                             && mace.getMaxDamage() == 1
                             && mace.getDamageValue() == 0
                             && !mace.has(DataComponents.UNBREAKABLE)
-                            && BedWarsShopCatalog.MACE.cost() == 1
+                            && BedWarsShopCatalog.MACE.cost() == 2
                             && BedWarsShopCatalog.MACE.currency() == BedWarsShopCatalog.Currency.EMERALD
                             && specialOffers.contains(BedWarsShopCatalog.MACE);
 
@@ -1328,14 +1328,14 @@ public final class SimulatedPlayerAudit {
                     int crackPktsDelta = conn.blockDestructionPackets - crackPktsBefore;
                     boolean decayLiveOk = dg0 && dg1 && dg2 && dg3 && dgPauseOk && dgVanished && crackPktsDelta >= 3;
 
-                    // Verify Sonic Boom (Warden's Heart): 4 Emeralds, 1 use, 20s cooldown, 1s Slowness zoom charge, 20-block range,
+                    // Verify Sonic Boom (Warden's Heart): 6 Emeralds, 1 use, 20s cooldown, 1s Slowness zoom charge, 20-block range,
                     // EXACT 7 hearts (14.0 HP) piercing FULL Diamond Armor, massive knockback, BLOCKED BY SOLID WALLS!
                     ItemStack sonicItem = BedWarsShopCatalog.createSonicBoom();
                     boolean sonicItemOk = sonicItem.getCount() == 1
                             && "Sonic Boom".equals(sonicItem.getHoverName().getString())
                             && BedWarsShopCatalog.isSonicBoom(sonicItem)
                             && FinlandiaMod.id("sonic_boom").equals(sonicItem.get(DataComponents.ITEM_MODEL))
-                            && BedWarsShopCatalog.SONIC_BOOM.cost() == 4
+                            && BedWarsShopCatalog.SONIC_BOOM.cost() == 6
                             && BedWarsShopCatalog.SONIC_BOOM.currency() == BedWarsShopCatalog.Currency.EMERALD
                             && specialOffers.contains(BedWarsShopCatalog.SONIC_BOOM);
 
@@ -1428,7 +1428,7 @@ public final class SimulatedPlayerAudit {
                                 && sonicWallBlocked
                                 && sonicFarSafe;
 
-                        // Verify Slap Fish (3 Emeralds, 7 durability, Knockback IV, Weapon(1) consumes 1 durability on slap!)
+                        // Verify Slap Fish (6 Emeralds, 7 durability, Knockback IV, Weapon(1) consumes 1 durability on slap!)
                         ItemStack slapFish = BedWarsShopCatalog.createSlapFish(simPlayer);
                         simPlayer.setItemInHand(InteractionHand.MAIN_HAND, slapFish);
                         slapFish.postHurtEnemy(nearTarget, simPlayer);
@@ -1442,7 +1442,7 @@ public final class SimulatedPlayerAudit {
                                 && !slapFish.has(DataComponents.CONSUMABLE)
                                 && slapFish.has(DataComponents.WEAPON)
                                 && slapDurLost
-                                && BedWarsShopCatalog.SLAP_FISH.cost() == 3
+                                && BedWarsShopCatalog.SLAP_FISH.cost() == 6
                                 && BedWarsShopCatalog.SLAP_FISH.currency() == BedWarsShopCatalog.Currency.EMERALD
                                 && specialOffers.contains(BedWarsShopCatalog.SLAP_FISH);
                         simPlayer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -1850,13 +1850,13 @@ public final class SimulatedPlayerAudit {
                                     && simPlayer.getInventory().getItem(5).isEmpty()
                                     && bwTeamBase != null && simPlayer.position().distanceTo(bwTeamBase.spawnPos()) < 1.5
                                     && Math.abs(simPlayer.getHealth() - 6.0f) < 0.01f
-                                    && Math.abs(simPlayer.getMaxHealth() - 18.0f) < 0.01f
+                                    && Math.abs(simPlayer.getMaxHealth() - 16.0f) < 0.01f
                                     && psVoid.getVoidTotemHeartsLost() == 1
                                     && blindEff != null && blindEff.getDuration() > 0 && blindEff.getDuration() <= 20;
-                            // Second Void Totem save in the SAME life -> loses a second heart container (18.0 -> 16.0 Max HP)!
+                            // Second Void Totem save in the SAME life -> loses 2 more heart containers (16.0 -> 12.0 Max HP)!
                             bwSess.handleNothingBlockTouch(simPlayer);
                             boolean secondSaveOk = psVoid != null && simPlayer.getInventory().getItem(6).isEmpty()
-                                    && Math.abs(simPlayer.getMaxHealth() - 16.0f) < 0.01f
+                                    && Math.abs(simPlayer.getMaxHealth() - 12.0f) < 0.01f
                                     && psVoid.getVoidTotemHeartsLost() == 2;
                             bwVoidTotemOk = voidTotemItemOk && firstSaveOk && secondSaveOk;
 
@@ -1869,7 +1869,7 @@ public final class SimulatedPlayerAudit {
                                 psVoid.resetVoidTotemHeartsLost();
                             }
 
-                            // 8. Frozen Fireball (1 Fireball + 2 Diamonds dual-cost): turns blocks to fragile walking-crack insta-mine ice + Slowness II 3s!
+                            // 8. Frozen Fireball (1 Fireball + 6 Gold dual-cost): turns blocks to fragile walking-crack insta-mine ice + Slowness II 3s!
                             simPlayer.setHealth(20.0f);
                             simPlayer.removeEffect(MobEffects.BLINDNESS);
                             simPlayer.removeEffect(MobEffects.SLOWNESS);
@@ -1877,7 +1877,7 @@ public final class SimulatedPlayerAudit {
                                 psVoid.setSpawnProtectTicks(0);
                             }
                             simPlayer.getInventory().clearContent();
-                            simPlayer.getInventory().setItem(1, new ItemStack(Items.DIAMOND, 2));
+                            simPlayer.getInventory().setItem(1, new ItemStack(Items.GOLD_INGOT, 6));
                             simPlayer.getInventory().setItem(2, BedWarsShopCatalog.createFrozenFireball());
                             boolean frozenRejectsSelfAsIngredient = !BedWarsShopCatalog.FROZEN_FIREBALL.canAfford(simPlayer);
                             simPlayer.getInventory().setItem(3, new ItemStack(Items.FIRE_CHARGE, 1));
@@ -1922,9 +1922,9 @@ public final class SimulatedPlayerAudit {
                                     && bothFrozenToIce && frozenSlow2Ok && walkCrackAndShatterOk && frozenInstaMineOk
                                     && specialOffers.contains(BedWarsShopCatalog.FROZEN_FIREBALL);
 
-                            // 9. Ride Pearl (1 Ender Pearl + 1 Diamond dual-cost): ride the pearl while flying & ZERO pearl damage on landing!
+                            // 9. Ride Pearl (1 Ender Pearl + 3 Gold dual-cost): ride the pearl while flying & ZERO pearl damage on landing!
                             simPlayer.getInventory().clearContent();
-                            simPlayer.getInventory().setItem(1, new ItemStack(Items.DIAMOND, 1));
+                            simPlayer.getInventory().setItem(1, new ItemStack(Items.GOLD_INGOT, 3));
                             simPlayer.getInventory().setItem(2, BedWarsShopCatalog.createRidePearl());
                             boolean rpRejectsSelfAsIngredient = !BedWarsShopCatalog.RIDE_PEARL.canAfford(simPlayer);
                             simPlayer.getInventory().setItem(3, new ItemStack(Items.ENDER_PEARL, 1));
@@ -1968,23 +1968,19 @@ public final class SimulatedPlayerAudit {
                                     && simPlayer.getX() > rpStartX + 4.5
                                     && Math.abs(simPlayer.getHealth() - 20.0f) < 0.01f
                                     && simPlayer.fallDistance == 0.0;
-                            // Verify dual-cost icon badge tags on Frozen Fireball (2d + 1 fire_charge) & Ride Pearl (1d + 1 ender_pearl)
+                            // Verify dual-cost icon badge tags on Frozen Fireball (6g + 1 fire_charge) & Ride Pearl (3g + 1 ender_pearl)
                             ItemStack fbIconBadge = BedWarsShopCatalog.createFrozenFireballPreview();
-                            BedWarsShopCatalog.tagShopCostBadge(fbIconBadge,
-                                    BedWarsShopCatalog.FROZEN_FIREBALL.currency(), BedWarsShopCatalog.FROZEN_FIREBALL.cost(),
-                                    BedWarsShopCatalog.FROZEN_FIREBALL.extraCostItem(), BedWarsShopCatalog.FROZEN_FIREBALL.extraCostAmount());
+                            BedWarsShopCatalog.tagShopCostBadge(fbIconBadge, BedWarsShopCatalog.FROZEN_FIREBALL);
                             var fbIconTag = fbIconBadge.get(DataComponents.CUSTOM_DATA).copyTag();
                             ItemStack rpIconBadge = BedWarsShopCatalog.createRidePearlPreview();
-                            BedWarsShopCatalog.tagShopCostBadge(rpIconBadge,
-                                    BedWarsShopCatalog.RIDE_PEARL.currency(), BedWarsShopCatalog.RIDE_PEARL.cost(),
-                                    BedWarsShopCatalog.RIDE_PEARL.extraCostItem(), BedWarsShopCatalog.RIDE_PEARL.extraCostAmount());
+                            BedWarsShopCatalog.tagShopCostBadge(rpIconBadge, BedWarsShopCatalog.RIDE_PEARL);
                             var rpIconTag = rpIconBadge.get(DataComponents.CUSTOM_DATA).copyTag();
-                            boolean dualCostIconTagsOk = fbIconTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0) == 2
-                                    && "diamond".equals(fbIconTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""))
+                            boolean dualCostIconTagsOk = fbIconTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0) == 6
+                                    && "gold".equals(fbIconTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""))
                                     && fbIconTag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0) == 1
                                     && "minecraft:fire_charge".equals(fbIconTag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, ""))
-                                    && rpIconTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0) == 1
-                                    && "diamond".equals(rpIconTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""))
+                                    && rpIconTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0) == 3
+                                    && "gold".equals(rpIconTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""))
                                     && rpIconTag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0) == 1
                                     && "minecraft:ender_pearl".equals(rpIconTag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, ""));
                             bwRidePearlOk = rpRejectsSelfAsIngredient && rpAcceptsDualCost && rpConsumedOk
@@ -2018,13 +2014,20 @@ public final class SimulatedPlayerAudit {
                                     && mtWoolSpd >= 4.9f && mtLeafSpd >= 14.9f && mtWebSpd >= 14.9f
                                     && mtTierOk && mtSurvivesSync;
 
-                            // 3 Custom Defense Blocks (v5.6.17): Electric Fence, Bramble Brick, Aegis Block
+                            // 3 Custom Defense Blocks (moved to ★ Special in v5.6.19): Electric Fence (3 for 9g+16i), Bramble Brick (4 for 4 Wood+8 Ladders), Aegis Block (12 for 4g+12 End Stone)
                             var blocksOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.BLOCKS);
-                            boolean defOffersOk = blocksOffers.contains(BedWarsShopCatalog.ELECTRIC_FENCE)
-                                    && blocksOffers.contains(BedWarsShopCatalog.BRAMBLE_BRICK)
-                                    && blocksOffers.contains(BedWarsShopCatalog.AEGIS_BLOCK)
-                                    && BedWarsShopCatalog.ELECTRIC_FENCE.currency() == BedWarsShopCatalog.Currency.GOLD
-                                    && BedWarsShopCatalog.ELECTRIC_FENCE.cost() == 2
+                            boolean defOffersOk = blocksOffers.size() == 7
+                                    && !blocksOffers.contains(BedWarsShopCatalog.ELECTRIC_FENCE)
+                                    && !blocksOffers.contains(BedWarsShopCatalog.BRAMBLE_BRICK)
+                                    && !blocksOffers.contains(BedWarsShopCatalog.AEGIS_BLOCK)
+                                    && specialOffers.contains(BedWarsShopCatalog.ELECTRIC_FENCE)
+                                    && specialOffers.contains(BedWarsShopCatalog.BRAMBLE_BRICK)
+                                    && specialOffers.contains(BedWarsShopCatalog.AEGIS_BLOCK)
+                                    && BedWarsShopCatalog.ELECTRIC_FENCE.amount() == 3
+                                    && BedWarsShopCatalog.ELECTRIC_FENCE.costs().get(0).amount() == 9
+                                    && BedWarsShopCatalog.ELECTRIC_FENCE.costs().get(1).amount() == 16
+                                    && BedWarsShopCatalog.BRAMBLE_BRICK.amount() == 4
+                                    && BedWarsShopCatalog.AEGIS_BLOCK.amount() == 12
                                     && io.github.landrcy.finlandia.block.FinlandiaBlocks.ELECTRIC_FENCE != null
                                     && io.github.landrcy.finlandia.block.FinlandiaBlocks.BRAMBLE_BRICK != null
                                     && io.github.landrcy.finlandia.block.FinlandiaBlocks.AEGIS_BLOCK != null;
@@ -2200,7 +2203,128 @@ public final class SimulatedPlayerAudit {
                                         defOffersOk, defBlocksLiveOk);
                                 failedChecks++;
                             } else {
-                                FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars v5.6.18 Defense Blocks & 1352-Ray Blast Physics OK: ElectricFence(2g,light11,2.0sIron,1heart+tinyKB), BrambleBrick(16i,SlowII+FatigueI,explodes), AegisBlock(4g,crack+explode), Raycast(EndStone+Wood+Water shielding)");
+                                FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars v5.6.19 Defense Blocks & 1352-Ray Blast Physics OK: ElectricFence(3x for 9g+16i,light11,2.0sIron,1heart+tinyKB), BrambleBrick(4x for 4Wood+8Ladders), AegisBlock(12x for 4g+12EndStone), Raycast(EndStone+Wood+Water shielding)");
+                            }
+
+                            // v5.6.19 Live Audit: Bouncy Ball (hand 3-bounce 0.5h + Bow faster 1h), Bouncy Bridge Egg (craft + ricochet bridge), Permanent Netherite Armor (6e+6d+6g+6i)
+                            BlockPos bounceBox = bwArena.getCenter().offset(-14, 12, -14);
+                            for (int bx = -3; bx <= 3; bx++) {
+                                for (int by = -2; by <= 3; by++) {
+                                    for (int bz = -3; bz <= 3; bz++) {
+                                        boolean isWall = Math.abs(bx) == 3 || by == -2 || by == 3 || Math.abs(bz) == 3;
+                                        vl.setBlock(bounceBox.offset(bx, by, bz),
+                                                isWall ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(),
+                                                Block.UPDATE_ALL);
+                                    }
+                                }
+                            }
+                            simPlayer.teleportTo(vl, bounceBox.getX() + 0.5, bounceBox.getY() + 0.2, bounceBox.getZ() + 0.5, Set.of(), 0.0f, 0.0f, true);
+                            simPlayer.setYRot(0.0f);
+                            simPlayer.setXRot(0.0f);
+                            var handBall = io.github.landrcy.finlandia.core.BouncyBallHelper.launchHandThrown(vl, simPlayer, null, "finlandia_bw_entity");
+                            double handSpeed = handBall.getDeltaMovement().length();
+                            for (int t = 0; t < 80 && !handBall.isRemoved(); t++) {
+                                handBall.tick();
+                            }
+                            boolean handBounceOk = handBall.getBounces() == 3 && handBall.isRemoved()
+                                    && Math.abs(handBall.getConfiguredDamage() - 1.0f) < 0.01f
+                                    && !handBall.isFromBow();
+
+                            // Verify BouncyBallBowMixin: Bow detects Bouncy Ball as projectile, consumes 1, shoots faster 1-heart BouncyBallProjectile!
+                            simPlayer.getInventory().clearContent();
+                            ItemStack bowStack = new ItemStack(Items.BOW);
+                            simPlayer.getInventory().setItem(0, bowStack);
+                            simPlayer.getInventory().setItem(1, BedWarsShopCatalog.createBouncyBall(4));
+                            simPlayer.getInventory().setSelectedSlot(0);
+                            ItemStack foundAmmo = simPlayer.getProjectile(bowStack);
+                            boolean bowDetectsBouncy = BedWarsShopCatalog.isBouncyBall(foundAmmo);
+                            var bowBallDirect = io.github.landrcy.finlandia.core.BouncyBallHelper.launchBowShot(vl, simPlayer, 1.0f, null, "finlandia_bw_entity");
+                            double bowSpeed = bowBallDirect.getDeltaMovement().length();
+                            for (int t = 0; t < 80 && !bowBallDirect.isRemoved(); t++) {
+                                bowBallDirect.tick();
+                            }
+                            boolean bowShootOk = bowDetectsBouncy
+                                    && bowSpeed > handSpeed * 1.4
+                                    && bowBallDirect.isFromBow()
+                                    && Math.abs(bowBallDirect.getConfiguredDamage() - 2.0f) < 0.01f
+                                    && bowBallDirect.getBounces() == 3
+                                    && bowBallDirect.isRemoved();
+                            // Also exercise actual BowItem#releaseUsing via BouncyBallBowMixin
+                            bowStack.getItem().releaseUsing(bowStack, vl, simPlayer, bowStack.getUseDuration(simPlayer) - 20);
+                            boolean bowMixinConsumed = simPlayer.getInventory().getItem(1).getCount() == 3;
+
+                            // Verify Bouncy Bridge Egg crafting (2 Bridge Eggs + 2 Bouncy Balls) & bouncing wool trail via live onUseItem!
+                            simPlayer.getInventory().clearContent();
+                            simPlayer.getInventory().setItem(1, BedWarsShopCatalog.createBridgeEgg());
+                            simPlayer.getInventory().setItem(2, BedWarsShopCatalog.createBridgeEgg());
+                            simPlayer.getInventory().setItem(3, BedWarsShopCatalog.createBouncyBall(2));
+                            boolean bbeCraftOk = BedWarsShopCatalog.BOUNCY_BRIDGE_EGG.canAfford(simPlayer)
+                                    && BedWarsShopCatalog.BOUNCY_BRIDGE_EGG.consumeCost(simPlayer)
+                                    && simPlayer.getInventory().getItem(1).isEmpty()
+                                    && simPlayer.getInventory().getItem(2).isEmpty()
+                                    && simPlayer.getInventory().getItem(3).isEmpty();
+                            var bbeFlight = bwSess.getBridgeEggs().launchBouncy(
+                                    vl, simPlayer, Blocks.WOOL.red().defaultBlockState(),
+                                    (lvl, bp) -> lvl.getBlockState(bp).isAir(),
+                                    bwArena::markPlayerPlaced, null, bounceBox.getY() - 5, "finlandia_bw_entity",
+                                    BedWarsShopCatalog.createBouncyBridgeEgg(1));
+                            var bbeEnt = bbeFlight != null ? vl.getEntity(bbeFlight.getEntityUuid()) : null;
+                            if (bbeEnt != null) {
+                                for (int t = 0; t < 40 && bbeEnt.isAlive() && !bbeEnt.isRemoved(); t++) {
+                                    bbeEnt.tick();
+                                }
+                            }
+                            boolean bbeLiveOk = bbeFlight != null && bbeFlight.getBounces() >= 1 && bbeFlight.getTotalBlocksPlaced() >= 1;
+                            int bbeBounces = bbeFlight != null ? bbeFlight.getBounces() : -1;
+                            int bbeBlocks = bbeFlight != null ? bbeFlight.getTotalBlocksPlaced() : -1;
+                            bwSess.getBridgeEggs().clearAll(vl);
+
+                            // Clean up bounce box
+                            for (int bx = -3; bx <= 3; bx++) {
+                                for (int by = -2; by <= 3; by++) {
+                                    for (int bz = -3; bz <= 3; bz++) {
+                                        BlockPos cp = bounceBox.offset(bx, by, bz);
+                                        vl.setBlock(cp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                                        bwArena.unmarkPlayerPlaced(cp);
+                                    }
+                                }
+                            }
+
+                            // Verify Permanent Netherite Armor (6e + 6d + 6g + 6i, unlocked after Diamond Armor, equips unbreakable Netherite leggings+boots)
+                            simPlayer.getInventory().clearContent();
+                            simPlayer.getInventory().setItem(1, new ItemStack(Items.EMERALD, 6));
+                            simPlayer.getInventory().setItem(2, new ItemStack(Items.DIAMOND, 6));
+                            simPlayer.getInventory().setItem(3, new ItemStack(Items.GOLD_INGOT, 6));
+                            simPlayer.getInventory().setItem(4, new ItemStack(Items.IRON_INGOT, 6));
+                            boolean netheriteCostOk = BedWarsShopCatalog.NETHERITE_ARMOR.canAfford(simPlayer)
+                                    && BedWarsShopCatalog.NETHERITE_ARMOR.consumeCost(simPlayer)
+                                    && simPlayer.getInventory().getItem(1).isEmpty()
+                                    && simPlayer.getInventory().getItem(2).isEmpty()
+                                    && simPlayer.getInventory().getItem(3).isEmpty()
+                                    && simPlayer.getInventory().getItem(4).isEmpty();
+                            boolean netheriteEquipOk = false;
+                            if (psVoid != null) {
+                                psVoid.setArmorTier(io.github.landrcy.finlandia.bedwars.BedWarsPlayerState.ARMOR_NETHERITE);
+                                var tState = new io.github.landrcy.finlandia.bedwars.BedWarsTeamState(psVoid.getTeam());
+                                bwSess.equipTeamArmor(simPlayer, psVoid, tState);
+                                ItemStack legs = simPlayer.getItemBySlot(EquipmentSlot.LEGS);
+                                ItemStack feet = simPlayer.getItemBySlot(EquipmentSlot.FEET);
+                                netheriteEquipOk = legs.is(Items.NETHERITE_LEGGINGS)
+                                        && feet.is(Items.NETHERITE_BOOTS)
+                                        && legs.has(DataComponents.UNBREAKABLE)
+                                        && feet.has(DataComponents.UNBREAKABLE);
+                            }
+
+                            boolean v5619LiveOk = handBounceOk && bowShootOk && bowMixinConsumed
+                                    && bbeCraftOk && bbeLiveOk && netheriteCostOk && netheriteEquipOk;
+                            if (!v5619LiveOk) {
+                                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] v5.6.19 Bouncy/Netherite live audit failed! handBounce={}, bowShoot={}, bowConsumed={}, bbeCraft={}, bbeLive={}(bounces={},blocks={}), nethCost={}, nethEquip={}",
+                                        handBounceOk, bowShootOk, bowMixinConsumed, bbeCraftOk, bbeLiveOk,
+                                        bbeBounces, bbeBlocks, netheriteCostOk, netheriteEquipOk);
+                                failedChecks++;
+                            } else {
+                                FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars v5.6.19 Bouncy/Netherite OK: BouncyBall(32x/1e,hand3bounces/0.5h,bowFaster/1h/3bounces), BouncyBridgeEgg(2Egg+2Ball,bounces={},blocks={}), NetheriteArmor(6e+6d+6g+6i,unbreakable)",
+                                        bbeBounces, bbeBlocks);
                             }
 
                             bwSess.getPopUpTowers().clearAll();

@@ -11,6 +11,7 @@ public final class BedWarsPlayerState {
     public static final int ARMOR_CHAINMAIL = 1;
     public static final int ARMOR_IRON = 2;
     public static final int ARMOR_DIAMOND = 3;
+    public static final int ARMOR_NETHERITE = 4;
 
     private final UUID uuid;
     private BedWarsTeamColor team;
@@ -55,7 +56,7 @@ public final class BedWarsPlayerState {
     }
 
     public void setArmorTier(int armorTier) {
-        this.armorTier = Math.max(this.armorTier, Math.min(ARMOR_DIAMOND, armorTier));
+        this.armorTier = Math.max(this.armorTier, Math.min(ARMOR_NETHERITE, armorTier));
     }
 
     public boolean hasPermanentShears() {

@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.6.18 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.6.19 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.6.18");
+                .orElse("5.6.19");
     }
 
     public static Identifier id(String path) {
@@ -137,12 +137,23 @@ public final class FinlandiaMod implements ModInitializer {
             return ARCADE.onUseBlock(sp, hand, hitResult);
         });
 
-        // 8. Nether Star Selector, Lobby Start Star, and Bed Wars Fireballs
+        // 8. Nether Star Selector, Lobby Start Star, Bed Wars Fireballs, and Bouncy Balls
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
                 return InteractionResult.PASS;
             }
-            return ARCADE.onUseItem(sp, hand);
+            InteractionResult res = ARCADE.onUseItem(sp, hand);
+            if (res == InteractionResult.PASS
+                    && level instanceof net.minecraft.server.level.ServerLevel sl
+                    && io.github.landrcy.finlandia.bedwars.BedWarsShopCatalog.isBouncyBall(sp.getItemInHand(hand))) {
+                if (!sp.isCreative()) {
+                    sp.getItemInHand(hand).shrink(1);
+                    sp.containerMenu.broadcastChanges();
+                }
+                io.github.landrcy.finlandia.core.BouncyBallHelper.launchHandThrown(sl, sp, null, null);
+                return InteractionResult.SUCCESS;
+            }
+            return res;
         });
 
         // 9. Bed Destruction, Frozen Ice Insta-Mine & Arena Protection

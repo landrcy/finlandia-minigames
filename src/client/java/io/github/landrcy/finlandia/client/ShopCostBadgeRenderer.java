@@ -31,6 +31,11 @@ public final class ShopCostBadgeRenderer {
     private static final int COLOR_EMERALD = 0xFF22EE55;
     private static final int COLOR_FIREBALL = 0xFFFF9922;
     private static final int COLOR_ENDER_PEARL = 0xFF33E8B8;
+    private static final int COLOR_END_STONE = 0xFFF4EEAA;
+    private static final int COLOR_WOOD = 0xFFD8A866;
+    private static final int COLOR_LADDER = 0xFFC89250;
+    private static final int COLOR_EGG = 0xFFF2E2BE;
+    private static final int COLOR_BOUNCY_BALL = 0xFFFF7AD0;
 
     private static final Identifier TEX_IRON = Identifier.withDefaultNamespace("textures/item/iron_ingot.png");
     private static final Identifier TEX_GOLD = Identifier.withDefaultNamespace("textures/item/gold_ingot.png");
@@ -87,6 +92,46 @@ public final class ShopCostBadgeRenderer {
             {0x00000000, 0xFF063B35, 0xFF032220, 0x00000000}
     };
 
+    // End Stone block (pale cream-yellow cobblestone speckle)
+    private static final int[][] ICON_END_STONE = {
+            {0xFFF2EDB6, 0xFFE5DF9B, 0xFFC9C17B, 0xFFE5DF9B},
+            {0xFFE5DF9B, 0xFFF6F2C8, 0xFFE5DF9B, 0xFFB8B06E},
+            {0xFFC9C17B, 0xFFE5DF9B, 0xFFC9C17B, 0xFFE5DF9B},
+            {0xFFB8B06E, 0xFFC9C17B, 0xFFB8B06E, 0xFFA49C5C}
+    };
+
+    // Oak Wood Planks (warm horizontal timber slats)
+    private static final int[][] ICON_WOOD = {
+            {0xFFD8AE6E, 0xFFC89958, 0xFFD8AE6E, 0xFFB68748},
+            {0xFF8C6232, 0xFF8C6232, 0xFF8C6232, 0xFF8C6232},
+            {0xFFC89958, 0xFFD8AE6E, 0xFFB68748, 0xFFC89958},
+            {0xFF9E703B, 0xFF8C6232, 0xFF9E703B, 0xFF7A5328}
+    };
+
+    // Wooden Ladder (two vertical rails + horizontal rungs)
+    private static final int[][] ICON_LADDER = {
+            {0xFFD8A866, 0x00000000, 0x00000000, 0xFFC49250},
+            {0xFFC49250, 0xFFD8A866, 0xFFC49250, 0xFF9A6C38},
+            {0xFFC49250, 0x00000000, 0x00000000, 0xFF9A6C38},
+            {0xFF9A6C38, 0xFFC49250, 0xFFB07F42, 0xFF80562A}
+    };
+
+    // Bridge Egg (classic cream egg oval)
+    private static final int[][] ICON_EGG = {
+            {0x00000000, 0xFFFFF8E4, 0xFFE6D5AF, 0x00000000},
+            {0xFFFFF8E4, 0xFFF2E2BE, 0xFFDCC89B, 0xFFC2AB7E},
+            {0xFFE6D5AF, 0xFFDCC89B, 0xFFC2AB7E, 0xFFA68F64},
+            {0x00000000, 0xFFC2AB7E, 0xFFA68F64, 0x00000000}
+    };
+
+    // Pink Bouncy Ball orb (glossy bubblegum pink slimeball)
+    private static final int[][] ICON_BOUNCY_BALL = {
+            {0x00000000, 0xFFFFA6DF, 0xFFEB52AD, 0x00000000},
+            {0xFFFF96D8, 0xFFFFEAF8, 0xFFFF6EC7, 0xFFD63390},
+            {0xFFEB52AD, 0xFFFF6EC7, 0xFFD63390, 0xFF9E1D63},
+            {0x00000000, 0xFFD63390, 0xFF9E1D63, 0x00000000}
+    };
+
     // 3x5 pixel bitmap font for digits '0'..'9' (each row is 3 bits MSB..LSB)
     private static final int[][] DIGITS = {
             {0b111, 0b101, 0b101, 0b101, 0b111}, // 0
@@ -117,21 +162,24 @@ public final class ShopCostBadgeRenderer {
             return;
         }
         String currencyKey = tag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, "");
-        int color = colorForCurrency(currencyKey);
+        int color = colorForKey(currencyKey);
         if (color == 0) {
             return;
         }
 
-        // Row 1 (top-left): compact 4x4 pixel-art currency icon + 3x5 price number in a unified 1px outline
-        int[][] currencyIcon = pixelIconForCurrency(currencyKey);
+        // Row 1 (top-left): compact 4x4 pixel-art currency/ingredient icon + 3x5 price number in a unified 1px outline
+        int[][] currencyIcon = pixelIconForKey(currencyKey);
         drawBadgeRow(graphics, currencyIcon, cost, color, slotX - 1, slotY - 1);
 
-        // Row 2 (bottom-left): optional extra ingredient cost (e.g. 1 Fireball for Frozen Fireball, 1 Ender Pearl for Ride Pearl)
+        // Row 2 (bottom-left): optional extra ingredient cost (e.g. Fireball, Ender Pearl, End Stone, Ladder, Iron, Bouncy Ball, Diamond)
         int extraCost = tag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0);
         String extraItemId = tag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, "");
         if (extraCost > 0 && !extraItemId.isEmpty()) {
-            int[][] extraIcon = pixelIconForExtraItem(extraItemId);
-            int extraColor = colorForExtraItem(extraItemId);
+            int[][] extraIcon = pixelIconForKey(extraItemId);
+            int extraColor = colorForKey(extraItemId);
+            if (extraColor == 0) {
+                extraColor = COLOR_GOLD;
+            }
             drawBadgeRow(graphics, extraIcon, extraCost, extraColor, slotX - 1, slotY + 10);
         }
     }
@@ -230,28 +278,50 @@ public final class ShopCostBadgeRenderer {
     }
 
     public static int[][] pixelIconForCurrency(String key) {
-        if (key == null || key.isEmpty()) {
-            return null;
-        }
-        return switch (key.toLowerCase(Locale.ROOT)) {
-            case "iron" -> ICON_IRON;
-            case "gold" -> ICON_GOLD;
-            case "diamond" -> ICON_DIAMOND;
-            case "emerald" -> ICON_EMERALD;
-            default -> null;
-        };
+        return pixelIconForKey(key);
     }
 
     public static int[][] pixelIconForExtraItem(String itemId) {
-        if (itemId == null || itemId.isEmpty()) {
+        return pixelIconForKey(itemId);
+    }
+
+    public static int[][] pixelIconForKey(String key) {
+        if (key == null || key.isEmpty()) {
             return null;
         }
-        String lower = itemId.toLowerCase(Locale.ROOT);
+        String lower = key.toLowerCase(Locale.ROOT);
+        if (lower.equals("iron") || lower.endsWith("iron_ingot")) {
+            return ICON_IRON;
+        }
+        if (lower.equals("gold") || lower.endsWith("gold_ingot")) {
+            return ICON_GOLD;
+        }
+        if (lower.equals("diamond") || lower.endsWith(":diamond")) {
+            return ICON_DIAMOND;
+        }
+        if (lower.equals("emerald") || lower.endsWith(":emerald")) {
+            return ICON_EMERALD;
+        }
         if (lower.endsWith("fire_charge")) {
             return ICON_FIREBALL;
         }
         if (lower.endsWith("ender_pearl")) {
             return ICON_ENDER_PEARL;
+        }
+        if (lower.endsWith("end_stone")) {
+            return ICON_END_STONE;
+        }
+        if (lower.endsWith("oak_planks")) {
+            return ICON_WOOD;
+        }
+        if (lower.endsWith("ladder")) {
+            return ICON_LADDER;
+        }
+        if (lower.endsWith("egg") || lower.endsWith("bridge_egg")) {
+            return ICON_EGG;
+        }
+        if (lower.endsWith("slime_ball") || lower.endsWith("bouncy_ball")) {
+            return ICON_BOUNCY_BALL;
         }
         return null;
     }
@@ -280,29 +350,43 @@ public final class ShopCostBadgeRenderer {
         return Identifier.fromNamespaceAndPath(parsed.getNamespace(), "textures/item/" + parsed.getPath() + ".png");
     }
 
-    private static int colorForCurrency(String key) {
+    private static int colorForKey(String key) {
         if (key == null || key.isEmpty()) {
             return 0;
         }
-        return switch (key.toLowerCase(Locale.ROOT)) {
-            case "iron" -> COLOR_IRON;
-            case "gold" -> COLOR_GOLD;
-            case "diamond" -> COLOR_DIAMOND;
-            case "emerald" -> COLOR_EMERALD;
-            default -> 0;
-        };
-    }
-
-    private static int colorForExtraItem(String itemId) {
-        if (itemId == null) {
+        String lower = key.toLowerCase(Locale.ROOT);
+        if (lower.equals("iron") || lower.endsWith("iron_ingot")) {
+            return COLOR_IRON;
+        }
+        if (lower.equals("gold") || lower.endsWith("gold_ingot")) {
             return COLOR_GOLD;
         }
-        String lower = itemId.toLowerCase(Locale.ROOT);
+        if (lower.equals("diamond") || lower.endsWith(":diamond")) {
+            return COLOR_DIAMOND;
+        }
+        if (lower.equals("emerald") || lower.endsWith(":emerald")) {
+            return COLOR_EMERALD;
+        }
         if (lower.endsWith("fire_charge")) {
             return COLOR_FIREBALL;
         }
         if (lower.endsWith("ender_pearl")) {
             return COLOR_ENDER_PEARL;
+        }
+        if (lower.endsWith("end_stone")) {
+            return COLOR_END_STONE;
+        }
+        if (lower.endsWith("oak_planks")) {
+            return COLOR_WOOD;
+        }
+        if (lower.endsWith("ladder")) {
+            return COLOR_LADDER;
+        }
+        if (lower.endsWith("egg") || lower.endsWith("bridge_egg")) {
+            return COLOR_EGG;
+        }
+        if (lower.endsWith("slime_ball") || lower.endsWith("bouncy_ball")) {
+            return COLOR_BOUNCY_BALL;
         }
         return COLOR_GOLD;
     }

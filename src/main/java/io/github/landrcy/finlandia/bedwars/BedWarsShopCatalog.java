@@ -130,6 +130,7 @@ public final class BedWarsShopCatalog {
         ARMOR_CHAIN,
         ARMOR_IRON,
         ARMOR_DIAMOND,
+        ARMOR_NETHERITE,
         PERMANENT_SHEARS,
         UPGRADE_PICKAXE,
         UPGRADE_AXE,
@@ -162,7 +163,109 @@ public final class BedWarsShopCatalog {
         MASTER_TOOL,
         ELECTRIC_FENCE,
         BRAMBLE_BRICK,
-        AEGIS_BLOCK
+        AEGIS_BLOCK,
+        BOUNCY_BALL,
+        BOUNCY_BRIDGE_EGG
+    }
+
+    /**
+     * One required ingredient or currency in a {@link ShopOffer} recipe (e.g. {@code 4 Gold},
+     * {@code 12 End Stone}, {@code 2 Bridge Eggs}, {@code 2 Bouncy Balls}).
+     */
+    public record CostEntry(
+            Item item,
+            int amount,
+            String label,
+            ChatFormatting color,
+            String badgeKey,
+            String requiredCustomTag
+    ) {
+        public static CostEntry ofCurrency(Currency currency, int amount) {
+            return new CostEntry(
+                    currency.getItem(),
+                    amount,
+                    currency.getDisplayName(),
+                    currency.getColor(),
+                    currency.name().toLowerCase(java.util.Locale.ROOT),
+                    null
+            );
+        }
+
+        public static CostEntry ofItem(Item item, int amount, String label, ChatFormatting color) {
+            return new CostEntry(item, amount, label, color, null, null);
+        }
+
+        public static CostEntry ofCustom(Item item, int amount, String label, ChatFormatting color, String badgeKey, String customTag) {
+            return new CostEntry(item, amount, label, color, badgeKey, customTag);
+        }
+
+        public String resolvedBadgeKey() {
+            if (badgeKey != null && !badgeKey.isEmpty()) {
+                return badgeKey;
+            }
+            return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).toString();
+        }
+
+        public boolean matches(ItemStack stack) {
+            if (stack == null || stack.isEmpty()) {
+                return false;
+            }
+            if (requiredCustomTag != null) {
+                if (ID_BRIDGE_EGG.equals(requiredCustomTag)) {
+                    return isBridgeEgg(stack) || (stack.is(Items.EGG) && !isBouncyBridgeEgg(stack));
+                }
+                return requiredCustomTag.equals(getCustomTag(stack));
+            }
+            if (!stack.is(item)) {
+                return false;
+            }
+            if (item == Items.FIRE_CHARGE && isFrozenFireball(stack)) {
+                return false;
+            }
+            if (item == Items.ENDER_PEARL && isRidePearl(stack)) {
+                return false;
+            }
+            if (item == Items.SLIME_BALL && isBouncyBall(stack)) {
+                return false;
+            }
+            if (item == Items.EGG && isBouncyBridgeEgg(stack)) {
+                return false;
+            }
+            return true;
+        }
+
+        public int countIn(ServerPlayer player) {
+            Inventory inv = player.getInventory();
+            int total = 0;
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack stack = inv.getItem(i);
+                if (matches(stack)) {
+                    total += stack.getCount();
+                }
+            }
+            return total;
+        }
+
+        public void consumeFrom(ServerPlayer player) {
+            Inventory inv = player.getInventory();
+            int remaining = amount;
+            for (int i = 0; i < inv.getContainerSize() && remaining > 0; i++) {
+                ItemStack stack = inv.getItem(i);
+                if (matches(stack)) {
+                    int take = Math.min(remaining, stack.getCount());
+                    stack.shrink(take);
+                    remaining -= take;
+                }
+            }
+        }
+
+        public String formatDisplay() {
+            String name = label;
+            if (amount == 1 && name.endsWith("s") && !name.endsWith("ss")) {
+                name = name.substring(0, name.length() - 1);
+            }
+            return amount + " " + name;
+        }
     }
 
     public record ShopOffer(
@@ -176,7 +279,8 @@ public final class BedWarsShopCatalog {
             SpecialKind special,
             Item extraCostItem,
             int extraCostAmount,
-            String extraCostLabel
+            String extraCostLabel,
+            List<CostEntry> costs
     ) {
         public ShopOffer(
                 String id,
@@ -188,68 +292,94 @@ public final class BedWarsShopCatalog {
                 int cost,
                 SpecialKind special
         ) {
-            this(id, name, description, icon, amount, currency, cost, special, null, 0, "");
+            this(id, name, description, icon, amount, currency, cost, special, null, 0, "",
+                    List.of(CostEntry.ofCurrency(currency, cost)));
+        }
+
+        public ShopOffer(
+                String id,
+                String name,
+                String description,
+                Item icon,
+                int amount,
+                Currency currency,
+                int cost,
+                SpecialKind special,
+                Item extraCostItem,
+                int extraCostAmount,
+                String extraCostLabel
+        ) {
+            this(id, name, description, icon, amount, currency, cost, special,
+                    extraCostItem, extraCostAmount, extraCostLabel,
+                    extraCostItem != null && extraCostAmount > 0
+                            ? List.of(
+                                    CostEntry.ofCurrency(currency, cost),
+                                    CostEntry.ofItem(extraCostItem, extraCostAmount, extraCostLabel, ChatFormatting.GOLD)
+                            )
+                            : List.of(CostEntry.ofCurrency(currency, cost)));
+        }
+
+        public static ShopOffer crafted(
+                String id,
+                String name,
+                String description,
+                Item icon,
+                int amount,
+                SpecialKind special,
+                List<CostEntry> costs
+        ) {
+            CostEntry first = costs.get(0);
+            Currency primaryCur = currencyForItem(first.item());
+            CostEntry second = costs.size() >= 2 ? costs.get(1) : null;
+            return new ShopOffer(
+                    id, name, description, icon, amount,
+                    primaryCur, first.amount(), special,
+                    second != null ? second.item() : null,
+                    second != null ? second.amount() : 0,
+                    second != null ? second.label() : "",
+                    List.copyOf(costs)
+            );
+        }
+
+        private static Currency currencyForItem(Item item) {
+            for (Currency c : Currency.values()) {
+                if (c.getItem() == item) {
+                    return c;
+                }
+            }
+            return Currency.GOLD;
         }
 
         public boolean hasExtraCost() {
-            return extraCostItem != null && extraCostAmount > 0;
+            return costs.size() > 1;
         }
 
         public int countExtraIn(ServerPlayer player) {
-            if (!hasExtraCost()) {
+            if (costs.size() < 2) {
                 return 0;
             }
-            Inventory inv = player.getInventory();
-            int total = 0;
-            for (int i = 0; i < inv.getContainerSize(); i++) {
-                ItemStack stack = inv.getItem(i);
-                if (matchesExtraCostItem(stack)) {
-                    total += stack.getCount();
-                }
-            }
-            return total;
+            return costs.get(1).countIn(player);
         }
 
-        private boolean matchesExtraCostItem(ItemStack stack) {
-            if (stack.isEmpty() || !stack.is(extraCostItem)) {
-                return false;
+        public Optional<CostEntry> firstMissingCost(ServerPlayer player) {
+            for (CostEntry entry : costs) {
+                if (entry.countIn(player) < entry.amount()) {
+                    return Optional.of(entry);
+                }
             }
-            // Never allow spending an already-Frozen Fireball as the regular Fireball ingredient!
-            if (extraCostItem == Items.FIRE_CHARGE && isFrozenFireball(stack)) {
-                return false;
-            }
-            // Never allow spending an already-Ride Pearl as the regular Ender Pearl ingredient!
-            if (extraCostItem == Items.ENDER_PEARL && isRidePearl(stack)) {
-                return false;
-            }
-            return true;
+            return Optional.empty();
         }
 
         public boolean canAfford(ServerPlayer player) {
-            if (currency.countIn(player) < cost) {
-                return false;
-            }
-            return !hasExtraCost() || countExtraIn(player) >= extraCostAmount;
+            return firstMissingCost(player).isEmpty();
         }
 
         public boolean consumeCost(ServerPlayer player) {
             if (!canAfford(player)) {
                 return false;
             }
-            if (!currency.consume(player, cost)) {
-                return false;
-            }
-            if (hasExtraCost()) {
-                Inventory inv = player.getInventory();
-                int remaining = extraCostAmount;
-                for (int i = 0; i < inv.getContainerSize() && remaining > 0; i++) {
-                    ItemStack stack = inv.getItem(i);
-                    if (matchesExtraCostItem(stack)) {
-                        int take = Math.min(remaining, stack.getCount());
-                        stack.shrink(take);
-                        remaining -= take;
-                    }
-                }
+            for (CostEntry entry : costs) {
+                entry.consumeFrom(player);
             }
             return true;
         }
@@ -260,6 +390,9 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer WOOL = new ShopOffer(
             "wool", "Wool", "Great for bridging across islands. Matches your team color.",
             Items.WOOL.white(), 16, Currency.IRON, 4, SpecialKind.TEAM_WOOL);
+    public static final ShopOffer LADDER = new ShopOffer(
+            "ladder", "Ladder", "Useful to save cats stuck in trees and clutch falls.",
+            Items.LADDER, 8, Currency.IRON, 4, SpecialKind.NONE);
     public static final ShopOffer TERRACOTTA = new ShopOffer(
             "terracotta", "Hardened Clay", "Basic block to defend your bed.",
             Items.TERRACOTTA, 16, Currency.IRON, 12, SpecialKind.TEAM_TERRACOTTA);
@@ -272,21 +405,32 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer OAK_PLANKS = new ShopOffer(
             "oak_planks", "Oak Wood Planks", "Good defense against pickaxes.",
             Items.OAK_PLANKS, 16, Currency.GOLD, 4, SpecialKind.NONE);
-    public static final ShopOffer LADDER = new ShopOffer(
-            "ladder", "Ladder", "Useful to save cats stuck in trees and clutch falls.",
-            Items.LADDER, 8, Currency.IRON, 4, SpecialKind.NONE);
     public static final ShopOffer OBSIDIAN = new ShopOffer(
             "obsidian", "Obsidian", "Extreme protection for your bed.",
             Items.OBSIDIAN, 4, Currency.EMERALD, 4, SpecialKind.NONE);
-    public static final ShopOffer ELECTRIC_FENCE = new ShopOffer(
-            "electric_fence", "Electric Fence", "Glowing cyan bars that shock anyone who touches them.",
-            Items.IRON_BARS, 4, Currency.GOLD, 2, SpecialKind.ELECTRIC_FENCE);
-    public static final ShopOffer BRAMBLE_BRICK = new ShopOffer(
+
+    // Special Finlandia Defense Blocks (live in ★ Special tab)
+    public static final ShopOffer BRAMBLE_BRICK = ShopOffer.crafted(
             "bramble_brick", "Bramble Brick", "Thorny stone that slows rushers and tires whoever breaks it.",
-            Items.MOSSY_STONE_BRICKS, 4, Currency.IRON, 16, SpecialKind.BRAMBLE_BRICK);
-    public static final ShopOffer AEGIS_BLOCK = new ShopOffer(
+            Items.MOSSY_STONE_BRICKS, 4, SpecialKind.BRAMBLE_BRICK,
+            List.of(
+                    CostEntry.ofItem(Items.OAK_PLANKS, 4, "Wood", ChatFormatting.GOLD),
+                    CostEntry.ofItem(Items.LADDER, 8, "Ladders", ChatFormatting.YELLOW)
+            ));
+    public static final ShopOffer AEGIS_BLOCK = ShopOffer.crafted(
             "aegis_block", "Aegis Block", "Arcane ward stone that absorbs its first break or TNT blast.",
-            Items.AMETHYST_BLOCK, 4, Currency.GOLD, 4, SpecialKind.AEGIS_BLOCK);
+            Items.AMETHYST_BLOCK, 12, SpecialKind.AEGIS_BLOCK,
+            List.of(
+                    CostEntry.ofCurrency(Currency.GOLD, 4),
+                    CostEntry.ofItem(Items.END_STONE, 12, "End Stone", ChatFormatting.YELLOW)
+            ));
+    public static final ShopOffer ELECTRIC_FENCE = ShopOffer.crafted(
+            "electric_fence", "Electric Fence", "Glowing cyan bars that shock and knock back anyone who touches them.",
+            Items.IRON_BARS, 3, SpecialKind.ELECTRIC_FENCE,
+            List.of(
+                    CostEntry.ofCurrency(Currency.GOLD, 9),
+                    CostEntry.ofCurrency(Currency.IRON, 16)
+            ));
 
     public static final ShopOffer STONE_SWORD = new ShopOffer(
             "stone_sword", "Stone Sword", "Replaces your wooden sword.",
@@ -313,6 +457,15 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer DIAMOND_ARMOR = new ShopOffer(
             "diamond_armor", "Permanent Diamond Armor", "Stays with you on respawn.",
             Items.DIAMOND_BOOTS, 1, Currency.EMERALD, 6, SpecialKind.ARMOR_DIAMOND);
+    public static final ShopOffer NETHERITE_ARMOR = ShopOffer.crafted(
+            "netherite_armor", "Permanent Netherite Armor", "The ultimate permanent armor. Stays with you on respawn.",
+            Items.NETHERITE_BOOTS, 1, SpecialKind.ARMOR_NETHERITE,
+            List.of(
+                    CostEntry.ofCurrency(Currency.EMERALD, 6),
+                    CostEntry.ofCurrency(Currency.DIAMOND, 6),
+                    CostEntry.ofCurrency(Currency.GOLD, 6),
+                    CostEntry.ofCurrency(Currency.IRON, 6)
+            ));
 
     public static final ShopOffer SHEARS = new ShopOffer(
             "shears", "Permanent Shears", "Slices through wool cleanly. Never lost on death.",
@@ -397,7 +550,7 @@ public final class BedWarsShopCatalog {
             Items.BLAZE_ROD, 1, Currency.GOLD, 8, SpecialKind.FIRE_BLAZE_ROD);
     public static final ShopOffer MACE = new ShopOffer(
             "mace", "Mace", "A devastating one-shot aerial smash weapon.",
-            Items.MACE, 1, Currency.EMERALD, 1, SpecialKind.MACE);
+            Items.MACE, 1, Currency.EMERALD, 2, SpecialKind.MACE);
     public static final ShopOffer TRIDENT = new ShopOffer(
             "trident", "Trident", "Hurl it at foes — it always returns to your hand.",
             Items.TRIDENT, 1, Currency.EMERALD, 6, SpecialKind.TRIDENT_LOYALTY);
@@ -412,10 +565,10 @@ public final class BedWarsShopCatalog {
             Items.COPPER_GRATE.weathering().unaffected(), 8, Currency.GOLD, 2, SpecialKind.DECAY_GRATE);
     public static final ShopOffer SONIC_BOOM = new ShopOffer(
             "sonic_boom", "Sonic Boom", "Focuses the Warden's fury into a piercing sonic shockwave.",
-            Items.ECHO_SHARD, 1, Currency.EMERALD, 4, SpecialKind.SONIC_BOOM);
+            Items.ECHO_SHARD, 1, Currency.EMERALD, 6, SpecialKind.SONIC_BOOM);
     public static final ShopOffer SLAP_FISH = new ShopOffer(
             "slap_fish", "Slap Fish", "A ridiculously slippery fish that sends enemies flying.",
-            Items.COD, 1, Currency.EMERALD, 3, SpecialKind.SLAP_FISH);
+            Items.COD, 1, Currency.EMERALD, 6, SpecialKind.SLAP_FISH);
     public static final ShopOffer PLAYER_FINDER = new ShopOffer(
             "player_finder", "Player Finder", "Locks onto enemies with their face on the compass. Right-click to swap.",
             Items.COMPASS, 1, Currency.EMERALD, 3, SpecialKind.PLAYER_FINDER);
@@ -424,44 +577,52 @@ public final class BedWarsShopCatalog {
             Items.TOTEM_OF_UNDYING, 1, Currency.EMERALD, 2, SpecialKind.VOID_TOTEM);
     public static final ShopOffer FROZEN_FIREBALL = new ShopOffer(
             "frozen_fireball", "Frozen Fireball", "Freezes blasted blocks into fragile cracking ice and chills foes.",
-            Items.FIRE_CHARGE, 1, Currency.DIAMOND, 2, SpecialKind.FROZEN_FIREBALL,
+            Items.FIRE_CHARGE, 1, Currency.GOLD, 6, SpecialKind.FROZEN_FIREBALL,
             Items.FIRE_CHARGE, 1, "Fireball");
     public static final ShopOffer TURRET = new ShopOffer(
             "turret", "Skeleton Turret", "Deploys a rooftop skeleton archer to guard your base.",
             Items.SKELETON_SKULL, 1, Currency.GOLD, 5, SpecialKind.TURRET);
     public static final ShopOffer RIDE_PEARL = new ShopOffer(
             "ride_pearl", "Ride Pearl", "Ride your pearl through the sky to a safe landing.",
-            Items.ENDER_PEARL, 1, Currency.DIAMOND, 1, SpecialKind.RIDE_PEARL,
+            Items.ENDER_PEARL, 1, Currency.GOLD, 3, SpecialKind.RIDE_PEARL,
             Items.ENDER_PEARL, 1, "Ender Pearl");
+    public static final ShopOffer BOUNCY_BALL = new ShopOffer(
+            "bouncy_ball", "Bouncy Ball", "Pink bouncy balls that ricochet off walls. Can also be fired from a bow!",
+            Items.SLIME_BALL, 32, Currency.EMERALD, 1, SpecialKind.BOUNCY_BALL);
+    public static final ShopOffer BOUNCY_BRIDGE_EGG = ShopOffer.crafted(
+            "bouncy_bridge_egg", "Bouncy Bridge Egg", "A chaotic bridge egg inside a bouncy ball that ricochets as it builds.",
+            Items.EGG, 1, SpecialKind.BOUNCY_BRIDGE_EGG,
+            List.of(
+                    CostEntry.ofCustom(Items.EGG, 2, "Bridge Eggs", ChatFormatting.YELLOW, "bridge_egg", "bridge_egg"),
+                    CostEntry.ofCustom(Items.SLIME_BALL, 2, "Bouncy Balls", ChatFormatting.LIGHT_PURPLE, "bouncy_ball", "bouncy_ball")
+            ));
 
     public static List<ShopOffer> getOffersForTab(ShopTab tab) {
         return switch (tab) {
             case QUICK_BUY -> List.of(
-                    WOOL, OAK_PLANKS, END_STONE,
-                    STONE_SWORD, IRON_SWORD, KB_STICK,
-                    CHAIN_ARMOR, IRON_ARMOR,
-                    SHEARS, PICKAXE, AXE,
-                    GOLDEN_APPLE, FIREBALL, TNT, BRIDGE_EGG
+                    WOOL, STONE_SWORD, PICKAXE, AXE, SHEARS, END_STONE, CHAIN_ARMOR,
+                    FIREBALL, KB_STICK, GOLDEN_APPLE, OAK_PLANKS, TNT, IRON_SWORD,
+                    IRON_ARMOR, BRIDGE_EGG
             );
             case BLOCKS -> List.of(
-                    WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN,
-                    ELECTRIC_FENCE, BRAMBLE_BRICK, AEGIS_BLOCK
+                    WOOL, LADDER, TERRACOTTA, BLAST_GLASS, END_STONE, OAK_PLANKS, OBSIDIAN
             );
-            case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK, KB_STICK_2);
+            case MELEE -> List.of(STONE_SWORD, KB_STICK, IRON_SWORD, KB_STICK_2, DIAMOND_SWORD);
             case ARMOR -> List.of(CHAIN_ARMOR, IRON_ARMOR, DIAMOND_ARMOR);
-            case TOOLS -> List.of(SHEARS, PICKAXE, AXE, MASTER_TOOL);
-            case RANGED -> List.of(BOW, BOW_POWER, BOW_PUNCH, ARROWS);
+            case TOOLS -> List.of(PICKAXE, AXE, SHEARS, MASTER_TOOL);
+            case RANGED -> List.of(ARROWS, BOW, BOW_POWER, BOW_PUNCH);
             case POTIONS -> List.of(SPEED_POT, JUMP_POT, INVIS_POT);
             case UTILITY -> List.of(
-                    GOLDEN_APPLE, FIREBALL, TNT, ENDER_PEARL, BRIDGE_EGG, WATER_BUCKET,
-                    POPUP_TOWER, BEDBUG, DREAM_DEFENDER, MAGIC_MILK, SPONGE
+                    POPUP_TOWER, FIREBALL, BEDBUG, DREAM_DEFENDER,
+                    GOLDEN_APPLE, WATER_BUCKET, SPONGE, TNT, MAGIC_MILK,
+                    BRIDGE_EGG, ENDER_PEARL
             );
             case SPECIAL -> List.of(
-                    WIND_CHARGE, LUNGE_SPEAR, BLAZE_ROD, MACE,
-                    TRIDENT, LIGHTNING_ARROW, STRENGTH_POT, DECAY_GRATE,
-                    KB_STICK_2, SONIC_BOOM, SLAP_FISH, PLAYER_FINDER,
-                    VOID_TOTEM, FROZEN_FIREBALL, TURRET, RIDE_PEARL,
-                    MASTER_TOOL
+                    BRAMBLE_BRICK, DECAY_GRATE, TURRET, WIND_CHARGE, AEGIS_BLOCK,
+                    BLAZE_ROD, LUNGE_SPEAR, ELECTRIC_FENCE, FROZEN_FIREBALL, KB_STICK_2,
+                    BOUNCY_BALL, LIGHTNING_ARROW, STRENGTH_POT, MACE, VOID_TOTEM,
+                    BOUNCY_BRIDGE_EGG, PLAYER_FINDER, RIDE_PEARL, MASTER_TOOL,
+                    SONIC_BOOM, SLAP_FISH, TRIDENT
             );
         };
     }
@@ -538,6 +699,8 @@ public final class BedWarsShopCatalog {
     public static final String ID_SONIC_BOOM = "sonic_boom";
     public static final String ID_PLAYER_FINDER = "player_finder";
     public static final String ID_BRIDGE_EGG = "bridge_egg";
+    public static final String ID_BOUNCY_BALL = "bouncy_ball";
+    public static final String ID_BOUNCY_BRIDGE_EGG = "bouncy_bridge_egg";
     public static final String SHOP_COST_TAG = "finlandia_shop_cost";
     public static final String SHOP_CURRENCY_TAG = "finlandia_shop_currency";
     public static final String SHOP_EXTRA_COST_TAG = "finlandia_shop_extra_cost";
@@ -553,7 +716,7 @@ public final class BedWarsShopCatalog {
 
     /**
      * Tags a GUI display icon with its primary shop cost &amp; currency plus an optional secondary
-     * ingredient icon + amount (e.g. {@code 1 Fireball + 2 Diamonds}, {@code 1 Ender Pearl + 1 Diamond}).
+     * ingredient icon + amount (e.g. {@code 6 Gold + 1 Fireball}, {@code 3 Gold + 1 Ender Pearl}).
      */
     public static void tagShopCostBadge(
             ItemStack displayStack,
@@ -572,6 +735,26 @@ public final class BedWarsShopCatalog {
             tag.putInt(SHOP_EXTRA_COST_TAG, extraCostAmount);
             tag.putString(SHOP_EXTRA_ITEM_TAG,
                     net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(extraCostItem).toString());
+        }
+        CustomData.set(DataComponents.CUSTOM_DATA, displayStack, tag);
+    }
+
+    /**
+     * Tags a GUI display icon with up to two 4×4 pixel-art ingredient badges derived directly
+     * from {@link ShopOffer#costs()} (supporting currencies AND crafted item recipes!).
+     */
+    public static void tagShopCostBadge(ItemStack displayStack, ShopOffer offer) {
+        if (displayStack == null || displayStack.isEmpty() || offer == null || offer.costs().isEmpty()) {
+            return;
+        }
+        CompoundTag tag = displayStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CostEntry first = offer.costs().get(0);
+        tag.putInt(SHOP_COST_TAG, first.amount());
+        tag.putString(SHOP_CURRENCY_TAG, first.resolvedBadgeKey());
+        if (offer.costs().size() >= 2) {
+            CostEntry second = offer.costs().get(1);
+            tag.putInt(SHOP_EXTRA_COST_TAG, second.amount());
+            tag.putString(SHOP_EXTRA_ITEM_TAG, second.resolvedBadgeKey());
         }
         CustomData.set(DataComponents.CUSTOM_DATA, displayStack, tag);
     }
@@ -1078,6 +1261,50 @@ public final class BedWarsShopCatalog {
         return stack;
     }
 
+    public static ItemStack createBouncyBallPreview(int amount) {
+        ItemStack stack = new ItemStack(Items.SLIME_BALL, Math.max(1, amount));
+        stack.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("bouncy_ball"));
+        return stack;
+    }
+
+    public static ItemStack createBouncyBall(int amount) {
+        ItemStack stack = createBouncyBallPreview(amount);
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Bouncy Ball").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Pink bouncy balls that ricochet 3 times off walls.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                Component.literal("Can also be fired from a bow for extra speed & power!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_BOUNCY_BALL);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
+    public static ItemStack createBouncyBridgeEggPreview() {
+        ItemStack stack = new ItemStack(Items.EGG, 1);
+        stack.set(DataComponents.ITEM_MODEL, io.github.landrcy.finlandia.FinlandiaMod.id("bouncy_bridge_egg"));
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        return stack;
+    }
+
+    public static ItemStack createBouncyBridgeEgg(int amount) {
+        ItemStack stack = createBouncyBridgeEggPreview();
+        stack.setCount(Math.max(1, amount));
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Bouncy Bridge Egg").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("A chaotic bridge egg inside a bouncy ball that ricochets as it builds.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BW_ITEM_TAG, ID_BOUNCY_BRIDGE_EGG);
+        CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
     private static Component rainbowTitle(String text) {
         int[] rainbow = {
                 0xFF5555, // Red
@@ -1123,6 +1350,14 @@ public final class BedWarsShopCatalog {
 
     public static boolean isBridgeEgg(ItemStack stack) {
         return ID_BRIDGE_EGG.equals(getCustomTag(stack));
+    }
+
+    public static boolean isBouncyBall(ItemStack stack) {
+        return ID_BOUNCY_BALL.equals(getCustomTag(stack));
+    }
+
+    public static boolean isBouncyBridgeEgg(ItemStack stack) {
+        return ID_BOUNCY_BRIDGE_EGG.equals(getCustomTag(stack));
     }
 
     public static boolean isPopUpTower(ItemStack stack) {
@@ -1243,13 +1478,18 @@ public final class BedWarsShopCatalog {
     }
 
     public static Component formatDualCostLine(ShopOffer offer) {
-        if (!offer.hasExtraCost()) {
-            return formatCostLine(offer.currency(), offer.cost());
+        if (offer == null || offer.costs().isEmpty()) {
+            return Component.empty();
         }
-        return Component.literal("Cost: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(offer.extraCostAmount() + " " + offer.extraCostLabel()).withStyle(ChatFormatting.GOLD))
-                .append(Component.literal(" + ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(formatCurrencyAmount(offer.currency(), offer.cost())).withStyle(offer.currency().getColor()));
+        net.minecraft.network.chat.MutableComponent line = Component.literal("Cost: ").withStyle(ChatFormatting.GRAY);
+        for (int i = 0; i < offer.costs().size(); i++) {
+            CostEntry entry = offer.costs().get(i);
+            if (i > 0) {
+                line.append(Component.literal(" + ").withStyle(ChatFormatting.GRAY));
+            }
+            line.append(Component.literal(entry.formatDisplay()).withStyle(entry.color()));
+        }
+        return line;
     }
 
     /**

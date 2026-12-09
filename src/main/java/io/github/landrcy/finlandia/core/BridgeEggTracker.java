@@ -63,6 +63,7 @@ public final class BridgeEggTracker {
         private int ticksLived = 0;
         private int ticksWithPlacement = 0;
         private int totalBlocksPlaced = 0;
+        private int bounces = 0;
         private boolean finished = false;
 
         FlightRecord(
@@ -99,6 +100,10 @@ public final class BridgeEggTracker {
             return totalBlocksPlaced;
         }
 
+        public int getBounces() {
+            return bounces;
+        }
+
         public boolean isFinished() {
             return finished;
         }
@@ -121,7 +126,25 @@ public final class BridgeEggTracker {
             double minY,
             String entityTag
     ) {
-        return launch(level, thrower, woolState, policy, onPlaced, canHitEntityFilter, MAX_FLIGHT_TICKS, minY, entityTag);
+        return launch(level, thrower, woolState, policy, onPlaced, canHitEntityFilter, MAX_FLIGHT_TICKS, minY, entityTag, 0, new ItemStack(Items.EGG));
+    }
+
+    /**
+     * Launches a chaotic <b>Bouncy Bridge Egg</b> that bounces up to {@code maxBounces} times off
+     * walls, floors, and ceilings while laying a continuous wool bridge!
+     */
+    public FlightRecord launchBouncy(
+            ServerLevel level,
+            ServerPlayer thrower,
+            BlockState woolState,
+            PlacementPolicy policy,
+            Consumer<BlockPos> onPlaced,
+            Predicate<Entity> canHitEntityFilter,
+            double minY,
+            String entityTag,
+            ItemStack displayItem
+    ) {
+        return launch(level, thrower, woolState, policy, onPlaced, canHitEntityFilter, 55, minY, entityTag, BouncyBallHelper.MAX_BOUNCES, displayItem);
     }
 
     public FlightRecord launch(
@@ -135,8 +158,25 @@ public final class BridgeEggTracker {
             double minY,
             String entityTag
     ) {
+        return launch(level, thrower, woolState, policy, onPlaced, canHitEntityFilter, maxTicks, minY, entityTag, 0, new ItemStack(Items.EGG));
+    }
+
+    public FlightRecord launch(
+            ServerLevel level,
+            ServerPlayer thrower,
+            BlockState woolState,
+            PlacementPolicy policy,
+            Consumer<BlockPos> onPlaced,
+            Predicate<Entity> canHitEntityFilter,
+            int maxTicks,
+            double minY,
+            String entityTag,
+            int maxBounces,
+            ItemStack displayItem
+    ) {
         final FlightRecord[] holder = new FlightRecord[1];
-        ThrownEgg egg = new ThrownEgg(level, thrower, new ItemStack(Items.EGG)) {
+        ItemStack visualStack = (displayItem != null && !displayItem.isEmpty()) ? displayItem.copyWithCount(1) : new ItemStack(Items.EGG);
+        ThrownEgg egg = new ThrownEgg(level, thrower, visualStack) {
             @Override
             public void tick() {
                 if (this.level().isClientSide()) {
@@ -149,6 +189,13 @@ public final class BridgeEggTracker {
                 FlightRecord rec = holder[0];
                 if (rec != null && !rec.finished) {
                     handleEntityTick((ServerLevel) this.level(), this, rec, startPos, startVel);
+                    if (maxBounces > 0 && !this.isRemoved()) {
+                        ((ServerLevel) this.level()).sendParticles(
+                                BouncyBallHelper.PINK_DUST,
+                                this.getX(), this.getY(), this.getZ(),
+                                1, 0.04, 0.04, 0.04, 0.0
+                        );
+                    }
                 }
             }
 
@@ -166,8 +213,35 @@ public final class BridgeEggTracker {
             @Override
             protected void onHit(HitResult hitResult) {
                 if (!this.level().isClientSide()) {
-                    // Never hatch random chickens on bridge egg impact; preserve exact impact point for final segment
                     FlightRecord rec = holder[0];
+                    if (maxBounces > 0
+                            && rec != null
+                            && rec.bounces < maxBounces
+                            && hitResult instanceof net.minecraft.world.phys.BlockHitResult bhr) {
+                        rec.bounces++;
+                        Vec3 v = this.getDeltaMovement();
+                        var dir = bhr.getDirection();
+                        Vec3 reflected = BouncyBallHelper.reflectVelocity(v, dir, 0.88);
+                        // Chaotic slight upward lift on bounce so ricocheting bridges stay dramatic!
+                        if (dir.getAxis().isHorizontal()) {
+                            reflected = reflected.add(0.0, 0.16, 0.0);
+                        }
+                        Vec3 hitLoc = bhr.getLocation();
+                        this.setPos(
+                                hitLoc.x + dir.getStepX() * 0.15,
+                                hitLoc.y + dir.getStepY() * 0.15,
+                                hitLoc.z + dir.getStepZ() * 0.15
+                        );
+                        this.setDeltaMovement(reflected);
+                        this.syncVelocity = true;
+                        rec.lastVel = reflected;
+                        ServerLevel sl = (ServerLevel) this.level();
+                        sl.sendParticles(BouncyBallHelper.PINK_DUST, hitLoc.x, hitLoc.y, hitLoc.z, 10, 0.18, 0.18, 0.18, 0.05);
+                        sl.playSound(null, hitLoc.x, hitLoc.y, hitLoc.z,
+                                SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 0.8f, 1.3f + rec.bounces * 0.15f);
+                        return;
+                    }
+                    // Never hatch random chickens on bridge egg impact; preserve exact impact point for final segment
                     if (rec != null) {
                         rec.impactPos = hitResult.getLocation();
                     }
@@ -196,7 +270,7 @@ public final class BridgeEggTracker {
         level.addFreshEntity(egg);
         activeFlights.add(record);
         lastFlight = record;
-        SoundHelper.play(thrower, SoundEvents.EGG_THROW, 0.9f, 1.2f);
+        SoundHelper.play(thrower, maxBounces > 0 ? SoundEvents.SLIME_JUMP : SoundEvents.EGG_THROW, 0.9f, 1.25f);
         return record;
     }
 

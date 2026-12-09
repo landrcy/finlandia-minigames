@@ -1,11 +1,26 @@
-# • finlandia • Minigames Mod (`v5.6.18`)
+# • finlandia • Minigames Mod (`v5.6.19`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **Authentic Minecraft `16×16×16` (1,352-Ray) Blast Resistance Physics** for Bed Wars & Pillars explosions, **3 Custom Defense Blocks** (**Electric Fence**, **Bramble Brick** & **Aegis Block**), **12 Bed Wars Maps** (every single base has a **Team Chest**, **Ender Chest**, **0 launch pads**, and spacious multi-layer bed defense clearance!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), **FFA** with an **Unbreakable Diamond Axe** in the default PvP kit, an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 37 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **Pink Bouncy Balls** (hand-thrown + **Bow-fired 1-heart ricochet shots!**), **Bouncy Bridge Eggs**, **Permanent Netherite Armor**, **Least-to-Greatest Price-Sorted Bed Wars Shops**, **Authentic Minecraft `16×16×16` (1,352-Ray) Blast Resistance Physics** for Bed Wars & Pillars explosions, **3 Custom Defense Blocks** (**Electric Fence**, **Bramble Brick** & **Aegis Block** in `★ Special`), **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA** with an **Unbreakable Diamond Axe**, an expanded **The Pit**, the **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 39 custom Finlandia items at 3× weight**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.17` → **`5.6.18`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.18` → **`5.6.19`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.19`
+- **Bouncy Ball (`finlandia:bouncy_ball`, `32×` for `1 Emerald` in `★ Special` & `8×` in Pillars 3× Pool)**:
+  - Custom glossy bubblegum-pink slimeball pixel-art sprite that **bounces 3 times** off walls, floors, and ceilings before popping on the 4th impact!
+  - **Hand-thrown**: deals **half a heart (`1.0` HP)** + light **arrow-like knockback**.
+  - **Bow-fired (`BouncyBallBowMixin`)**: load & shoot Bouncy Balls directly from any **Bow** — travels much **faster**, deals **1 full heart (`2.0` HP)** + arrow-like knockback, and still bounces **3 times**!
+- **Bouncy Bridge Egg (`finlandia:bouncy_bridge_egg`, crafted with `2 Bridge Eggs + 2 Bouncy Balls` in `★ Special` & `1×` in Pillars 3× Pool)**:
+  - Custom egg-inside-pink-bouncy-ball sprite that builds a continuous 2-wide wool bridge while **ricocheting 3 times** off walls, floors, and ceilings for chaotic aerial bridges!
+- **Permanent Netherite Armor (`BedWarsPlayerState.ARMOR_NETHERITE`)**:
+  - Unlocks inside the **Armor** shop tab **after purchasing Permanent Diamond Armor** for **`6 Emeralds + 6 Diamonds + 6 Gold + 6 Iron`** — grants permanent unbreakable **Netherite Leggings + Boots** (with team Protection) across respawns!
+- **Special Defense Blocks Moved to `★ Special`, Diamond→3× Gold Shop Conversion & Rebalancing**:
+  - Moved **Bramble Brick** (`4×` for `4 Wood + 8 Ladders`), **Aegis Block** (`12×` for `4 Gold + 12 End Stone`), and **Electric Fence** (`3×` for `9 Gold + 16 Iron`) into **`★ Special`** (expanded shop grid to 28 slots / 4 rows).
+  - Replaced all Diamonds in Item Shop recipes with **3× Gold**: **Frozen Fireball** (`6 Gold + 1 Fireball`), **Ride Pearl** (`3 Gold + 1 Ender Pearl`), and **Electric Fence** (`9 Gold + 16 Iron`).
+  - Rebalanced specials: **Void Totem** now costs **`2` max heart containers (`-4.0` Max HP)** per save for that life; **Mace** doubled to **`2 Emeralds`**; **Sonic Boom** (`+50%`) to **`6 Emeralds`**; **Slap Fish** to **`6 Emeralds`**.
+  - **Organized ALL 9 Bed Wars Shop Tabs by price from least to greatest**!
 
 ## What's New in `v5.6.18`
 - **Authentic Minecraft `16×16×16` (1,352-Ray) Explosion & Blast Resistance Physics ([`FireballRules`](src/main/java/io/github/landrcy/finlandia/core/FireballRules.java), [`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java), [`PillarsOfFortuneGame`](src/main/java/io/github/landrcy/finlandia/pillars/PillarsOfFortuneGame.java))**:

@@ -97,7 +97,7 @@ public final class BedWarsSession {
     public static final int MAGIC_MILK_DURATION_TICKS = 30 * 20;
     public static final int VOID_TOTEM_BLINDNESS_TICKS = 20;
     public static final float VOID_TOTEM_RESCUE_HP = 6.0f; // 3 Hearts!
-    public static final double VOID_TOTEM_HEART_PENALTY_HP = 2.0; // -1 heart container per activation for that life!
+    public static final double VOID_TOTEM_HEART_PENALTY_HP = 4.0; // -2 heart containers per activation for that life!
 
     private final MinecraftServer server;
     private BedWarsArena arena;
@@ -945,6 +945,10 @@ public final class BedWarsSession {
                 legs = unbreakable(Items.DIAMOND_LEGGINGS);
                 boots = unbreakable(Items.DIAMOND_BOOTS);
             }
+            case BedWarsPlayerState.ARMOR_NETHERITE -> {
+                legs = unbreakable(Items.NETHERITE_LEGGINGS);
+                boots = unbreakable(Items.NETHERITE_BOOTS);
+            }
             default -> {
                 legs = dyedLeather(Items.LEATHER_LEGGINGS, rgb);
                 boots = dyedLeather(Items.LEATHER_BOOTS, rgb);
@@ -1536,6 +1540,14 @@ public final class BedWarsSession {
         if (held.is(Items.FIRE_CHARGE)) {
             return launchFireball(player, hand);
         }
+        // Intercept Bouncy Bridge Egg BEFORE regular Bridge Egg / EggItem!
+        if (BedWarsShopCatalog.isBouncyBridgeEgg(held)) {
+            return launchBouncyBridgeEgg(player, hand);
+        }
+        // Intercept Bouncy Ball (pink bouncing slimeball!)
+        if (BedWarsShopCatalog.isBouncyBall(held)) {
+            return launchBouncyBall(player, hand);
+        }
         // Intercept Bridge Egg BEFORE vanilla EggItem so it lays a continuous team-wool bridge every tick!
         if (BedWarsShopCatalog.isBridgeEgg(held) || held.is(Items.EGG)) {
             return launchBridgeEgg(player, hand);
@@ -1670,6 +1682,12 @@ public final class BedWarsSession {
         if (BedWarsShopCatalog.isPlayerFinder(stack)) {
             playerFinders.cycleTarget(getLevel(), player, stack, this);
             return InteractionResult.SUCCESS;
+        }
+        if (BedWarsShopCatalog.isBouncyBridgeEgg(stack)) {
+            return launchBouncyBridgeEgg(player, hand);
+        }
+        if (BedWarsShopCatalog.isBouncyBall(stack)) {
+            return launchBouncyBall(player, hand);
         }
         if (BedWarsShopCatalog.isBridgeEgg(stack) || stack.is(Items.EGG)) {
             return launchBridgeEgg(player, hand);
@@ -2102,6 +2120,52 @@ public final class BedWarsSession {
                 arena::markPlayerPlaced,
                 target -> !isProtectedEntity(target) && !(target instanceof ServerPlayer sp && isGhost(sp.getUUID())),
                 arena.getMinBuildY(),
+                "finlandia_bw_entity"
+        );
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult launchBouncyBridgeEgg(ServerPlayer player, InteractionHand hand) {
+        long lastTick = lastBridgeEggTick.getOrDefault(player.getUUID(), -100L);
+        if (tickCount - lastTick < BRIDGE_EGG_COOLDOWN_TICKS) {
+            return InteractionResult.SUCCESS;
+        }
+        lastBridgeEggTick.put(player.getUUID(), tickCount);
+
+        ItemStack stack = player.getItemInHand(hand);
+        ServerLevel level = getLevel();
+        if (!player.isCreative()) {
+            stack.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+
+        BedWarsPlayerState pState = playerGameStates.get(player.getUUID());
+        BlockState teamWool = (pState != null ? pState.getTeam().getWoolBlock() : Blocks.WOOL.white()).defaultBlockState();
+        bridgeEggs.launchBouncy(
+                level,
+                player,
+                teamWool,
+                (lvl, bp) -> arena.getPlacementDenialReason(bp).isEmpty() && lvl.getBlockState(bp).isAir(),
+                arena::markPlayerPlaced,
+                target -> !isProtectedEntity(target) && !(target instanceof ServerPlayer sp && isGhost(sp.getUUID())),
+                arena.getMinBuildY(),
+                "finlandia_bw_entity",
+                BedWarsShopCatalog.createBouncyBridgeEgg(1)
+        );
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult launchBouncyBall(ServerPlayer player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        ServerLevel level = getLevel();
+        if (!player.isCreative()) {
+            stack.shrink(1);
+            player.containerMenu.broadcastChanges();
+        }
+        io.github.landrcy.finlandia.core.BouncyBallHelper.launchHandThrown(
+                level,
+                player,
+                target -> !isProtectedEntity(target) && !(target instanceof ServerPlayer sp && isGhost(sp.getUUID())),
                 "finlandia_bw_entity"
         );
         return InteractionResult.SUCCESS;

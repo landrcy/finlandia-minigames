@@ -83,8 +83,8 @@ class PillarsOfFortuneTest {
         assertEquals(3, PillarsLootPool.CUSTOM_ITEM_WEIGHT);
         assertEquals(3, PillarsLootPool.FIREBALL_WEIGHT);
         assertEquals(3, PillarsLootPool.BRIDGE_EGG_WEIGHT);
-        assertEquals(37, PillarsLootPool.getCustomItemCount());
-        assertEquals(37 * 3, PillarsLootPool.getCustomTotalWeight());
+        assertEquals(39, PillarsLootPool.getCustomItemCount());
+        assertEquals(39 * 3, PillarsLootPool.getCustomTotalWeight());
         assertTrue(PillarsLootPool.getNormalItemCount() >= 1000, "Pool should include all vanilla MC items!");
         assertEquals(PillarsLootPool.getNormalItemCount() + PillarsLootPool.getCustomTotalWeight(), PillarsLootPool.getTotalWeight());
 
@@ -157,7 +157,7 @@ class PillarsOfFortuneTest {
         var utilityOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.UTILITY);
         var meleeOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.MELEE);
         var toolsOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.TOOLS);
-        assertEquals(17, specialOffers.size());
+        assertEquals(22, specialOffers.size());
         assertEquals(11, utilityOffers.size());
         assertEquals(4, toolsOffers.size());
 
@@ -183,10 +183,10 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.BLAZE_ROD.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.FIRE_BLAZE_ROD, BedWarsShopCatalog.BLAZE_ROD.special());
 
-        // 4. Mace: 1 Emerald, 1 max durability
+        // 4. Mace: 2 Emeralds (doubled in v5.6.19), 1 max durability
         assertEquals(Items.MACE, BedWarsShopCatalog.MACE.icon());
         assertEquals(1, BedWarsShopCatalog.MACE.amount());
-        assertEquals(1, BedWarsShopCatalog.MACE.cost());
+        assertEquals(2, BedWarsShopCatalog.MACE.cost());
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.MACE.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.MACE, BedWarsShopCatalog.MACE.special());
 
@@ -231,10 +231,10 @@ class PillarsOfFortuneTest {
         assertFalse(meleeOffers.stream().anyMatch(o -> "kb_stick_3".equals(o.id())));
         assertFalse(specialOffers.stream().anyMatch(o -> "kb_stick_3".equals(o.id())));
 
-        // 11. Sonic Boom (Warden's Heart): 1 use, 4 Emeralds, 20s cooldown, 1s Slowness zoom charge, 20-block range, 7 hearts (14 HP)
+        // 11. Sonic Boom (Warden's Heart): 1 use, 6 Emeralds (+50% in v5.6.19), 20s cooldown, 1s Slowness zoom charge, 20-block range, 7 hearts (14 HP)
         assertEquals("Sonic Boom", BedWarsShopCatalog.SONIC_BOOM.name());
         assertEquals(1, BedWarsShopCatalog.SONIC_BOOM.amount());
-        assertEquals(4, BedWarsShopCatalog.SONIC_BOOM.cost());
+        assertEquals(6, BedWarsShopCatalog.SONIC_BOOM.cost());
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.SONIC_BOOM.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.SONIC_BOOM, BedWarsShopCatalog.SONIC_BOOM.special());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.SONIC_BOOM));
@@ -254,11 +254,11 @@ class PillarsOfFortuneTest {
         assertTrue(io.github.landrcy.finlandia.bedwars.SonicBoomAbility.KNOCKBACK_HORIZONTAL >= 2.8);
         assertTrue(io.github.landrcy.finlandia.bedwars.SonicBoomAbility.CHARGE_SLOWNESS_AMPLIFIER >= 4);
 
-        // 12. Slap Fish: 7 durability, Knockback IV, 3 Emeralds
+        // 12. Slap Fish: 7 durability, Knockback IV, 6 Emeralds
         assertEquals("Slap Fish", BedWarsShopCatalog.SLAP_FISH.name());
         assertEquals(Items.COD, BedWarsShopCatalog.SLAP_FISH.icon());
         assertEquals(1, BedWarsShopCatalog.SLAP_FISH.amount());
-        assertEquals(3, BedWarsShopCatalog.SLAP_FISH.cost());
+        assertEquals(6, BedWarsShopCatalog.SLAP_FISH.cost());
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.SLAP_FISH.currency());
         assertEquals(BedWarsShopCatalog.SpecialKind.SLAP_FISH, BedWarsShopCatalog.SLAP_FISH.special());
         assertTrue(specialOffers.contains(BedWarsShopCatalog.SLAP_FISH));
@@ -352,7 +352,7 @@ class PillarsOfFortuneTest {
         assertTrue(utilityOffers.contains(BedWarsShopCatalog.SPONGE));
         assertTrue(BedWarsShopCatalog.isSponge(BedWarsShopCatalog.createSponges(4)));
 
-        // 16. Void Totem (2 Emeralds, ★ Special, concise description, -1 heart container per activation for that life!)
+        // 16. Void Totem (2 Emeralds, ★ Special, concise description, -2 heart containers per activation for that life!)
         assertEquals(2, BedWarsShopCatalog.VOID_TOTEM.cost());
         assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.VOID_TOTEM.currency());
         assertEquals("Saves you from the Void once, then vanishes.", BedWarsShopCatalog.VOID_TOTEM.description());
@@ -362,11 +362,11 @@ class PillarsOfFortuneTest {
         assertFalse(voidTotem.has(net.minecraft.core.component.DataComponents.DEATH_PROTECTION));
         assertEquals(20, io.github.landrcy.finlandia.bedwars.BedWarsSession.VOID_TOTEM_BLINDNESS_TICKS);
         assertEquals(6.0f, io.github.landrcy.finlandia.bedwars.BedWarsSession.VOID_TOTEM_RESCUE_HP);
-        assertEquals(2.0, io.github.landrcy.finlandia.bedwars.BedWarsSession.VOID_TOTEM_HEART_PENALTY_HP);
+        assertEquals(4.0, io.github.landrcy.finlandia.bedwars.BedWarsSession.VOID_TOTEM_HEART_PENALTY_HP);
 
-        // 17. Frozen Fireball (1 Fireball + 2 Diamonds, ★ Special, Slowness II 3s, walking crack stages 0..9!)
-        assertEquals(2, BedWarsShopCatalog.FROZEN_FIREBALL.cost());
-        assertEquals(BedWarsShopCatalog.Currency.DIAMOND, BedWarsShopCatalog.FROZEN_FIREBALL.currency());
+        // 17. Frozen Fireball (1 Fireball + 6 Gold, ★ Special, Slowness II 3s, walking crack stages 0..9!)
+        assertEquals(6, BedWarsShopCatalog.FROZEN_FIREBALL.cost());
+        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.FROZEN_FIREBALL.currency());
         assertTrue(BedWarsShopCatalog.FROZEN_FIREBALL.hasExtraCost());
         assertEquals(Items.FIRE_CHARGE, BedWarsShopCatalog.FROZEN_FIREBALL.extraCostItem());
         assertEquals(1, BedWarsShopCatalog.FROZEN_FIREBALL.extraCostAmount());
@@ -386,9 +386,9 @@ class PillarsOfFortuneTest {
         assertEquals(40, io.github.landrcy.finlandia.bedwars.BedWarsMobTracker.TURRET_LIFETIME_SECONDS);
         assertEquals(80, io.github.landrcy.finlandia.bedwars.BedWarsMobTracker.TURRET_SHOT_INTERVAL_TICKS);
 
-        // 19. Ride Pearl (1 Ender Pearl + 1 Diamond, ★ Special, ride while flying + zero pearl landing damage!)
-        assertEquals(1, BedWarsShopCatalog.RIDE_PEARL.cost());
-        assertEquals(BedWarsShopCatalog.Currency.DIAMOND, BedWarsShopCatalog.RIDE_PEARL.currency());
+        // 19. Ride Pearl (1 Ender Pearl + 3 Gold, ★ Special, ride while flying + zero pearl landing damage!)
+        assertEquals(3, BedWarsShopCatalog.RIDE_PEARL.cost());
+        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.RIDE_PEARL.currency());
         assertTrue(BedWarsShopCatalog.RIDE_PEARL.hasExtraCost());
         assertEquals(Items.ENDER_PEARL, BedWarsShopCatalog.RIDE_PEARL.extraCostItem());
         assertEquals(1, BedWarsShopCatalog.RIDE_PEARL.extraCostAmount());
@@ -422,46 +422,100 @@ class PillarsOfFortuneTest {
         stateCheck.resetVoidTotemHeartsLost();
         assertEquals(0, stateCheck.getVoidTotemHeartsLost());
 
+        // 21. Bouncy Ball (32 for 1 Emerald, ★ Special, hand 0.5 heart + Bow 1 full heart + 3 bounces!)
+        assertEquals("Bouncy Ball", BedWarsShopCatalog.BOUNCY_BALL.name());
+        assertEquals(32, BedWarsShopCatalog.BOUNCY_BALL.amount());
+        assertEquals(1, BedWarsShopCatalog.BOUNCY_BALL.cost());
+        assertEquals(BedWarsShopCatalog.Currency.EMERALD, BedWarsShopCatalog.BOUNCY_BALL.currency());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.BOUNCY_BALL));
+        assertTrue(BedWarsShopCatalog.isBouncyBall(BedWarsShopCatalog.createBouncyBall(32)));
+        assertFalse(BedWarsShopCatalog.isBouncyBall(new ItemStack(Items.SLIME_BALL)));
+        assertEquals(3, io.github.landrcy.finlandia.core.BouncyBallHelper.MAX_BOUNCES);
+        assertEquals(1.0f, io.github.landrcy.finlandia.core.BouncyBallHelper.HAND_DAMAGE, 0.001f);
+        assertEquals(2.0f, io.github.landrcy.finlandia.core.BouncyBallHelper.BOW_DAMAGE, 0.001f);
+        assertTrue(io.github.landrcy.finlandia.core.BouncyBallHelper.BOW_MAX_SPEED
+                > io.github.landrcy.finlandia.core.BouncyBallHelper.HAND_THROW_SPEED);
+
+        // 22. Bouncy Bridge Egg (2 Bridge Eggs + 2 Bouncy Balls, ★ Special)
+        assertEquals("Bouncy Bridge Egg", BedWarsShopCatalog.BOUNCY_BRIDGE_EGG.name());
+        assertEquals(1, BedWarsShopCatalog.BOUNCY_BRIDGE_EGG.amount());
+        assertEquals(2, BedWarsShopCatalog.BOUNCY_BRIDGE_EGG.costs().size());
+        assertEquals(2, BedWarsShopCatalog.BOUNCY_BRIDGE_EGG.costs().get(0).amount());
+        assertEquals(BedWarsShopCatalog.ID_BRIDGE_EGG, BedWarsShopCatalog.BOUNCY_BRIDGE_EGG.costs().get(0).requiredCustomTag());
+        assertEquals(2, BedWarsShopCatalog.BOUNCY_BRIDGE_EGG.costs().get(1).amount());
+        assertEquals(BedWarsShopCatalog.ID_BOUNCY_BALL, BedWarsShopCatalog.BOUNCY_BRIDGE_EGG.costs().get(1).requiredCustomTag());
+        assertTrue(specialOffers.contains(BedWarsShopCatalog.BOUNCY_BRIDGE_EGG));
+        assertTrue(BedWarsShopCatalog.isBouncyBridgeEgg(BedWarsShopCatalog.createBouncyBridgeEgg(1)));
+        assertFalse(BedWarsShopCatalog.isBouncyBridgeEgg(BedWarsShopCatalog.createBridgeEgg()));
+
+        // 23. Permanent Netherite Armor (6e + 6d + 6g + 6i, unlocked dynamically ONLY after Diamond Armor!)
+        var armorOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.ARMOR);
+        assertFalse(armorOffers.contains(BedWarsShopCatalog.NETHERITE_ARMOR),
+                "Netherite Armor must not appear in base Armor tab before Diamond Armor is owned");
+        assertEquals(4, BedWarsShopCatalog.NETHERITE_ARMOR.costs().size());
+        assertEquals(6, BedWarsShopCatalog.NETHERITE_ARMOR.costs().get(0).amount());
+        assertEquals(Items.EMERALD, BedWarsShopCatalog.NETHERITE_ARMOR.costs().get(0).item());
+        assertEquals(6, BedWarsShopCatalog.NETHERITE_ARMOR.costs().get(1).amount());
+        assertEquals(Items.DIAMOND, BedWarsShopCatalog.NETHERITE_ARMOR.costs().get(1).item());
+        assertEquals(6, BedWarsShopCatalog.NETHERITE_ARMOR.costs().get(2).amount());
+        assertEquals(Items.GOLD_INGOT, BedWarsShopCatalog.NETHERITE_ARMOR.costs().get(2).item());
+        assertEquals(6, BedWarsShopCatalog.NETHERITE_ARMOR.costs().get(3).amount());
+        assertEquals(Items.IRON_INGOT, BedWarsShopCatalog.NETHERITE_ARMOR.costs().get(3).item());
+        stateCheck.setArmorTier(io.github.landrcy.finlandia.bedwars.BedWarsPlayerState.ARMOR_NETHERITE);
+        assertEquals(4, stateCheck.getArmorTier());
+
+        // Verify NO static Item Shop tab offer costs Diamonds anymore (replaced with 3x Gold; only Netherite Armor unlock uses Diamonds!)
+        for (var tab : BedWarsShopCatalog.ShopTab.values()) {
+            for (var offer : BedWarsShopCatalog.getOffersForTab(tab)) {
+                for (var costEntry : offer.costs()) {
+                    assertFalse(costEntry.item() == Items.DIAMOND,
+                            "Item shop offer should not use Diamonds: " + offer.id());
+                }
+            }
+        }
+
         // Verify dual-cost icon badge NBT tags (primary currency + extra item registry ID & count!)
         var fbBadge = BedWarsShopCatalog.createFrozenFireballPreview();
-        BedWarsShopCatalog.tagShopCostBadge(fbBadge,
-                BedWarsShopCatalog.FROZEN_FIREBALL.currency(), BedWarsShopCatalog.FROZEN_FIREBALL.cost(),
-                BedWarsShopCatalog.FROZEN_FIREBALL.extraCostItem(), BedWarsShopCatalog.FROZEN_FIREBALL.extraCostAmount());
+        BedWarsShopCatalog.tagShopCostBadge(fbBadge, BedWarsShopCatalog.FROZEN_FIREBALL);
         var fbTag = fbBadge.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
-        assertEquals(2, fbTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0));
-        assertEquals("diamond", fbTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""));
+        assertEquals(6, fbTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0));
+        assertEquals("gold", fbTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""));
         assertEquals(1, fbTag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0));
         assertEquals("minecraft:fire_charge", fbTag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, ""));
 
         var rpBadge = BedWarsShopCatalog.createRidePearlPreview();
-        BedWarsShopCatalog.tagShopCostBadge(rpBadge,
-                BedWarsShopCatalog.RIDE_PEARL.currency(), BedWarsShopCatalog.RIDE_PEARL.cost(),
-                BedWarsShopCatalog.RIDE_PEARL.extraCostItem(), BedWarsShopCatalog.RIDE_PEARL.extraCostAmount());
+        BedWarsShopCatalog.tagShopCostBadge(rpBadge, BedWarsShopCatalog.RIDE_PEARL);
         var rpTag = rpBadge.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
-        assertEquals(1, rpTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0));
-        assertEquals("diamond", rpTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""));
+        assertEquals(3, rpTag.getIntOr(BedWarsShopCatalog.SHOP_COST_TAG, 0));
+        assertEquals("gold", rpTag.getStringOr(BedWarsShopCatalog.SHOP_CURRENCY_TAG, ""));
         assertEquals(1, rpTag.getIntOr(BedWarsShopCatalog.SHOP_EXTRA_COST_TAG, 0));
         assertEquals("minecraft:ender_pearl", rpTag.getStringOr(BedWarsShopCatalog.SHOP_EXTRA_ITEM_TAG, ""));
 
-        // Verify custom Frozen Fireball, Void Totem, Ride Pearl & Master Tool textures + MC 26.3 item/model JSONs exist on classpath
+        // Verify custom textures + MC 26.3 item/model JSONs exist on classpath (including Bouncy Ball & Bouncy Bridge Egg!)
         for (String extraAsset : new String[]{
                 "assets/finlandia/textures/item/frozen_fireball.png",
                 "assets/finlandia/textures/item/void_totem.png",
                 "assets/finlandia/textures/item/ride_pearl.png",
                 "assets/finlandia/textures/item/master_tool.png",
+                "assets/finlandia/textures/item/bouncy_ball.png",
+                "assets/finlandia/textures/item/bouncy_bridge_egg.png",
                 "assets/finlandia/items/frozen_fireball.json",
                 "assets/finlandia/items/void_totem.json",
                 "assets/finlandia/items/ride_pearl.json",
                 "assets/finlandia/items/master_tool.json",
+                "assets/finlandia/items/bouncy_ball.json",
+                "assets/finlandia/items/bouncy_bridge_egg.json",
                 "assets/finlandia/models/item/frozen_fireball.json",
                 "assets/finlandia/models/item/void_totem.json",
                 "assets/finlandia/models/item/ride_pearl.json",
-                "assets/finlandia/models/item/master_tool.json"
+                "assets/finlandia/models/item/master_tool.json",
+                "assets/finlandia/models/item/bouncy_ball.json",
+                "assets/finlandia/models/item/bouncy_bridge_egg.json"
         }) {
             assertTrue(getClass().getClassLoader().getResource(extraAsset) != null, "Missing custom asset: " + extraAsset);
         }
 
-        // ALL 17 custom items live ONLY in ★ Special (plus Melee for KB II & Tools for Master Tool) — NEVER on Quick Buy or classic Utility!
+        // ALL 22 custom items live ONLY in ★ Special (plus Melee for KB II & Tools for Master Tool) — NEVER on Quick Buy or classic Utility!
         for (BedWarsShopCatalog.ShopOffer custom : specialOffers) {
             assertFalse(quickBuyOffers.contains(custom), "Custom item should not appear on Quick Buy: " + custom.id());
             assertFalse(utilityOffers.contains(custom), "Custom item should not appear in Utility: " + custom.id());
