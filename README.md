@@ -1,11 +1,19 @@
-# • finlandia • Minigames Mod (`v5.6.17`)
+# • finlandia • Minigames Mod (`v5.6.18`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **3 New Custom Defense Blocks** (**Electric Fence**, **Bramble Brick** & **Aegis Block**), **12 Bed Wars Maps** (every single base has a **Team Chest**, **Ender Chest**, **0 launch pads**, spacious multi-layer bed defense clearance, and **ray-attenuated End Stone TNT blast resistance**!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), **FFA** with an **Unbreakable Diamond Axe** in the default PvP kit, an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 37 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **Authentic Minecraft `16×16×16` (1,352-Ray) Blast Resistance Physics** for Bed Wars & Pillars explosions, **3 Custom Defense Blocks** (**Electric Fence**, **Bramble Brick** & **Aegis Block**), **12 Bed Wars Maps** (every single base has a **Team Chest**, **Ender Chest**, **0 launch pads**, and spacious multi-layer bed defense clearance!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), **FFA** with an **Unbreakable Diamond Axe** in the default PvP kit, an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 37 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.16` → **`5.6.17`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.17` → **`5.6.18`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.18`
+- **Authentic Minecraft `16×16×16` (1,352-Ray) Explosion & Blast Resistance Physics ([`FireballRules`](src/main/java/io/github/landrcy/finlandia/core/FireballRules.java), [`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java), [`PillarsOfFortuneGame`](src/main/java/io/github/landrcy/finlandia/pillars/PillarsOfFortuneGame.java))**:
+  - Replaced flat sphere block wipes with Minecraft Java Edition's real **1,352-ray** blast attenuation engine (`0.3`m step, `0.225` air decay, `(R + 0.3) × 0.3` per-block & fluid resistance absorption).
+  - **Fireballs (`power = 1.9`)** now break Wool & outer Wood while **never phasing through** End Stone, Terracotta, Water, Blast-Proof Glass, Obsidian, Electric Fence, Bramble Brick, or Aegis walls!
+  - **TNT (`power = 3.8`)** still damages **End Stone (`9.0`)**, **Wood (`3.0`)**, **Electric Fence (`5.5`)**, **Bramble Brick (`4.5`)**, and **Aegis Block (`5.5`, cracks ward on 1st TNT and explodes on 2nd TNT)** while outer layers absorb shockwaves and **shield inner defense layers behind them** — and **Water (`100`)** now properly stops explosions!
+- **Electric Fence Buff ([`ElectricFenceBlock`](src/main/java/io/github/landrcy/finlandia/block/ElectricFenceBlock.java))**:
+  - Increased contact shock damage to **1 full heart (`2.0` HP)** (still hurts everyone who touches it, including the placer) and added a **tiny synced electric jolt knockback** away from the bars.
 
 ## What's New in `v5.6.17`
 - **3 New Custom Defense Blocks (Bed Wars `Blocks` Shop Tab & Pillars of Fortune 3× Custom Loot Pool)**:

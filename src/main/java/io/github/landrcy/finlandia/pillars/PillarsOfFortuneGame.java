@@ -982,26 +982,18 @@ public final class PillarsOfFortuneGame implements FinlandiaGame {
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, origin.x, origin.y, origin.z, 1, 0, 0, 0, 0);
         SoundHelper.playAll(getOnlineParticipants(level.getServer()), SoundEvents.GENERIC_EXPLODE, 0.9f, 1.0f);
 
-        // 1. Selective soft-block destruction (spares Bedrock, Stone, End Stone, Terracotta, Obsidian, etc.)
-        int r = (int) Math.ceil(blockRadius);
-        BlockPos center = BlockPos.containing(origin);
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dy = -r; dy <= r; dy++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    BlockPos bp = center.offset(dx, dy, dz);
-                    if (Vec3.atCenterOf(bp).distanceToSqr(origin) > blockRadius * blockRadius) {
-                        continue;
-                    }
-                    if (PillarsArenaBuilder.isProtectedPillarBlock(bp)) {
-                        continue;
-                    }
-                    BlockState bs = level.getBlockState(bp);
-                    if (FireballRules.isFireballDestructible(bs, false)) {
-                        level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                        placedBlocks.remove(bp);
-                    }
-                }
-            }
+        // 1. Authentic 16x16x16 raytraced soft-block destruction (spares Bedrock, Stone, End Stone, Terracotta, Obsidian, Water, etc. and shields behind them!)
+        var blastResult = FireballRules.computeRaytracedExplosion(
+                level,
+                origin,
+                1.9f,
+                true,
+                false,
+                bp -> !PillarsArenaBuilder.isProtectedPillarBlock(bp)
+        );
+        for (BlockPos bp : blastResult.blocksToBreak()) {
+            level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            placedBlocks.remove(bp);
         }
 
         // 2. Explosion damage + strong synced knockback to EVERYONE (self, other players, and mobs!)

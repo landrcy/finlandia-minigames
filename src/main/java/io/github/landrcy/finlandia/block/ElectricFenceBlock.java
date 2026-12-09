@@ -29,13 +29,18 @@ import java.util.function.Function;
 
 /**
  * <b>Electric Fence</b> ({@code finlandia:electric_fence}): glowing cyan iron bars that zap
- * <em>anyone</em> who touches them — including whoever placed them — for half a heart ({@code 1.0f} HP),
- * and take exactly <b>2.0 seconds</b> ({@code 40} ticks) to break with any iron tool.
+ * <em>anyone</em> who touches them — including whoever placed them — for <b>1 full heart</b>
+ * ({@code 2.0f} HP) with a tiny electric jolt knockback, and take exactly <b>2.0 seconds</b>
+ * ({@code 40} ticks) to break with any iron tool.
  */
 public final class ElectricFenceBlock extends IronBarsBlock {
 
-    /** Half a heart of damage on contact (1.0 HP). */
-    public static final float TOUCH_DAMAGE = 1.0f;
+    /** One full heart of damage on contact (2.0 HP). */
+    public static final float TOUCH_DAMAGE = 2.0f;
+
+    /** Tiny electric jolt pushback applied on contact. */
+    public static final double KNOCKBACK_HORIZONTAL = 0.28;
+    public static final double KNOCKBACK_VERTICAL = 0.14;
 
     /** Exact break duration with any iron tool: 2.0 seconds = 40 ticks. */
     public static final int IRON_TOOL_BREAK_TICKS = 40;
@@ -78,8 +83,8 @@ public final class ElectricFenceBlock extends IronBarsBlock {
     }
 
     /**
-     * Shocks any living entity touching the fence for {@value #TOUCH_DAMAGE} HP (half a heart),
-     * regardless of team or who placed the fence.
+     * Shocks any living entity touching the fence for {@value #TOUCH_DAMAGE} HP (1 full heart)
+     * plus a tiny electric jolt knockback away from the bars, regardless of team or placer.
      */
     public static boolean shockEntity(Level level, BlockPos pos, Entity entity) {
         if (!(level instanceof ServerLevel serverLevel)) {
@@ -100,6 +105,33 @@ public final class ElectricFenceBlock extends IronBarsBlock {
         boolean hurt = living.hurtServer(serverLevel, serverLevel.damageSources().magic(), TOUCH_DAMAGE);
         if (hurt) {
             LAST_SHOCK_TICK.put(living.getUUID(), now);
+
+            // Apply a tiny crisp jolt knockback away from the fence center
+            double dx = living.getX() - (pos.getX() + 0.5);
+            double dz = living.getZ() - (pos.getZ() + 0.5);
+            double horizLen = Math.hypot(dx, dz);
+            double nx;
+            double nz;
+            if (horizLen > 1.0e-4) {
+                nx = dx / horizLen;
+                nz = dz / horizLen;
+            } else {
+                // Standing straight on top of the post: nudge gently opposite their look direction
+                double yawRad = Math.toRadians(living.getYRot());
+                nx = Math.sin(yawRad);
+                nz = -Math.cos(yawRad);
+            }
+            var cur = living.getDeltaMovement();
+            living.setDeltaMovement(
+                    cur.x * 0.25 + nx * KNOCKBACK_HORIZONTAL,
+                    Math.max(cur.y, KNOCKBACK_VERTICAL),
+                    cur.z * 0.25 + nz * KNOCKBACK_HORIZONTAL
+            );
+            living.syncVelocity = true;
+            if (living instanceof net.minecraft.server.level.ServerPlayer sp && sp.connection != null) {
+                sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(sp));
+            }
+
             serverLevel.sendParticles(
                     ParticleTypes.ELECTRIC_SPARK,
                     living.getX(),

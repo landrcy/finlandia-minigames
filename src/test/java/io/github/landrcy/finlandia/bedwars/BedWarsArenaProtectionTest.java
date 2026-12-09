@@ -428,7 +428,20 @@ class BedWarsArenaProtectionTest {
 
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.ELECTRIC_FENCE.currency());
         assertEquals(2, BedWarsShopCatalog.ELECTRIC_FENCE.cost());
-        assertEquals(1.0f, io.github.landrcy.finlandia.block.ElectricFenceBlock.TOUCH_DAMAGE, 0.0001f);
+        assertEquals(2.0f, io.github.landrcy.finlandia.block.ElectricFenceBlock.TOUCH_DAMAGE, 0.0001f);
+        assertTrue(io.github.landrcy.finlandia.block.ElectricFenceBlock.KNOCKBACK_HORIZONTAL > 0.1
+                && io.github.landrcy.finlandia.block.ElectricFenceBlock.KNOCKBACK_HORIZONTAL < 0.5,
+                "Electric Fence should deal a tiny knockback jolt");
+
+        // Verify authentic blast resistance values (Water=100, Blast-Proof Glass=3.6M, End Stone=9, Terracotta=4.2, Wood=3, Wool=0.8)
+        var water = net.minecraft.world.level.block.Blocks.WATER.defaultBlockState();
+        assertTrue(io.github.landrcy.finlandia.core.FireballRules.getEffectiveBlastResistance(water, water.getFluidState(), true) >= 100.0f);
+        var glass = net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState();
+        assertTrue(io.github.landrcy.finlandia.core.FireballRules.getEffectiveBlastResistance(glass, glass.getFluidState(), true) >= 1000000.0f);
+        var endStone = net.minecraft.world.level.block.Blocks.END_STONE.defaultBlockState();
+        assertEquals(9.0f, io.github.landrcy.finlandia.core.FireballRules.getEffectiveBlastResistance(endStone, endStone.getFluidState(), true), 0.01f);
+        assertTrue(io.github.landrcy.finlandia.core.FireballRules.isTntDestructible(endStone, true));
+        assertFalse(io.github.landrcy.finlandia.core.FireballRules.isTntDestructible(glass, true));
 
         // Exact 2.0 seconds (40 ticks => 0.025f per tick) with ANY iron tool (including Master Tool!)
         float expectedIron = 1.0f / 40.0f;

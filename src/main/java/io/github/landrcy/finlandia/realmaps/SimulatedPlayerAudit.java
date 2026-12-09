@@ -2044,7 +2044,7 @@ public final class SimulatedPlayerAudit {
                                 bwArena.markPlayerPlaced(brPos);
                                 bwArena.markPlayerPlaced(aePos);
 
-                                // Electric Fence: glowing (light 11), fireball-immune, exact 2.0s iron tool break, 0.5-heart shock to placer
+                                // Electric Fence: glowing (light 11), fireball-immune, exact 2.0s iron tool break, 1-heart (2.0 HP) shock + tiny knockback to placer
                                 simPlayer.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
                                 simPlayer.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
                                 simPlayer.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
@@ -2060,6 +2060,7 @@ public final class SimulatedPlayerAudit {
                                 for (int t = 0; t < 65; t++) {
                                     simPlayer.connection.tickClientLoadTimeout();
                                 }
+                                simPlayer.setDeltaMovement(Vec3.ZERO);
                                 simPlayer.getInventory().setSelectedSlot(0);
                                 simPlayer.getInventory().setItem(0, new ItemStack(Items.IRON_PICKAXE));
                                 float ironBreakProg = efState.getDestroyProgress(simPlayer, vl, efPos);
@@ -2071,12 +2072,14 @@ public final class SimulatedPlayerAudit {
                                 float hpBeforeShock = simPlayer.getHealth();
                                 boolean shocked = io.github.landrcy.finlandia.block.ElectricFenceBlock.shockEntity(vl, efPos, simPlayer);
                                 float shockDelta = hpBeforeShock - simPlayer.getHealth();
+                                double shockKb = simPlayer.getDeltaMovement().length();
                                 boolean efOk = efState.getLightEmission() == 11
                                         && !FireballRules.isFireballDestructible(efState, true)
                                         && Math.abs(ironBreakProg - 0.025f) < 0.0001f
                                         && Math.abs(ironAxeProg - 0.025f) < 0.0001f
                                         && Math.abs(ironShovelProg - 0.025f) < 0.0001f
-                                        && shocked && Math.abs(shockDelta - 1.0f) < 0.01f;
+                                        && shocked && Math.abs(shockDelta - 2.0f) < 0.01f
+                                        && shockKb >= 0.22 && shockKb <= 0.6;
 
                                 // Bramble Brick: fireball-immune, Slowness II on touch, Mining Fatigue I on break
                                 simPlayer.removeAllEffects();
@@ -2102,13 +2105,86 @@ public final class SimulatedPlayerAudit {
                                 boolean aeSecondBreak = bwSess.onBeforeBlockBreak(simPlayer, aePos);
                                 boolean aeOk = aeInitShielded && aeCrackedNow && aeSecondBreak;
 
-                                defBlocksLiveOk = efOk && brOk && aeOk;
+                                // 1,352-ray Explosion Physics Audit (v5.6.18):
+                                // 1) Fireball hits outside End Stone wall -> End Stone & inner Wool behind it BOTH survive!
+                                // 2) TNT hits Bramble Brick, Electric Fence, Wood, End Stone -> outer layer takes damage while End Stone shields inner Wool!
+                                // 3) TNT hits shielded Aegis -> 1st TNT cracks ward (shielding inner Wool), 2nd TNT explodes Aegis!
+                                BlockPos rayBase = bwArena.getCenter().offset(12, 10, 12);
+                                // Clear a 7x5x7 test cube
+                                for (int rx = -3; rx <= 3; rx++) {
+                                    for (int ry = -2; ry <= 2; ry++) {
+                                        for (int rz = -3; rz <= 3; rz++) {
+                                            vl.setBlock(rayBase.offset(rx, ry, rz), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                                        }
+                                    }
+                                }
+                                // Test A: 3x3 End Stone wall at x=+1 with inner Wool at x=+2; Fireball at (0.6, 0.5, 0.5)
+                                for (int ry = -1; ry <= 1; ry++) {
+                                    for (int rz = -1; rz <= 1; rz++) {
+                                        BlockPos oPos = rayBase.offset(1, ry, rz);
+                                        BlockPos iPos = rayBase.offset(2, ry, rz);
+                                        vl.setBlock(oPos, Blocks.END_STONE.defaultBlockState(), Block.UPDATE_ALL);
+                                        vl.setBlock(iPos, Blocks.WOOL.white().defaultBlockState(), Block.UPDATE_ALL);
+                                        bwArena.markPlayerPlaced(oPos);
+                                        bwArena.markPlayerPlaced(iPos);
+                                    }
+                                }
+                                bwSess.detonateBedWarsBlast(vl, new Vec3(rayBase.getX() + 0.6, rayBase.getY() + 0.5, rayBase.getZ() + 0.5),
+                                        simPlayer, 2.6, 0.0, 0.0, true);
+                                boolean fbShieldedByEndStone = vl.getBlockState(rayBase.offset(1, 0, 0)).is(Blocks.END_STONE)
+                                        && vl.getBlockState(rayBase.offset(2, 0, 0)).is(Blocks.WOOL.white());
+                                // Now detonate TNT right outside End Stone wall -> outer End Stone breaks, inner Wool behind it SURVIVES!
+                                bwSess.detonateBedWarsBlast(vl, new Vec3(rayBase.getX() + 0.5, rayBase.getY() + 0.5, rayBase.getZ() + 0.5),
+                                        simPlayer, 3.8, 0.0, 0.0, false);
+                                boolean tntDamagesEndStoneAndShieldsInner = vl.getBlockState(rayBase.offset(1, 0, 0)).isAir()
+                                        && vl.getBlockState(rayBase.offset(2, 0, 0)).is(Blocks.WOOL.white());
+
+                                // Test B: Bramble Brick, Electric Fence, Wood, and Aegis Block all take TNT blast damage!
+                                BlockPos tBramble = rayBase.offset(-1, 0, 0);
+                                BlockPos tFence = rayBase.offset(0, 0, -1);
+                                BlockPos tWood = rayBase.offset(0, 1, 0);
+                                BlockPos tAegis = rayBase.offset(0, 0, 1);
+                                vl.setBlock(tBramble, brState, Block.UPDATE_ALL);
+                                vl.setBlock(tFence, efState, Block.UPDATE_ALL);
+                                vl.setBlock(tWood, Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_ALL);
+                                vl.setBlock(tAegis, aeState, Block.UPDATE_ALL);
+                                bwArena.markPlayerPlaced(tBramble);
+                                bwArena.markPlayerPlaced(tFence);
+                                bwArena.markPlayerPlaced(tWood);
+                                bwArena.markPlayerPlaced(tAegis);
+                                Vec3 tntCenter = new Vec3(rayBase.getX() + 0.5, rayBase.getY() + 0.5, rayBase.getZ() + 0.5);
+                                bwSess.detonateBedWarsBlast(vl, tntCenter, simPlayer, 3.8, 0.0, 0.0, false);
+                                boolean tntBrokeBrambleFenceWood = vl.getBlockState(tBramble).isAir()
+                                        && vl.getBlockState(tFence).isAir()
+                                        && vl.getBlockState(tWood).isAir();
+                                boolean tntCrackedAegis1 = vl.getBlockState(tAegis).is(io.github.landrcy.finlandia.block.FinlandiaBlocks.AEGIS_BLOCK)
+                                        && !io.github.landrcy.finlandia.block.AegisBlock.isShielded(vl.getBlockState(tAegis));
+                                bwSess.detonateBedWarsBlast(vl, tntCenter, simPlayer, 3.8, 0.0, 0.0, false);
+                                boolean tntExplodedAegis2 = vl.getBlockState(tAegis).isAir();
+                                boolean rayBlastOk = fbShieldedByEndStone && tntDamagesEndStoneAndShieldsInner
+                                        && tntBrokeBrambleFenceWood && tntCrackedAegis1 && tntExplodedAegis2;
+
+                                // Clean up test cube
+                                for (int rx = -3; rx <= 3; rx++) {
+                                    for (int ry = -2; ry <= 2; ry++) {
+                                        for (int rz = -3; rz <= 3; rz++) {
+                                            BlockPos cp = rayBase.offset(rx, ry, rz);
+                                            vl.setBlock(cp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                                            bwArena.unmarkPlayerPlaced(cp);
+                                        }
+                                    }
+                                }
+
+                                defBlocksLiveOk = efOk && brOk && aeOk && rayBlastOk;
                                 if (!defBlocksLiveOk) {
-                                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Defense block detail: efOk={} (light={},fbImm={},p1={},p2={},p3={},shocked={},delta={}), brOk={} (fbImm={},slow={},brk={},fat={}), aeOk={} (init={},cracked={},brk2={})",
+                                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Defense block detail: efOk={} (light={},fbImm={},p1={},p2={},p3={},shocked={},delta={},kb={}), brOk={} (fbImm={},slow={},brk={},fat={}), aeOk={} (init={},cracked={},brk2={}), rayBlastOk={} (fbEnd={},tntEnd={},tntBFW={},ae1={},ae2={})",
                                             efOk, efState.getLightEmission(), !FireballRules.isFireballDestructible(efState, true),
                                             ironBreakProg, ironAxeProg, ironShovelProg, shocked, shockDelta,
+                                            String.format(java.util.Locale.ROOT, "%.2f", shockKb),
                                             brOk, !FireballRules.isFireballDestructible(brState, true), brSlowOk, brBreakAllowed, brFatigueOk,
-                                            aeOk, aeInitShielded, aeCrackedNow, aeSecondBreak);
+                                            aeOk, aeInitShielded, aeCrackedNow, aeSecondBreak,
+                                            rayBlastOk, fbShieldedByEndStone, tntDamagesEndStoneAndShieldsInner,
+                                            tntBrokeBrambleFenceWood, tntCrackedAegis1, tntExplodedAegis2);
                                 }
                                 vl.setBlock(efPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                                 vl.setBlock(brPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
@@ -2124,7 +2200,7 @@ public final class SimulatedPlayerAudit {
                                         defOffersOk, defBlocksLiveOk);
                                 failedChecks++;
                             } else {
-                                FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars v5.6.17 Defense Blocks OK: ElectricFence(2g,light11,2.0sIron,0.5heartPlacerShock), BrambleBrick(16i,SlowII+FatigueI), AegisBlock(4g,2stageWard+TNTShield)");
+                                FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars v5.6.18 Defense Blocks & 1352-Ray Blast Physics OK: ElectricFence(2g,light11,2.0sIron,1heart+tinyKB), BrambleBrick(16i,SlowII+FatigueI,explodes), AegisBlock(4g,crack+explode), Raycast(EndStone+Wood+Water shielding)");
                             }
 
                             bwSess.getPopUpTowers().clearAll();

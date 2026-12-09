@@ -103,7 +103,7 @@ public final class FinlandiaBlocks {
                 ELECTRIC_FENCE_KEY,
                 new ElectricFenceBlock(BlockBehaviour.Properties.of()
                         .setId(ELECTRIC_FENCE_KEY)
-                        .strength(4.0f, 12.0f)
+                        .strength(4.0f, 5.5f)
                         .noOcclusion()
                         .noLootTable()
                         .lightLevel(state -> 11)
@@ -123,7 +123,7 @@ public final class FinlandiaBlocks {
                 BRAMBLE_BRICK_KEY,
                 new BrambleBrickBlock(BlockBehaviour.Properties.of()
                         .setId(BRAMBLE_BRICK_KEY)
-                        .strength(3.5f, 10.0f)
+                        .strength(3.5f, 4.5f)
                         .noLootTable()
                         .sound(SoundType.DEEPSLATE_BRICKS))
         );
@@ -141,7 +141,7 @@ public final class FinlandiaBlocks {
                 AEGIS_BLOCK_KEY,
                 new AegisBlock(BlockBehaviour.Properties.of()
                         .setId(AEGIS_BLOCK_KEY)
-                        .strength(2.5f, 18.0f)
+                        .strength(2.5f, 5.5f)
                         .noLootTable()
                         .lightLevel(state -> state.getValue(AegisBlock.SHIELDED) ? 9 : 2)
                         .sound(SoundType.AMETHYST))

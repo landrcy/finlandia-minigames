@@ -2673,7 +2673,7 @@ public final class BedWarsSession {
      *       Blast-Proof Glass, Nothing Blocks, and map terrain.</li>
      * </ul>
      */
-    private void detonateBedWarsBlast(
+    public void detonateBedWarsBlast(
             ServerLevel level,
             Vec3 origin,
             ServerPlayer sourcePlayer,
@@ -2685,58 +2685,22 @@ public final class BedWarsSession {
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, origin.x, origin.y, origin.z, 1, 0, 0, 0, 0);
         SoundHelper.playAll(getOnlineParticipants(), SoundEvents.GENERIC_EXPLODE, 0.85f, 1.0f);
 
-        int r = (int) Math.ceil(radius);
-        BlockPos centerBlock = BlockPos.containing(origin);
-        List<BlockPos> toBreak = new ArrayList<>();
-        List<BlockPos> toCrackAegis = new ArrayList<>();
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dy = -r; dy <= r; dy++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    BlockPos bp = centerBlock.offset(dx, dy, dz);
-                    double distSq = Vec3.atCenterOf(bp).distanceToSqr(origin);
-                    if (distSq > radius * radius) {
-                        continue;
-                    }
-                    if (!arena.isPlayerPlaced(bp)) {
-                        continue;
-                    }
-                    BlockState bs = level.getBlockState(bp);
-                    if (bs.isAir()) {
-                        continue;
-                    }
-                    if (isFireball) {
-                        if (!FireballRules.isFireballDestructible(bs, true)) {
-                            continue;
-                        }
-                    } else if (io.github.landrcy.finlandia.block.AegisBlock.isShielded(bs)) {
-                        double dist = Math.sqrt(distSq);
-                        double attenuation = computeTntRayAttenuation(level, origin, bp, radius - dist);
-                        if (dist + attenuation <= radius) {
-                            toCrackAegis.add(bp);
-                        }
-                        continue;
-                    } else {
-                        double maxBreakDist = tntEffectiveBreakRadius(bs.getBlock(), radius);
-                        if (maxBreakDist <= 0.0) {
-                            continue;
-                        }
-                        double dist = Math.sqrt(distSq);
-                        if (dist > maxBreakDist) {
-                            continue;
-                        }
-                        double attenuation = computeTntRayAttenuation(level, origin, bp, maxBreakDist - dist);
-                        if (dist + attenuation > maxBreakDist) {
-                            continue;
-                        }
-                    }
-                    toBreak.add(bp);
-                }
-            }
-        }
-        for (BlockPos bp : toCrackAegis) {
+        // Authentic Minecraft 16x16x16 (1,352-ray) blast-resistance explosion physics:
+        // Fireballs (power 1.9) break wool & outer wood while stopping on End Stone/Terracotta/Glass/Water;
+        // TNT (power 3.8) damages End Stone, Fence, Bramble, Aegis, Terracotta & Wood while outer shells shield inner layers!
+        float blastPower = isFireball ? 1.9f : (float) radius;
+        var blastResult = FireballRules.computeRaytracedExplosion(
+                level,
+                origin,
+                blastPower,
+                isFireball,
+                true,
+                arena::isPlayerPlaced
+        );
+        for (BlockPos bp : blastResult.aegisToCrack()) {
             io.github.landrcy.finlandia.block.AegisBlock.tryAbsorbBreak(level, bp, level.getBlockState(bp));
         }
-        for (BlockPos bp : toBreak) {
+        for (BlockPos bp : blastResult.blocksToBreak()) {
             level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             arena.unmarkPlayerPlaced(bp);
         }
