@@ -87,6 +87,7 @@ public final class RoundsGame implements FinlandiaGame {
         POINT_COUNTDOWN,
         FIGHTING,
         POINT_PAUSE,
+        ROUND_PAUSE,
         MATCH_END
     }
 
@@ -160,6 +161,7 @@ public final class RoundsGame implements FinlandiaGame {
 
     private static final int POINT_COUNTDOWN_TICKS = 3 * 20;
     private static final int POINT_PAUSE_TICKS = 50; // 2.5s
+    public static final int ROUND_PAUSE_TICKS = 60; // 3.0s smooth celebration before Perk Draft!
     private static final int MATCH_END_TICKS = 6 * 20;
 
     private final PlayerStateStore sharedStates;
@@ -186,6 +188,8 @@ public final class RoundsGame implements FinlandiaGame {
     private boolean soloPractice = false;
     private boolean openingDraftPending = false;
     private boolean currentDraftIsOpening = false;
+    private UUID pendingDraftLoserId = null;
+    private String roundPauseWinnerName = "";
     private int currentRoundNumber = 1;
     private int phaseTicksRemaining = 0;
     private int draftMaxTicks = 0;
@@ -238,7 +242,7 @@ public final class RoundsGame implements FinlandiaGame {
         return switch (state) {
             case LOBBY -> "WAITING (" + participants.size() + "/2)";
             case DRAFTING -> "CARD DRAFT";
-            case POINT_COUNTDOWN, FIGHTING, POINT_PAUSE -> "ROUND " + currentRoundNumber;
+            case POINT_COUNTDOWN, FIGHTING, POINT_PAUSE, ROUND_PAUSE -> "ROUND " + currentRoundNumber;
             case MATCH_END -> "FINISHING";
         };
     }
@@ -1057,7 +1061,7 @@ public final class RoundsGame implements FinlandiaGame {
         spawnShatterVfxShards(victim.level(), victim, loser.side);
         victim.setHealth(victim.getMaxHealth());
         victim.clearFire();
-        victim.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, POINT_PAUSE_TICKS + 4, 0, true, false, false));
+        victim.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, Math.max(POINT_PAUSE_TICKS, ROUND_PAUSE_TICKS) + 10, 0, true, false, false));
         awardPoint(winner != null ? winner : loser, loser, server);
         return false; // Never show vanilla death screen in ROUNDS!
     }
@@ -1094,11 +1098,29 @@ public final class RoundsGame implements FinlandiaGame {
                 return;
             }
 
-            currentRoundNumber++;
-            switchRoundMap(level, server, true);
+            // Smooth 3-second Round Win celebration before switching maps & opening the Perk Draft!
             DuelistState roundLoser = (loser != null && loser != winner) ? loser : getOpponent(winner.uuid);
-            UUID loserId = (roundLoser != null && roundLoser != winner) ? roundLoser.uuid : null;
-            beginDraftPhase(server, false, loserId);
+            pendingDraftLoserId = (roundLoser != null && roundLoser != winner) ? roundLoser.uuid : null;
+            roundPauseWinnerName = winner.name;
+            state = State.ROUND_PAUSE;
+            phaseTicksRemaining = ROUND_PAUSE_TICKS;
+            launchController.clearAll(server);
+
+            if (winPlayer != null) {
+                level.sendParticles(ParticleTypes.FIREWORK, winPlayer.getX(), winPlayer.getY() + 1.2, winPlayer.getZ(), 24, 0.6, 0.5, 0.6, 0.14);
+            }
+            playToAll(server, SoundEvents.PLAYER_LEVELUP, 0.85f, 1.15f);
+            String draftNote = (settings.getDraftMode() == RoundsSettings.DraftMode.LOSER_ONLY && roundLoser != null && roundLoser != winner)
+                    ? roundLoser.name + " drafts a Perk next..."
+                    : "Perk Draft next...";
+            broadcastScoreTitle(
+                    server,
+                    "★ " + winner.name + " WON ROUND " + currentRoundNumber + "! ★",
+                    formatRoundScore() + " • " + draftNote
+            );
+            updateBossBar(server);
+            syncRoundsScoreHud(server);
+            FinlandiaMod.getArcadeManager().syncHudToAll(server);
             return;
         }
 
@@ -1121,6 +1143,8 @@ public final class RoundsGame implements FinlandiaGame {
     private void finishMatch(DuelistState champion, MinecraftServer server) {
         state = State.MATCH_END;
         phaseTicksRemaining = MATCH_END_TICKS;
+        pendingDraftLoserId = null;
+        roundPauseWinnerName = "";
         launchController.clearAll(server);
         ServerLevel level = resolveLevel(server);
 
@@ -1152,6 +1176,8 @@ public final class RoundsGame implements FinlandiaGame {
         duelistA = null;
         duelistB = null;
         soloPractice = false;
+        pendingDraftLoserId = null;
+        roundPauseWinnerName = "";
         currentRoundNumber = 1;
         phaseTicksRemaining = 0;
 
@@ -1184,6 +1210,8 @@ public final class RoundsGame implements FinlandiaGame {
         duelistA = null;
         duelistB = null;
         soloPractice = false;
+        pendingDraftLoserId = null;
+        roundPauseWinnerName = "";
         currentRoundNumber = 1;
         phaseTicksRemaining = 0;
     }
@@ -1293,6 +1321,20 @@ public final class RoundsGame implements FinlandiaGame {
                 phaseTicksRemaining--;
                 if (phaseTicksRemaining <= 0) {
                     beginPointCountdown(server);
+                }
+            }
+            case ROUND_PAUSE -> {
+                phaseTicksRemaining--;
+                if (phaseTicksRemaining > 0 && phaseTicksRemaining % 20 == 0) {
+                    updateBossBar(server);
+                }
+                if (phaseTicksRemaining <= 0) {
+                    UUID draftLoser = pendingDraftLoserId;
+                    pendingDraftLoserId = null;
+                    roundPauseWinnerName = "";
+                    currentRoundNumber++;
+                    switchRoundMap(level, server, true);
+                    beginDraftPhase(server, false, draftLoser);
                 }
             }
             case MATCH_END -> {
@@ -1407,6 +1449,8 @@ public final class RoundsGame implements FinlandiaGame {
                 if (sp.getY() < builtArena.voidDeathY()) {
                     launchController.cancel(sp);
                     spawnShatterVfxShards(level, sp, d.side);
+                    sp.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, Math.max(POINT_PAUSE_TICKS, ROUND_PAUSE_TICKS) + 10, 0, true, false, false));
+                    teleport(sp, level, builtArena.lobbySpawn(), 0.0f, 35.0f);
                     DuelistState opp = getOpponent(d.uuid);
                     awardPoint(opp != null ? opp : d, d, server);
                     return;
@@ -1572,6 +1616,13 @@ public final class RoundsGame implements FinlandiaGame {
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             bossBar.setColor(BossEvent.BossBarColor.YELLOW);
             bossBar.setProgress(1.0f);
+        } else if (state == State.ROUND_PAUSE) {
+            int sec = Math.max(1, (int) Math.ceil(phaseTicksRemaining / 20.0));
+            bossBar.setName(Component.literal("★ " + roundPauseWinnerName + " WON ROUND " + currentRoundNumber
+                    + " (" + formatRoundScore() + ") • Perk Draft in " + sec + "s ★")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            bossBar.setColor(BossEvent.BossBarColor.YELLOW);
+            bossBar.setProgress(Math.max(0.0f, Math.min(1.0f, phaseTicksRemaining / (float) ROUND_PAUSE_TICKS)));
         } else if (state == State.DRAFTING) {
             if (draftMaxTicks <= 0) {
                 bossBar.setName(Component.literal("✦ PERK DRAFT • Round " + currentRoundNumber + " (" + currentMap.getDisplayName() + ") ✦")

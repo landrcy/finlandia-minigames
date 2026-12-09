@@ -3432,13 +3432,19 @@ public final class SimulatedPlayerAudit {
                     // 3b. Verify explosive death VFX shatter shards execute cleanly without errors
                     rg.spawnShatterVfxShards(rLvl, simPlayer, 0);
 
-                    // 4. Win Round 1 (2 points!) -> switches to a DIFFERENT random map for Round 2! -> pick TANK x2 -> verify +125% HP (45.0 HP) & Slowness II!
+                    // 4. Win Round 1 (2 points!) -> smooth 3s ROUND_PAUSE celebration -> switches to a DIFFERENT random map for Round 2! -> pick TANK x2 -> verify +125% HP (45.0 HP) & Slowness II!
                     var duelist = rg.getDuelist(simPlayer.getUUID());
                     rg.awardPoint(duelist, duelist, server); // Point 1 of 2
                     boolean midRoundPointOk = duelist != null && duelist.pointWins == 1 && duelist.roundWins == 0;
-                    rg.awardPoint(duelist, duelist, server); // Point 2 of 2 -> Round 1 Won -> Random Map #2 + Draft!
+                    rg.awardPoint(duelist, duelist, server); // Point 2 of 2 -> Round 1 Won -> Smooth 3s ROUND_PAUSE!
+                    boolean enteredRoundPause = duelist != null && duelist.roundWins == 1
+                            && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.ROUND_PAUSE
+                            && rg.getCurrentMap() == round1Map;
+                    for (int t = 0; t < io.github.landrcy.finlandia.rounds.RoundsGame.ROUND_PAUSE_TICKS; t++) {
+                        rg.tick(server);
+                    }
                     var round2Map = rg.getCurrentMap();
-                    boolean round1DraftOk = duelist != null && duelist.roundWins == 1
+                    boolean round1DraftOk = enteredRoundPause
                             && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING
                             && round2Map != round1Map;
 
@@ -3455,9 +3461,12 @@ public final class SimulatedPlayerAudit {
                             && Math.abs(hpAfterTank1 - 30.0) < 0.05 && slow1
                             && Math.abs(hpAfterTank2 - 45.0) < 0.05 && slow2;
 
-                    // 5. Win Round 2 -> switches to Random Map #3 -> Draft Armor Forge -> verify 2 armor pieces upgraded to Diamond + Protection I!
+                    // 5. Win Round 2 -> 3s ROUND_PAUSE -> switches to Random Map #3 -> Draft Armor Forge -> verify 2 armor pieces upgraded to Diamond + Protection I!
                     rg.awardPoint(duelist, duelist, server);
                     rg.awardPoint(duelist, duelist, server);
+                    for (int t = 0; t < io.github.landrcy.finlandia.rounds.RoundsGame.ROUND_PAUSE_TICKS; t++) {
+                        rg.tick(server);
+                    }
                     var round3Map = rg.getCurrentMap();
                     boolean randomMapEveryRoundOk = (round2Map != round1Map) && (round3Map != round2Map);
                     rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
@@ -3478,6 +3487,11 @@ public final class SimulatedPlayerAudit {
                     for (int r = 3; r <= 5; r++) {
                         rg.awardPoint(duelist, duelist, server);
                         rg.awardPoint(duelist, duelist, server);
+                        if (rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.ROUND_PAUSE) {
+                            for (int t = 0; t < io.github.landrcy.finlandia.rounds.RoundsGame.ROUND_PAUSE_TICKS; t++) {
+                                rg.tick(server);
+                            }
+                        }
                         if (rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING) {
                             if (rg.getCurrentMap() == prevMap) {
                                 randomMapEveryRoundOk = false;
@@ -3490,11 +3504,11 @@ public final class SimulatedPlayerAudit {
                             && duelist != null && duelist.roundWins == 5;
 
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(Iron+Sharp1+Bow+3Arr)={}, 2ptRound(mid={},rd1Draft={}), tankStack(hp1={},hp2={},slow1={},slow2={})={}, armorForge(2xDiaProt)={}, matchFT5={}",
+                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(Iron+Sharp1+Bow+3Arr)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), tankStack(hp1={},hp2={},slow1={},slow2={})={}, armorForge(2xDiaProt)={}, matchFT5={}",
                             dimAndArenaOk, all6MapsBuiltOk,
                             round1Map.getId(), round2Map.getId(), round3Map.getId(), randomMapEveryRoundOk,
                             configWorks, openingDraftOk, baseKitOk,
-                            midRoundPointOk, round1DraftOk,
+                            midRoundPointOk, enteredRoundPause, round1DraftOk,
                             String.format(java.util.Locale.ROOT, "%.1f", hpAfterTank1),
                             String.format(java.util.Locale.ROOT, "%.1f", hpAfterTank2),
                             slow1, slow2, tankStackOk, armorForgeOk, matchWonOk);

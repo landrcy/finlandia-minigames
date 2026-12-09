@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.7.1`)
+# • finlandia • Minigames Mod (`v5.7.2`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **11 Active Minigames**, **ROUNDS** (Roguelike 1v1 Card Duels across **6 Custom Arenas — Random Map Every Round!**, mouse-unlocked Perk Card UI, 26 multiplicative stacking cards, public perk builds, & customizable settings), **The Pit Permanent Gear Upgrades** & **Instant Auto-Pop Golden Heads on Kill**, **Bed Wars Netherite Upgrades**, **Pink Bouncy Balls** & **Wool-Phasing Bouncy Bridge Eggs**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.7.0` → **`5.7.1`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.7.1` → **`5.7.2`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.6.23` → `5.7.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.7.2`
+- **ROUNDS — Smooth 3-Second Round-Win Celebration Before Perk Draft ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  - Winning a round no longer abruptly teleports you to the next map or slams open the Perk Card screen on the exact tick of the killing blow!
+  - Added a dedicated **3.0-second `ROUND_PAUSE` celebration phase** after every round-winning kill/void knockout: watch all **28 explosive VFX shatter shards** blast outward, see the **Round Circle** light up on the left-side HUD, enjoy the celebratory firework burst, level-up fanfare, BossBar countdown, and `"★ <Winner> WON ROUND N! ★"` title before smoothly transitioning to the next random arena and opening the Perk Card Draft!
+  - Void-knocked players are now safely teleported invisibly to the overhead viewing deck during the pause so they watch the shatter burst & celebration without falling through the void.
 
 ## What's New in `v5.7.1`
 - **Makers Wars II — High-Price Newgen, Fireballs & Full Netherite Upper-Shelf Market (`data/mw/function/resource/scene/market.mcfunction`, [`RealMapGame`](src/main/java/io/github/landrcy/finlandia/realmaps/RealMapGame.java))**:
