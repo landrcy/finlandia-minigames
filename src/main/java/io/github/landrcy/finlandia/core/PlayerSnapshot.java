@@ -34,6 +34,7 @@ public final class PlayerSnapshot {
     private final int experienceLevel;
     private final float experienceProgress;
     private final List<ItemStack> inventoryItems;
+    private final List<ItemStack> enderChestItems;
     private final List<MobEffectInstance> effects;
     private final ServerPlayer.RespawnConfig respawnConfig;
 
@@ -53,6 +54,7 @@ public final class PlayerSnapshot {
             int experienceLevel,
             float experienceProgress,
             List<ItemStack> inventoryItems,
+            List<ItemStack> enderChestItems,
             List<MobEffectInstance> effects,
             ServerPlayer.RespawnConfig respawnConfig
     ) {
@@ -71,6 +73,7 @@ public final class PlayerSnapshot {
         this.experienceLevel = experienceLevel;
         this.experienceProgress = experienceProgress;
         this.inventoryItems = inventoryItems;
+        this.enderChestItems = enderChestItems;
         this.effects = effects;
         this.respawnConfig = respawnConfig;
     }
@@ -81,6 +84,12 @@ public final class PlayerSnapshot {
         List<ItemStack> items = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
             items.add(inv.getItem(i).copy());
+        }
+        var eInv = player.getEnderChestInventory();
+        int eSize = eInv.getContainerSize();
+        List<ItemStack> eItems = new ArrayList<>(eSize);
+        for (int i = 0; i < eSize; i++) {
+            eItems.add(eInv.getItem(i).copy());
         }
         List<MobEffectInstance> activeEffects = new ArrayList<>();
         for (MobEffectInstance inst : player.getActiveEffects()) {
@@ -103,6 +112,7 @@ public final class PlayerSnapshot {
                 player.experienceLevel,
                 player.experienceProgress,
                 items,
+                eItems,
                 activeEffects,
                 player.getRespawnConfig()
         );
@@ -116,6 +126,12 @@ public final class PlayerSnapshot {
         int size = Math.min(inv.getContainerSize(), inventoryItems.size());
         for (int i = 0; i < size; i++) {
             inv.setItem(i, inventoryItems.get(i).copy());
+        }
+        var eInv = player.getEnderChestInventory();
+        eInv.clearContent();
+        int eSize = Math.min(eInv.getContainerSize(), enderChestItems.size());
+        for (int i = 0; i < eSize; i++) {
+            eInv.setItem(i, enderChestItems.get(i).copy());
         }
         player.setGameMode(gameMode);
         player.getAbilities().mayfly = mayfly;

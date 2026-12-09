@@ -1,11 +1,16 @@
-# • finlandia • Minigames Mod (`v5.6.14`)
+# • finlandia • Minigames Mod (`v5.6.15`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** (pure bridging with **0 launch pads** & spacious multi-layer bed defense clearance on every map!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), **FFA** with an **Unbreakable Diamond Axe** in the default PvP kit, an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** (every single base now has a **Team Chest**, **Ender Chest**, **0 launch pads**, & spacious multi-layer bed defense clearance!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), **FFA** with an **Unbreakable Diamond Axe** in the default PvP kit, an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.13` → **`5.6.14`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.14` → **`5.6.15`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.15`
+- **Team Chests & Ender Chests on ALL 12 Bed Wars Maps ([`CrazyArenaMaps`](src/main/java/io/github/landrcy/finlandia/core/CrazyArenaMaps.java), [`BedWarsMapBuilder`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsMapBuilder.java), [`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java), [`PlayerSnapshot`](src/main/java/io/github/landrcy/finlandia/core/PlayerSnapshot.java))**:
+  - Added a real **Team Chest** and **Ender Chest** right beside the Item & Upgrade Shop villagers on every team base across all 8 procedural Bed Wars maps (**Lighthouse**, **Temple**, **Sakura**, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**), joining the 4 Hypixel maps so **100% of Bed Wars maps (12/12)** have working chests & ender chests!
+  - Fixed opening Team Chests & Ender Chests while holding blocks/wool/TNT (no longer blocked by spawn/shop protection!), added live enemy Team Chest protection (unlocks once their team is eliminated), cleared Team & Ender Chests cleanly between matches, and saved/restored Survival Overworld Ender Chests in `PlayerSnapshot`!
 
 ## What's New in `v5.6.14`
 - **FFA Default PvP Kit — Added Unbreakable Diamond Axe ([`FfaKitSanitizer`](src/main/java/io/github/landrcy/finlandia/ffa/FfaKitSanitizer.java))**:

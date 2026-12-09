@@ -1816,6 +1816,23 @@ public final class CrazyArenaMaps {
             }
         }
 
+        // Place a real Team Chest (beside Item Shop) & Ender Chest (beside Upgrade Shop) facing inward!
+        double fLen = Math.max(0.001, Math.hypot(bedFootX - spawnX, bedFootZ - spawnZ));
+        double fwdX = (bedFootX - spawnX) / fLen;
+        double fwdZ = (bedFootZ - spawnZ) / fLen;
+        int chestX = (int) Math.round(shopX + fwdX * 2.0);
+        int chestZ = (int) Math.round(shopZ + fwdZ * 2.0);
+        int echestX = (int) Math.round(upgX + fwdX * 2.0);
+        int echestZ = (int) Math.round(upgZ + fwdZ * 2.0);
+        for (int[] cPt : new int[][]{{chestX, chestZ}, {echestX, echestZ}}) {
+            if (c.getB(cPt[0], baseY, cPt[1]) == AIR) {
+                c.setB(cPt[0], baseY, cPt[1], floorFallback);
+            }
+            c.clearHeadroom(cPt[0], baseY, cPt[1], 3);
+        }
+        c.addChest(c.toWorld(chestX, baseY + 1, chestZ), false, facingTowardPoint(chestX, chestZ, islandX, islandZ));
+        c.addChest(c.toWorld(echestX, baseY + 1, echestZ), true, facingTowardPoint(echestX, echestZ, islandX, islandZ));
+
         BlockPos islandCenter = c.toWorld(islandX, baseY, islandZ);
         BlockPos bedFoot = c.toWorld(bedFootX, baseY + 1, bedFootZ);
         BlockPos bedHead = c.toWorld(bedHeadX, baseY + 1, bedHeadZ);
@@ -1837,6 +1854,15 @@ public final class CrazyArenaMaps {
                 team, islandCenter, spawnPos, spawnYaw, forgePos,
                 bedFoot, bedHead, bedFacing, itemShopPos, itemYaw, upgradeShopPos, upgradeYaw
         ));
+    }
+
+    private static Direction facingTowardPoint(int fromX, int fromZ, int toX, int toZ) {
+        int dx = toX - fromX;
+        int dz = toZ - fromZ;
+        if (Math.abs(dx) >= Math.abs(dz)) {
+            return dx >= 0 ? Direction.EAST : Direction.WEST;
+        }
+        return dz >= 0 ? Direction.SOUTH : Direction.NORTH;
     }
 
     private static Direction facingTowardOrigin(int x, int z) {
@@ -1900,15 +1926,22 @@ public final class CrazyArenaMaps {
         int pick(int dx, int dy, int dz, double d, boolean isTop, int wx, int wy, int wz);
     }
 
+    private record ChestPlacement(BlockPos pos, boolean enderChest, Direction facing) {}
+
     private static final class VoxelCanvas {
         final int originX, originY, originZ;
         final Map<Long, Integer> voxels = new HashMap<>(65536);
         final List<ArenaLaunchPad> launchPads = new ArrayList<>();
+        final List<ChestPlacement> baseChests = new ArrayList<>();
 
         VoxelCanvas(int originX, int originY, int originZ) {
             this.originX = originX;
             this.originY = originY;
             this.originZ = originZ;
+        }
+
+        void addChest(BlockPos pos, boolean enderChest, Direction facing) {
+            baseChests.add(new ChestPlacement(pos, enderChest, facing));
         }
 
         private static long pack(int x, int y, int z) {
@@ -2159,6 +2192,13 @@ public final class CrazyArenaMaps {
                         level.setBlock(pos, updated, FAST_FLAGS);
                     }
                 }
+            }
+            for (ChestPlacement cp : baseChests) {
+                BlockState state = cp.enderChest()
+                        ? Blocks.ENDER_CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.EnderChestBlock.FACING, cp.facing())
+                        : Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, cp.facing());
+                level.setBlock(cp.pos().above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(cp.pos(), state, Block.UPDATE_CLIENTS);
             }
         }
     }

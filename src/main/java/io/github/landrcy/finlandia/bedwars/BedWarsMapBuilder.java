@@ -90,6 +90,7 @@ public final class BedWarsMapBuilder {
         } else if (mapSize.isProcedural()) {
             BedWarsProceduralMaps.build(level, center, mapSize);
             populateRealMapAnchors(center, mapSize, bases, diamondGens, emeraldGens);
+            placeProcedural1v1Chests(level, bases);
             FinlandiaMod.LOGGER.info("Built procedural 1v1 Bed Wars map '{}' ({}) at {}.",
                     mapSize.getMapName(), mapSize.getDisplayName(), center);
         } else {
@@ -518,8 +519,70 @@ public final class BedWarsMapBuilder {
             }
         }
         arena.clearPlayerPlacedTracking();
+        clearTeamChests(level, arena);
         restoreBeds(level, arena);
         buildWaitingLobby(level, arena.getCenter(), arena.getMapSize());
+    }
+
+    public static void clearTeamChests(ServerLevel level, BedWarsArena arena) {
+        if (level == null || arena == null) {
+            return;
+        }
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (BedWarsArena.TeamBase base : arena.getBases().values()) {
+            BlockPos ic = base.islandCenter();
+            for (int dx = -14; dx <= 14; dx++) {
+                for (int dy = -2; dy <= 5; dy++) {
+                    for (int dz = -14; dz <= 14; dz++) {
+                        m.set(ic.getX() + dx, ic.getY() + dy, ic.getZ() + dz);
+                        BlockState bs = level.getBlockState(m);
+                        if (bs.is(Blocks.CHEST) || bs.is(Blocks.TRAPPED_CHEST)) {
+                            var be = level.getBlockEntity(m);
+                            if (be instanceof net.minecraft.world.Container cont) {
+                                cont.clearContent();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void placeProcedural1v1Chests(ServerLevel level, Map<BedWarsTeamColor, BedWarsArena.TeamBase> bases) {
+        for (BedWarsArena.TeamBase base : bases.values()) {
+            Direction fwd = base.bedFacing();
+            BlockPos ic = base.islandCenter();
+            BlockPos itemBlk = BlockPos.containing(base.itemShopPos());
+            BlockPos upgBlk = BlockPos.containing(base.upgradeShopPos());
+            Direction inwardFromItem = horizontalToward(itemBlk, ic);
+            Direction inwardFromUpg = horizontalToward(upgBlk, ic);
+
+            BlockPos teamChestPos = itemBlk.relative(fwd).relative(inwardFromItem);
+            BlockPos enderChestPos = upgBlk.relative(fwd).relative(inwardFromUpg);
+
+            placeBaseChest(level, teamChestPos, false, inwardFromItem);
+            placeBaseChest(level, enderChestPos, true, inwardFromUpg);
+        }
+    }
+
+    private static void placeBaseChest(ServerLevel level, BlockPos pos, boolean enderChest, Direction facing) {
+        if (level.getBlockState(pos.below()).isAir()) {
+            level.setBlock(pos.below(), Blocks.STONE_BRICKS.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        level.setBlock(pos.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        BlockState state = enderChest
+                ? Blocks.ENDER_CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.EnderChestBlock.FACING, facing)
+                : Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, facing);
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+    }
+
+    private static Direction horizontalToward(BlockPos from, BlockPos to) {
+        int dx = to.getX() - from.getX();
+        int dz = to.getZ() - from.getZ();
+        if (Math.abs(dx) >= Math.abs(dz)) {
+            return dx >= 0 ? Direction.EAST : Direction.WEST;
+        }
+        return dz >= 0 ? Direction.SOUTH : Direction.NORTH;
     }
 
     public static void restoreBeds(ServerLevel level, BedWarsArena arena) {

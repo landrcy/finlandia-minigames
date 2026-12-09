@@ -725,6 +725,7 @@ public final class BedWarsSession {
 
         // Empty or unused teams start with no bed & eliminated so victory logic works cleanly for 2, 3, or 4 teams
         BedWarsMapBuilder.clearWaitingLobby(level, arena.getCenter(), arena.getMapSize());
+        BedWarsMapBuilder.clearTeamChests(level, arena);
         BedWarsMapBuilder.restoreBeds(level, arena);
 
         for (BedWarsTeamColor color : BedWarsTeamColor.values()) {
@@ -744,8 +745,9 @@ public final class BedWarsSession {
         spawnShopVillagers(level);
         setupGenerators(level);
 
-        // Teleport every player to their team island & equip starter kit
+        // Teleport every player to their team island & equip starter kit (with fresh match Ender Chest!)
         for (ServerPlayer player : online) {
+            player.getEnderChestInventory().clearContent();
             BedWarsPlayerState pState = playerGameStates.get(player.getUUID());
             BedWarsTeamState tState = teamStates.get(pState.getTeam());
             spawnPlayerAtBase(player, pState, tState);
@@ -1498,6 +1500,19 @@ public final class BedWarsSession {
         return true;
     }
 
+    private BedWarsTeamColor findTeamChestOwner(BlockPos chestPos) {
+        BedWarsTeamColor closest = null;
+        double bestDistSq = 18.0 * 18.0;
+        for (BedWarsArena.TeamBase base : arena.getBases().values()) {
+            double distSq = base.islandCenter().distSqr(chestPos);
+            if (distSq <= bestDistSq) {
+                bestDistSq = distSq;
+                closest = base.color();
+            }
+        }
+        return closest;
+    }
+
     public InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
         if (state != State.ACTIVE) {
             return InteractionResult.FAIL;
@@ -1552,6 +1567,26 @@ public final class BedWarsSession {
         // Prevent sleeping in BedWars beds (sneak-right-clicking with blocks still places bed defense!)
         if (clickedState.getBlock() instanceof net.minecraft.world.level.block.BedBlock && !player.isShiftKeyDown()) {
             return InteractionResult.FAIL;
+        }
+
+        // Allow opening Team Chests & Ender Chests cleanly even while holding wool/blocks/TNT!
+        if (!player.isShiftKeyDown()) {
+            if (clickedState.is(Blocks.ENDER_CHEST)) {
+                return InteractionResult.PASS;
+            }
+            if (clickedState.is(Blocks.CHEST) || clickedState.is(Blocks.TRAPPED_CHEST)) {
+                BedWarsTeamColor chestOwner = findTeamChestOwner(clickedPos);
+                if (chestOwner != null && chestOwner != pState.getTeam()) {
+                    BedWarsTeamState ownerState = teamStates.get(chestOwner);
+                    if (ownerState != null && !ownerState.isEliminated()) {
+                        player.sendSystemMessage(Component.literal("You can't open " + chestOwner.getDisplayName() + "'s Team Chest while they are still alive!")
+                                .withStyle(ChatFormatting.RED));
+                        SoundHelper.play(player, SoundEvents.VILLAGER_NO, 0.8f, 1.0f);
+                        return InteractionResult.FAIL;
+                    }
+                }
+                return InteractionResult.PASS;
+            }
         }
 
         BlockPos placePos = clickedState.canBeReplaced()

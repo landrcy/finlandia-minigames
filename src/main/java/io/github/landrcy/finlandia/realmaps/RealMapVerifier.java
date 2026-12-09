@@ -696,6 +696,8 @@ public final class RealMapVerifier {
             int expectedEm = size.getEmeraldGeneratorCount();
             boolean launchPadsOk = arena.getLaunchPads().isEmpty();
             int bedDefensesOk = 0;
+            int chestsOk = 0;
+            int echestsOk = 0;
             for (BedWarsArena.TeamBase base : arena.getBases().values()) {
                 net.minecraft.core.Direction back = base.bedFacing().getOpposite();
                 net.minecraft.core.Direction left = base.bedFacing().getCounterClockWise();
@@ -714,19 +716,40 @@ public final class RealMapVerifier {
                 if (allClear) {
                     bedDefensesOk++;
                 }
+                boolean foundChest = false;
+                boolean foundEchest = false;
+                BlockPos ic = base.islandCenter();
+                for (int dx = -14; dx <= 14; dx++) {
+                    for (int dy = -2; dy <= 5; dy++) {
+                        for (int dz = -14; dz <= 14; dz++) {
+                            BlockPos cp = ic.offset(dx, dy, dz);
+                            var cs = voidLevel.getBlockState(cp);
+                            if ((cs.is(Blocks.CHEST) || cs.is(Blocks.TRAPPED_CHEST))
+                                    && !voidLevel.getBlockState(cp.above()).isRedstoneConductor(voidLevel, cp.above())) {
+                                foundChest = true;
+                            } else if (cs.is(Blocks.ENDER_CHEST)
+                                    && !voidLevel.getBlockState(cp.above()).isRedstoneConductor(voidLevel, cp.above())) {
+                                foundEchest = true;
+                            }
+                        }
+                    }
+                }
+                if (foundChest) chestsOk++;
+                if (foundEchest) echestsOk++;
             }
-            FinlandiaMod.LOGGER.info("[VERIFY] Bed Wars '{}' ({}): beds={}/{}, spawnsOk={}/{}, bedDefOk={}/{}, diaGens={}, emGens={}, launchPads={}, borderR={}, expandedOk={}, connectedFencesPanes={}/{}",
+            FinlandiaMod.LOGGER.info("[VERIFY] Bed Wars '{}' ({}): beds={}/{}, spawnsOk={}/{}, bedDefOk={}/{}, chests={}/{}, echests={}/{}, diaGens={}, emGens={}, launchPads={}, borderR={}, expandedOk={}, connectedFencesPanes={}/{}",
                     size.getMapName(), size.getDisplayName(), bedsOk, expectedTeams, spawnsOk, expectedTeams,
-                    bedDefensesOk, expectedTeams,
+                    bedDefensesOk, expectedTeams, chestsOk, expectedTeams, echestsOk, expectedTeams,
                     arena.getDiamondGenerators().size(), arena.getEmeraldGenerators().size(),
                     arena.getLaunchPads().size(),
                     size.getBorderRadius(), borderExpandedOk, connectedBlocks, totalConnectable);
             if (bedsOk != expectedTeams || spawnsOk != expectedTeams || bedDefensesOk != expectedTeams
+                    || chestsOk != expectedTeams || echestsOk != expectedTeams
                     || arena.getDiamondGenerators().size() != expectedDia
                     || arena.getEmeraldGenerators().size() != expectedEm || !borderExpandedOk
                     || !launchPadsOk
                     || (size == BedWarsMapSize.MEDIUM && connectedBlocks < 200)) {
-                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Bed Wars '{}' anchor/bedDefense/border/launchpads/connected-fences verification failed!", size.getMapName());
+                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] Bed Wars '{}' anchor/bedDefense/chests/border/launchpads/connected-fences verification failed!", size.getMapName());
                 failed++;
             }
         }
