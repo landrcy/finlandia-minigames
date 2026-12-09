@@ -177,6 +177,8 @@ public final class BridgeEggTracker {
         final FlightRecord[] holder = new FlightRecord[1];
         ItemStack visualStack = (displayItem != null && !displayItem.isEmpty()) ? displayItem.copyWithCount(1) : new ItemStack(Items.EGG);
         ThrownEgg egg = new ThrownEgg(level, thrower, visualStack) {
+            private Vec3 tickStartPos = Vec3.ZERO;
+
             @Override
             public void tick() {
                 if (this.level().isClientSide()) {
@@ -185,6 +187,7 @@ public final class BridgeEggTracker {
                 }
                 Vec3 startPos = this.position();
                 Vec3 startVel = this.getDeltaMovement();
+                this.tickStartPos = startPos;
                 super.tick();
                 FlightRecord rec = holder[0];
                 if (rec != null && !rec.finished) {
@@ -213,20 +216,39 @@ public final class BridgeEggTracker {
             @Override
             protected void onHit(HitResult hitResult) {
                 if (!this.level().isClientSide()) {
+                    ServerLevel sl = (ServerLevel) this.level();
                     FlightRecord rec = holder[0];
+                    net.minecraft.world.phys.BlockHitResult resolvedBlockHit =
+                            (hitResult instanceof net.minecraft.world.phys.BlockHitResult bhr) ? bhr : null;
+
+                    // Bouncy Bridge Egg phases cleanly through ANY wool block (all 16 colors)!
+                    if (maxBounces > 0
+                            && resolvedBlockHit != null
+                            && sl.getBlockState(resolvedBlockHit.getBlockPos()).is(net.minecraft.tags.BlockTags.WOOL)) {
+                        Vec3 fullEnd = this.tickStartPos.add(this.getDeltaMovement());
+                        net.minecraft.world.phys.BlockHitResult nonWoolHit =
+                                clipIgnoringWool(sl, this.tickStartPos, fullEnd, this);
+                        if (nonWoolHit == null) {
+                            this.setPos(fullEnd);
+                            return;
+                        }
+                        resolvedBlockHit = nonWoolHit;
+                        hitResult = nonWoolHit;
+                    }
+
                     if (maxBounces > 0
                             && rec != null
                             && rec.bounces < maxBounces
-                            && hitResult instanceof net.minecraft.world.phys.BlockHitResult bhr) {
+                            && resolvedBlockHit != null) {
                         rec.bounces++;
                         Vec3 v = this.getDeltaMovement();
-                        var dir = bhr.getDirection();
+                        var dir = resolvedBlockHit.getDirection();
                         Vec3 reflected = BouncyBallHelper.reflectVelocity(v, dir, 0.88);
                         // Chaotic slight upward lift on bounce so ricocheting bridges stay dramatic!
                         if (dir.getAxis().isHorizontal()) {
                             reflected = reflected.add(0.0, 0.16, 0.0);
                         }
-                        Vec3 hitLoc = bhr.getLocation();
+                        Vec3 hitLoc = resolvedBlockHit.getLocation();
                         this.setPos(
                                 hitLoc.x + dir.getStepX() * 0.15,
                                 hitLoc.y + dir.getStepY() * 0.15,
@@ -235,7 +257,6 @@ public final class BridgeEggTracker {
                         this.setDeltaMovement(reflected);
                         this.syncVelocity = true;
                         rec.lastVel = reflected;
-                        ServerLevel sl = (ServerLevel) this.level();
                         sl.sendParticles(BouncyBallHelper.PINK_DUST, hitLoc.x, hitLoc.y, hitLoc.z, 10, 0.18, 0.18, 0.18, 0.05);
                         sl.playSound(null, hitLoc.x, hitLoc.y, hitLoc.z,
                                 SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 0.8f, 1.3f + rec.bounces * 0.15f);
@@ -436,5 +457,33 @@ public final class BridgeEggTracker {
 
     public FlightRecord getLastFlight() {
         return lastFlight;
+    }
+
+    /**
+     * Raycasts from {@code from} to {@code to} while skipping every block in {@code BlockTags.WOOL}
+     * (all 16 wool colors), returning the first non-wool {@link net.minecraft.world.phys.BlockHitResult}
+     * or {@code null} if the path only crosses air and wool.
+     */
+    private static net.minecraft.world.phys.BlockHitResult clipIgnoringWool(
+            ServerLevel level,
+            Vec3 from,
+            Vec3 to,
+            Entity entity
+    ) {
+        if (to.distanceToSqr(from) < 1.0e-10) {
+            return null;
+        }
+        return net.minecraft.world.level.BlockGetter.traverseBlocks(from, to, null, (ctx, pos) -> {
+            BlockState st = level.getBlockState(pos);
+            if (st.isAir() || st.is(net.minecraft.tags.BlockTags.WOOL)) {
+                return null;
+            }
+            net.minecraft.world.phys.shapes.VoxelShape shape = st.getCollisionShape(
+                    level, pos, net.minecraft.world.phys.shapes.CollisionContext.of(entity));
+            if (shape.isEmpty()) {
+                return null;
+            }
+            return level.clipWithInteractionOverride(from, to, pos, shape, st);
+        }, ctx -> null);
     }
 }

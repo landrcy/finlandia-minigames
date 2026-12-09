@@ -1,11 +1,15 @@
-# • finlandia • Minigames Mod (`v5.6.20`)
+# • finlandia • Minigames Mod (`v5.6.21`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **Netherite Sword / Pickaxe / Axe / Permanent Armor Upgrades**, **Team Chestplates Upgrade (32 Diamonds)**, **Pink Bouncy Balls** (hand-thrown + **Bow-fired 1-heart ricochet shots!**), **Bouncy Bridge Eggs**, **Least-to-Greatest Price-Sorted Bed Wars Shops**, **Authentic Minecraft `16×16×16` (1,352-Ray) Blast Resistance Physics** for Bed Wars & Pillars explosions, **3 Custom Defense Blocks** (**Electric Fence**, **Bramble Brick** & **Aegis Block** in `★ Special`), **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA** with an **Unbreakable Diamond Axe**, an expanded **The Pit**, the **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 39 custom Finlandia items at 3× weight**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **Netherite Sword / Pickaxe / Axe / Permanent Armor Upgrades**, **Team Chestplates Upgrade (32 Diamonds)**, **Pink Bouncy Balls** (hand-thrown + **Bow-fired 1-heart ricochet shots!**), **Wool-Phasing Bouncy Bridge Eggs**, **Least-to-Greatest Price-Sorted Bed Wars Shops**, **Authentic Minecraft `16×16×16` (1,352-Ray) Blast Resistance Physics** for Bed Wars & Pillars explosions, **3 Custom Defense Blocks** (**Electric Fence**, **Bramble Brick** & **Aegis Block** in `★ Special`), **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA** with an **Unbreakable Diamond Axe**, an expanded **The Pit**, the **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 39 custom Finlandia items at 3× weight**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.19` → **`5.6.20`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.20` → **`5.6.21`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.21`
+- **Bouncy Bridge Egg Phases Through Any Wool ([`BridgeEggTracker`](src/main/java/io/github/landrcy/finlandia/core/BridgeEggTracker.java))**:
+  - **Bouncy Bridge Eggs** now phase cleanly through **all 16 wool colors** (`BlockTags.WOOL`) without slowing down or spending a bounce — passing straight through wool defenses and their own wool bridges while still ricocheting 3 times off non-wool solid blocks!
 
 ## What's New in `v5.6.20`
 - **Netherite Sword Upgrade ([`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java), [`BedWarsShopMenu`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopMenu.java))**:

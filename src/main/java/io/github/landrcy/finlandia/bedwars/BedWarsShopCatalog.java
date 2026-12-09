@@ -600,7 +600,7 @@ public final class BedWarsShopCatalog {
             "bouncy_ball", "Bouncy Ball", "Pink bouncy balls that ricochet off walls. Can also be fired from a bow!",
             Items.SLIME_BALL, 32, Currency.EMERALD, 1, SpecialKind.BOUNCY_BALL);
     public static final ShopOffer BOUNCY_BRIDGE_EGG = ShopOffer.crafted(
-            "bouncy_bridge_egg", "Bouncy Bridge Egg", "A chaotic bridge egg inside a bouncy ball that ricochets as it builds.",
+            "bouncy_bridge_egg", "Bouncy Bridge Egg", "A chaotic bridge egg that phases through wool and ricochets off solid blocks.",
             Items.EGG, 1, SpecialKind.BOUNCY_BRIDGE_EGG,
             List.of(
                     CostEntry.ofCustom(Items.EGG, 2, "Bridge Eggs", ChatFormatting.YELLOW, "bridge_egg", "bridge_egg"),

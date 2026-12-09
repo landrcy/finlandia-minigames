@@ -2263,18 +2263,34 @@ public final class SimulatedPlayerAudit {
                                     && simPlayer.getInventory().getItem(1).isEmpty()
                                     && simPlayer.getInventory().getItem(2).isEmpty()
                                     && simPlayer.getInventory().getItem(3).isEmpty();
+                            // Verify Bouncy Bridge Egg phases cleanly through ANY wool color (white/red/blue wool wall) with 0 bounces on wool, then bounces off Stone behind it!
+                            int woolWallZ = bounceBox.getZ() + 1;
+                            for (int wy = -1; wy <= 2; wy++) {
+                                for (int wx = -2; wx <= 2; wx++) {
+                                    var wSt = (wx == 0) ? Blocks.WOOL.red().defaultBlockState()
+                                            : (wx < 0 ? Blocks.WOOL.blue().defaultBlockState() : Blocks.WOOL.white().defaultBlockState());
+                                    vl.setBlock(new BlockPos(bounceBox.getX() + wx, bounceBox.getY() + wy, woolWallZ), wSt, Block.UPDATE_ALL);
+                                }
+                            }
+                            simPlayer.teleportTo(vl, bounceBox.getX() + 0.5, bounceBox.getY() + 0.2, bounceBox.getZ() - 1.0, Set.of(), 0.0f, 0.0f, true);
+                            simPlayer.setYRot(0.0f);
+                            simPlayer.setXRot(0.0f);
                             var bbeFlight = bwSess.getBridgeEggs().launchBouncy(
                                     vl, simPlayer, Blocks.WOOL.red().defaultBlockState(),
                                     (lvl, bp) -> lvl.getBlockState(bp).isAir(),
                                     bwArena::markPlayerPlaced, null, bounceBox.getY() - 5, "finlandia_bw_entity",
                                     BedWarsShopCatalog.createBouncyBridgeEgg(1));
                             var bbeEnt = bbeFlight != null ? vl.getEntity(bbeFlight.getEntityUuid()) : null;
+                            boolean phasedThroughWool = false;
                             if (bbeEnt != null) {
                                 for (int t = 0; t < 40 && bbeEnt.isAlive() && !bbeEnt.isRemoved(); t++) {
                                     bbeEnt.tick();
+                                    if (!phasedThroughWool && bbeEnt.getZ() > woolWallZ + 1.0 && bbeFlight.getBounces() == 0) {
+                                        phasedThroughWool = true;
+                                    }
                                 }
                             }
-                            boolean bbeLiveOk = bbeFlight != null && bbeFlight.getBounces() >= 1 && bbeFlight.getTotalBlocksPlaced() >= 1;
+                            boolean bbeLiveOk = phasedThroughWool && bbeFlight != null && bbeFlight.getBounces() >= 1 && bbeFlight.getTotalBlocksPlaced() >= 1;
                             int bbeBounces = bbeFlight != null ? bbeFlight.getBounces() : -1;
                             int bbeBlocks = bbeFlight != null ? bbeFlight.getTotalBlocksPlaced() : -1;
                             bwSess.getBridgeEggs().clearAll(vl);
