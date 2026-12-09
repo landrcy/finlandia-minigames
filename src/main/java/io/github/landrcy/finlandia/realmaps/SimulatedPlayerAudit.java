@@ -2742,29 +2742,32 @@ public final class SimulatedPlayerAudit {
                     pit.tick(server);
                     boolean landedInPit = !pit.isSlowFallingDrop(uid) && !simPlayer.hasEffect(MobEffects.SLOW_FALLING);
 
-                    // Kill reward (+25g + 50g bounty = +75g) + Golden Head instant eat!
+                    // Kill reward (+25g + 50g bounty = +75g) + Golden Heads perk INSTANTLY pops GHead on kill (no item drop)!
+                    simPlayer.removeAllEffects();
                     int goldBefore = pit.getGold(uid);
                     pit.grantKillRewardForTest(simPlayer, 50);
                     boolean killGoldOk = pit.getGold(uid) == goldBefore + 75 && pit.getKillStreak(uid) == 1;
-                    int gheadSlot = -1;
+                    boolean gheadItemDropped = false;
                     for (int i = 0; i < simPlayer.getInventory().getContainerSize(); i++) {
                         if (io.github.landrcy.finlandia.pit.PitGame.isGoldenHead(simPlayer.getInventory().getItem(i))) {
-                            gheadSlot = i;
+                            gheadItemDropped = true;
                             break;
                         }
                     }
-                    boolean goldenHeadEatOk = false;
-                    if (gheadSlot >= 0) {
-                        ItemStack gh = simPlayer.getInventory().getItem(gheadSlot);
-                        simPlayer.getInventory().setItem(gheadSlot, ItemStack.EMPTY);
-                        simPlayer.getInventory().setItem(4, gh);
-                        simPlayer.getInventory().setSelectedSlot(4);
-                        pit.onUseItem(simPlayer, InteractionHand.MAIN_HAND);
-                        goldenHeadEatOk = simPlayer.getInventory().getItem(4).isEmpty()
-                                && simPlayer.hasEffect(MobEffects.REGENERATION)
-                                && simPlayer.hasEffect(MobEffects.ABSORPTION)
-                                && simPlayer.hasEffect(MobEffects.SPEED);
-                    }
+                    boolean gheadAutoPoppedOk = !gheadItemDropped
+                            && simPlayer.hasEffect(MobEffects.REGENERATION)
+                            && simPlayer.hasEffect(MobEffects.ABSORPTION)
+                            && simPlayer.hasEffect(MobEffects.SPEED);
+                    // Also verify shop-bought Golden Head still works on right-click!
+                    simPlayer.removeAllEffects();
+                    simPlayer.getInventory().setItem(4, io.github.landrcy.finlandia.pit.PitGame.createGoldenHead());
+                    simPlayer.getInventory().setSelectedSlot(4);
+                    pit.onUseItem(simPlayer, InteractionHand.MAIN_HAND);
+                    boolean goldenHeadEatOk = gheadAutoPoppedOk
+                            && simPlayer.getInventory().getItem(4).isEmpty()
+                            && simPlayer.hasEffect(MobEffects.REGENERATION)
+                            && simPlayer.hasEffect(MobEffects.ABSORPTION)
+                            && simPlayer.hasEffect(MobEffects.SPEED);
 
                     // Pit Shop purchase (Golden Apple x2 = 40g) + Pit Perk unlock (Safety First = 120g)!
                     var gappleOffer = io.github.landrcy.finlandia.pit.PitShopMenu.OFFERS.stream()
@@ -2842,19 +2845,51 @@ public final class SimulatedPlayerAudit {
                     pit.grantKillRewardForTest(simPlayer, 0);
                     boolean dirtyOk = dirtyUnlock && simPlayer.hasEffect(MobEffects.RESISTANCE);
 
+                    // Test 5 (v5.6.23): Permanent Pit Gear Upgrades (Sword -> Netherite Sharp II, Chestplate -> Netherite Prot II, Axe -> Netherite, persisted on respawn!)
+                    pit.adminAddGold(simPlayer, 10000);
+                    boolean upgSwordAll = true;
+                    for (int i = 0; i < io.github.landrcy.finlandia.pit.PitGearUpgrade.SWORD.getMaxTier(); i++) {
+                        upgSwordAll &= pit.purchaseGearUpgrade(simPlayer, io.github.landrcy.finlandia.pit.PitGearUpgrade.SWORD);
+                    }
+                    boolean upgChestAll = true;
+                    for (int i = 0; i < io.github.landrcy.finlandia.pit.PitGearUpgrade.CHESTPLATE.getMaxTier(); i++) {
+                        upgChestAll &= pit.purchaseGearUpgrade(simPlayer, io.github.landrcy.finlandia.pit.PitGearUpgrade.CHESTPLATE);
+                    }
+                    boolean upgAxeAll = true;
+                    for (int i = 0; i < io.github.landrcy.finlandia.pit.PitGearUpgrade.AXE.getMaxTier(); i++) {
+                        upgAxeAll &= pit.purchaseGearUpgrade(simPlayer, io.github.landrcy.finlandia.pit.PitGearUpgrade.AXE);
+                    }
+                    boolean upgOpenMenuOk = false;
+                    pit.openUpgrades(simPlayer);
+                    upgOpenMenuOk = simPlayer.containerMenu instanceof io.github.landrcy.finlandia.pit.PitShopMenu;
+                    simPlayer.closeContainer();
+                    // Respawn starter kit must keep ALL permanent Gear Upgrades!
+                    pit.equipStarterPitGear(simPlayer);
+                    ItemStack respawnSword = simPlayer.getInventory().getItem(0);
+                    ItemStack respawnAxe = simPlayer.getInventory().getItem(2);
+                    ItemStack respawnChest = simPlayer.getItemBySlot(EquipmentSlot.CHEST);
+                    boolean gearUpgradesOk = upgSwordAll && upgChestAll && upgAxeAll && upgOpenMenuOk
+                            && respawnSword.is(Items.NETHERITE_SWORD)
+                            && respawnSword.getEnchantments().getLevel(
+                                    sharpReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS)) == 2
+                            && respawnAxe.is(Items.NETHERITE_AXE)
+                            && respawnChest.is(Items.NETHERITE_CHESTPLATE)
+                            && respawnChest.getEnchantments().getLevel(
+                                    sharpReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION)) == 2;
+
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] THE PIT (Gladiator Ring) LIVE => dim={}, skyDomeSafe={}, npcs(shop={},perks={},menu={},clicks={})={}, unbreakableStarter={}, slowFallDrop={}, landedPit={}, kill+bountyGold={}, goldenHeadEat={}, shopBuy={}, perkUnlock={}, expanded14x26={}, newShopBuys={}, spawnMoveCancel={}, spawnHitCancel={}, spawnKeepGear={}, jugg24hp={}, fireproof={}, dirtyRes={}",
+                            "[VERIFY-SIM] THE PIT (Gladiator Ring) LIVE => dim={}, skyDomeSafe={}, npcs(shop={},perks={},menu={},clicks={})={}, unbreakableStarter={}, slowFallDrop={}, landedPit={}, kill+bountyGold={}, goldenHeadAutoPop={}, shopBuy={}, perkUnlock={}, expanded14x26={}, newShopBuys={}, spawnMoveCancel={}, spawnHitCancel={}, spawnKeepGear={}, jugg24hp={}, fireproof={}, dirtyRes={}, gearUpgrades={}",
                             pitLevel.dimension().identifier(), (inSkyDome && skyDomeSafe),
                             shopNpcs.size(), perkNpcs.size(), menuNpcs.size(), npcClicksOk, (npcsAliveOk && npcClicksOk),
                             starterUnbreakable, slowFallOnDrop, landedInPit, killGoldOk, goldenHeadEatOk, shopPurchaseOk, perkUnlockOk,
                             catalogExpandedOk, newShopBuysOk, spawnCancelOnMoveOk, spawnCancelOnHitOk, spawnKeepsGearOk,
-                            juggOk, fireproofOk, dirtyOk);
+                            juggOk, fireproofOk, dirtyOk, gearUpgradesOk);
 
                     if (!inSkyDome || !skyDomeSafe || !npcsAliveOk || !npcClicksOk || !starterUnbreakable
                             || !slowFallOnDrop || !landedInPit || !killGoldOk || !goldenHeadEatOk
                             || !shopPurchaseOk || !perkUnlockOk || !catalogExpandedOk || !newShopBuysOk
                             || !spawnCancelOnMoveOk || !spawnCancelOnHitOk || !spawnKeepsGearOk
-                            || !juggOk || !fireproofOk || !dirtyOk) {
+                            || !juggOk || !fireproofOk || !dirtyOk || !gearUpgradesOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] THE PIT LIVE verification failed!");
                         failedChecks++;
                     }

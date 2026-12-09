@@ -83,6 +83,23 @@ class PitTest {
         assertTrue(unbSword.has(DataComponents.UNBREAKABLE), "Pit Diamond Sword must be unbreakable");
         ItemStack gapples = PitShopMenu.makeUnbreakable(Items.GOLDEN_APPLE, 2);
         assertFalse(gapples.has(DataComponents.UNBREAKABLE), "Consumables should not carry UNBREAKABLE");
+
+        // v5.6.23: 7 progressive Pit Gear Upgrade tracks up to enchanted Netherite + instant auto-pop Golden Head perk
+        assertEquals(7, PitGearUpgrade.values().length);
+        Set<Integer> upgradeSlots = new HashSet<>();
+        for (PitGearUpgrade track : PitGearUpgrade.values()) {
+            assertTrue(upgradeSlots.add(track.getMenuSlot()), "Duplicate gear upgrade slot: " + track);
+            assertTrue(track.getMaxTier() >= 4, "Track should have at least 4 tiers: " + track);
+            int prevCost = 0;
+            for (PitGearUpgrade.TierSpec tier : track.getTiers()) {
+                assertTrue(tier.goldCost() > prevCost, "Tier costs should strictly increase: " + track);
+                prevCost = tier.goldCost();
+            }
+            assertTrue(track.nextTier(track.getMaxTier()).isEmpty());
+        }
+        assertEquals(Items.NETHERITE_SWORD, PitGearUpgrade.SWORD.currentTierSpec(5).orElseThrow().item());
+        assertEquals(Items.NETHERITE_CHESTPLATE, PitGearUpgrade.CHESTPLATE.currentTierSpec(4).orElseThrow().item());
+        assertTrue(PitPerk.GOLDEN_HEADS.getDescription().toLowerCase().contains("instantly pop"));
     }
 
     @Test

@@ -12,7 +12,7 @@ public enum PitPerk {
             "Golden Heads",
             0,
             Items.GOLDEN_APPLE,
-            "Kills drop an instant-eat Golden Head."
+            "Kills instantly pop a Golden Head for healing, shield, and speed."
     ),
     SAFETY_FIRST(
             "safety_first",

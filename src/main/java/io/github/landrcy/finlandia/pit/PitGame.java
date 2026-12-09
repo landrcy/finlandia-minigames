@@ -107,6 +107,7 @@ public final class PitGame implements FinlandiaGame {
         int bounty = 0;
         final Set<PitPerk> unlockedPerks = EnumSet.of(PitPerk.GOLDEN_HEADS);
         final Set<PitPerk> activePerks = EnumSet.of(PitPerk.GOLDEN_HEADS);
+        final java.util.EnumMap<PitGearUpgrade, Integer> gearTiers = new java.util.EnumMap<>(PitGearUpgrade.class);
 
         public int getLevel() {
             return 1 + (xp / XP_PER_LEVEL);
@@ -486,24 +487,146 @@ public final class PitGame implements FinlandiaGame {
 
     public void equipStarterPitGear(ServerPlayer player) {
         PitProfile profile = getOrCreateProfile(player.getUUID());
+        ServerLevel level = resolveLevel(player.level().getServer());
         player.getInventory().clearContent();
-        player.getInventory().setItem(0, PitShopMenu.makeUnbreakable(Items.IRON_SWORD, 1));
-        player.getInventory().setItem(1, PitShopMenu.makeUnbreakable(Items.BOW, 1));
+
+        int swordTier = getGearTier(player.getUUID(), PitGearUpgrade.SWORD);
+        ItemStack sword = swordTier > 0
+                ? PitGearUpgrade.SWORD.buildUpgradedStack(level, swordTier)
+                : PitShopMenu.makeUnbreakable(Items.IRON_SWORD, 1);
+        player.getInventory().setItem(0, sword);
+
+        int bowTier = getGearTier(player.getUUID(), PitGearUpgrade.BOW);
+        ItemStack bow = bowTier > 0
+                ? PitGearUpgrade.BOW.buildUpgradedStack(level, bowTier)
+                : PitShopMenu.makeUnbreakable(Items.BOW, 1);
+        player.getInventory().setItem(1, bow);
+
+        int axeTier = getGearTier(player.getUUID(), PitGearUpgrade.AXE);
+        if (axeTier > 0) {
+            player.getInventory().setItem(2, PitGearUpgrade.AXE.buildUpgradedStack(level, axeTier));
+        }
+
         player.getInventory().setItem(8, new ItemStack(Items.ARROW, 16));
 
-        player.setItemSlot(EquipmentSlot.HEAD,
-                profile.activePerks.contains(PitPerk.SAFETY_FIRST)
+        int helmTier = getGearTier(player.getUUID(), PitGearUpgrade.HELMET);
+        ItemStack helm = helmTier > 0
+                ? PitGearUpgrade.HELMET.buildUpgradedStack(level, helmTier)
+                : (profile.activePerks.contains(PitPerk.SAFETY_FIRST)
                         ? PitShopMenu.makeUnbreakable(Items.CHAINMAIL_HELMET, 1)
                         : ItemStack.EMPTY);
-        player.setItemSlot(EquipmentSlot.CHEST, PitShopMenu.makeUnbreakable(Items.CHAINMAIL_CHESTPLATE, 1));
-        player.setItemSlot(EquipmentSlot.LEGS, PitShopMenu.makeUnbreakable(Items.CHAINMAIL_LEGGINGS, 1));
-        player.setItemSlot(EquipmentSlot.FEET, PitShopMenu.makeUnbreakable(Items.IRON_BOOTS, 1));
+        int chestTier = getGearTier(player.getUUID(), PitGearUpgrade.CHESTPLATE);
+        ItemStack chest = chestTier > 0
+                ? PitGearUpgrade.CHESTPLATE.buildUpgradedStack(level, chestTier)
+                : PitShopMenu.makeUnbreakable(Items.CHAINMAIL_CHESTPLATE, 1);
+        int legsTier = getGearTier(player.getUUID(), PitGearUpgrade.LEGGINGS);
+        ItemStack legs = legsTier > 0
+                ? PitGearUpgrade.LEGGINGS.buildUpgradedStack(level, legsTier)
+                : PitShopMenu.makeUnbreakable(Items.CHAINMAIL_LEGGINGS, 1);
+        int bootsTier = getGearTier(player.getUUID(), PitGearUpgrade.BOOTS);
+        ItemStack boots = bootsTier > 0
+                ? PitGearUpgrade.BOOTS.buildUpgradedStack(level, bootsTier)
+                : PitShopMenu.makeUnbreakable(Items.IRON_BOOTS, 1);
+
+        player.setItemSlot(EquipmentSlot.HEAD, helm);
+        player.setItemSlot(EquipmentSlot.CHEST, chest);
+        player.setItemSlot(EquipmentSlot.LEGS, legs);
+        player.setItemSlot(EquipmentSlot.FEET, boots);
         player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
         player.getInventory().setSelectedSlot(0);
         player.containerMenu.sendAllDataToRemote();
     }
 
-    // --- Shop & Perks API ---
+    // --- Shop, Gear Upgrades & Perks API ---
+
+    public int getGearTier(UUID uuid, PitGearUpgrade track) {
+        if (uuid == null || track == null) return 0;
+        return getOrCreateProfile(uuid).gearTiers.getOrDefault(track, 0);
+    }
+
+    public boolean purchaseGearUpgrade(ServerPlayer player, PitGearUpgrade track) {
+        PitProfile profile = getOrCreateProfile(player.getUUID());
+        int current = profile.gearTiers.getOrDefault(track, 0);
+        var nextOpt = track.nextTier(current);
+        if (nextOpt.isEmpty()) {
+            player.sendSystemMessage(Component.literal("★ " + track.getTitle() + " is already MAX tier!")
+                    .withStyle(ChatFormatting.GREEN));
+            return false;
+        }
+        PitGearUpgrade.TierSpec next = nextOpt.get();
+        if (profile.gold < next.goldCost()) {
+            player.sendSystemMessage(Component.literal("✖ Need " + next.goldCost() + "g to upgrade to "
+                    + next.name() + " (you have " + profile.gold + "g)!")
+                    .withStyle(ChatFormatting.RED));
+            return false;
+        }
+        profile.gold -= next.goldCost();
+        int newTier = current + 1;
+        profile.gearTiers.put(track, newTier);
+
+        ServerLevel level = resolveLevel(player.level().getServer());
+        applyGearUpgradeToPlayer(player, level, track, newTier);
+        player.containerMenu.sendAllDataToRemote();
+        player.sendSystemMessage(Component.literal("⬆ UPGRADED ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
+                .append(Component.literal(next.name()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
+                .append(Component.literal(" permanently for " + next.goldCost() + "g! (Balance: " + profile.gold + "g)")
+                        .withStyle(ChatFormatting.GOLD)));
+        return true;
+    }
+
+    private void applyGearUpgradeToPlayer(ServerPlayer player, ServerLevel level, PitGearUpgrade track, int tier) {
+        ItemStack upgraded = track.buildUpgradedStack(level, tier);
+        if (upgraded.isEmpty()) return;
+        if (track.getArmorSlot() != null) {
+            player.setItemSlot(track.getArmorSlot(), upgraded);
+            return;
+        }
+        var inv = player.getInventory();
+        switch (track) {
+            case SWORD -> {
+                for (int i = 0; i < inv.getContainerSize(); i++) {
+                    ItemStack st = inv.getItem(i);
+                    if (st.is(Items.IRON_SWORD) || st.is(Items.DIAMOND_SWORD) || st.is(Items.NETHERITE_SWORD)) {
+                        inv.setItem(i, upgraded);
+                        return;
+                    }
+                }
+                if (inv.getItem(0).isEmpty()) {
+                    inv.setItem(0, upgraded);
+                } else {
+                    inv.add(upgraded);
+                }
+            }
+            case BOW -> {
+                for (int i = 0; i < inv.getContainerSize(); i++) {
+                    if (inv.getItem(i).is(Items.BOW)) {
+                        inv.setItem(i, upgraded);
+                        return;
+                    }
+                }
+                if (inv.getItem(1).isEmpty()) {
+                    inv.setItem(1, upgraded);
+                } else {
+                    inv.add(upgraded);
+                }
+            }
+            case AXE -> {
+                for (int i = 0; i < inv.getContainerSize(); i++) {
+                    ItemStack st = inv.getItem(i);
+                    if (st.is(Items.IRON_AXE) || st.is(Items.DIAMOND_AXE) || st.is(Items.NETHERITE_AXE)) {
+                        inv.setItem(i, upgraded);
+                        return;
+                    }
+                }
+                if (inv.getItem(2).isEmpty()) {
+                    inv.setItem(2, upgraded);
+                } else {
+                    inv.add(upgraded);
+                }
+            }
+            default -> inv.add(upgraded);
+        }
+    }
 
     public boolean purchaseShopOffer(ServerPlayer player, PitShopMenu.ShopOffer offer) {
         PitProfile profile = getOrCreateProfile(player.getUUID());
@@ -643,6 +766,14 @@ public final class PitGame implements FinlandiaGame {
             return;
         }
         PitShopMenu.open(player, this);
+    }
+
+    public void openUpgrades(ServerPlayer player) {
+        if (!participants.contains(player.getUUID())) {
+            player.sendSystemMessage(Component.literal("Join The Pit first (/pit) to open Gear Upgrades!").withStyle(ChatFormatting.RED));
+            return;
+        }
+        PitShopMenu.openUpgrades(player, this);
     }
 
     public void openPerks(ServerPlayer player) {
@@ -966,8 +1097,7 @@ public final class PitGame implements FinlandiaGame {
 
         // Perk rewards on kill!
         if (kProfile.activePerks.contains(PitPerk.GOLDEN_HEADS)) {
-            killer.getInventory().add(createGoldenHead());
-            killer.containerMenu.sendAllDataToRemote();
+            popGoldenHead(killer);
         }
         if (kProfile.activePerks.contains(PitPerk.SPEEDSTER)) {
             killer.addEffect(new MobEffectInstance(MobEffects.SPEED, 160, 1, false, true, true));
@@ -1197,6 +1327,25 @@ public final class PitGame implements FinlandiaGame {
         }
     }
 
+    private void popGoldenHead(ServerPlayer player) {
+        int absAmp = hasActivePerk(player.getUUID(), PitPerk.OVERHEAL) ? 2 : 1;
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1, false, true, true));
+        player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 1200, absAmp, false, true, true));
+        player.addEffect(new MobEffectInstance(MobEffects.SPEED, 160, 0, false, true, true));
+        if (player.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                    player.getX(), player.getY() + 1.1, player.getZ(),
+                    10, 0.45, 0.45, 0.45, 0.05);
+        }
+        SoundHelper.play(player, SoundEvents.PLAYER_BURP, 0.9f, 1.25f);
+        SoundHelper.sendTitle(
+                player,
+                Component.literal("GOLDEN HEAD").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                Component.literal("Restored your strength!").withStyle(ChatFormatting.YELLOW),
+                2, 18, 6
+        );
+    }
+
     @Override
     public InteractionResult onUseItem(ServerPlayer player, InteractionHand hand) {
         ActivePitPlayer st = activePlayers.get(player.getUUID());
@@ -1204,17 +1353,7 @@ public final class PitGame implements FinlandiaGame {
         ItemStack held = player.getItemInHand(hand);
         if (isGoldenHead(held)) {
             held.shrink(1);
-            int absAmp = hasActivePerk(player.getUUID(), PitPerk.OVERHEAL) ? 2 : 1;
-            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1, false, true, true));
-            player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 1200, absAmp, false, true, true));
-            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 160, 0, false, true, true));
-            SoundHelper.play(player, SoundEvents.PLAYER_BURP, 0.9f, 1.25f);
-            SoundHelper.sendTitle(
-                    player,
-                    Component.literal("GOLDEN HEAD").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                    Component.literal("Restored your strength!").withStyle(ChatFormatting.YELLOW),
-                    2, 18, 6
-            );
+            popGoldenHead(player);
             player.containerMenu.sendAllDataToRemote();
             return InteractionResult.SUCCESS;
         }
@@ -1374,7 +1513,7 @@ public final class PitGame implements FinlandiaGame {
                 List.of(
                         "§7Level: §b[" + p.getLevel() + "] §7• Gold: §6" + p.gold + "g",
                         bountyLine,
-                        "§6/pit shop §7• §b/pit perks §7• §e/pit spawn"
+                        "§6/pit shop §7• §d/pit upgrades §7• §b/pit perks §7• §e/pit spawn"
                 )
         );
     }

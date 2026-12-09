@@ -27,7 +27,8 @@ import java.util.List;
 public final class PitPerksMenu extends ChestMenu {
 
     public static final int CONTAINER_SIZE = 45;
-    private static final int SHOP_SHORTCUT_SLOT = 40;
+    private static final int SHOP_SHORTCUT_SLOT = 39;
+    private static final int UPGRADES_SHORTCUT_SLOT = 41;
     private static final int[] PERK_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
             19, 20, 21, 22, 23, 24, 25
@@ -109,10 +110,20 @@ public final class PitPerksMenu extends ChestMenu {
         shopBtn.set(DataComponents.CUSTOM_NAME, Component.literal("⚔ Open Pit Shop")
                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
         shopBtn.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Browse gear, weapons, brews & utilities.")
+                Component.literal("Browse items, weapons, brews & utilities.")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
         )));
         container.setItem(SHOP_SHORTCUT_SLOT, shopBtn);
+
+        ItemStack upgradesBtn = new ItemStack(Items.NETHERITE_CHESTPLATE);
+        upgradesBtn.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        upgradesBtn.set(DataComponents.CUSTOM_NAME, Component.literal("⬆ Gear Upgrades")
+                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)));
+        upgradesBtn.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Permanently upgrade Sword, Axe, Bow & Armor to Netherite!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        container.setItem(UPGRADES_SHORTCUT_SLOT, upgradesBtn);
 
         broadcastChanges();
     }
@@ -124,6 +135,11 @@ public final class PitPerksMenu extends ChestMenu {
             if (slotId == SHOP_SHORTCUT_SLOT) {
                 SoundHelper.play(viewer, SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.15f);
                 game.openShop(viewer);
+                return;
+            }
+            if (slotId == UPGRADES_SHORTCUT_SLOT) {
+                SoundHelper.play(viewer, SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.15f);
+                game.openUpgrades(viewer);
                 return;
             }
             PitPerk[] perks = PitPerk.values();

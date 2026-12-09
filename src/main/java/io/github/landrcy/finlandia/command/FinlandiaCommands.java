@@ -329,6 +329,16 @@ public final class FinlandiaCommands {
                     pit.openShop(player);
                     return Command.SINGLE_SUCCESS;
                 }))
+                .then(Commands.literal("upgrades").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    pit.openUpgrades(player);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("gear").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    pit.openUpgrades(player);
+                    return Command.SINGLE_SUCCESS;
+                }))
                 .then(Commands.literal("perks").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     pit.openPerks(player);

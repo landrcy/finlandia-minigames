@@ -1,11 +1,21 @@
-# • finlandia • Minigames Mod (`v5.6.22`)
+# • finlandia • Minigames Mod (`v5.6.23`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **Netherite Sword / Pickaxe / Axe / Permanent Armor Upgrades**, **Team Chestplates Upgrade (32 Diamonds)**, **Pink Bouncy Balls** (hand-thrown + **Bow-fired 1-heart ricochet shots!**), **Wool-Phasing Bouncy Bridge Eggs**, **Least-to-Greatest Price-Sorted Bed Wars Shops**, **Authentic Minecraft `16×16×16` (1,352-Ray) Blast Resistance Physics** for Bed Wars & Pillars explosions, **3 Custom Defense Blocks** (**Electric Fence**, **Bramble Brick** & **Aegis Block** in `★ Special`), **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA** with an **Unbreakable Diamond Axe**, an expanded **The Pit**, the **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 39 custom Finlandia items at 3× weight**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **The Pit Permanent Gear Upgrades** (Sword, Axe, Bow & Armor up to enchanted Netherite) & **Instant Auto-Pop Golden Heads on Kill**, **Bed Wars Netherite Sword / Pickaxe / Axe / Permanent Armor Upgrades**, **Team Chestplates Upgrade (32 Diamonds)**, **Pink Bouncy Balls** (hand-thrown + **Bow-fired 1-heart ricochet shots!**), **Wool-Phasing Bouncy Bridge Eggs**, **Least-to-Greatest Price-Sorted Bed Wars Shops**, **Authentic Minecraft `16×16×16` (1,352-Ray) Blast Resistance Physics**, **3 Custom Defense Blocks**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, the **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 39 custom Finlandia items at 3× weight**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.21` → **`5.6.22`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.22` → **`5.6.23`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.23`
+- **The Pit — Instant Auto-Pop Golden Head on Kill ([`PitGame`](src/main/java/io/github/landrcy/finlandia/pit/PitGame.java), [`PitPerk`](src/main/java/io/github/landrcy/finlandia/pit/PitPerk.java))**:
+  - Scoring a kill with the first perk (**Golden Heads**) active now **instantly pops the Golden Head effect automatically** (Regeneration II, Absorption II / III with Overheal, Speed I, golden burst sound & title) without dropping an item you have to eat mid-fight!
+- **The Pit — Permanent Progressive Gear Upgrades ([`PitGearUpgrade`](src/main/java/io/github/landrcy/finlandia/pit/PitGearUpgrade.java), [`PitShopMenu`](src/main/java/io/github/landrcy/finlandia/pit/PitShopMenu.java), [`PitPerksMenu`](src/main/java/io/github/landrcy/finlandia/pit/PitPerksMenu.java), [`PitGame`](src/main/java/io/github/landrcy/finlandia/pit/PitGame.java))**:
+  - Added a dedicated **⬆ Gear Upgrades** tab right inside **The Pit Shop** (plus shortcut in **Pit Perks** and `/pit upgrades` / `/pit gear`) featuring **7 permanent Gold-purchased upgrade tracks** that equip immediately AND persist across every respawn:
+    - **Sword** (Iron → Iron Sharp I → Diamond → Diamond Sharp I → Netherite → **Netherite Sharp II**)
+    - **Axe** (Iron → Diamond → Netherite → **Netherite Sharp II**)
+    - **Bow** (Power I → Power II → Power II Punch I → **Power III Punch I Flame**)
+    - **Helmet / Chestplate / Leggings / Boots** (Iron → Diamond → Netherite → **Netherite Protection II**)
 
 ## What's New in `v5.6.22`
 - **Knockback Stick I Price Drop ([`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java))**:
