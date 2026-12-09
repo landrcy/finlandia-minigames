@@ -53,6 +53,7 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
         SHARPNESS,
         PROTECTION,
         HASTE,
+        TEAM_CHESTPLATES,
         FORGE,
         HEAL_POOL,
         BASE_SPEED,
@@ -65,8 +66,10 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
 
     public static final int BASE_SPEED_COST = 3;
     public static final int BASE_HASTE_COST = 1;
+    public static final int TEAM_CHESTPLATES_COST = 32;
     public static final String SPEED_POOL_NAME = "Speed Pool";
     public static final String HASTE_POOL_NAME = "Haste Pool";
+    public static final String TEAM_CHESTPLATES_NAME = "Team Chestplates";
 
     private static final int[] PROTECTION_COSTS = {2, 4, 8, 16};
     private static final int[] HASTE_COSTS = {2, 4};
@@ -144,6 +147,9 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
             placeUpgrade(21, ActionKind.HASTE, Items.GOLDEN_PICKAXE, "Maniac Miner",
                     "Your team mines blocks faster everywhere.",
                     teamState.getHasteLevel(), 2, HASTE_COSTS);
+            placeUpgrade(22, ActionKind.TEAM_CHESTPLATES, Items.DIAMOND_CHESTPLATE, TEAM_CHESTPLATES_NAME,
+                    "Equips every teammate with a chestplate matching their armor tier.",
+                    teamState.hasTeamChestplates() ? 1 : 0, 1, new int[]{TEAM_CHESTPLATES_COST});
         }
 
         if (activeTab == UpgradeTab.ALL || activeTab == UpgradeTab.BASE) {
@@ -363,6 +369,18 @@ public final class BedWarsUpgradeMenu extends ChestMenu {
                 teamState.setHasteLevel(lvl + 1);
                 session.applyTeamUpgradesToOnlineMembers(teamState.getColor());
                 announceUpgrade("Maniac Miner " + roman(lvl + 1));
+            }
+            case TEAM_CHESTPLATES -> {
+                if (teamState.hasTeamChestplates()) {
+                    fail("Your team already has " + TEAM_CHESTPLATES_NAME + "!");
+                    return;
+                }
+                if (!consumeDiamonds(TEAM_CHESTPLATES_COST)) {
+                    return;
+                }
+                teamState.setTeamChestplates(true);
+                session.applyTeamUpgradesToOnlineMembers(teamState.getColor());
+                announceUpgrade(TEAM_CHESTPLATES_NAME);
             }
             case FORGE -> {
                 int lvl = teamState.getForgeLevel();

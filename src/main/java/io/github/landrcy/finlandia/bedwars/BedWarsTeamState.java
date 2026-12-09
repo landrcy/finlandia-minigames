@@ -46,6 +46,7 @@ public final class BedWarsTeamState {
     private int sharpnessLevel = 0;   // 0..1
     private int protectionLevel = 0;  // 0..4
     private int hasteLevel = 0;       // 0..2
+    private boolean teamChestplates = false;
 
     // Diamond Base Upgrades
     private int forgeLevel = 0;       // 0..4
@@ -113,6 +114,14 @@ public final class BedWarsTeamState {
 
     public void setHasteLevel(int hasteLevel) {
         this.hasteLevel = Math.max(0, Math.min(2, hasteLevel));
+    }
+
+    public boolean hasTeamChestplates() {
+        return teamChestplates;
+    }
+
+    public void setTeamChestplates(boolean teamChestplates) {
+        this.teamChestplates = teamChestplates;
     }
 
     public int getForgeLevel() {

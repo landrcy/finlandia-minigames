@@ -521,17 +521,68 @@ class PillarsOfFortuneTest {
             assertFalse(utilityOffers.contains(custom), "Custom item should not appear in Utility: " + custom.id());
         }
 
-        // Base Upgrades: Speed Pool (3 Diamonds) & Haste Pool (1 Diamond, stacks with Maniac Miner I/II -> Haste II/III!)
+        // Base Upgrades: Speed Pool (3 Diamonds), Haste Pool (1 Diamond), & Team Chestplates (32 Diamonds!)
         assertEquals(3, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_SPEED_COST);
         assertEquals(1, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.BASE_HASTE_COST);
+        assertEquals(32, io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.TEAM_CHESTPLATES_COST);
         assertEquals("Speed Pool", io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.SPEED_POOL_NAME);
         assertEquals("Haste Pool", io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.HASTE_POOL_NAME);
+        assertEquals("Team Chestplates", io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.TEAM_CHESTPLATES_NAME);
         assertEquals(0, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(0, true, false));
         assertEquals(1, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(0, true, true));
         assertEquals(1, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(1, true, false));
         assertEquals(2, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(1, true, true));
         assertEquals(2, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(2, true, false));
         assertEquals(3, io.github.landrcy.finlandia.bedwars.BedWarsSession.computeEffectiveHasteLevel(2, true, true));
+
+        // v5.6.20: Netherite Sword (2e+2d+2g+2i, unlocks after Diamond Sword), Netherite Pickaxe & Axe (Tier 5, 1e+2d+2g+2i)
+        assertFalse(meleeOffers.contains(BedWarsShopCatalog.NETHERITE_SWORD),
+                "Netherite Sword must unlock dynamically after buying Diamond Sword");
+        assertEquals(4, BedWarsShopCatalog.NETHERITE_SWORD.costs().size());
+        assertEquals(Items.EMERALD, BedWarsShopCatalog.NETHERITE_SWORD.costs().get(0).item());
+        assertEquals(2, BedWarsShopCatalog.NETHERITE_SWORD.costs().get(0).amount());
+        assertEquals(Items.DIAMOND, BedWarsShopCatalog.NETHERITE_SWORD.costs().get(1).item());
+        assertEquals(2, BedWarsShopCatalog.NETHERITE_SWORD.costs().get(1).amount());
+        assertEquals(Items.GOLD_INGOT, BedWarsShopCatalog.NETHERITE_SWORD.costs().get(2).item());
+        assertEquals(2, BedWarsShopCatalog.NETHERITE_SWORD.costs().get(2).amount());
+        assertEquals(Items.IRON_INGOT, BedWarsShopCatalog.NETHERITE_SWORD.costs().get(3).item());
+        assertEquals(2, BedWarsShopCatalog.NETHERITE_SWORD.costs().get(3).amount());
+
+        var nethPick = BedWarsShopCatalog.nextPickaxeSpec(4).orElseThrow();
+        assertEquals(Items.NETHERITE_PICKAXE, nethPick.item());
+        assertEquals(4, nethPick.efficiencyLevel());
+        assertEquals(4, nethPick.costs().size());
+        assertEquals(1, nethPick.costs().get(0).amount());
+        assertEquals(Items.EMERALD, nethPick.costs().get(0).item());
+        assertEquals(2, nethPick.costs().get(1).amount());
+        assertEquals(Items.DIAMOND, nethPick.costs().get(1).item());
+        assertEquals(2, nethPick.costs().get(2).amount());
+        assertEquals(Items.GOLD_INGOT, nethPick.costs().get(2).item());
+        assertEquals(2, nethPick.costs().get(3).amount());
+        assertEquals(Items.IRON_INGOT, nethPick.costs().get(3).item());
+        assertTrue(BedWarsShopCatalog.nextPickaxeSpec(5).isEmpty());
+
+        var nethAxe = BedWarsShopCatalog.nextAxeSpec(4).orElseThrow();
+        assertEquals(Items.NETHERITE_AXE, nethAxe.item());
+        assertEquals(4, nethAxe.efficiencyLevel());
+        assertEquals(4, nethAxe.costs().size());
+        assertEquals(1, nethAxe.costs().get(0).amount());
+        assertEquals(Items.EMERALD, nethAxe.costs().get(0).item());
+        assertEquals(2, nethAxe.costs().get(1).amount());
+        assertEquals(Items.DIAMOND, nethAxe.costs().get(1).item());
+        assertEquals(2, nethAxe.costs().get(2).amount());
+        assertEquals(Items.GOLD_INGOT, nethAxe.costs().get(2).item());
+        assertEquals(2, nethAxe.costs().get(3).amount());
+        assertEquals(Items.IRON_INGOT, nethAxe.costs().get(3).item());
+        assertTrue(BedWarsShopCatalog.nextAxeSpec(5).isEmpty());
+
+        stateCheck.setPickaxeTier(5);
+        stateCheck.setAxeTier(5);
+        assertEquals(5, stateCheck.getPickaxeTier());
+        assertEquals(5, stateCheck.getAxeTier());
+        stateCheck.downgradeToolsOnDeath();
+        assertEquals(4, stateCheck.getPickaxeTier(), "Netherite Pickaxe should downgrade to Diamond (tier 4) on death");
+        assertEquals(4, stateCheck.getAxeTier(), "Netherite Axe should downgrade to Diamond (tier 4) on death");
 
         // 50% faster Decay Grate timeline: oxidize every 13t (13/26/39t), 13t pause (39..51t), 22t cracks (52..73t), vanish 74t
         var cg = Blocks.COPPER_GRATE.weathering();

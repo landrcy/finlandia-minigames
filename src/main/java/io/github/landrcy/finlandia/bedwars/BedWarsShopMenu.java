@@ -125,11 +125,15 @@ public final class BedWarsShopMenu extends ChestMenu {
             container.setItem(9 + i, pane);
         }
 
-        // Populate current tab items (Netherite Armor unlocks in Armor tab once player owns Diamond Armor!)
+        // Populate current tab items (Netherite Armor unlocks after Diamond Armor; Netherite Sword unlocks with Diamond Sword!)
         List<BedWarsShopCatalog.ShopOffer> offers = new ArrayList<>(BedWarsShopCatalog.getOffersForTab(activeTab));
         if (activeTab == BedWarsShopCatalog.ShopTab.ARMOR
                 && playerState.getArmorTier() >= BedWarsPlayerState.ARMOR_DIAMOND) {
             offers.add(BedWarsShopCatalog.NETHERITE_ARMOR);
+        }
+        if (activeTab == BedWarsShopCatalog.ShopTab.MELEE
+                && (hasItemInInventory(Items.DIAMOND_SWORD) || hasItemInInventory(Items.NETHERITE_SWORD))) {
+            offers.add(BedWarsShopCatalog.NETHERITE_SWORD);
         }
         for (int i = 0; i < offers.size() && i < ITEM_SLOTS.length; i++) {
             int slot = ITEM_SLOTS[i];
@@ -149,13 +153,14 @@ public final class BedWarsShopMenu extends ChestMenu {
         int count = offer.amount();
         boolean alreadyOwned = false;
         boolean maxed = false;
-        boolean dynamicToolCost = false;
+        List<BedWarsShopCatalog.CostEntry> effectiveCosts = offer.costs();
 
         BedWarsTeamColor team = playerState.getTeam();
         switch (offer.special()) {
             case TEAM_WOOL -> displayItem = team.getWoolBlock().asItem();
             case TEAM_TERRACOTTA -> displayItem = team.getTerracottaBlock().asItem();
             case TEAM_GLASS -> displayItem = team.getGlassBlock().asItem();
+            case NETHERITE_SWORD -> alreadyOwned = hasItemInInventory(Items.NETHERITE_SWORD) && !hasItemInInventory(Items.DIAMOND_SWORD);
             case ARMOR_CHAIN -> alreadyOwned = playerState.getArmorTier() >= BedWarsPlayerState.ARMOR_CHAINMAIL;
             case ARMOR_IRON -> alreadyOwned = playerState.getArmorTier() >= BedWarsPlayerState.ARMOR_IRON;
             case ARMOR_DIAMOND -> alreadyOwned = playerState.getArmorTier() >= BedWarsPlayerState.ARMOR_DIAMOND;
@@ -163,30 +168,30 @@ public final class BedWarsShopMenu extends ChestMenu {
             case PERMANENT_SHEARS -> alreadyOwned = playerState.hasPermanentShears();
             case MASTER_TOOL -> alreadyOwned = playerState.hasMasterTool();
             case UPGRADE_PICKAXE -> {
-                dynamicToolCost = true;
                 Optional<BedWarsShopCatalog.ToolTierSpec> next = BedWarsShopCatalog.nextPickaxeSpec(playerState.getPickaxeTier());
                 if (next.isPresent()) {
                     displayItem = next.get().item();
                     title = next.get().name();
                     currency = next.get().currency();
                     cost = next.get().cost();
+                    effectiveCosts = next.get().costs();
                 } else {
-                    displayItem = Items.DIAMOND_PICKAXE;
-                    title = "Diamond Pickaxe (MAX)";
+                    displayItem = Items.NETHERITE_PICKAXE;
+                    title = "Netherite Pickaxe (MAX)";
                     maxed = true;
                 }
             }
             case UPGRADE_AXE -> {
-                dynamicToolCost = true;
                 Optional<BedWarsShopCatalog.ToolTierSpec> next = BedWarsShopCatalog.nextAxeSpec(playerState.getAxeTier());
                 if (next.isPresent()) {
                     displayItem = next.get().item();
                     title = next.get().name();
                     currency = next.get().currency();
                     cost = next.get().cost();
+                    effectiveCosts = next.get().costs();
                 } else {
-                    displayItem = Items.DIAMOND_AXE;
-                    title = "Diamond Axe (MAX)";
+                    displayItem = Items.NETHERITE_AXE;
+                    title = "Netherite Axe (MAX)";
                     maxed = true;
                 }
             }
@@ -234,6 +239,11 @@ public final class BedWarsShopMenu extends ChestMenu {
             case AEGIS_BLOCK -> BedWarsShopCatalog.createAegisBlocks(Math.max(1, count));
             case BOUNCY_BALL -> BedWarsShopCatalog.createBouncyBallPreview(Math.max(1, count));
             case BOUNCY_BRIDGE_EGG -> BedWarsShopCatalog.createBouncyBridgeEggPreview();
+            case NETHERITE_SWORD -> {
+                ItemStack preview = new ItemStack(Items.NETHERITE_SWORD, 1);
+                preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                yield preview;
+            }
             case ARMOR_NETHERITE -> {
                 ItemStack preview = new ItemStack(Items.NETHERITE_BOOTS, 1);
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -251,19 +261,32 @@ public final class BedWarsShopMenu extends ChestMenu {
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
                 yield preview;
             }
+            case UPGRADE_PICKAXE -> {
+                ItemStack preview = new ItemStack(displayItem, Math.max(1, count));
+                if (displayItem == Items.NETHERITE_PICKAXE) {
+                    preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                }
+                yield preview;
+            }
             case UPGRADE_AXE -> {
                 ItemStack preview = new ItemStack(displayItem, Math.max(1, count));
                 BedWarsShopCatalog.applyAxeDamageReduction(preview);
+                if (displayItem == Items.NETHERITE_AXE) {
+                    preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                }
                 yield preview;
             }
             default -> new ItemStack(displayItem, Math.max(1, count));
         };
 
-        Optional<BedWarsShopCatalog.CostEntry> missingCost = dynamicToolCost
-                ? Optional.empty()
-                : offer.firstMissingCost(viewer);
-        boolean canAfford = !alreadyOwned && !maxed
-                && (dynamicToolCost ? currency.countIn(viewer) >= cost : missingCost.isEmpty());
+        Optional<BedWarsShopCatalog.CostEntry> missingCost = Optional.empty();
+        for (BedWarsShopCatalog.CostEntry entry : effectiveCosts) {
+            if (entry.countIn(viewer) < entry.amount()) {
+                missingCost = Optional.of(entry);
+                break;
+            }
+        }
+        boolean canAfford = !alreadyOwned && !maxed && missingCost.isEmpty();
         ChatFormatting nameColor = (alreadyOwned || maxed)
                 ? ChatFormatting.GREEN
                 : (canAfford ? ChatFormatting.GREEN : ChatFormatting.RED);
@@ -273,13 +296,8 @@ public final class BedWarsShopMenu extends ChestMenu {
 
         List<Component> lore = new ArrayList<>();
         if (!maxed) {
-            if (dynamicToolCost) {
-                lore.add(BedWarsShopCatalog.formatCostLine(currency, cost)
-                        .copy().withStyle(style -> style.withItalic(false)));
-            } else {
-                lore.add(BedWarsShopCatalog.formatDualCostLine(offer)
-                        .copy().withStyle(style -> style.withItalic(false)));
-            }
+            lore.add(BedWarsShopCatalog.formatCostsLine(effectiveCosts)
+                    .copy().withStyle(style -> style.withItalic(false)));
         }
         lore.add(Component.empty());
         for (String line : BedWarsShopCatalog.wrapDescription(offer.description(), 34)) {
@@ -294,7 +312,7 @@ public final class BedWarsShopMenu extends ChestMenu {
             lore.add(Component.literal("UNLOCKED").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)));
         } else if (canAfford) {
             lore.add(Component.literal("Click to purchase!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)));
-        } else if (!dynamicToolCost && missingCost.isPresent()) {
+        } else if (missingCost.isPresent()) {
             var m = missingCost.get();
             int have = m.countIn(viewer);
             lore.add(Component.literal("Need " + m.formatDisplay() + " (" + have + "/" + m.amount() + ")!")
@@ -307,11 +325,7 @@ public final class BedWarsShopMenu extends ChestMenu {
 
         stack.set(DataComponents.LORE, new ItemLore(lore));
         if (!alreadyOwned && !maxed) {
-            if (dynamicToolCost) {
-                BedWarsShopCatalog.tagShopCostBadge(stack, currency, cost);
-            } else {
-                BedWarsShopCatalog.tagShopCostBadge(stack, offer);
-            }
+            BedWarsShopCatalog.tagShopCostBadge(stack, effectiveCosts);
         }
         return stack;
     }
@@ -411,6 +425,32 @@ public final class BedWarsShopMenu extends ChestMenu {
                 succeedPurchase(offer.name());
                 return;
             }
+            case NETHERITE_SWORD -> {
+                if (!hasItemInInventory(Items.DIAMOND_SWORD)) {
+                    if (hasItemInInventory(Items.NETHERITE_SWORD)) {
+                        failPurchase("You already upgraded to a Netherite Sword!");
+                    } else {
+                        failPurchase("You must buy a Diamond Sword first!");
+                    }
+                    return;
+                }
+                if (!offer.consumeCost(viewer)) {
+                    offer.firstMissingCost(viewer).ifPresentOrElse(missing -> {
+                        int needMore = Math.max(1, missing.amount() - missing.countIn(viewer));
+                        failPurchase("You need " + needMore + " more " + missing.label() + "!");
+                    }, () -> failNotEnough(offer.currency(), offer.cost()));
+                    return;
+                }
+                removeWoodenSword();
+                ItemStack sword = new ItemStack(Items.NETHERITE_SWORD, 1);
+                sword.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+                if (teamState.getSharpnessLevel() > 0) {
+                    BedWarsShopCatalog.tryEnchant(viewer, sword, Enchantments.SHARPNESS, teamState.getSharpnessLevel());
+                }
+                replaceDiamondSwordOrGive(sword);
+                succeedPurchase(offer.name());
+                return;
+            }
             case UPGRADE_PICKAXE -> {
                 Optional<BedWarsShopCatalog.ToolTierSpec> nextOpt = BedWarsShopCatalog.nextPickaxeSpec(playerState.getPickaxeTier());
                 if (nextOpt.isEmpty()) {
@@ -418,8 +458,11 @@ public final class BedWarsShopMenu extends ChestMenu {
                     return;
                 }
                 BedWarsShopCatalog.ToolTierSpec spec = nextOpt.get();
-                if (!spec.currency().consume(viewer, spec.cost())) {
-                    failNotEnough(spec.currency(), spec.cost());
+                if (!spec.consumeCost(viewer)) {
+                    spec.firstMissingCost(viewer).ifPresentOrElse(missing -> {
+                        int needMore = Math.max(1, missing.amount() - missing.countIn(viewer));
+                        failPurchase("You need " + needMore + " more " + missing.label() + "!");
+                    }, () -> failNotEnough(spec.currency(), spec.cost()));
                     return;
                 }
                 playerState.setPickaxeTier(playerState.getPickaxeTier() + 1);
@@ -434,8 +477,11 @@ public final class BedWarsShopMenu extends ChestMenu {
                     return;
                 }
                 BedWarsShopCatalog.ToolTierSpec spec = nextOpt.get();
-                if (!spec.currency().consume(viewer, spec.cost())) {
-                    failNotEnough(spec.currency(), spec.cost());
+                if (!spec.consumeCost(viewer)) {
+                    spec.firstMissingCost(viewer).ifPresentOrElse(missing -> {
+                        int needMore = Math.max(1, missing.amount() - missing.countIn(viewer));
+                        failPurchase("You need " + needMore + " more " + missing.label() + "!");
+                    }, () -> failNotEnough(spec.currency(), spec.cost()));
                     return;
                 }
                 playerState.setAxeTier(playerState.getAxeTier() + 1);
@@ -564,6 +610,27 @@ public final class BedWarsShopMenu extends ChestMenu {
         playerState.setArmorTier(targetTier);
         session.equipTeamArmor(viewer, playerState, teamState);
         succeedPurchase(name);
+    }
+
+    private boolean hasItemInInventory(Item item) {
+        Inventory inv = viewer.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (inv.getItem(i).is(item)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void replaceDiamondSwordOrGive(ItemStack netheriteSword) {
+        Inventory inv = viewer.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (inv.getItem(i).is(Items.DIAMOND_SWORD)) {
+                inv.setItem(i, netheriteSword);
+                return;
+            }
+        }
+        giveOrDrop(netheriteSword);
     }
 
     private void removeWoodenSword() {

@@ -2327,6 +2327,106 @@ public final class SimulatedPlayerAudit {
                                         bbeBounces, bbeBlocks);
                             }
 
+                            // v5.6.20 Live Audit: Netherite Sword (2e+2d+2g+2i), Netherite Pickaxe & Axe (1e+2d+2g+2i), Team Chestplates (32 Diamonds, matches armor tier!)
+                            simPlayer.getInventory().clearContent();
+                            simPlayer.getInventory().setItem(1, new ItemStack(Items.EMERALD, 2));
+                            simPlayer.getInventory().setItem(2, new ItemStack(Items.DIAMOND, 2));
+                            simPlayer.getInventory().setItem(3, new ItemStack(Items.GOLD_INGOT, 2));
+                            simPlayer.getInventory().setItem(4, new ItemStack(Items.IRON_INGOT, 2));
+                            boolean nethSwordCostOk = BedWarsShopCatalog.NETHERITE_SWORD.canAfford(simPlayer)
+                                    && BedWarsShopCatalog.NETHERITE_SWORD.consumeCost(simPlayer)
+                                    && simPlayer.getInventory().getItem(1).isEmpty()
+                                    && simPlayer.getInventory().getItem(2).isEmpty()
+                                    && simPlayer.getInventory().getItem(3).isEmpty()
+                                    && simPlayer.getInventory().getItem(4).isEmpty();
+
+                            var nethPickSpec = BedWarsShopCatalog.nextPickaxeSpec(4).orElse(null);
+                            var nethAxeSpec = BedWarsShopCatalog.nextAxeSpec(4).orElse(null);
+                            simPlayer.getInventory().clearContent();
+                            simPlayer.getInventory().setItem(1, new ItemStack(Items.EMERALD, 1));
+                            simPlayer.getInventory().setItem(2, new ItemStack(Items.DIAMOND, 2));
+                            simPlayer.getInventory().setItem(3, new ItemStack(Items.GOLD_INGOT, 2));
+                            simPlayer.getInventory().setItem(4, new ItemStack(Items.IRON_INGOT, 2));
+                            boolean nethPickCostOk = nethPickSpec != null
+                                    && nethPickSpec.canAfford(simPlayer)
+                                    && nethPickSpec.consumeCost(simPlayer)
+                                    && simPlayer.getInventory().getItem(1).isEmpty()
+                                    && simPlayer.getInventory().getItem(2).isEmpty()
+                                    && simPlayer.getInventory().getItem(3).isEmpty()
+                                    && simPlayer.getInventory().getItem(4).isEmpty();
+                            simPlayer.getInventory().setItem(1, new ItemStack(Items.EMERALD, 1));
+                            simPlayer.getInventory().setItem(2, new ItemStack(Items.DIAMOND, 2));
+                            simPlayer.getInventory().setItem(3, new ItemStack(Items.GOLD_INGOT, 2));
+                            simPlayer.getInventory().setItem(4, new ItemStack(Items.IRON_INGOT, 2));
+                            boolean nethAxeCostOk = nethAxeSpec != null
+                                    && nethAxeSpec.canAfford(simPlayer)
+                                    && nethAxeSpec.consumeCost(simPlayer)
+                                    && simPlayer.getInventory().getItem(1).isEmpty()
+                                    && simPlayer.getInventory().getItem(2).isEmpty()
+                                    && simPlayer.getInventory().getItem(3).isEmpty()
+                                    && simPlayer.getInventory().getItem(4).isEmpty();
+
+                            boolean nethToolsSyncOk = false;
+                            boolean teamChestplatesOk = false;
+                            if (psVoid != null) {
+                                simPlayer.getInventory().clearContent();
+                                psVoid.setPickaxeTier(5);
+                                psVoid.setAxeTier(5);
+                                bwSess.syncPlayerTools(simPlayer, psVoid);
+                                boolean hasNethPick = false;
+                                boolean hasNethAxe = false;
+                                for (int i = 0; i < simPlayer.getInventory().getContainerSize(); i++) {
+                                    ItemStack st = simPlayer.getInventory().getItem(i);
+                                    if (st.is(Items.NETHERITE_PICKAXE) && st.has(DataComponents.UNBREAKABLE)) hasNethPick = true;
+                                    if (st.is(Items.NETHERITE_AXE) && st.has(DataComponents.UNBREAKABLE)) hasNethAxe = true;
+                                }
+                                nethToolsSyncOk = hasNethPick && hasNethAxe;
+
+                                // Verify Team Chestplates (32 Diamonds) equips matching chestplate for EVERY armor tier!
+                                var chestTeam = new io.github.landrcy.finlandia.bedwars.BedWarsTeamState(psVoid.getTeam());
+                                chestTeam.setProtectionLevel(2);
+                                chestTeam.setTeamChestplates(false);
+                                var psTest = new io.github.landrcy.finlandia.bedwars.BedWarsPlayerState(simPlayer.getUUID(), psVoid.getTeam());
+                                psTest.setArmorTier(io.github.landrcy.finlandia.bedwars.BedWarsPlayerState.ARMOR_DIAMOND);
+                                bwSess.equipTeamArmor(simPlayer, psTest, chestTeam);
+                                boolean leatherBefore = simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE);
+
+                                chestTeam.setTeamChestplates(true);
+                                var psChain = new io.github.landrcy.finlandia.bedwars.BedWarsPlayerState(simPlayer.getUUID(), psVoid.getTeam());
+                                psChain.setArmorTier(io.github.landrcy.finlandia.bedwars.BedWarsPlayerState.ARMOR_CHAINMAIL);
+                                bwSess.equipTeamArmor(simPlayer, psChain, chestTeam);
+                                boolean chainChestOk = simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.CHAINMAIL_CHESTPLATE);
+
+                                var psIron = new io.github.landrcy.finlandia.bedwars.BedWarsPlayerState(simPlayer.getUUID(), psVoid.getTeam());
+                                psIron.setArmorTier(io.github.landrcy.finlandia.bedwars.BedWarsPlayerState.ARMOR_IRON);
+                                bwSess.equipTeamArmor(simPlayer, psIron, chestTeam);
+                                boolean ironChestOk = simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE);
+
+                                bwSess.equipTeamArmor(simPlayer, psTest, chestTeam);
+                                boolean diaChestOk = simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE);
+
+                                var psNeth = new io.github.landrcy.finlandia.bedwars.BedWarsPlayerState(simPlayer.getUUID(), psVoid.getTeam());
+                                psNeth.setArmorTier(io.github.landrcy.finlandia.bedwars.BedWarsPlayerState.ARMOR_NETHERITE);
+                                bwSess.equipTeamArmor(simPlayer, psNeth, chestTeam);
+                                ItemStack nethChest = simPlayer.getItemBySlot(EquipmentSlot.CHEST);
+                                boolean nethChestOk = nethChest.is(Items.NETHERITE_CHESTPLATE)
+                                        && nethChest.has(DataComponents.UNBREAKABLE)
+                                        && nethChest.getEnchantments().getLevel(enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION)) == 2;
+
+                                teamChestplatesOk = leatherBefore && chainChestOk && ironChestOk && diaChestOk && nethChestOk
+                                        && io.github.landrcy.finlandia.bedwars.BedWarsUpgradeMenu.TEAM_CHESTPLATES_COST == 32;
+                            }
+
+                            boolean v5620LiveOk = nethSwordCostOk && nethPickCostOk && nethAxeCostOk
+                                    && nethToolsSyncOk && teamChestplatesOk;
+                            if (!v5620LiveOk) {
+                                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] v5.6.20 Netherite Sword/Tools & Team Chestplates audit failed! swordCost={}, pickCost={}, axeCost={}, toolsSync={}, teamChestplates={}",
+                                        nethSwordCostOk, nethPickCostOk, nethAxeCostOk, nethToolsSyncOk, teamChestplatesOk);
+                                failedChecks++;
+                            } else {
+                                FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars v5.6.20 Netherite Sword/Tools & Team Chestplates OK: NethSword(2e+2d+2g+2i), NethPick/Axe(1e+2d+2g+2i,EffIV), TeamChestplates(32d,Chain/Iron/Dia/Neth+Prot)");
+                            }
+
                             bwSess.getPopUpTowers().clearAll();
                             bwSess.getFrozenIce().clearAll(vl, bwArena);
                             bwSess.getMobs().clearAll(vl);

@@ -113,9 +113,11 @@ public final class ProtectedDropMixin {
                 || stack.is(Items.IRON_PICKAXE)
                 || stack.is(Items.GOLDEN_PICKAXE)
                 || stack.is(Items.DIAMOND_PICKAXE)
+                || stack.is(Items.NETHERITE_PICKAXE)
                 || stack.is(Items.WOODEN_AXE)
                 || stack.is(Items.STONE_AXE)
                 || stack.is(Items.IRON_AXE)
-                || stack.is(Items.DIAMOND_AXE);
+                || stack.is(Items.DIAMOND_AXE)
+                || stack.is(Items.NETHERITE_AXE);
     }
 }

@@ -18,8 +18,8 @@ public final class BedWarsPlayerState {
     private int armorTier = ARMOR_LEATHER;
     private boolean permanentShears = false;
     private boolean masterTool = false;
-    private int pickaxeTier = 0; // 0=none, 1=wood, 2=iron, 3=gold, 4=diamond
-    private int axeTier = 0;     // 0=none, 1=wood, 2=stone, 3=iron, 4=diamond
+    private int pickaxeTier = 0; // 0=none, 1=wood, 2=iron, 3=gold, 4=diamond, 5=netherite
+    private int axeTier = 0;     // 0=none, 1=wood, 2=stone, 3=iron, 4=diamond, 5=netherite
 
     private boolean permanentlyEliminated = false;
     private int respawnTicks = 0;
@@ -92,7 +92,7 @@ public final class BedWarsPlayerState {
     }
 
     public void setPickaxeTier(int pickaxeTier) {
-        this.pickaxeTier = Math.max(0, Math.min(4, pickaxeTier));
+        this.pickaxeTier = Math.max(0, Math.min(5, pickaxeTier));
     }
 
     public int getAxeTier() {
@@ -100,7 +100,7 @@ public final class BedWarsPlayerState {
     }
 
     public void setAxeTier(int axeTier) {
-        this.axeTier = Math.max(0, Math.min(4, axeTier));
+        this.axeTier = Math.max(0, Math.min(5, axeTier));
     }
 
     /** Hypixel behavior: pickaxe and axe downgrade by 1 tier on death (minimum tier 1 if owned); Master Tool never downgrades! */

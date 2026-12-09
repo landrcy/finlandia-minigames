@@ -931,21 +931,26 @@ public final class BedWarsSession {
         ItemStack chest = dyedLeather(Items.LEATHER_CHESTPLATE, rgb);
         ItemStack legs;
         ItemStack boots;
+        boolean upgradeChest = tState != null && tState.hasTeamChestplates();
 
         switch (pState.getArmorTier()) {
             case BedWarsPlayerState.ARMOR_CHAINMAIL -> {
+                if (upgradeChest) chest = unbreakable(Items.CHAINMAIL_CHESTPLATE);
                 legs = unbreakable(Items.CHAINMAIL_LEGGINGS);
                 boots = unbreakable(Items.CHAINMAIL_BOOTS);
             }
             case BedWarsPlayerState.ARMOR_IRON -> {
+                if (upgradeChest) chest = unbreakable(Items.IRON_CHESTPLATE);
                 legs = unbreakable(Items.IRON_LEGGINGS);
                 boots = unbreakable(Items.IRON_BOOTS);
             }
             case BedWarsPlayerState.ARMOR_DIAMOND -> {
+                if (upgradeChest) chest = unbreakable(Items.DIAMOND_CHESTPLATE);
                 legs = unbreakable(Items.DIAMOND_LEGGINGS);
                 boots = unbreakable(Items.DIAMOND_BOOTS);
             }
             case BedWarsPlayerState.ARMOR_NETHERITE -> {
+                if (upgradeChest) chest = unbreakable(Items.NETHERITE_CHESTPLATE);
                 legs = unbreakable(Items.NETHERITE_LEGGINGS);
                 boots = unbreakable(Items.NETHERITE_BOOTS);
             }
@@ -955,7 +960,7 @@ public final class BedWarsSession {
             }
         }
 
-        int prot = tState.getProtectionLevel();
+        int prot = tState != null ? tState.getProtectionLevel() : 0;
         if (prot > 0) {
             BedWarsShopCatalog.tryEnchant(player, helmet, Enchantments.PROTECTION, prot);
             BedWarsShopCatalog.tryEnchant(player, chest, Enchantments.PROTECTION, prot);
@@ -973,7 +978,7 @@ public final class BedWarsSession {
         // Remove older pickaxes/axes first, then grant exact current tier
         Inventory inv = player.getInventory();
         if (pState.getPickaxeTier() > 0) {
-            removeMatching(inv, Items.WOODEN_PICKAXE, Items.IRON_PICKAXE, Items.GOLDEN_PICKAXE, Items.DIAMOND_PICKAXE);
+            removeMatching(inv, Items.WOODEN_PICKAXE, Items.IRON_PICKAXE, Items.GOLDEN_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE);
             BedWarsShopCatalog.nextPickaxeSpec(pState.getPickaxeTier() - 1).ifPresent(spec -> {
                 ItemStack pick = unbreakable(spec.item());
                 BedWarsShopCatalog.tryEnchant(player, pick, Enchantments.EFFICIENCY, spec.efficiencyLevel());
@@ -981,7 +986,7 @@ public final class BedWarsSession {
             });
         }
         if (pState.getAxeTier() > 0) {
-            removeMatching(inv, Items.WOODEN_AXE, Items.STONE_AXE, Items.IRON_AXE, Items.DIAMOND_AXE);
+            removeMatching(inv, Items.WOODEN_AXE, Items.STONE_AXE, Items.IRON_AXE, Items.DIAMOND_AXE, Items.NETHERITE_AXE);
             BedWarsShopCatalog.nextAxeSpec(pState.getAxeTier() - 1).ifPresent(spec -> {
                 ItemStack axe = unbreakable(spec.item());
                 BedWarsShopCatalog.applyAxeDamageReduction(axe);
@@ -1005,7 +1010,8 @@ public final class BedWarsSession {
                 for (int i = 0; i < inv.getContainerSize(); i++) {
                     ItemStack s = inv.getItem(i);
                     if (s.is(Items.WOODEN_SWORD) || s.is(Items.STONE_SWORD)
-                            || s.is(Items.IRON_SWORD) || s.is(Items.DIAMOND_SWORD)) {
+                            || s.is(Items.IRON_SWORD) || s.is(Items.DIAMOND_SWORD)
+                            || s.is(Items.NETHERITE_SWORD)) {
                         BedWarsShopCatalog.tryEnchant(player, s, Enchantments.SHARPNESS, tState.getSharpnessLevel());
                     }
                 }

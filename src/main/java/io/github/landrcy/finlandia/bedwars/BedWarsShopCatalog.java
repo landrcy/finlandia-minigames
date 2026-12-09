@@ -125,6 +125,7 @@ public final class BedWarsShopCatalog {
         TEAM_TERRACOTTA,
         TEAM_GLASS,
         SWORD,
+        NETHERITE_SWORD,
         KNOCKBACK_STICK,
         KNOCKBACK_STICK_2,
         ARMOR_CHAIN,
@@ -441,6 +442,15 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer DIAMOND_SWORD = new ShopOffer(
             "diamond_sword", "Diamond Sword", "Top-tier melee damage.",
             Items.DIAMOND_SWORD, 1, Currency.EMERALD, 4, SpecialKind.SWORD);
+    public static final ShopOffer NETHERITE_SWORD = ShopOffer.crafted(
+            "netherite_sword", "Netherite Sword", "Upgrades your Diamond Sword into an unbreakable Netherite blade.",
+            Items.NETHERITE_SWORD, 1, SpecialKind.NETHERITE_SWORD,
+            List.of(
+                    CostEntry.ofCurrency(Currency.EMERALD, 2),
+                    CostEntry.ofCurrency(Currency.DIAMOND, 2),
+                    CostEntry.ofCurrency(Currency.GOLD, 2),
+                    CostEntry.ofCurrency(Currency.IRON, 2)
+            ));
     public static final ShopOffer KB_STICK = new ShopOffer(
             "kb_stick", "Stick (Knockback I)", "Sends enemies flying into the void.",
             Items.STICK, 1, Currency.IRON, 80, SpecialKind.KNOCKBACK_STICK);
@@ -629,7 +639,47 @@ public final class BedWarsShopCatalog {
 
     // --- Dynamic Tier Helpers for Pickaxe & Axe ---
 
-    public record ToolTierSpec(String name, Item item, Currency currency, int cost, int efficiencyLevel) {}
+    public record ToolTierSpec(
+            String name,
+            Item item,
+            Currency currency,
+            int cost,
+            int efficiencyLevel,
+            List<CostEntry> costs
+    ) {
+        public ToolTierSpec(String name, Item item, Currency currency, int cost, int efficiencyLevel) {
+            this(name, item, currency, cost, efficiencyLevel, List.of(CostEntry.ofCurrency(currency, cost)));
+        }
+
+        public static ToolTierSpec crafted(String name, Item item, int efficiencyLevel, List<CostEntry> costs) {
+            CostEntry first = costs.get(0);
+            Currency primaryCur = ShopOffer.currencyForItem(first.item());
+            return new ToolTierSpec(name, item, primaryCur, first.amount(), efficiencyLevel, List.copyOf(costs));
+        }
+
+        public Optional<CostEntry> firstMissingCost(ServerPlayer player) {
+            for (CostEntry entry : costs) {
+                if (entry.countIn(player) < entry.amount()) {
+                    return Optional.of(entry);
+                }
+            }
+            return Optional.empty();
+        }
+
+        public boolean canAfford(ServerPlayer player) {
+            return firstMissingCost(player).isEmpty();
+        }
+
+        public boolean consumeCost(ServerPlayer player) {
+            if (!canAfford(player)) {
+                return false;
+            }
+            for (CostEntry entry : costs) {
+                entry.consumeFrom(player);
+            }
+            return true;
+        }
+    }
 
     public static Optional<ToolTierSpec> nextPickaxeSpec(int currentTier) {
         return switch (currentTier) {
@@ -637,6 +687,12 @@ public final class BedWarsShopCatalog {
             case 1 -> Optional.of(new ToolTierSpec("Iron Pickaxe (Eff II)", Items.IRON_PICKAXE, Currency.IRON, 10, 2));
             case 2 -> Optional.of(new ToolTierSpec("Golden Pickaxe (Eff III)", Items.GOLDEN_PICKAXE, Currency.GOLD, 3, 3));
             case 3 -> Optional.of(new ToolTierSpec("Diamond Pickaxe (Eff III)", Items.DIAMOND_PICKAXE, Currency.GOLD, 6, 3));
+            case 4 -> Optional.of(ToolTierSpec.crafted("Netherite Pickaxe (Eff IV)", Items.NETHERITE_PICKAXE, 4, List.of(
+                    CostEntry.ofCurrency(Currency.EMERALD, 1),
+                    CostEntry.ofCurrency(Currency.DIAMOND, 2),
+                    CostEntry.ofCurrency(Currency.GOLD, 2),
+                    CostEntry.ofCurrency(Currency.IRON, 2)
+            )));
             default -> Optional.empty();
         };
     }
@@ -647,6 +703,12 @@ public final class BedWarsShopCatalog {
             case 1 -> Optional.of(new ToolTierSpec("Stone Axe (Eff I)", Items.STONE_AXE, Currency.IRON, 10, 1));
             case 2 -> Optional.of(new ToolTierSpec("Iron Axe (Eff II)", Items.IRON_AXE, Currency.GOLD, 3, 2));
             case 3 -> Optional.of(new ToolTierSpec("Diamond Axe (Eff III)", Items.DIAMOND_AXE, Currency.GOLD, 6, 3));
+            case 4 -> Optional.of(ToolTierSpec.crafted("Netherite Axe (Eff IV)", Items.NETHERITE_AXE, 4, List.of(
+                    CostEntry.ofCurrency(Currency.EMERALD, 1),
+                    CostEntry.ofCurrency(Currency.DIAMOND, 2),
+                    CostEntry.ofCurrency(Currency.GOLD, 2),
+                    CostEntry.ofCurrency(Currency.IRON, 2)
+            )));
             default -> Optional.empty();
         };
     }
@@ -744,15 +806,21 @@ public final class BedWarsShopCatalog {
      * from {@link ShopOffer#costs()} (supporting currencies AND crafted item recipes!).
      */
     public static void tagShopCostBadge(ItemStack displayStack, ShopOffer offer) {
-        if (displayStack == null || displayStack.isEmpty() || offer == null || offer.costs().isEmpty()) {
+        if (offer != null) {
+            tagShopCostBadge(displayStack, offer.costs());
+        }
+    }
+
+    public static void tagShopCostBadge(ItemStack displayStack, List<CostEntry> costs) {
+        if (displayStack == null || displayStack.isEmpty() || costs == null || costs.isEmpty()) {
             return;
         }
         CompoundTag tag = displayStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        CostEntry first = offer.costs().get(0);
+        CostEntry first = costs.get(0);
         tag.putInt(SHOP_COST_TAG, first.amount());
         tag.putString(SHOP_CURRENCY_TAG, first.resolvedBadgeKey());
-        if (offer.costs().size() >= 2) {
-            CostEntry second = offer.costs().get(1);
+        if (costs.size() >= 2) {
+            CostEntry second = costs.get(1);
             tag.putInt(SHOP_EXTRA_COST_TAG, second.amount());
             tag.putString(SHOP_EXTRA_ITEM_TAG, second.resolvedBadgeKey());
         }
@@ -1481,9 +1549,16 @@ public final class BedWarsShopCatalog {
         if (offer == null || offer.costs().isEmpty()) {
             return Component.empty();
         }
+        return formatCostsLine(offer.costs());
+    }
+
+    public static Component formatCostsLine(List<CostEntry> costs) {
+        if (costs == null || costs.isEmpty()) {
+            return Component.empty();
+        }
         net.minecraft.network.chat.MutableComponent line = Component.literal("Cost: ").withStyle(ChatFormatting.GRAY);
-        for (int i = 0; i < offer.costs().size(); i++) {
-            CostEntry entry = offer.costs().get(i);
+        for (int i = 0; i < costs.size(); i++) {
+            CostEntry entry = costs.get(i);
             if (i > 0) {
                 line.append(Component.literal(" + ").withStyle(ChatFormatting.GRAY));
             }

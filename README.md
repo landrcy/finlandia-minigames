@@ -1,11 +1,19 @@
-# • finlandia • Minigames Mod (`v5.6.19`)
+# • finlandia • Minigames Mod (`v5.6.20`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **Pink Bouncy Balls** (hand-thrown + **Bow-fired 1-heart ricochet shots!**), **Bouncy Bridge Eggs**, **Permanent Netherite Armor**, **Least-to-Greatest Price-Sorted Bed Wars Shops**, **Authentic Minecraft `16×16×16` (1,352-Ray) Blast Resistance Physics** for Bed Wars & Pillars explosions, **3 Custom Defense Blocks** (**Electric Fence**, **Bramble Brick** & **Aegis Block** in `★ Special`), **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA** with an **Unbreakable Diamond Axe**, an expanded **The Pit**, the **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 39 custom Finlandia items at 3× weight**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **Netherite Sword / Pickaxe / Axe / Permanent Armor Upgrades**, **Team Chestplates Upgrade (32 Diamonds)**, **Pink Bouncy Balls** (hand-thrown + **Bow-fired 1-heart ricochet shots!**), **Bouncy Bridge Eggs**, **Least-to-Greatest Price-Sorted Bed Wars Shops**, **Authentic Minecraft `16×16×16` (1,352-Ray) Blast Resistance Physics** for Bed Wars & Pillars explosions, **3 Custom Defense Blocks** (**Electric Fence**, **Bramble Brick** & **Aegis Block** in `★ Special`), **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA** with an **Unbreakable Diamond Axe**, an expanded **The Pit**, the **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 39 custom Finlandia items at 3× weight**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.18` → **`5.6.19`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.19` → **`5.6.20`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.20`
+- **Netherite Sword Upgrade ([`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java), [`BedWarsShopMenu`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopMenu.java))**:
+  - Unlocks inside the **`Melee`** shop tab once you own a **Diamond Sword** for **`2 Emeralds + 2 Diamonds + 2 Gold + 2 Iron`** — upgrades your Diamond Sword in-place into an unbreakable **Netherite Sword** (receives team **Sharpened Swords** too!).
+- **Netherite Pickaxe & Netherite Axe — Tier 5 Upgrades ([`BedWarsPlayerState`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsPlayerState.java), [`BedWarsShopCatalog`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsShopCatalog.java), [`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java), [`ProtectedDropMixin`](src/main/java/io/github/landrcy/finlandia/mixin/ProtectedDropMixin.java))**:
+  - Once you buy **Diamond Pickaxe** or **Diamond Axe** (Tier 4), the next upgrade advances to **Netherite Pickaxe (Eff IV)** or **Netherite Axe (Eff IV)** for **`1 Emerald + 2 Diamonds + 2 Gold + 2 Iron`**! Drop-protected and downgrades cleanly to Diamond (Tier 4) on death.
+- **Team Chestplates — Team Upgrade (`32 Diamonds`, [`BedWarsUpgradeMenu`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsUpgradeMenu.java), [`BedWarsTeamState`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsTeamState.java), [`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java))**:
+  - Brand-new **Team Chestplates** upgrade in **Upgrades & Traps** (`Player Upgrades` & `All Upgrades`, **`32 Diamonds`**): immediately equips every teammate with an unbreakable **Chestplate matching their current armor tier** (**Chainmail**, **Iron**, **Diamond**, or **Netherite**, enchanted with team **Reinforced Armor**) — and automatically updates whenever they upgrade armor or respawn!
 
 ## What's New in `v5.6.19`
 - **Bouncy Ball (`finlandia:bouncy_ball`, `32×` for `1 Emerald` in `★ Special` & `8×` in Pillars 3× Pool)**:
