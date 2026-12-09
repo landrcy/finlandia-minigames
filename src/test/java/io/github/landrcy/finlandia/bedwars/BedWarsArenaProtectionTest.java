@@ -393,5 +393,29 @@ class BedWarsArenaProtectionTest {
         assertTrue(updated != null && updated.size() == 2);
         assertEquals(leader, updated.getLeader());
     }
+
+    @Test
+    void endStoneIsMoreBlastResistantToTntThanSoftBlocksAndShieldsInnerLayers() {
+        double base = 3.8;
+        double woolR = BedWarsSession.tntEffectiveBreakRadius(net.minecraft.world.level.block.Blocks.WOOL.white(), base);
+        double woodR = BedWarsSession.tntEffectiveBreakRadius(net.minecraft.world.level.block.Blocks.OAK_PLANKS, base);
+        double clayR = BedWarsSession.tntEffectiveBreakRadius(net.minecraft.world.level.block.Blocks.TERRACOTTA, base);
+        double endR = BedWarsSession.tntEffectiveBreakRadius(net.minecraft.world.level.block.Blocks.END_STONE, base);
+        double glassR = BedWarsSession.tntEffectiveBreakRadius(net.minecraft.world.level.block.Blocks.GLASS, base);
+        double obbyR = BedWarsSession.tntEffectiveBreakRadius(net.minecraft.world.level.block.Blocks.OBSIDIAN, base);
+
+        assertEquals(3.8, woolR, 0.001);
+        assertEquals(3.8, woodR, 0.001);
+        assertTrue(clayR < woolR && clayR > endR, "Terracotta should sit between wool and end stone");
+        assertTrue(endR > 1.5 && endR < 2.5, "End Stone should only crack near direct TNT blast core");
+        assertEquals(0.0, glassR, 0.001);
+        assertEquals(0.0, obbyR, 0.001);
+
+        assertTrue(BedWarsSession.tntRayAttenuation(net.minecraft.world.level.block.Blocks.END_STONE)
+                > BedWarsSession.tntRayAttenuation(net.minecraft.world.level.block.Blocks.TERRACOTTA));
+        assertTrue(BedWarsSession.tntRayAttenuation(net.minecraft.world.level.block.Blocks.TERRACOTTA)
+                > BedWarsSession.tntRayAttenuation(net.minecraft.world.level.block.Blocks.OAK_PLANKS));
+        assertTrue(BedWarsSession.tntRayAttenuation(net.minecraft.world.level.block.Blocks.GLASS) >= 50.0);
+    }
 }
 

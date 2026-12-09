@@ -2677,28 +2677,47 @@ public final class BedWarsSession {
 
         int r = (int) Math.ceil(radius);
         BlockPos centerBlock = BlockPos.containing(origin);
+        List<BlockPos> toBreak = new ArrayList<>();
         for (int dx = -r; dx <= r; dx++) {
             for (int dy = -r; dy <= r; dy++) {
                 for (int dz = -r; dz <= r; dz++) {
                     BlockPos bp = centerBlock.offset(dx, dy, dz);
-                    if (Vec3.atCenterOf(bp).distanceToSqr(origin) > radius * radius) {
+                    double distSq = Vec3.atCenterOf(bp).distanceToSqr(origin);
+                    if (distSq > radius * radius) {
                         continue;
                     }
                     if (!arena.isPlayerPlaced(bp)) {
                         continue;
                     }
                     BlockState bs = level.getBlockState(bp);
+                    if (bs.isAir()) {
+                        continue;
+                    }
                     if (isFireball) {
                         if (!FireballRules.isFireballDestructible(bs, true)) {
                             continue;
                         }
-                    } else if (isBlastProof(bs.getBlock())) {
-                        continue;
+                    } else {
+                        double maxBreakDist = tntEffectiveBreakRadius(bs.getBlock(), radius);
+                        if (maxBreakDist <= 0.0) {
+                            continue;
+                        }
+                        double dist = Math.sqrt(distSq);
+                        if (dist > maxBreakDist) {
+                            continue;
+                        }
+                        double attenuation = computeTntRayAttenuation(level, origin, bp, maxBreakDist - dist);
+                        if (dist + attenuation > maxBreakDist) {
+                            continue;
+                        }
                     }
-                    level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                    arena.unmarkPlayerPlaced(bp);
+                    toBreak.add(bp);
                 }
             }
+        }
+        for (BlockPos bp : toBreak) {
+            level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            arena.unmarkPlayerPlaced(bp);
         }
 
         // Fireballs deal damage & strong knockback to EVERYONE (self, teammates, and enemies); TNT skips teammates
@@ -2738,6 +2757,88 @@ public final class BedWarsSession {
                 }
             }
         }
+    }
+
+    /**
+     * Effective Bed Wars TNT destruction radius for a given block type:
+     * <ul>
+     *   <li>Obsidian / Bedrock / Blast-Proof Glass / Nothing Block: {@code 0.0} (blast-proof)</li>
+     *   <li>End Stone / End Stone Bricks: {@code min(baseRadius, 2.15)} (sturdy blast resistance — only breaks right near TNT core)</li>
+     *   <li>Terracotta / Hardened Clay: {@code min(baseRadius, 3.0)}</li>
+     *   <li>Soft blocks (Wool, Planks, Ladders): full {@code baseRadius}</li>
+     * </ul>
+     */
+    public static double tntEffectiveBreakRadius(Block block, double baseRadius) {
+        if (isBlastProof(block)) {
+            return 0.0;
+        }
+        if (isEndStone(block)) {
+            return Math.min(baseRadius, 2.15);
+        }
+        if (isTerracotta(block)) {
+            return Math.min(baseRadius, 3.0);
+        }
+        return baseRadius;
+    }
+
+    /**
+     * Shockwave attenuation contributed when a TNT blast ray passes through {@code block} on its way
+     * to a target block behind it. Blast-proof blocks completely stop the ray; End Stone heavily dampens it.
+     */
+    public static double tntRayAttenuation(Block block) {
+        if (isBlastProof(block)) {
+            return 100.0;
+        }
+        if (isEndStone(block)) {
+            return 1.75;
+        }
+        if (isTerracotta(block)) {
+            return 0.95;
+        }
+        if (block == Blocks.OAK_PLANKS || block.getExplosionResistance() >= 2.0f) {
+            return 0.35;
+        }
+        return 0.0;
+    }
+
+    private static double computeTntRayAttenuation(ServerLevel level, Vec3 origin, BlockPos targetPos, double budget) {
+        Vec3 target = Vec3.atCenterOf(targetPos);
+        Vec3 delta = target.subtract(origin);
+        double totalLen = delta.length();
+        if (totalLen <= 0.45) {
+            return 0.0;
+        }
+        int steps = Math.max(2, (int) Math.ceil(totalLen / 0.35));
+        double stepX = delta.x / steps;
+        double stepY = delta.y / steps;
+        double stepZ = delta.z / steps;
+
+        double attenuation = 0.0;
+        BlockPos lastChecked = null;
+        for (int i = 1; i < steps; i++) {
+            BlockPos sample = BlockPos.containing(origin.x + stepX * i, origin.y + stepY * i, origin.z + stepZ * i);
+            if (sample.equals(targetPos) || sample.equals(lastChecked)) {
+                continue;
+            }
+            lastChecked = sample;
+            BlockState state = level.getBlockState(sample);
+            if (state.isAir() || !state.getFluidState().isEmpty()) {
+                continue;
+            }
+            attenuation += tntRayAttenuation(state.getBlock());
+            if (attenuation > budget) {
+                return attenuation;
+            }
+        }
+        return attenuation;
+    }
+
+    private static boolean isEndStone(Block block) {
+        return block == Blocks.END_STONE || block == Blocks.END_STONE_BRICKS;
+    }
+
+    private static boolean isTerracotta(Block block) {
+        return block == Blocks.TERRACOTTA || Blocks.DYED_TERRACOTTA.asList().contains(block);
     }
 
     private static boolean isBlastProof(Block block) {

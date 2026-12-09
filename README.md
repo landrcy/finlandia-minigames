@@ -1,11 +1,15 @@
-# • finlandia • Minigames Mod (`v5.6.15`)
+# • finlandia • Minigames Mod (`v5.6.16`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** (every single base now has a **Team Chest**, **Ender Chest**, **0 launch pads**, & spacious multi-layer bed defense clearance!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), **FFA** with an **Unbreakable Diamond Axe** in the default PvP kit, an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** (every single base has a **Team Chest**, **Ender Chest**, **0 launch pads**, spacious multi-layer bed defense clearance, and **ray-attenuated End Stone TNT blast resistance**!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), **FFA** with an **Unbreakable Diamond Axe** in the default PvP kit, an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.14` → **`5.6.15`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.15` → **`5.6.16`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.16`
+- **Stronger End Stone TNT Blast Resistance & Ray Shielding ([`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java))**:
+  - Upgraded Bed Wars TNT explosions from a flat sphere wipe to two-pass **per-block blast resistance + ray-attenuated shielding**: **End Stone** now only cracks within **`2.15` blocks** of direct TNT blasts (vs `3.8` for wool/wood and `3.0` for terracotta) and heavily dampens blast rays (`+1.75` attenuation) so an End Stone shell protects inner defense layers behind it, while **Blast-Proof Glass** completely blocks TNT shockwaves behind it and **Fireballs** still never break End Stone!
 
 ## What's New in `v5.6.15`
 - **Team Chests & Ender Chests on ALL 12 Bed Wars Maps ([`CrazyArenaMaps`](src/main/java/io/github/landrcy/finlandia/core/CrazyArenaMaps.java), [`BedWarsMapBuilder`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsMapBuilder.java), [`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java), [`PlayerSnapshot`](src/main/java/io/github/landrcy/finlandia/core/PlayerSnapshot.java))**:
