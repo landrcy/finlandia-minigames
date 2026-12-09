@@ -96,8 +96,8 @@ public final class HubItems {
                 Component.literal("★ Game Selector").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true))
                         .append(Component.literal(" (Right Click)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))),
                 List.of(
-                        Component.literal("10 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                        Component.literal("Bed Wars, SkyWars, TNT Fall, Pillars, Makers Wars II,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("11 Authentic Minigames + Survival Overworld!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                        Component.literal("Bed Wars, SkyWars, TNT Fall, ROUNDS, Pillars, Makers Wars II,").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
                         Component.literal("Arbalist, FFA, The Pit, Advancement Hunters & Manhunt!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 )
         );

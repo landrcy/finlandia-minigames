@@ -12,11 +12,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ArcadeRegistrationTest {
 
     @Test
-    void registersTenActiveMinigamesAndExcludesRemovedGames() {
+    void registersElevenActiveMinigamesAndExcludesRemovedGames() {
         FinlandiaArcadeManager arcade = new FinlandiaArcadeManager();
         Set<String> ids = arcade.getGameIds();
 
-        assertEquals(10, ids.size());
+        assertEquals(11, ids.size());
         assertTrue(ids.contains("bedwars"));
         assertTrue(ids.contains("makerswars"));
         assertTrue(ids.contains("pillars"));
@@ -27,6 +27,7 @@ class ArcadeRegistrationTest {
         assertTrue(ids.contains("advancementhunters"));
         assertTrue(ids.contains("manhunt"));
         assertTrue(ids.contains("tntfall"));
+        assertTrue(ids.contains("rounds"));
 
         // Removed games must not be registered in active rotation
         assertFalse(ids.contains("islandfall"));
@@ -64,6 +65,10 @@ class ArcadeRegistrationTest {
         assertEquals("tntfall", arcade.getGame("tnt_fall").orElseThrow().id());
         assertEquals("tntfall", arcade.getGame("tf").orElseThrow().id());
         assertEquals("tntfall", arcade.getGame("boom").orElseThrow().id());
+        assertEquals("rounds", arcade.getGame("round").orElseThrow().id());
+        assertEquals("rounds", arcade.getGame("1v1").orElseThrow().id());
+        assertEquals("rounds", arcade.getGame("roguelike").orElseThrow().id());
+        assertEquals("rounds", arcade.getGame("cards").orElseThrow().id());
     }
 
     @Test

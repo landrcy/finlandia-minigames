@@ -22,7 +22,16 @@ public final class FinlandiaClientMod implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(ServerHudSyncPayload.TYPE, (payload, context) ->
                 ClientHudState.update(payload));
 
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientHudState.reset());
+        ClientPlayNetworking.registerGlobalReceiver(
+                io.github.landrcy.finlandia.network.RoundsCardOfferPayload.TYPE,
+                (payload, context) -> context.client().execute(() ->
+                        RoundsCardScreen.handleOffer(context.client(), payload))
+        );
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            ClientHudState.reset();
+            client.execute(() -> RoundsCardScreen.closeIfOpen(client));
+        });
 
         HudElementRegistry.attachElementBefore(
                 VanillaHudElements.CHAT,

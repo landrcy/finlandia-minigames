@@ -200,6 +200,7 @@ public final class SimulatedPlayerAudit {
         MANHUNT_JOIN,
         MANHUNT_MATCH2,
         TNT_FALL_JOIN,
+        ROUNDS_JOIN,
         SURVIVAL_JOIN,
         RETURN_HUB,
         DONE
@@ -370,7 +371,7 @@ public final class SimulatedPlayerAudit {
                     // Verify forced thunderstorm was automatically cleared & rain/thunder are false everywhere!
                     boolean clearWeather = !vl.isRaining() && !vl.isThundering()
                             && !server.overworld().isRaining() && !server.overworld().isThundering();
-                    // Verify ALL 10 games are registered in the active roster!
+                    // Verify ALL 11 games are registered in the active roster!
                     var arcadeMgr = FinlandiaMod.getArcadeManager();
                     boolean arbalistRegistered = arcadeMgr.getGame("arbalist").isPresent();
                     boolean ffaRegistered = arcadeMgr.getGame("ffa").isPresent();
@@ -378,9 +379,10 @@ public final class SimulatedPlayerAudit {
                     boolean advHuntRegistered = arcadeMgr.getGame("advancementhunters").isPresent();
                     boolean manhuntRegistered = arcadeMgr.getGame("manhunt").isPresent();
                     boolean tntFallRegistered = arcadeMgr.getGame("tntfall").isPresent();
-                    boolean tenGamesOk = arcadeMgr.getGames().size() == 10;
+                    boolean roundsRegistered = arcadeMgr.getGame("rounds").isPresent();
+                    boolean elevenGamesOk = arcadeMgr.getGames().size() == 11;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, tntFallLive={}, totalGames={}, encodeErrs={}",
+                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, tntFallLive={}, roundsLive={}, totalGames={}, encodeErrs={}",
                             simPlayer.level().dimension().identifier(),
                             String.format("%.1f", simPlayer.getX()),
                             String.format("%.1f", simPlayer.getY()),
@@ -398,11 +400,12 @@ public final class SimulatedPlayerAudit {
                             advHuntRegistered,
                             manhuntRegistered,
                             tntFallRegistered,
+                            roundsRegistered,
                             arcadeMgr.getGames().size(),
                             conn.encodeErrors);
                     if (simPlayer.level() != vl || !hasSpeed || !hasJump || !bbsCured || !clearWeather
                             || !arbalistRegistered || !ffaRegistered || !pitRegistered
-                            || !advHuntRegistered || !manhuntRegistered || !tntFallRegistered || !tenGamesOk
+                            || !advHuntRegistered || !manhuntRegistered || !tntFallRegistered || !roundsRegistered || !elevenGamesOk
                             || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
@@ -3348,6 +3351,125 @@ public final class SimulatedPlayerAudit {
                         failedChecks++;
                     }
                     tf.adminResetMatch(server);
+                    clickMenuSlot(server, "rounds", 40);
+                    transition(Stage.ROUNDS_JOIN);
+                }
+            }
+            case ROUNDS_JOIN -> {
+                ServerLevel rLvl = FinlandiaWorlds.getDimensionLevel(server, FinlandiaWorlds.ROUNDS_DIMENSION);
+                ChunkPos sp = chunkOf(io.github.landrcy.finlandia.rounds.RoundsArenaBuilder.ARENA_ORIGIN);
+                if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("ROUNDS", rLvl, sp);
+                    var rg = FinlandiaMod.getArcadeManager().getRoundsGame();
+                    var arena = rg.getBuiltArena();
+                    boolean dimAndArenaOk = simPlayer.level() == rLvl
+                            && arena != null
+                            && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.LOBBY
+                            && !rLvl.getBlockState(arena.origin()).isAir()
+                            && !rLvl.getBlockState(arena.origin().above(io.github.landrcy.finlandia.rounds.RoundsArenaBuilder.LOBBY_OFFSET_Y)).isAir();
+
+                    // 1. Verify pre-game RoundsConfigMenu customization & reset
+                    rg.openLobbyConfig(simPlayer);
+                    boolean configOpened = simPlayer.containerMenu instanceof io.github.landrcy.finlandia.rounds.RoundsConfigMenu;
+                    boolean configWorks = false;
+                    if (configOpened) {
+                        simPlayer.containerMenu.clicked(10, 0, ContainerInput.PICKUP, simPlayer); // roundsToWin: 5 -> 7
+                        simPlayer.containerMenu.clicked(19, 0, ContainerInput.PICKUP, simPlayer); // perkStrength: 100 -> 125
+                        boolean cycled = rg.getSettings().getRoundsToWin() == 7
+                                && rg.getSettings().getPerkStrengthPercent() == 125;
+                        simPlayer.containerMenu.clicked(30, 0, ContainerInput.PICKUP, simPlayer); // Reset Defaults
+                        configWorks = cycled
+                                && rg.getSettings().getRoundsToWin() == 5
+                                && rg.getSettings().getPointsPerRound() == 2
+                                && rg.getSettings().getPerkStrengthPercent() == 100;
+                        simPlayer.closeContainer();
+                    }
+
+                    // 2. Start match -> verify Opening Perk Draft opens!
+                    boolean started = rg.startFromLobby(simPlayer, server);
+                    boolean openingDraftOk = started
+                            && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING;
+
+                    // 3. Pick TANK x1 (Opening Perk) -> verify 30 HP + Slowness I + Full Iron + Sharp I Sword + Bow + 3 Arrows
+                    rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.TANK,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.ARMOR_FORGE,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.LONG_ARMS
+                    ));
+                    boolean pickTank1 = rg.handleCardPick(simPlayer, 0);
+                    double hpAfterTank1 = simPlayer.getMaxHealth();
+                    boolean slow1 = simPlayer.hasEffect(MobEffects.SLOWNESS)
+                            && simPlayer.getEffect(MobEffects.SLOWNESS).getAmplifier() == 0;
+                    boolean baseKitOk = simPlayer.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE)
+                            && simPlayer.getItemBySlot(EquipmentSlot.LEGS).is(Items.IRON_LEGGINGS)
+                            && simPlayer.getItemBySlot(EquipmentSlot.FEET).is(Items.IRON_BOOTS)
+                            && simPlayer.getInventory().getItem(0).is(Items.IRON_SWORD)
+                            && !simPlayer.getInventory().getItem(0).getEnchantments().isEmpty()
+                            && simPlayer.getInventory().getItem(1).is(Items.BOW)
+                            && simPlayer.getInventory().getItem(8).is(Items.ARROW)
+                            && simPlayer.getInventory().getItem(8).getCount() == 3;
+
+                    // 4. Win Round 1 (2 points!) -> enters Round 2 Draft -> pick TANK x2 -> verify +125% HP (45.0 HP) & Slowness II!
+                    var duelist = rg.getDuelist(simPlayer.getUUID());
+                    rg.awardPoint(duelist, duelist, server); // Point 1 of 2
+                    boolean midRoundPointOk = duelist != null && duelist.pointWins == 1 && duelist.roundWins == 0;
+                    rg.awardPoint(duelist, duelist, server); // Point 2 of 2 -> Round 1 Won -> Round 2 Draft!
+                    boolean round1DraftOk = duelist != null && duelist.roundWins == 1
+                            && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING;
+
+                    rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.TANK,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.ARMOR_FORGE,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.LONG_ARMS
+                    ));
+                    boolean pickTank2 = rg.handleCardPick(simPlayer, 0);
+                    double hpAfterTank2 = simPlayer.getMaxHealth();
+                    boolean slow2 = simPlayer.hasEffect(MobEffects.SLOWNESS)
+                            && simPlayer.getEffect(MobEffects.SLOWNESS).getAmplifier() == 1;
+                    boolean tankStackOk = pickTank1 && pickTank2
+                            && Math.abs(hpAfterTank1 - 30.0) < 0.05 && slow1
+                            && Math.abs(hpAfterTank2 - 45.0) < 0.05 && slow2;
+
+                    // 5. Win Round 2 -> Draft Armor Forge -> verify 2 armor pieces upgraded to Diamond + Protection I!
+                    rg.awardPoint(duelist, duelist, server);
+                    rg.awardPoint(duelist, duelist, server);
+                    rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.ARMOR_FORGE,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.LONG_ARMS,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.GLASS_CANNON
+                    ));
+                    boolean pickArmorForge = rg.handleCardPick(simPlayer, 0);
+                    boolean armorForgeOk = pickArmorForge
+                            && simPlayer.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET)
+                            && !simPlayer.getItemBySlot(EquipmentSlot.HEAD).getEnchantments().isEmpty()
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE)
+                            && !simPlayer.getItemBySlot(EquipmentSlot.CHEST).getEnchantments().isEmpty()
+                            && simPlayer.getItemBySlot(EquipmentSlot.LEGS).is(Items.IRON_LEGGINGS);
+
+                    // 6. Win Rounds 3, 4, 5 -> verify MATCH_END reached cleanly at First-to-5!
+                    for (int r = 3; r <= 5; r++) {
+                        rg.awardPoint(duelist, duelist, server);
+                        rg.awardPoint(duelist, duelist, server);
+                        if (rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING) {
+                            rg.handleCardPick(simPlayer, 0);
+                        }
+                    }
+                    boolean matchWonOk = rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.MATCH_END
+                            && duelist != null && duelist.roundWins == 5;
+
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, configMenu={}, openingDraft={}, baseKit(Iron+Sharp1+Bow+3Arr)={}, 2ptRound(mid={},rd1Draft={}), tankStack(hp1={},hp2={},slow1={},slow2={})={}, armorForge(2xDiaProt)={}, matchFT5={}",
+                            dimAndArenaOk, configWorks, openingDraftOk, baseKitOk,
+                            midRoundPointOk, round1DraftOk,
+                            String.format(java.util.Locale.ROOT, "%.1f", hpAfterTank1),
+                            String.format(java.util.Locale.ROOT, "%.1f", hpAfterTank2),
+                            slow1, slow2, tankStackOk, armorForgeOk, matchWonOk);
+                    if (!dimAndArenaOk || !configWorks || !openingDraftOk || !baseKitOk
+                            || !midRoundPointOk || !round1DraftOk || !tankStackOk || !armorForgeOk || !matchWonOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] ROUNDS LIVE verification failed!");
+                        failedChecks++;
+                    }
                     clickMenuSlot(server, "survival", 47);
                     transition(Stage.SURVIVAL_JOIN);
                 }
@@ -3410,7 +3532,7 @@ public final class SimulatedPlayerAudit {
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 10-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt + TNT Fall) + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 11-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt + TNT Fall + ROUNDS) + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }

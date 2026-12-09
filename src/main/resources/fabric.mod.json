@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.6.23 (MC 26.3) — The Pit Permanent Gear Upgrades (Sword, Axe, Bow & Armor up to enchanted Netherite) + Instant Auto-Pop Golden Heads on Kill, Knockback Stick I 40 Iron, Wool-Phasing Bouncy Bridge Egg, Netherite Sword/Tools/Armor, Team Chestplates Upgrade (32 Diamonds), Pink Bouncy Balls (hand + Bow shots!), Price-Sorted Bed Wars Shops, Authentic 1,352-Ray Blast Physics, 12 Bed Wars + 13 SkyWars Maps, Rainbow Master Tool, Pillars of Fortune with ALL 39 custom items at 3x weight, TNT Fall, and 10 Active Minigames.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.7.0 (MC 26.3) — Brand-new ROUNDS Roguelike 1v1 Card Duels (mouse-unlocked Perk Card UI, 26 multiplicative stacking cards like TANK x2 = +125% HP + Slowness II, public opponent perk visibility, customizable match settings, Stone Courtyard arena), The Pit Permanent Gear Upgrades + Instant Auto-Pop Golden Heads, Bed Wars Netherite Upgrades & Bouncy Balls, 12 Bed Wars + 13 SkyWars Maps, Pillars of Fortune, TNT Fall, and 11 Active Minigames.",
   "authors": [
     "landrcy"
   ],

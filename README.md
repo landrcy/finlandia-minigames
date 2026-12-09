@@ -1,11 +1,21 @@
-# • finlandia • Minigames Mod (`v5.6.23`)
+# • finlandia • Minigames Mod (`v5.7.0`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **The Pit Permanent Gear Upgrades** (Sword, Axe, Bow & Armor up to enchanted Netherite) & **Instant Auto-Pop Golden Heads on Kill**, **Bed Wars Netherite Sword / Pickaxe / Axe / Permanent Armor Upgrades**, **Team Chestplates Upgrade (32 Diamonds)**, **Pink Bouncy Balls** (hand-thrown + **Bow-fired 1-heart ricochet shots!**), **Wool-Phasing Bouncy Bridge Eggs**, **Least-to-Greatest Price-Sorted Bed Wars Shops**, **Authentic Minecraft `16×16×16` (1,352-Ray) Blast Resistance Physics**, **3 Custom Defense Blocks**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, the **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 39 custom Finlandia items at 3× weight**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **11 Active Minigames**, brand-new **ROUNDS** (Roguelike 1v1 Card Duels with mouse-unlocked Perk Card UI, 26 multiplicative stacking cards, public perk builds, & customizable settings), **The Pit Permanent Gear Upgrades** & **Instant Auto-Pop Golden Heads on Kill**, **Bed Wars Netherite Upgrades**, **Pink Bouncy Balls** & **Wool-Phasing Bouncy Bridge Eggs**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.22` → **`5.6.23`**).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.22` → `5.6.23`).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.6.23` → **`5.7.0`**).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.7.0`
+- **Brand-New 11th Minigame — ROUNDS ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsCardScreen`](src/client/java/io/github/landrcy/finlandia/client/RoundsCardScreen.java), [`RoundsConfigMenu`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsConfigMenu.java), [`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java))**:
+  - **Match Format**: Default **First to 5 Rounds**, where each round requires **2 Duel Points** to win! Includes an **Opening Perk Draft** before Round 1 and Perk Card Drafts after every round.
+  - **Custom Mouse-Unlocked Card Picker UI**: Opens a sleek custom client `Screen` (not a chest GUI) that unlocks your mouse cursor and shows rarity-colored Perk Cards with 2× item icons, hover lift, green `+` buffs, red `-` trade-offs, countdown bar, and click or `1–5` key selection (plus `/rounds pick <1..5>` fallback).
+  - **Public Perk Visibility**: Both your perks and your opponent's perks are announced publicly in chat on every pick, displayed side-by-side at the bottom of the Card Picker screen, shown live on the right-side HUD, and inspectable anytime via `/rounds perks`!
+  - **Starting Kit**: Unbreakable **Full Iron Armor**, **Sharpness I Iron Sword**, **Bow + 3 Arrows** (refilled every point).
+  - **26 Roguelike Perk Cards & Multiplicative Stacking**: Includes simple gear upgrades (**Armor Forge** upgrading 2 armor pieces' rarity + Protection, **Blade Smith**, **Fletcher's Kit**, **Aegis Shield**, **Executioner's Axe**, **Quick Quiver**, **Golden Snack**, **Wind Burst**, **Flame Quiver**, **Knockback Blade**) AND game-warping stat cards with trade-offs (**TANK**: `+50%` Max HP multiplicative + permanent Slowness I — 2 stacks = `+125%` HP & Slowness II forever!, **Long Arms**, **Glass Cannon**, **Berserker**, **Juggernaut**, **Vampire**, **Acrobat**, **Sniper**, **Frostbite**, **Thorns Barrier**, **Shadow Step**, **Moon Boots**, **Pyromancer**, **TITAN**, **Tiny Demon**, **Critical Strike**).
+  - **Customizable Pre-Game Settings (`/rounds settings`)**: Customize Rounds to Win (`3/5/7/10`), Points per Round (`1/2/3`), Perks per Draft (`1/2/3`), Cards Offered (`2/3/4/5`), Perk Strength (`50%–200%`), Draft Mode (`Both Players / Round Loser Only`), Opening Perk (`ON/OFF`), and Draft Timer (`15s–45s`).
+  - **Stone Courtyard Arena (`finlandia:rounds`)**: Clean symmetrical stone 1v1 arena with tactical cover pillars, invisible arena containment, and an elevated glass Lobby & Spectator deck overlooking the battlefield (ready for custom user maps!).
 
 ## What's New in `v5.6.23`
 - **The Pit — Instant Auto-Pop Golden Head on Kill ([`PitGame`](src/main/java/io/github/landrcy/finlandia/pit/PitGame.java), [`PitPerk`](src/main/java/io/github/landrcy/finlandia/pit/PitPerk.java))**:

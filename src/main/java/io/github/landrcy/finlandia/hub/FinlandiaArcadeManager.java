@@ -111,6 +111,8 @@ public final class FinlandiaArcadeManager {
             new io.github.landrcy.finlandia.manhunt.ManhuntGame(sharedStates);
     private final io.github.landrcy.finlandia.tntfall.TntFallGame tntFallGame =
             new io.github.landrcy.finlandia.tntfall.TntFallGame(sharedStates);
+    private final io.github.landrcy.finlandia.rounds.RoundsGame roundsGame =
+            new io.github.landrcy.finlandia.rounds.RoundsGame(sharedStates);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -130,6 +132,7 @@ public final class FinlandiaArcadeManager {
         registerGame(advancementHuntersGame);
         registerGame(manhuntGame);
         registerGame(tntFallGame);
+        registerGame(roundsGame);
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -170,6 +173,10 @@ public final class FinlandiaArcadeManager {
 
     public io.github.landrcy.finlandia.tntfall.TntFallGame getTntFallGame() {
         return tntFallGame;
+    }
+
+    public io.github.landrcy.finlandia.rounds.RoundsGame getRoundsGame() {
+        return roundsGame;
     }
 
     public boolean shouldAllowNaturalDayNight() {
@@ -257,6 +264,7 @@ public final class FinlandiaArcadeManager {
             case "ah", "adv", "advancement", "advancements", "advancement_hunters", "advancementhunt", "hunters" -> "advancementhunters";
             case "mh", "man_hunt", "speedrun", "hunt" -> "manhunt";
             case "tnt", "tnt_fall", "tf", "explosions", "boom" -> "tntfall";
+            case "round", "1v1", "duel", "roguelike", "cards" -> "rounds";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));

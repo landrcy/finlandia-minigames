@@ -212,6 +212,10 @@ public final class FinlandiaCommands {
         dispatcher.register(buildManhuntTree("mh", arcade, manhuntGame));
         dispatcher.register(buildManhuntTree("manhunt", arcade, manhuntGame));
 
+        // /rounds commands (ROUNDS Roguelike 1v1 Card Duels!)
+        var roundsGame = arcade.getRoundsGame();
+        dispatcher.register(buildRoundsTree("rounds", arcade, roundsGame));
+
         // /ffa commands & /ench shortcut (FFA Kit-Builder Lobby enchant helper)
         dispatcher.register(buildFfaTree("ffa", buildContext, arcade, ffa));
         dispatcher.register(buildFfaEnchantTree("ench", buildContext, ffa));
@@ -255,9 +259,63 @@ public final class FinlandiaCommands {
                 .then(buildBedWarsTree("bw", arcade, bedWars, arenaSuggestions, teamSuggestions, mapSizeSuggestions, modeSuggestions))
                 .then(buildSkyWarsTree("sw", arcade, skyWars, swMapSuggestions))
                 .then(buildPitTree("pit", arcade, pit))
+                .then(buildRoundsTree("rounds", arcade, roundsGame))
                 .then(buildFfaTree("ffa", buildContext, arcade, ffa))
                 .then(buildAdvancementHuntersTree("ah", arcade, advGame))
                 .then(buildManhuntTree("mh", arcade, manhuntGame)));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildRoundsTree(
+            String literal,
+            FinlandiaArcadeManager arcade,
+            io.github.landrcy.finlandia.rounds.RoundsGame rounds
+    ) {
+        Command<CommandSourceStack> settingsCmd = ctx -> {
+            ServerPlayer player = ctx.getSource().getPlayerOrException();
+            if (!rounds.isParticipant(player.getUUID())) {
+                arcade.joinGame(player, "rounds", ctx.getSource().getServer());
+            }
+            rounds.openLobbyConfig(player);
+            return Command.SINGLE_SUCCESS;
+        };
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "rounds", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("settings").executes(settingsCmd))
+                .then(Commands.literal("config").executes(settingsCmd))
+                .then(Commands.literal("start").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!rounds.isParticipant(player.getUUID())) {
+                        arcade.joinGame(player, "rounds", ctx.getSource().getServer());
+                    }
+                    rounds.startFromLobby(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("pick")
+                        .then(Commands.argument("card", IntegerArgumentType.integer(1, 5))
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    int oneBased = IntegerArgumentType.getInteger(ctx, "card");
+                                    if (!rounds.handleCardPick(player, oneBased - 1)) {
+                                        player.sendSystemMessage(Component.literal("No active Perk Card pick for slot " + oneBased + "!")
+                                                .withStyle(ChatFormatting.RED));
+                                        return 0;
+                                    }
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("perks").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    rounds.showPerksCommand(player);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("leave").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.leaveCurrentGame(player, ctx.getSource().getServer(), false);
+                    return Command.SINGLE_SUCCESS;
+                }));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildSkyWarsTree(

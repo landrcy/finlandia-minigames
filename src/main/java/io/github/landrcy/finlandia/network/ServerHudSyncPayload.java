@@ -131,7 +131,7 @@ public record ServerHudSyncPayload(
                 0,
                 List.of(),
                 List.of(
-                        "§bSky Hub §7• 10 Games + Survival",
+                        "§bSky Hub §7• 11 Games + Survival",
                         "§eWalk Portal or §6★ Star §eto play!"
                 )
         );

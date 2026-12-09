@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.6.23 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.7.0 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.6.23");
+                .orElse("5.7.0");
     }
 
     public static Identifier id(String path) {
@@ -75,8 +75,21 @@ public final class FinlandiaMod implements ModInitializer {
         // 0. Register Custom Blocks & Items (Nothing Block border + Lucky Block)
         FinlandiaBlocks.register();
 
-        // 1. Register Server -> Client Networking Payload (HUD Sync)
+        // 1. Register Server <-> Client Networking Payloads (HUD Sync + ROUNDS Card Picker)
         PayloadTypeRegistry.clientboundPlay().register(ServerHudSyncPayload.TYPE, ServerHudSyncPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+                io.github.landrcy.finlandia.network.RoundsCardOfferPayload.TYPE,
+                io.github.landrcy.finlandia.network.RoundsCardOfferPayload.CODEC
+        );
+        PayloadTypeRegistry.serverboundPlay().register(
+                io.github.landrcy.finlandia.network.RoundsCardPickPayload.TYPE,
+                io.github.landrcy.finlandia.network.RoundsCardPickPayload.CODEC
+        );
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(
+                io.github.landrcy.finlandia.network.RoundsCardPickPayload.TYPE,
+                (payload, context) -> context.server().execute(() ->
+                        ARCADE.getRoundsGame().handleCardPick(context.player(), payload.cardIndex()))
+        );
 
         // 2. Register Brigadier Commands (/hub, /lobby, /survival, /menu, /play, /leave, /bw, /ffa, /ench, /finlandia)
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->

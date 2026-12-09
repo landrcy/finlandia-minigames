@@ -56,6 +56,7 @@ public final class PlayerStateStore {
         resetAttribute(player, Attributes.SCALE, 1.0);
         resetAttribute(player, Attributes.SAFE_FALL_DISTANCE, 3.0);
         resetAttribute(player, Attributes.STEP_HEIGHT, 0.6);
+        resetAttribute(player, Attributes.ARMOR_TOUGHNESS, 0.0);
     }
 
     private static void resetAttribute(ServerPlayer player, Holder<Attribute> attr, double defaultValue) {
