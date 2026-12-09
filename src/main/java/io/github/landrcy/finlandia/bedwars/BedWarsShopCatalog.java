@@ -453,7 +453,7 @@ public final class BedWarsShopCatalog {
             ));
     public static final ShopOffer KB_STICK = new ShopOffer(
             "kb_stick", "Stick (Knockback I)", "Sends enemies flying into the void.",
-            Items.STICK, 1, Currency.IRON, 80, SpecialKind.KNOCKBACK_STICK);
+            Items.STICK, 1, Currency.IRON, 40, SpecialKind.KNOCKBACK_STICK);
     public static final ShopOffer KB_STICK_2 = new ShopOffer(
             "kb_stick_2", "Stick (Knockback II)", "Packs an even heavier knockback punch.",
             Items.STICK, 1, Currency.GOLD, 20, SpecialKind.KNOCKBACK_STICK_2);

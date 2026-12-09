@@ -1155,7 +1155,7 @@ public final class SimulatedPlayerAudit {
                             && fireAspectLvl == 3
                             && specialOffers.contains(BedWarsShopCatalog.BLAZE_ROD);
 
-                    // Verify 2 Banded Knockback Sticks (KB I = 80 Iron purple, KB II = 20 Gold yellow; KB III removed!)
+                    // Verify 2 Banded Knockback Sticks (KB I = 40 Iron purple, KB II = 20 Gold yellow; KB III removed!)
                     ItemStack kb1 = BedWarsShopCatalog.createKnockbackStick(simPlayer, 1);
                     ItemStack kb2 = BedWarsShopCatalog.createKnockbackStick(simPlayer, 2);
                     var kbHolder = enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.KNOCKBACK);
@@ -1166,7 +1166,7 @@ public final class SimulatedPlayerAudit {
                             && Boolean.TRUE.equals(kb2.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))
                             && FinlandiaMod.id("kb_stick_1").equals(kb1.get(DataComponents.ITEM_MODEL))
                             && FinlandiaMod.id("kb_stick_2").equals(kb2.get(DataComponents.ITEM_MODEL))
-                            && BedWarsShopCatalog.KB_STICK.cost() == 80
+                            && BedWarsShopCatalog.KB_STICK.cost() == 40
                             && BedWarsShopCatalog.KB_STICK.currency() == BedWarsShopCatalog.Currency.IRON
                             && BedWarsShopCatalog.KB_STICK_2.cost() == 20
                             && BedWarsShopCatalog.KB_STICK_2.currency() == BedWarsShopCatalog.Currency.GOLD

@@ -220,8 +220,8 @@ class PillarsOfFortuneTest {
         assertEquals(BedWarsShopCatalog.SpecialKind.DECAY_GRATE, BedWarsShopCatalog.DECAY_GRATE.special());
         assertFalse(BedWarsShopCatalog.DECAY_GRATE.name().toLowerCase().contains("copper"));
 
-        // 9-10. Banded Knockback Sticks I & II doubled pricing (80 Iron / 20 Gold; KB III removed!)
-        assertEquals(80, BedWarsShopCatalog.KB_STICK.cost());
+        // 9-10. Banded Knockback Sticks I & II pricing (40 Iron / 20 Gold; KB III removed!)
+        assertEquals(40, BedWarsShopCatalog.KB_STICK.cost());
         assertEquals(BedWarsShopCatalog.Currency.IRON, BedWarsShopCatalog.KB_STICK.currency());
         assertEquals(20, BedWarsShopCatalog.KB_STICK_2.cost());
         assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.KB_STICK_2.currency());
