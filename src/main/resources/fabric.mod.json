@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.7.2 (MC 26.3) — ROUNDS Roguelike 1v1 Card Duels with 6 Custom Arenas (Random Map Every Round: Sakura Torii Courtyard, Obsidian Vaulted Cathedral, Sky-Archipelago Bridges, Amethyst Crystal Cavern, Infernal Foundry Spire + 4 Slime Bounce Pads, Shattered Void Sanctum + 4 Void-Jump Pads), mouse-unlocked Perk Card UI, 26 multiplicative stacking cards, customizable settings, Makers Wars II Newgen/Netherite Market, The Pit Gear Upgrades, Bed Wars Netherite & Bouncy Balls, 12 Bed Wars + 13 SkyWars Maps, Pillars of Fortune, TNT Fall, and 11 Active Minigames.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.8.0 (MC 26.3) — Brand-new Kit Evolution FFA (open 49x49 Stone Baseplate FFA starting with Full Leather + Stone Sword & Axe where every round winner gets Creative Mode + /enchant + /durability (/durablity) to add ANYTHING to everyone's shared kit!), Makers Wars II Newgen/Netherite Market, ROUNDS, The Pit Gear Upgrades, Bed Wars Netherite & Bouncy Balls, 12 Bed Wars + 13 SkyWars Maps, Pillars of Fortune, TNT Fall, and 12 Active Minigames.",
   "authors": [
     "landrcy"
   ],

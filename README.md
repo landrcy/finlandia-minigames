@@ -1,11 +1,29 @@
-# • finlandia • Minigames Mod (`v5.7.2`)
+# • finlandia • Minigames Mod (`v5.8.0`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **11 Active Minigames**, **ROUNDS** (Roguelike 1v1 Card Duels across **6 Custom Arenas — Random Map Every Round!**, mouse-unlocked Perk Card UI, 26 multiplicative stacking cards, public perk builds, & customizable settings), **The Pit Permanent Gear Upgrades** & **Instant Auto-Pop Golden Heads on Kill**, **Bed Wars Netherite Upgrades**, **Pink Bouncy Balls** & **Wool-Phasing Bouncy Bridge Eggs**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Kit Evolution FFA** (Open **49×49 Stone Baseplate FFA** starting with **Full Leather + Stone Sword & Axe** where every round winner gets Creative Mode + `/enchant` + `/durability` (`/durablity`) to add **ANYTHING** to everyone's shared kit!), **Makers Wars II Newgen/Netherite Market**, **ROUNDS**, **The Pit Permanent Gear Upgrades**, **Bed Wars Netherite & Pink Bouncy Balls**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.7.1` → **`5.7.2`**).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.6.23` → `5.7.0`).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.7.1` → `5.7.2`).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → **`5.8.0`**).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.0`
+- **Brand-New 12th Minigame — Kit Evolution FFA ([`KitEvolutionGame`](src/main/java/io/github/landrcy/finlandia/kitevolution/KitEvolutionGame.java), [`KitEvolutionArenaBuilder`](src/main/java/io/github/landrcy/finlandia/kitevolution/KitEvolutionArenaBuilder.java))**:
+  - **Open 49×49 Stone Baseplate (`finlandia:kit_evolution`)**: Clean borderless stone baseplate with an overhead glass lobby & spectator deck, evenly spaced ring FFA spawns, 100% pure vanilla Minecraft PvP (vanilla crits, vanilla damage hearts, zero smoke), and full baseplate & entity restoration between every round!
+  - **Default Starting Kit**: Everyone starts with **Full Leather Armor**, a **Stone Sword**, and a **Stone Axe** (resettable anytime via `/evolve reset` or the Lobby item).
+  - **Winner Adds ANYTHING to Everyone's Kit**: Every time someone wins an FFA round, they enter **Creative Kit-Editor mode** with the current shared kit loaded into their inventory and can add, swap, or edit **ANYTHING** (any weapon, armor, block, potion, mob egg, mace, wind charge, TNT, crystal, enchanted book, etc.)!
+  - **Non-OP `/enchant` & `/durability` (plus `/durablity` alias!)**:
+    - `/enchant <enchantment> [level]` (or `/ench`) — enchant any held item up to level 10 without needing OP!
+    - `/durability <uses>` (and `/durablity <uses>`) — set any held item to exact custom durability (e.g. `/durability 1` for a 1-hit Mace, `/durability <rem> <max>`, `/durability unbreakable`, `/durability reset`)!
+    - Click **`[✔ SAVE KIT & START NEXT ROUND]`** in chat (or run `/done`) to broadcast what changed and immediately start the next FFA round where **everyone** fights with the newly evolved kit!
+  - **Quick Access**: Available right inside the **Game Selector** (`★ Kit Evolution FFA`) or via `/evolve`, `/kitevolution`, or `/ke`!
+- **ROUNDS Fixes (`RoundsDamageScaleMixin`, `RoundsGame`)**:
+  - Fixed opponents occasionally turning invisible, switched perk damage scaling to in-place `RoundsDamageScaleMixin` so normal vanilla **crit particles & damage-indicator hearts** work natively on every hit, and stripped all random smoke particles.
+
+## What's New in `v5.7.3`
+- **ROUNDS — Authentic Vanilla Crit & Damage-Heart Particles + Zero Random Smoke ([`RoundsDamageScaleMixin`](src/main/java/io/github/landrcy/finlandia/mixin/RoundsDamageScaleMixin.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  - Added [`RoundsDamageScaleMixin`](src/main/java/io/github/landrcy/finlandia/mixin/RoundsDamageScaleMixin.java) to scale ROUNDS perk damage multipliers (`Long Arms`, `Glass Cannon`, `TITAN`, `Tiny Demon`, `Juggernaut`, `Critical Strike`) **in-place** on `ServerPlayer#hurtServer` so vanilla `Player.attack()` always succeeds and natively emits **normal Minecraft Crit particles (`CRIT`)**, **Sharpness stars (`ENCHANTED_HIT`)**, **Damage Indicator Hearts (`DAMAGE_INDICATOR`)**, knockback, Fire Aspect, and strong attack sounds on every single hit (plus vanilla `DAMAGE_INDICATOR` hearts on bow hits)!
+  - Removed all random smoke puffs from ROUNDS combat & effects: stripped `EXPLOSION_EMITTER` and puffy dust-smoke from death VFX shards (keeping sharp 3D glass/crystal shards + `END_ROD`/`CRIT`/`FIREWORK` glints), removed `POOF` smoke from vanishing landed arrows, and hid Frostbite slowness swirl/snowflake clouds.
 
 ## What's New in `v5.7.2`
 - **ROUNDS — Smooth 3-Second Round-Win Celebration Before Perk Draft ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:

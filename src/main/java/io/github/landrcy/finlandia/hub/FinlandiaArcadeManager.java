@@ -113,6 +113,8 @@ public final class FinlandiaArcadeManager {
             new io.github.landrcy.finlandia.tntfall.TntFallGame(sharedStates);
     private final io.github.landrcy.finlandia.rounds.RoundsGame roundsGame =
             new io.github.landrcy.finlandia.rounds.RoundsGame(sharedStates);
+    private final io.github.landrcy.finlandia.kitevolution.KitEvolutionGame kitEvolutionGame =
+            new io.github.landrcy.finlandia.kitevolution.KitEvolutionGame(sharedStates);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -133,6 +135,7 @@ public final class FinlandiaArcadeManager {
         registerGame(manhuntGame);
         registerGame(tntFallGame);
         registerGame(roundsGame);
+        registerGame(kitEvolutionGame);
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -177,6 +180,10 @@ public final class FinlandiaArcadeManager {
 
     public io.github.landrcy.finlandia.rounds.RoundsGame getRoundsGame() {
         return roundsGame;
+    }
+
+    public io.github.landrcy.finlandia.kitevolution.KitEvolutionGame getKitEvolutionGame() {
+        return kitEvolutionGame;
     }
 
     public boolean shouldAllowNaturalDayNight() {
@@ -265,6 +272,7 @@ public final class FinlandiaArcadeManager {
             case "mh", "man_hunt", "speedrun", "hunt" -> "manhunt";
             case "tnt", "tnt_fall", "tf", "explosions", "boom" -> "tntfall";
             case "round", "1v1", "duel", "roguelike", "cards" -> "rounds";
+            case "ke", "evolve", "evolution", "kit_evolution", "baseplate", "evolveffa" -> "kitevolution";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));

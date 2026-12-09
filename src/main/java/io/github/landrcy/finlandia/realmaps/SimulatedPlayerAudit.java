@@ -201,6 +201,7 @@ public final class SimulatedPlayerAudit {
         MANHUNT_MATCH2,
         TNT_FALL_JOIN,
         ROUNDS_JOIN,
+        KIT_EVOLUTION_JOIN,
         SURVIVAL_JOIN,
         RETURN_HUB,
         DONE
@@ -380,9 +381,10 @@ public final class SimulatedPlayerAudit {
                     boolean manhuntRegistered = arcadeMgr.getGame("manhunt").isPresent();
                     boolean tntFallRegistered = arcadeMgr.getGame("tntfall").isPresent();
                     boolean roundsRegistered = arcadeMgr.getGame("rounds").isPresent();
-                    boolean elevenGamesOk = arcadeMgr.getGames().size() == 11;
+                    boolean kitEvoRegistered = arcadeMgr.getGame("kitevolution").isPresent();
+                    boolean twelveGamesOk = arcadeMgr.getGames().size() == 12;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, tntFallLive={}, roundsLive={}, totalGames={}, encodeErrs={}",
+                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, tntFallLive={}, roundsLive={}, kitEvoLive={}, totalGames={}, encodeErrs={}",
                             simPlayer.level().dimension().identifier(),
                             String.format("%.1f", simPlayer.getX()),
                             String.format("%.1f", simPlayer.getY()),
@@ -401,11 +403,13 @@ public final class SimulatedPlayerAudit {
                             manhuntRegistered,
                             tntFallRegistered,
                             roundsRegistered,
+                            kitEvoRegistered,
                             arcadeMgr.getGames().size(),
                             conn.encodeErrors);
                     if (simPlayer.level() != vl || !hasSpeed || !hasJump || !bbsCured || !clearWeather
                             || !arbalistRegistered || !ffaRegistered || !pitRegistered
-                            || !advHuntRegistered || !manhuntRegistered || !tntFallRegistered || !roundsRegistered || !elevenGamesOk
+                            || !advHuntRegistered || !manhuntRegistered || !tntFallRegistered
+                            || !roundsRegistered || !kitEvoRegistered || !twelveGamesOk
                             || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
@@ -3517,6 +3521,81 @@ public final class SimulatedPlayerAudit {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] ROUNDS LIVE verification failed!");
                         failedChecks++;
                     }
+                    clickMenuSlot(server, "kitevolution", 20);
+                    transition(Stage.KIT_EVOLUTION_JOIN);
+                }
+            }
+            case KIT_EVOLUTION_JOIN -> {
+                ServerLevel keLvl = FinlandiaWorlds.getDimensionLevel(server, FinlandiaWorlds.KIT_EVOLUTION_DIMENSION);
+                var ke = FinlandiaMod.getArcadeManager().getKitEvolutionGame();
+                ChunkPos sp = chunkOf(new BlockPos(0, io.github.landrcy.finlandia.kitevolution.KitEvolutionArenaBuilder.BASE_Y, 0));
+                if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("Kit Evolution FFA", keLvl, sp);
+                    boolean dimAndBaseplateOk = simPlayer.level() == keLvl
+                            && ke.getState() == io.github.landrcy.finlandia.kitevolution.KitEvolutionGame.State.LOBBY
+                            && keLvl.getBlockState(new BlockPos(5, io.github.landrcy.finlandia.kitevolution.KitEvolutionArenaBuilder.BASE_Y, 5)).is(Blocks.STONE)
+                            && keLvl.getBlockState(new BlockPos(0, io.github.landrcy.finlandia.kitevolution.KitEvolutionArenaBuilder.BASE_Y, 0)).is(Blocks.CHISELED_STONE_BRICKS)
+                            && !keLvl.getBlockState(new BlockPos(0, io.github.landrcy.finlandia.kitevolution.KitEvolutionArenaBuilder.LOBBY_Y, 0)).isAir();
+
+                    // 1. Start Round 1 -> verify SURVIVAL + exact default kit (Full Leather + Stone Sword + Stone Axe)
+                    boolean started = ke.startFromLobby(simPlayer, server);
+                    boolean baseKitOk = started
+                            && simPlayer.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
+                            && simPlayer.getItemBySlot(EquipmentSlot.HEAD).is(Items.LEATHER_HELMET)
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE)
+                            && simPlayer.getItemBySlot(EquipmentSlot.LEGS).is(Items.LEATHER_LEGGINGS)
+                            && simPlayer.getItemBySlot(EquipmentSlot.FEET).is(Items.LEATHER_BOOTS)
+                            && simPlayer.getInventory().getItem(0).is(Items.STONE_SWORD)
+                            && simPlayer.getInventory().getItem(1).is(Items.STONE_AXE);
+
+                    // 2. Win round -> 2.5s ROUND_PAUSE -> transitions into Creative KIT_EDITING!
+                    ke.declareRoundWinner(simPlayer.getUUID(), server);
+                    boolean enteredPause = ke.getState() == io.github.landrcy.finlandia.kitevolution.KitEvolutionGame.State.ROUND_PAUSE;
+                    for (int t = 0; t < io.github.landrcy.finlandia.kitevolution.KitEvolutionGame.ROUND_PAUSE_TICKS; t++) {
+                        ke.tick(server);
+                    }
+                    boolean enteredCreativeEdit = enteredPause
+                            && ke.getState() == io.github.landrcy.finlandia.kitevolution.KitEvolutionGame.State.KIT_EDITING
+                            && simPlayer.gameMode.getGameModeForPlayer() == GameType.CREATIVE;
+
+                    // 3. Test non-OP /enchant sharpness 5 on Stone Sword + add Mace in slot 2 + /durablity 1 (and /durability!)
+                    simPlayer.getInventory().setSelectedSlot(0);
+                    server.getCommands().performPrefixedCommand(simPlayer.createCommandSourceStack(), "enchant sharpness 5");
+                    simPlayer.getInventory().setItem(2, new ItemStack(Items.MACE, 1));
+                    simPlayer.getInventory().setSelectedSlot(2);
+                    server.getCommands().performPrefixedCommand(simPlayer.createCommandSourceStack(), "durablity 1");
+                    var enchReg = server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                    int sharpLvl = simPlayer.getInventory().getItem(0).getEnchantments()
+                            .getLevel(enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS));
+                    ItemStack editedMace = simPlayer.getInventory().getItem(2);
+                    boolean enchantAndDurabilityOk = sharpLvl == 5
+                            && editedMace.is(Items.MACE)
+                            && editedMace.getMaxDamage() == 1
+                            && editedMace.getDamageValue() == 0;
+
+                    // 4. Run /done -> saves Evolved Kit & launches Round 2 with Sharpness V Stone Sword + 1-dur Mace!
+                    server.getCommands().performPrefixedCommand(simPlayer.createCommandSourceStack(), "done");
+                    ItemStack r2Sword = simPlayer.getInventory().getItem(0);
+                    ItemStack r2Mace = simPlayer.getInventory().getItem(2);
+                    boolean evolvedRound2Ok = ke.getEvolutionCount() == 1
+                            && ke.getState() == io.github.landrcy.finlandia.kitevolution.KitEvolutionGame.State.COUNTDOWN
+                            && simPlayer.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
+                            && r2Sword.getEnchantments().getLevel(enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS)) == 5
+                            && r2Mace.is(Items.MACE) && r2Mace.getMaxDamage() == 1;
+
+                    // 5. Reset kit cleanly back to base for next match
+                    ke.resetKitCommand(simPlayer, server);
+                    boolean resetOk = ke.getEvolutionCount() == 0
+                            && ke.getSharedKitCopy()[2].isEmpty()
+                            && ke.getSharedKitCopy()[0].is(Items.STONE_SWORD);
+
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] KIT EVOLUTION FFA LIVE => baseplate={}, baseKit(Leather+StoneSword+Axe)={}, creativeEdit={}, nonOpEnchant+durablity1={}, evolvedRound2(Sharp5+1durMace)={}, reset={}",
+                            dimAndBaseplateOk, baseKitOk, enteredCreativeEdit, enchantAndDurabilityOk, evolvedRound2Ok, resetOk);
+                    if (!dimAndBaseplateOk || !baseKitOk || !enteredCreativeEdit || !enchantAndDurabilityOk || !evolvedRound2Ok || !resetOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] KIT EVOLUTION FFA LIVE verification failed!");
+                        failedChecks++;
+                    }
                     clickMenuSlot(server, "survival", 47);
                     transition(Stage.SURVIVAL_JOIN);
                 }
@@ -3579,7 +3658,7 @@ public final class SimulatedPlayerAudit {
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 11-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt + TNT Fall + ROUNDS) + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 12-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt + TNT Fall + ROUNDS + Kit Evolution FFA) + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }

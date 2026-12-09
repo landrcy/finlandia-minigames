@@ -47,6 +47,7 @@ public final class FinlandiaWorlds {
     public static final ResourceKey<Level> SPLEEF_DIMENSION = dim("spleef");
     public static final ResourceKey<Level> ELYTRA_RACE_DIMENSION = dim("elytra_race");
     public static final ResourceKey<Level> ROUNDS_DIMENSION = dim("rounds");
+    public static final ResourceKey<Level> KIT_EVOLUTION_DIMENSION = dim("kit_evolution");
 
     public static final BlockPos HUB_CENTER = new BlockPos(0, 100, 0);
     public static final BlockPos BEDWARS_CENTER = new BlockPos(1000, 100, 0);

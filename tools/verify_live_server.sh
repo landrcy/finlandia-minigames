@@ -17,6 +17,7 @@ server-port=25597
 max-players=4
 view-distance=4
 simulation-distance=4
+max-tick-time=-1
 PROPS
 
 echo "=== Booting REAL Headless Minecraft 26.3 Fabric Server with Finlandia v5.0.0 ==="

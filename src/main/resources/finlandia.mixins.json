@@ -30,6 +30,7 @@
     "MinecraftServerLevelsAccessor",
     "NetherPortalBlockMixin",
     "ProtectedDropMixin",
+    "RoundsDamageScaleMixin",
     "ServerEntityInvisibleArmorMixin",
     "TntFallArrowMixin",
     "TntFallFallingBlockMixin"

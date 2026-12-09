@@ -16,7 +16,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -197,6 +196,7 @@ public final class RoundsGame implements FinlandiaGame {
     private int fightElapsedTicks = 0;
     private long tickCount = 0L;
     private boolean applyingExtraDamage = false;
+    private UUID pendingCritVictimId = null;
 
     public RoundsGame(PlayerStateStore sharedStates) {
         this.sharedStates = sharedStates;
@@ -787,6 +787,8 @@ public final class RoundsGame implements FinlandiaGame {
      */
     public void equipDuelistForPoint(ServerPlayer player, DuelistState d, ServerLevel level) {
         sharedStates.prepareClean(player, GameType.ADVENTURE);
+        player.removeEffect(MobEffects.INVISIBILITY);
+        player.setInvisible(false);
         RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
 
         // 1. Armor (Full Iron base -> Armor Forge upgrades 2 lowest pieces Iron -> Diamond -> Netherite + Protection)
@@ -946,6 +948,43 @@ public final class RoundsGame implements FinlandiaGame {
 
     // --- Combat & Point Resolution ---
 
+    /**
+     * Called by {@link io.github.landrcy.finlandia.mixin.RoundsDamageScaleMixin} at the head of
+     * {@code ServerPlayer#hurtServer} to apply perk damage multipliers IN-PLACE so vanilla
+     * {@code Player.attack()} always receives {@code true} and natively renders vanilla crit particles,
+     * enchanted-hit stars, damage-indicator hearts, knockback, and strong attack sounds!
+     */
+    public float scaleIncomingDamage(ServerPlayer victim, DamageSource source, float amount) {
+        if (state != State.FIGHTING || applyingExtraDamage || amount <= 0.0f || victim == null) {
+            return amount;
+        }
+        DuelistState victimState = getDuelist(victim.getUUID());
+        if (victimState == null) {
+            return amount;
+        }
+        Entity attackerEntity = source.getEntity();
+        if (attackerEntity instanceof ServerPlayer attacker && !attacker.getUUID().equals(victim.getUUID())) {
+            DuelistState atkState = getDuelist(attacker.getUUID());
+            if (atkState != null) {
+                RoundsPerk.ComputedStats atkStats = RoundsPerk.computeStats(atkState.pickedPerks, settings.getPerkStrengthPercent());
+                boolean isProjectile = source.getDirectEntity() instanceof AbstractArrow;
+                double dmgMult = isProjectile ? atkStats.bowDamageMultiplier() : atkStats.meleeDamageMultiplier();
+
+                if (atkStats.critChance() > 0.0 && rng.nextDouble() < atkStats.critChance()) {
+                    dmgMult *= atkStats.critMultiplier();
+                    pendingCritVictimId = victim.getUUID();
+                } else {
+                    pendingCritVictimId = null;
+                }
+
+                if (Math.abs(dmgMult - 1.0) > 0.01) {
+                    return (float) Math.max(0.5, amount * dmgMult);
+                }
+            }
+        }
+        return amount;
+    }
+
     @Override
     public boolean onAllowDamage(ServerPlayer victim, DamageSource source, float amount) {
         if (state != State.FIGHTING) {
@@ -962,6 +1001,9 @@ public final class RoundsGame implements FinlandiaGame {
             return true;
         }
 
+        boolean procCrit = victim.getUUID().equals(pendingCritVictimId);
+        pendingCritVictimId = null;
+
         Entity attackerEntity = source.getEntity();
         if (attackerEntity instanceof ServerPlayer attacker && !attacker.getUUID().equals(victim.getUUID())) {
             DuelistState atkState = getDuelist(attacker.getUUID());
@@ -969,33 +1011,10 @@ public final class RoundsGame implements FinlandiaGame {
                 RoundsPerk.ComputedStats atkStats = RoundsPerk.computeStats(atkState.pickedPerks, settings.getPerkStrengthPercent());
                 RoundsPerk.ComputedStats vicStats = RoundsPerk.computeStats(victimState.pickedPerks, settings.getPerkStrengthPercent());
                 boolean isProjectile = source.getDirectEntity() instanceof AbstractArrow;
-
-                double dmgMult = isProjectile ? atkStats.bowDamageMultiplier() : atkStats.meleeDamageMultiplier();
-
-                // Critical Strike roll!
-                boolean procCrit = false;
-                if (atkStats.critChance() > 0.0 && rng.nextDouble() < atkStats.critChance()) {
-                    dmgMult *= atkStats.critMultiplier();
-                    procCrit = true;
-                }
-
-                // Apply scaled damage delta cleanly without recursion
-                if (Math.abs(dmgMult - 1.0) > 0.01) {
-                    float adjusted = (float) Math.max(0.5, amount * dmgMult);
-                    applyingExtraDamage = true;
-                    try {
-                        victim.hurtServer(victim.level(), source, adjusted);
-                    } finally {
-                        applyingExtraDamage = false;
-                    }
-                    applyPostHitPerkEffects(attacker, victim, atkStats, vicStats, isProjectile, adjusted, procCrit);
-                    return false;
-                }
-
                 applyPostHitPerkEffects(attacker, victim, atkStats, vicStats, isProjectile, amount, procCrit);
             }
         }
-        return true;
+        return true; // Always return true so vanilla Player.attack() emits real crit particles & damage hearts!
     }
 
     private void applyPostHitPerkEffects(
@@ -1009,8 +1028,15 @@ public final class RoundsGame implements FinlandiaGame {
     ) {
         ServerLevel level = victim.level();
 
+        // For arrow hits (which don't pass through Player.attack), emit vanilla damage-indicator hearts!
+        if (isProjectile && dealtDamage > 2.0f) {
+            int hearts = Math.max(1, (int) (dealtDamage * 0.5));
+            level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, victim.getX(), victim.getY(0.5), victim.getZ(), hearts, 0.1, 0.0, 0.1, 0.2);
+        }
+
+        // Critical Strike perk proc uses authentic vanilla crit burst + sound
         if (procCrit) {
-            level.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1.1, victim.getZ(), 14, 0.35, 0.4, 0.35, 0.15);
+            attacker.crit(victim);
             SoundHelper.play(attacker, SoundEvents.PLAYER_ATTACK_CRIT, 0.9f, 1.35f);
             SoundHelper.sendActionBar(attacker, Component.literal("✦ CRITICAL STRIKE!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         }
@@ -1024,11 +1050,10 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
 
-        // Frostbite chill
+        // Frostbite chill (hidden potion swirl particles so there's zero smoke around enemies!)
         if (atkStats.frostbiteStacks() > 0) {
             int durTicks = 50 + (atkStats.frostbiteStacks() - 1) * 20;
-            victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, durTicks, 1, false, true, true));
-            level.sendParticles(ParticleTypes.SNOWFLAKE, victim.getX(), victim.getY() + 1.0, victim.getZ(), 8, 0.3, 0.4, 0.3, 0.03);
+            victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, durTicks, 1, true, false, true));
         }
 
         // Thorns Barrier reflection (on melee hits taken)
@@ -1061,7 +1086,11 @@ public final class RoundsGame implements FinlandiaGame {
         spawnShatterVfxShards(victim.level(), victim, loser.side);
         victim.setHealth(victim.getMaxHealth());
         victim.clearFire();
-        victim.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, Math.max(POINT_PAUSE_TICKS, ROUND_PAUSE_TICKS) + 10, 0, true, false, false));
+        victim.removeEffect(MobEffects.INVISIBILITY);
+        victim.setInvisible(false);
+        if (builtArena != null) {
+            teleport(victim, victim.level(), builtArena.lobbySpawn(), 0.0f, 35.0f);
+        }
         awardPoint(winner != null ? winner : loser, loser, server);
         return false; // Never show vanilla death screen in ROUNDS!
     }
@@ -1230,12 +1259,12 @@ public final class RoundsGame implements FinlandiaGame {
         int rgbA = (side == 0) ? 0x38BDF8 : 0xFB7185;
         int rgbB = (side == 0) ? 0xE0F2FE : 0xFBBF24;
 
-        // Instant dramatic shatter flash + radial block chunks + end rod & firework bursts
-        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 1, 0.0, 0.0, 0.0, 0.0);
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, primary), center.x, center.y, center.z, 60, 0.45, 0.65, 0.45, 0.35);
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, secondary), center.x, center.y, center.z, 35, 0.4, 0.6, 0.4, 0.30);
+        // Crisp crystal shatter burst: 3D glass/amethyst shards + end rod & firework sparkles (zero smoke clouds!)
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, primary), center.x, center.y, center.z, 65, 0.45, 0.65, 0.45, 0.35);
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, secondary), center.x, center.y, center.z, 40, 0.4, 0.6, 0.4, 0.30);
         level.sendParticles(ParticleTypes.END_ROD, center.x, center.y, center.z, 36, 0.3, 0.5, 0.3, 0.28);
         level.sendParticles(ParticleTypes.FIREWORK, center.x, center.y, center.z, 24, 0.3, 0.4, 0.3, 0.24);
+        level.sendParticles(ParticleTypes.CRIT, center.x, center.y, center.z, 24, 0.35, 0.5, 0.35, 0.25);
 
         // 28 ballistic 3D flying VFX shards blasting outward in a full sphere!
         for (int i = 0; i < 28; i++) {
@@ -1271,8 +1300,7 @@ public final class RoundsGame implements FinlandiaGame {
             s.vel = s.vel.scale(0.92).add(0.0, -0.042, 0.0);
             s.lifeTicks--;
 
-            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, s.block), s.pos.x, s.pos.y, s.pos.z, 2, 0.06, 0.06, 0.06, 0.04);
-            level.sendParticles(new DustParticleOptions(s.colorRgb, 1.45f), s.pos.x, s.pos.y, s.pos.z, 2, 0.04, 0.04, 0.04, 0.0);
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, s.block), s.pos.x, s.pos.y, s.pos.z, 3, 0.05, 0.05, 0.05, 0.04);
             if ((s.lifeTicks & 1) == 0) {
                 level.sendParticles(ParticleTypes.END_ROD, s.pos.x, s.pos.y, s.pos.z, 1, 0.02, 0.02, 0.02, 0.01);
             }
@@ -1449,7 +1477,8 @@ public final class RoundsGame implements FinlandiaGame {
                 if (sp.getY() < builtArena.voidDeathY()) {
                     launchController.cancel(sp);
                     spawnShatterVfxShards(level, sp, d.side);
-                    sp.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, Math.max(POINT_PAUSE_TICKS, ROUND_PAUSE_TICKS) + 10, 0, true, false, false));
+                    sp.removeEffect(MobEffects.INVISIBILITY);
+                    sp.setInvisible(false);
                     teleport(sp, level, builtArena.lobbySpawn(), 0.0f, 35.0f);
                     DuelistState opp = getOpponent(d.uuid);
                     awardPoint(opp != null ? opp : d, d, server);
@@ -1461,11 +1490,10 @@ public final class RoundsGame implements FinlandiaGame {
             launchController.tick(level, duelistPlayers, builtArena.launchPads(), tickCount);
         }
 
-        // 2. Arrows: boost velocity on launch, AND vanish immediately when they land!
+        // 2. Arrows: boost velocity on launch, AND vanish cleanly when they land (zero smoke!)
         List<AbstractArrow> arrows = level.getEntitiesOfClass(AbstractArrow.class, builtArena.arenaBounds());
         for (AbstractArrow arrow : arrows) {
             if (((AbstractArrowAccessor) arrow).finlandia$isInGround()) {
-                level.sendParticles(ParticleTypes.POOF, arrow.getX(), arrow.getY(), arrow.getZ(), 3, 0.08, 0.08, 0.08, 0.02);
                 arrow.discard();
                 continue;
             }

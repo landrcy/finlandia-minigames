@@ -16,7 +16,7 @@ class ArcadeRegistrationTest {
         FinlandiaArcadeManager arcade = new FinlandiaArcadeManager();
         Set<String> ids = arcade.getGameIds();
 
-        assertEquals(11, ids.size());
+        assertEquals(12, ids.size());
         assertTrue(ids.contains("bedwars"));
         assertTrue(ids.contains("makerswars"));
         assertTrue(ids.contains("pillars"));
@@ -28,6 +28,7 @@ class ArcadeRegistrationTest {
         assertTrue(ids.contains("manhunt"));
         assertTrue(ids.contains("tntfall"));
         assertTrue(ids.contains("rounds"));
+        assertTrue(ids.contains("kitevolution"));
 
         // Removed games must not be registered in active rotation
         assertFalse(ids.contains("islandfall"));

@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.landrcy.finlandia.FinlandiaMod;
 import io.github.landrcy.finlandia.ffa.FfaGame;
+import io.github.landrcy.finlandia.kitevolution.KitEvolutionGame;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -26,8 +27,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Collection;
 
 /**
- * Unlocks non-OP {@code /enchant <enchantment> [level]} strictly for players inside the
- * <b>FFA Kit-Builder Lobby</b> while preserving exact vanilla OP {@code /enchant <targets> <enchantment> [level]}
+ * Unlocks non-OP {@code /enchant <enchantment> [level]} for players inside the
+ * <b>FFA Kit-Builder Lobby</b> OR the active <b>Kit Evolution FFA</b> round winner during
+ * Kit Editing, while preserving exact vanilla OP {@code /enchant <targets> <enchantment> [level]}
  * everywhere else with zero Brigadier command ambiguity.
  */
 @Mixin(EnchantCommand.class)
@@ -43,6 +45,10 @@ public abstract class EnchantCommandMixin {
         throw new AssertionError();
     }
 
+    private static boolean canUseCustomEnchant(CommandSourceStack src) {
+        return FfaGame.canUseFfaEnchant(src) || KitEvolutionGame.canUseKitEvolutionEnchant(src);
+    }
+
     @Inject(method = "register", at = @At("HEAD"), cancellable = true)
     private static void finlandia$registerFfaAwareEnchant(
             CommandDispatcher<CommandSourceStack> dispatcher,
@@ -50,10 +56,10 @@ public abstract class EnchantCommandMixin {
             CallbackInfo ci
     ) {
         dispatcher.register(Commands.literal("enchant")
-                .requires(src -> Commands.LEVEL_GAMEMASTERS.check(src.permissions()) || FfaGame.canUseFfaEnchant(src))
-                // Branch A: Vanilla OP / command-block /enchant <targets> <enchantment> [level] outside FFA Lobby
+                .requires(src -> Commands.LEVEL_GAMEMASTERS.check(src.permissions()) || canUseCustomEnchant(src))
+                // Branch A: Vanilla OP / command-block /enchant <targets> <enchantment> [level] outside Kit Editors
                 .then(Commands.argument("targets", EntityArgument.entities())
-                        .requires(src -> Commands.LEVEL_GAMEMASTERS.check(src.permissions()) && !FfaGame.canUseFfaEnchant(src))
+                        .requires(src -> Commands.LEVEL_GAMEMASTERS.check(src.permissions()) && !canUseCustomEnchant(src))
                         .then(Commands.argument("enchantment", ResourceArgument.resource(buildContext, Registries.ENCHANTMENT))
                                 .executes(ctx -> enchant(
                                         ctx.getSource(),
@@ -66,12 +72,17 @@ public abstract class EnchantCommandMixin {
                                                 EntityArgument.getEntities(ctx, "targets"),
                                                 ResourceArgument.getEnchantment(ctx, "enchantment"),
                                                 IntegerArgumentType.getInteger(ctx, "level"))))))
-                // Branch B: FFA Kit-Builder Lobby non-OP (and OP) /enchant <enchantment> [level]
+                // Branch B: FFA Kit-Builder Lobby & Kit Evolution Winner /enchant <enchantment> [level]
                 .then(Commands.argument("enchantment", ResourceArgument.resource(buildContext, Registries.ENCHANTMENT))
-                        .requires(FfaGame::canUseFfaEnchant)
+                        .requires(EnchantCommandMixin::canUseCustomEnchant)
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
                             var holder = ResourceArgument.getEnchantment(ctx, "enchantment");
+                            if (KitEvolutionGame.canUseKitEvolutionEnchant(ctx.getSource())) {
+                                return FinlandiaMod.getArcadeManager().getKitEvolutionGame()
+                                        .enchantHeldItem(player, holder, holder.value().getMaxLevel())
+                                        ? Command.SINGLE_SUCCESS : 0;
+                            }
                             return FinlandiaMod.getArcadeManager().getFfaGame()
                                     .enchantHeldItem(player, holder, holder.value().getMaxLevel())
                                     ? Command.SINGLE_SUCCESS : 0;
@@ -81,6 +92,11 @@ public abstract class EnchantCommandMixin {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     var holder = ResourceArgument.getEnchantment(ctx, "enchantment");
                                     int lvl = IntegerArgumentType.getInteger(ctx, "level");
+                                    if (KitEvolutionGame.canUseKitEvolutionEnchant(ctx.getSource())) {
+                                        return FinlandiaMod.getArcadeManager().getKitEvolutionGame()
+                                                .enchantHeldItem(player, holder, lvl)
+                                                ? Command.SINGLE_SUCCESS : 0;
+                                    }
                                     return FinlandiaMod.getArcadeManager().getFfaGame()
                                             .enchantHeldItem(player, holder, lvl)
                                             ? Command.SINGLE_SUCCESS : 0;

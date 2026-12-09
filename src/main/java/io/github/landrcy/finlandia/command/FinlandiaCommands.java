@@ -216,9 +216,23 @@ public final class FinlandiaCommands {
         var roundsGame = arcade.getRoundsGame();
         dispatcher.register(buildRoundsTree("rounds", arcade, roundsGame));
 
-        // /ffa commands & /ench shortcut (FFA Kit-Builder Lobby enchant helper)
+        // /kitevolution, /evolve, /ke + /done + /durability (/durablity) commands (Kit Evolution FFA!)
+        var kitEvo = arcade.getKitEvolutionGame();
+        dispatcher.register(buildKitEvolutionTree("kitevolution", arcade, kitEvo));
+        dispatcher.register(buildKitEvolutionTree("evolve", arcade, kitEvo));
+        dispatcher.register(buildKitEvolutionTree("ke", arcade, kitEvo));
+        dispatcher.register(Commands.literal("done")
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    return kitEvo.finishKitEditing(player, ctx.getSource().getServer())
+                            ? Command.SINGLE_SUCCESS : 0;
+                }));
+        dispatcher.register(buildDurabilityTree("durability", ffa, kitEvo));
+        dispatcher.register(buildDurabilityTree("durablity", ffa, kitEvo));
+
+        // /ffa commands & /ench shortcut (FFA Kit-Builder Lobby + Kit Evolution Winner enchant helper)
         dispatcher.register(buildFfaTree("ffa", buildContext, arcade, ffa));
-        dispatcher.register(buildFfaEnchantTree("ench", buildContext, ffa));
+        dispatcher.register(buildFfaEnchantTree("ench", buildContext, ffa, kitEvo));
 
         // /finlandia info + subcommands
         dispatcher.register(Commands.literal("finlandia")
@@ -260,9 +274,148 @@ public final class FinlandiaCommands {
                 .then(buildSkyWarsTree("sw", arcade, skyWars, swMapSuggestions))
                 .then(buildPitTree("pit", arcade, pit))
                 .then(buildRoundsTree("rounds", arcade, roundsGame))
+                .then(buildKitEvolutionTree("kitevolution", arcade, kitEvo))
+                .then(buildKitEvolutionTree("evolve", arcade, kitEvo))
                 .then(buildFfaTree("ffa", buildContext, arcade, ffa))
                 .then(buildAdvancementHuntersTree("ah", arcade, advGame))
                 .then(buildManhuntTree("mh", arcade, manhuntGame)));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildKitEvolutionTree(
+            String literal,
+            FinlandiaArcadeManager arcade,
+            io.github.landrcy.finlandia.kitevolution.KitEvolutionGame kitEvo
+    ) {
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "kitevolution", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("start").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!kitEvo.isParticipant(player.getUUID())) {
+                        arcade.joinGame(player, "kitevolution", ctx.getSource().getServer());
+                    }
+                    kitEvo.startFromLobby(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("done").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    return kitEvo.finishKitEditing(player, ctx.getSource().getServer())
+                            ? Command.SINGLE_SUCCESS : 0;
+                }))
+                .then(Commands.literal("reset").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!kitEvo.isParticipant(player.getUUID())) {
+                        player.sendSystemMessage(Component.literal("Join Kit Evolution FFA first (/evolve)!").withStyle(ChatFormatting.RED));
+                        return 0;
+                    }
+                    kitEvo.resetKitCommand(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("kit").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    kitEvo.showKitSummaryCommand(player);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("edit").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!kitEvo.isParticipant(player.getUUID())) {
+                        arcade.joinGame(player, "kitevolution", ctx.getSource().getServer());
+                    }
+                    boolean allowed = kitEvo.getParticipantCount() <= 1
+                            || ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR);
+                    if (!allowed) {
+                        player.sendSystemMessage(Component.literal("Win a round to unlock the Kit Editor!").withStyle(ChatFormatting.RED));
+                        return 0;
+                    }
+                    kitEvo.declareRoundWinner(player.getUUID(), ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("leave").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.leaveCurrentGame(player, ctx.getSource().getServer(), false);
+                    return Command.SINGLE_SUCCESS;
+                }));
+    }
+
+    private static boolean canUseDurabilityCommand(
+            CommandSourceStack src,
+            FfaGame ffa,
+            io.github.landrcy.finlandia.kitevolution.KitEvolutionGame kitEvo
+    ) {
+        if (src == null) return false;
+        if (src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return true;
+        if (src.getEntity() instanceof ServerPlayer sp) {
+            return kitEvo.isActiveEditor(sp.getUUID()) || FfaGame.canUseFfaEnchant(src);
+        }
+        return false;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildDurabilityTree(
+            String literal,
+            FfaGame ffa,
+            io.github.landrcy.finlandia.kitevolution.KitEvolutionGame kitEvo
+    ) {
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ctx.getSource().sendSuccess(() -> Component.literal("Usage: ")
+                            .withStyle(ChatFormatting.YELLOW)
+                            .append(Component.literal("/durability <uses>").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
+                            .append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY))
+                            .append(Component.literal("/durability <remaining> <max>").withStyle(ChatFormatting.AQUA))
+                            .append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY))
+                            .append(Component.literal("/durability unbreakable").withStyle(ChatFormatting.GREEN))
+                            .append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY))
+                            .append(Component.literal("/durability reset").withStyle(ChatFormatting.YELLOW)), false);
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("unbreakable").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!canUseDurabilityCommand(ctx.getSource(), ffa, kitEvo)) {
+                        player.sendSystemMessage(Component.literal("You can use /durability while editing a kit in Kit Evolution FFA or FFA Kit Lobby!")
+                                .withStyle(ChatFormatting.RED));
+                        return 0;
+                    }
+                    return io.github.landrcy.finlandia.kitevolution.KitEvolutionGame.setHeldUnbreakable(player)
+                            ? Command.SINGLE_SUCCESS : 0;
+                }))
+                .then(Commands.literal("reset").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!canUseDurabilityCommand(ctx.getSource(), ffa, kitEvo)) {
+                        player.sendSystemMessage(Component.literal("You can use /durability while editing a kit in Kit Evolution FFA or FFA Kit Lobby!")
+                                .withStyle(ChatFormatting.RED));
+                        return 0;
+                    }
+                    return io.github.landrcy.finlandia.kitevolution.KitEvolutionGame.resetHeldDurability(player)
+                            ? Command.SINGLE_SUCCESS : 0;
+                }))
+                .then(Commands.argument("amount", IntegerArgumentType.integer(1, 100_000))
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            if (!canUseDurabilityCommand(ctx.getSource(), ffa, kitEvo)) {
+                                player.sendSystemMessage(Component.literal("You can use /durability while editing a kit in Kit Evolution FFA or FFA Kit Lobby!")
+                                        .withStyle(ChatFormatting.RED));
+                                return 0;
+                            }
+                            int amt = IntegerArgumentType.getInteger(ctx, "amount");
+                            return io.github.landrcy.finlandia.kitevolution.KitEvolutionGame.setHeldDurability(player, amt, amt)
+                                    ? Command.SINGLE_SUCCESS : 0;
+                        })
+                        .then(Commands.argument("max", IntegerArgumentType.integer(1, 100_000))
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    if (!canUseDurabilityCommand(ctx.getSource(), ffa, kitEvo)) {
+                                        player.sendSystemMessage(Component.literal("You can use /durability while editing a kit in Kit Evolution FFA or FFA Kit Lobby!")
+                                                .withStyle(ChatFormatting.RED));
+                                        return 0;
+                                    }
+                                    int rem = IntegerArgumentType.getInteger(ctx, "amount");
+                                    int max = IntegerArgumentType.getInteger(ctx, "max");
+                                    return io.github.landrcy.finlandia.kitevolution.KitEvolutionGame.setHeldDurability(player, rem, max)
+                                            ? Command.SINGLE_SUCCESS : 0;
+                                })));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildRoundsTree(
@@ -601,11 +754,12 @@ public final class FinlandiaCommands {
     private static LiteralArgumentBuilder<CommandSourceStack> buildFfaEnchantTree(
             String literal,
             CommandBuildContext buildContext,
-            FfaGame ffa
+            FfaGame ffa,
+            io.github.landrcy.finlandia.kitevolution.KitEvolutionGame kitEvo
     ) {
         return Commands.literal(literal)
                 .executes(ctx -> {
-                    ctx.getSource().sendSuccess(() -> Component.literal("Usage (in FFA Kit Lobby): ")
+                    ctx.getSource().sendSuccess(() -> Component.literal("Usage (in Kit Evolution Editor or FFA Kit Lobby): ")
                             .withStyle(ChatFormatting.YELLOW)
                             .append(Component.literal("/enchant <enchantment> [level]").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD))
                             .append(Component.literal(" or ").withStyle(ChatFormatting.YELLOW))
@@ -614,12 +768,25 @@ public final class FinlandiaCommands {
                 })
                 .then(Commands.literal("clear").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (kitEvo != null && kitEvo.isActiveEditor(player.getUUID())) {
+                        var held = player.getMainHandItem();
+                        if (held.isEmpty()) return 0;
+                        held.remove(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
+                        player.containerMenu.broadcastChanges();
+                        player.sendSystemMessage(Component.literal("Cleared enchantments from " + held.getHoverName().getString() + ".")
+                                .withStyle(ChatFormatting.YELLOW));
+                        return Command.SINGLE_SUCCESS;
+                    }
                     return ffa.clearHeldEnchantments(player) ? Command.SINGLE_SUCCESS : 0;
                 }))
                 .then(Commands.argument("enchantment", ResourceArgument.resource(buildContext, Registries.ENCHANTMENT))
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
                             var holder = ResourceArgument.getEnchantment(ctx, "enchantment");
+                            if (kitEvo != null && kitEvo.isActiveEditor(player.getUUID())) {
+                                return kitEvo.enchantHeldItem(player, holder, holder.value().getMaxLevel())
+                                        ? Command.SINGLE_SUCCESS : 0;
+                            }
                             return ffa.enchantHeldItem(player, holder, holder.value().getMaxLevel())
                                     ? Command.SINGLE_SUCCESS : 0;
                         })
@@ -628,6 +795,10 @@ public final class FinlandiaCommands {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     var holder = ResourceArgument.getEnchantment(ctx, "enchantment");
                                     int level = IntegerArgumentType.getInteger(ctx, "level");
+                                    if (kitEvo != null && kitEvo.isActiveEditor(player.getUUID())) {
+                                        return kitEvo.enchantHeldItem(player, holder, level)
+                                                ? Command.SINGLE_SUCCESS : 0;
+                                    }
                                     return ffa.enchantHeldItem(player, holder, level)
                                             ? Command.SINGLE_SUCCESS : 0;
                                 })));
@@ -679,7 +850,7 @@ public final class FinlandiaCommands {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     return ffa.clearLobbyInventory(player) ? Command.SINGLE_SUCCESS : 0;
                 }))
-                .then(buildFfaEnchantTree("enchant", buildContext, ffa))
+                .then(buildFfaEnchantTree("enchant", buildContext, ffa, null))
                 .then(Commands.literal("rotate")
                         .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)
                                 || (src.getEntity() instanceof ServerPlayer sp
