@@ -23,6 +23,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.storage.LevelData;
@@ -441,6 +442,28 @@ public final class RealMapGame implements FinlandiaGame {
 
     @Override
     public InteractionResult onUseItem(ServerPlayer player, InteractionHand hand) {
+        if ("makerswars".equals(spec.id())) {
+            ItemStack held = player.getItemInHand(hand);
+            if (held.is(net.minecraft.world.item.Items.FIRE_CHARGE)
+                    && held.getHoverName().getString().contains("Explosive Fireball")) {
+                if (player.getCooldowns().isOnCooldown(held)) {
+                    return InteractionResult.FAIL;
+                }
+                ServerLevel level = player.level();
+                Vec3 look = player.getLookAngle();
+                Vec3 spawnPos = player.getEyePosition().add(look.scale(1.1));
+                var fb = new net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball(level, player, look.scale(1.35), 2);
+                fb.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+                level.addFreshEntity(fb);
+                if (!player.isCreative()) {
+                    held.shrink(1);
+                    player.containerMenu.broadcastChanges();
+                }
+                player.getCooldowns().addCooldown(held, 12);
+                SoundHelper.play(player, SoundEvents.GHAST_SHOOT, 0.9f, 1.0f);
+                return InteractionResult.SUCCESS;
+            }
+        }
         return InteractionResult.PASS;
     }
 

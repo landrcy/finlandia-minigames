@@ -106,20 +106,48 @@ class RoundsTest {
         assertEquals(1, s.getPerksPerDraft());
         assertEquals(3, s.getCardsOffered());
         assertEquals(100, s.getPerkStrengthPercent());
-        assertEquals(RoundsSettings.DraftMode.BOTH_PLAYERS, s.getDraftMode());
+        assertEquals(RoundsSettings.DraftMode.LOSER_ONLY, s.getDraftMode());
         assertTrue(s.isOpeningPerk());
-        assertEquals(20, s.getDraftSeconds());
+        assertEquals(0, s.getDraftSeconds());
+        assertEquals("Unlimited", s.getDraftTimerLabel());
 
         s.cycleRoundsToWin();
         assertEquals(7, s.getRoundsToWin());
         s.cyclePerkStrength();
         assertEquals(125, s.getPerkStrengthPercent());
         s.cycleDraftMode();
-        assertEquals(RoundsSettings.DraftMode.LOSER_ONLY, s.getDraftMode());
+        assertEquals(RoundsSettings.DraftMode.BOTH_PLAYERS, s.getDraftMode());
         s.toggleOpeningPerk();
         assertFalse(s.isOpeningPerk());
         s.resetDefaults();
         assertEquals(5, s.getRoundsToWin());
+        assertEquals(RoundsSettings.DraftMode.LOSER_ONLY, s.getDraftMode());
+        assertEquals(0, s.getDraftSeconds());
         assertTrue(s.isOpeningPerk());
+
+        var shieldCard = RoundsPerk.AEGIS_SHIELD.toCardEntry(100);
+        assertTrue(shieldCard.tradeoffs().stream().anyMatch(line -> line.contains("Wooden Axe")),
+                "Aegis Shield card should note that opponent receives a Wooden Axe");
+    }
+
+    @Test
+    void sixCustomArenasHaveDistinctOriginsAndRandomizerNeverRepeatsBackToBack() {
+        assertEquals(6, RoundsMap.values().length);
+        Set<Integer> origins = new HashSet<>();
+        for (RoundsMap m : RoundsMap.values()) {
+            assertTrue(origins.add(m.getOrigin().getX()), "Each map needs its own spaced X origin");
+            assertEquals(m, RoundsMap.fromName(m.getId()).orElseThrow());
+        }
+
+        RoundsGame game = new RoundsGame(new io.github.landrcy.finlandia.core.PlayerStateStore());
+        RoundsMap prev = null;
+        Set<RoundsMap> seen = new HashSet<>();
+        for (int i = 0; i < 18; i++) {
+            RoundsMap next = game.rollNextRandomMap(prev);
+            assertTrue(next != prev, "Random map per round must never repeat the immediately previous map!");
+            seen.add(next);
+            prev = next;
+        }
+        assertEquals(6, seen.size(), "All 6 custom ROUNDS arenas should appear in rotation");
     }
 }

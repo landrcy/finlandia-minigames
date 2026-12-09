@@ -86,8 +86,8 @@ public record RoundsCardOfferPayload(
         boolean open = buf.readBoolean();
         String headerTitle = buf.readUtf(96);
         String subtitle = buf.readUtf(128);
-        int remainingSeconds = buf.readVarInt();
-        int maxSeconds = Math.max(1, buf.readVarInt());
+        int remainingSeconds = Math.max(0, buf.readVarInt());
+        int maxSeconds = Math.max(0, buf.readVarInt());
         int cardCount = Math.min(buf.readVarInt(), 8);
         List<CardEntry> cards = new ArrayList<>(cardCount);
         for (int i = 0; i < cardCount; i++) {

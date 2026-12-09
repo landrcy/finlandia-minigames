@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.7.0 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.7.1 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.7.0");
+                .orElse("5.7.1");
     }
 
     public static Identifier id(String path) {
@@ -80,6 +80,10 @@ public final class FinlandiaMod implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(
                 io.github.landrcy.finlandia.network.RoundsCardOfferPayload.TYPE,
                 io.github.landrcy.finlandia.network.RoundsCardOfferPayload.CODEC
+        );
+        PayloadTypeRegistry.clientboundPlay().register(
+                io.github.landrcy.finlandia.network.RoundsScoreHudPayload.TYPE,
+                io.github.landrcy.finlandia.network.RoundsScoreHudPayload.CODEC
         );
         PayloadTypeRegistry.serverboundPlay().register(
                 io.github.landrcy.finlandia.network.RoundsCardPickPayload.TYPE,

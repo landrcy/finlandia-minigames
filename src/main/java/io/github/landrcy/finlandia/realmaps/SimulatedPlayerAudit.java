@@ -3357,18 +3357,33 @@ public final class SimulatedPlayerAudit {
             }
             case ROUNDS_JOIN -> {
                 ServerLevel rLvl = FinlandiaWorlds.getDimensionLevel(server, FinlandiaWorlds.ROUNDS_DIMENSION);
-                ChunkPos sp = chunkOf(io.github.landrcy.finlandia.rounds.RoundsArenaBuilder.ARENA_ORIGIN);
+                var rg = FinlandiaMod.getArcadeManager().getRoundsGame();
+                var initArena = rg.getBuiltArena();
+                ChunkPos sp = chunkOf(initArena != null ? initArena.origin() : io.github.landrcy.finlandia.rounds.RoundsMap.SAKURA_TORII.getOrigin());
                 if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
                     checkChunkDelivery("ROUNDS", rLvl, sp);
-                    var rg = FinlandiaMod.getArcadeManager().getRoundsGame();
-                    var arena = rg.getBuiltArena();
                     boolean dimAndArenaOk = simPlayer.level() == rLvl
-                            && arena != null
+                            && initArena != null
                             && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.LOBBY
-                            && !rLvl.getBlockState(arena.origin()).isAir()
-                            && !rLvl.getBlockState(arena.origin().above(io.github.landrcy.finlandia.rounds.RoundsArenaBuilder.LOBBY_OFFSET_Y)).isAir();
+                            && !rLvl.getBlockState(initArena.origin().above(io.github.landrcy.finlandia.rounds.RoundsArenaBuilder.LOBBY_OFFSET_Y)).isAir();
 
-                    // 1. Verify pre-game RoundsConfigMenu customization & reset
+                    // 0. Build & verify ALL 6 custom ROUNDS arenas + exact Slime Bounce Pad counts!
+                    boolean all6MapsBuiltOk = true;
+                    for (var m : io.github.landrcy.finlandia.rounds.RoundsMap.values()) {
+                        var built = rg.getOrBuildArena(rLvl, m);
+                        BlockPos spA = BlockPos.containing(built.spawnA()).below();
+                        BlockPos spB = BlockPos.containing(built.spawnB()).below();
+                        boolean solidSpawns = !rLvl.getBlockState(spA).isAir() && !rLvl.getBlockState(spB).isAir();
+                        int expectedPads = (m == io.github.landrcy.finlandia.rounds.RoundsMap.FOUNDRY_SPIRE
+                                || m == io.github.landrcy.finlandia.rounds.RoundsMap.VOID_SANCTUM) ? 4 : 0;
+                        if (!solidSpawns || built.launchPads().size() != expectedPads) {
+                            all6MapsBuiltOk = false;
+                        }
+                    }
+
+                    // 1. Verify pre-game RoundsConfigMenu customization & reset (LOSER_ONLY + Unlimited defaults!)
+                    boolean defaultsOk = rg.getSettings().getDraftMode() == io.github.landrcy.finlandia.rounds.RoundsSettings.DraftMode.LOSER_ONLY
+                            && rg.getSettings().getDraftSeconds() == 0;
                     rg.openLobbyConfig(simPlayer);
                     boolean configOpened = simPlayer.containerMenu instanceof io.github.landrcy.finlandia.rounds.RoundsConfigMenu;
                     boolean configWorks = false;
@@ -3378,17 +3393,21 @@ public final class SimulatedPlayerAudit {
                         boolean cycled = rg.getSettings().getRoundsToWin() == 7
                                 && rg.getSettings().getPerkStrengthPercent() == 125;
                         simPlayer.containerMenu.clicked(30, 0, ContainerInput.PICKUP, simPlayer); // Reset Defaults
-                        configWorks = cycled
+                        configWorks = defaultsOk && cycled
                                 && rg.getSettings().getRoundsToWin() == 5
                                 && rg.getSettings().getPointsPerRound() == 2
-                                && rg.getSettings().getPerkStrengthPercent() == 100;
+                                && rg.getSettings().getPerkStrengthPercent() == 100
+                                && rg.getSettings().getDraftMode() == io.github.landrcy.finlandia.rounds.RoundsSettings.DraftMode.LOSER_ONLY
+                                && rg.getSettings().getDraftSeconds() == 0;
                         simPlayer.closeContainer();
                     }
 
-                    // 2. Start match -> verify Opening Perk Draft opens!
+                    // 2. Start match -> verify Opening Perk Draft opens on a random Round 1 map + Open Cards book in slot 0!
                     boolean started = rg.startFromLobby(simPlayer, server);
                     boolean openingDraftOk = started
-                            && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING;
+                            && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING
+                            && simPlayer.getInventory().getItem(0).is(Items.ENCHANTED_BOOK);
+                    var round1Map = rg.getCurrentMap();
 
                     // 3. Pick TANK x1 (Opening Perk) -> verify 30 HP + Slowness I + Full Iron + Sharp I Sword + Bow + 3 Arrows
                     rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
@@ -3410,13 +3429,18 @@ public final class SimulatedPlayerAudit {
                             && simPlayer.getInventory().getItem(8).is(Items.ARROW)
                             && simPlayer.getInventory().getItem(8).getCount() == 3;
 
-                    // 4. Win Round 1 (2 points!) -> enters Round 2 Draft -> pick TANK x2 -> verify +125% HP (45.0 HP) & Slowness II!
+                    // 3b. Verify explosive death VFX shatter shards execute cleanly without errors
+                    rg.spawnShatterVfxShards(rLvl, simPlayer, 0);
+
+                    // 4. Win Round 1 (2 points!) -> switches to a DIFFERENT random map for Round 2! -> pick TANK x2 -> verify +125% HP (45.0 HP) & Slowness II!
                     var duelist = rg.getDuelist(simPlayer.getUUID());
                     rg.awardPoint(duelist, duelist, server); // Point 1 of 2
                     boolean midRoundPointOk = duelist != null && duelist.pointWins == 1 && duelist.roundWins == 0;
-                    rg.awardPoint(duelist, duelist, server); // Point 2 of 2 -> Round 1 Won -> Round 2 Draft!
+                    rg.awardPoint(duelist, duelist, server); // Point 2 of 2 -> Round 1 Won -> Random Map #2 + Draft!
+                    var round2Map = rg.getCurrentMap();
                     boolean round1DraftOk = duelist != null && duelist.roundWins == 1
-                            && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING;
+                            && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING
+                            && round2Map != round1Map;
 
                     rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
                             io.github.landrcy.finlandia.rounds.RoundsPerk.TANK,
@@ -3431,9 +3455,11 @@ public final class SimulatedPlayerAudit {
                             && Math.abs(hpAfterTank1 - 30.0) < 0.05 && slow1
                             && Math.abs(hpAfterTank2 - 45.0) < 0.05 && slow2;
 
-                    // 5. Win Round 2 -> Draft Armor Forge -> verify 2 armor pieces upgraded to Diamond + Protection I!
+                    // 5. Win Round 2 -> switches to Random Map #3 -> Draft Armor Forge -> verify 2 armor pieces upgraded to Diamond + Protection I!
                     rg.awardPoint(duelist, duelist, server);
                     rg.awardPoint(duelist, duelist, server);
+                    var round3Map = rg.getCurrentMap();
+                    boolean randomMapEveryRoundOk = (round2Map != round1Map) && (round3Map != round2Map);
                     rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
                             io.github.landrcy.finlandia.rounds.RoundsPerk.ARMOR_FORGE,
                             io.github.landrcy.finlandia.rounds.RoundsPerk.LONG_ARMS,
@@ -3447,11 +3473,16 @@ public final class SimulatedPlayerAudit {
                             && !simPlayer.getItemBySlot(EquipmentSlot.CHEST).getEnchantments().isEmpty()
                             && simPlayer.getItemBySlot(EquipmentSlot.LEGS).is(Items.IRON_LEGGINGS);
 
-                    // 6. Win Rounds 3, 4, 5 -> verify MATCH_END reached cleanly at First-to-5!
+                    // 6. Win Rounds 3, 4, 5 -> verify MATCH_END reached cleanly at First-to-5 with random maps every round!
+                    var prevMap = round3Map;
                     for (int r = 3; r <= 5; r++) {
                         rg.awardPoint(duelist, duelist, server);
                         rg.awardPoint(duelist, duelist, server);
                         if (rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING) {
+                            if (rg.getCurrentMap() == prevMap) {
+                                randomMapEveryRoundOk = false;
+                            }
+                            prevMap = rg.getCurrentMap();
                             rg.handleCardPick(simPlayer, 0);
                         }
                     }
@@ -3459,13 +3490,15 @@ public final class SimulatedPlayerAudit {
                             && duelist != null && duelist.roundWins == 5;
 
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, configMenu={}, openingDraft={}, baseKit(Iron+Sharp1+Bow+3Arr)={}, 2ptRound(mid={},rd1Draft={}), tankStack(hp1={},hp2={},slow1={},slow2={})={}, armorForge(2xDiaProt)={}, matchFT5={}",
-                            dimAndArenaOk, configWorks, openingDraftOk, baseKitOk,
+                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(Iron+Sharp1+Bow+3Arr)={}, 2ptRound(mid={},rd1Draft={}), tankStack(hp1={},hp2={},slow1={},slow2={})={}, armorForge(2xDiaProt)={}, matchFT5={}",
+                            dimAndArenaOk, all6MapsBuiltOk,
+                            round1Map.getId(), round2Map.getId(), round3Map.getId(), randomMapEveryRoundOk,
+                            configWorks, openingDraftOk, baseKitOk,
                             midRoundPointOk, round1DraftOk,
                             String.format(java.util.Locale.ROOT, "%.1f", hpAfterTank1),
                             String.format(java.util.Locale.ROOT, "%.1f", hpAfterTank2),
                             slow1, slow2, tankStackOk, armorForgeOk, matchWonOk);
-                    if (!dimAndArenaOk || !configWorks || !openingDraftOk || !baseKitOk
+                    if (!dimAndArenaOk || !all6MapsBuiltOk || !randomMapEveryRoundOk || !configWorks || !openingDraftOk || !baseKitOk
                             || !midRoundPointOk || !round1DraftOk || !tankStackOk || !armorForgeOk || !matchWonOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] ROUNDS LIVE verification failed!");
                         failedChecks++;

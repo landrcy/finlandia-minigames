@@ -3,6 +3,7 @@
   "package": "io.github.landrcy.finlandia.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "AbstractArrowAccessor",
     "AdvancementSuppressMixin",
     "ArbalistArrowHitMixin",
     "ArbalistArrowPotionDurationMixin",

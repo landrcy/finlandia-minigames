@@ -44,7 +44,7 @@ public enum RoundsPerk {
             "aegis_shield", "Aegis Shield", Rarity.COMMON, Items.SHIELD,
             "Block incoming strikes & arrows",
             List.of("Equips an unbreakable Shield", "Repeat stacks: +2 Armor Toughness"),
-            List.of()
+            List.of("Opponent receives a Wooden Axe")
     ),
     EXECUTIONER_AXE(
             "executioner_axe", "Executioner's Axe", Rarity.COMMON, Items.IRON_AXE,

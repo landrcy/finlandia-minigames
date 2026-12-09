@@ -21,21 +21,24 @@ import net.minecraft.world.item.Items;
 import java.util.List;
 
 /**
- * Custom mouse-unlocked <b>ROUNDS Perk Card Picker</b> screen.
- * <p>
- * Unlocks the player's mouse cursor, renders 2–5 collectible rarity-styled Perk Cards with
- * hover lift, scaled 2× item icons, green {@code +} buffs, red {@code -} trade-offs, a smooth
- * countdown progress bar, and a bottom <b>Your Perks vs Opponent's Perks</b> public build bar!
+ * Custom mouse-unlocked <b>ROUNDS Perk Card Picker</b> screen (v5.7.1 overhaul):
+ * <ul>
+ *   <li><b>Large, borderless sleek Perk Cards</b> filling ~75% of viewport height with 2.5×–3× scaled item icons</li>
+ *   <li>Explicitly unlocks mouse cursor on open &amp; supports left-click, right-click, and keys {@code 1–5}</li>
+ *   <li><b>Bulletproof dual-path pick dispatch</b>: sends {@link RoundsCardPickPayload} AND falls back to
+ *       {@code /rounds pick <1..N>} if payload transport is unavailable, with auto-retry unlock after 600ms</li>
+ *   <li>Displays both <b>Your Perks</b> and <b>Opponent's Perks</b> publicly along the bottom bar</li>
+ * </ul>
  */
 public final class RoundsCardScreen extends Screen {
 
     private RoundsCardOfferPayload payload;
-    private int cardWidth = 112;
-    private int cardHeight = 158;
-    private int cardGap = 12;
+    private int cardWidth = 148;
+    private int cardHeight = 204;
+    private int cardGap = 14;
     private int cardsStartX = 0;
     private int cardsTopY = 0;
-    private boolean pickSent = false;
+    private long pickSentAtMs = 0L;
 
     private RoundsCardScreen(RoundsCardOfferPayload payload) {
         super(Component.literal(payload.headerTitle()));
@@ -55,6 +58,9 @@ public final class RoundsCardScreen extends Screen {
         } else {
             mc.gui.setScreen(new RoundsCardScreen(payload));
         }
+        if (mc.mouseHandler != null) {
+            mc.mouseHandler.releaseMouse();
+        }
     }
 
     public static void closeIfOpen(Minecraft mc) {
@@ -64,9 +70,8 @@ public final class RoundsCardScreen extends Screen {
     }
 
     private void updatePayload(RoundsCardOfferPayload next) {
-        // Re-enable picking if the server rolled a new card hand (e.g., multi-perk draft)
         if (!next.cards().equals(this.payload.cards())) {
-            this.pickSent = false;
+            this.pickSentAtMs = 0L;
         }
         this.payload = next;
         recomputeLayout();
@@ -75,18 +80,23 @@ public final class RoundsCardScreen extends Screen {
     @Override
     protected void init() {
         super.init();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.mouseHandler != null) {
+            mc.mouseHandler.releaseMouse();
+        }
         recomputeLayout();
     }
 
     private void recomputeLayout() {
         int n = Math.max(1, payload.cards().size());
-        this.cardGap = (n >= 5) ? 7 : 12;
-        int maxAllowedW = Math.max(76, (this.width - 32 - (n - 1) * cardGap) / n);
-        this.cardWidth = Math.min(118, maxAllowedW);
-        this.cardHeight = Math.min(164, Math.max(132, this.height - 122));
+        this.cardGap = (n >= 5) ? 8 : (n == 4 ? 11 : 16);
+        int maxAllowedW = Math.max(92, (this.width - 28 - (n - 1) * cardGap) / n);
+        this.cardWidth = Math.min(164, maxAllowedW);
+        int availableH = Math.max(168, this.height - 96);
+        this.cardHeight = Math.min(228, availableH);
         int totalW = n * cardWidth + (n - 1) * cardGap;
         this.cardsStartX = (this.width - totalW) / 2;
-        this.cardsTopY = Math.max(46, (this.height - cardHeight - 44) / 2 + 6);
+        this.cardsTopY = Math.max(40, (this.height - cardHeight - 40) / 2 + 8);
     }
 
     @Override
@@ -99,51 +109,53 @@ public final class RoundsCardScreen extends Screen {
         return false;
     }
 
+    private boolean canClickNow() {
+        return pickSentAtMs == 0L || (System.currentTimeMillis() - pickSentAtMs) > 600L;
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         recomputeLayout();
         Font font = this.font;
 
-        // 1. Sleek translucent dark backdrop
-        graphics.fillGradient(0, 0, this.width, this.height, 0xCC060913, 0xDC0B1120);
+        // 1. Deep translucent dark backdrop
+        graphics.fillGradient(0, 0, this.width, this.height, 0xCC050812, 0xE00A101E);
 
-        // 2. Header title + subtitle + animated countdown bar
+        // 2. Top header + subtitle + optional countdown bar (hidden when Unlimited)
         int centerX = this.width / 2;
         String header = payload.headerTitle();
-        int hw = font.width(header);
-        graphics.text(font, Component.literal(header), centerX - hw / 2, 12, 0xFFFFD166);
+        graphics.text(font, Component.literal(header), centerX - font.width(header) / 2, 10, 0xFFFFD166);
 
         String sub = payload.subtitle();
-        int sw = font.width(sub);
-        graphics.text(font, Component.literal(sub), centerX - sw / 2, 24, 0xFF94A3B8);
+        graphics.text(font, Component.literal(sub), centerX - font.width(sub) / 2, 22, 0xFF94A3B8);
 
-        int barW = Math.min(260, this.width - 48);
-        int barX = centerX - barW / 2;
-        int barY = 36;
-        float ratio = Math.max(0.0f, Math.min(1.0f, payload.remainingSeconds() / (float) Math.max(1, payload.maxSeconds())));
-        int barColor = ratio > 0.5f ? 0xFF34D399 : (ratio > 0.25f ? 0xFFFBBF24 : 0xFFEF4444);
-        graphics.fill(barX, barY, barX + barW, barY + 5, 0xFF1E293B);
-        graphics.fill(barX, barY, barX + (int) (barW * ratio), barY + 5, barColor);
-        graphics.outline(barX, barY, barW, 5, 0x66FFFFFF);
+        if (payload.maxSeconds() > 0 && payload.remainingSeconds() > 0) {
+            int barW = Math.min(300, this.width - 60);
+            int barX = centerX - barW / 2;
+            int barY = 34;
+            float ratio = Math.max(0.0f, Math.min(1.0f, payload.remainingSeconds() / (float) Math.max(1, payload.maxSeconds())));
+            int barColor = ratio > 0.5f ? 0xFF34D399 : (ratio > 0.25f ? 0xFFFBBF24 : 0xFFEF4444);
+            graphics.fill(barX, barY, barX + barW, barY + 4, 0xFF1E293B);
+            graphics.fill(barX, barY, barX + (int) (barW * ratio), barY + 4, barColor);
+            String timerTxt = payload.remainingSeconds() + "s";
+            graphics.text(font, Component.literal(timerTxt), barX + barW + 6, barY - 2, barColor);
+        }
 
-        String timerTxt = payload.remainingSeconds() + "s";
-        graphics.text(font, Component.literal(timerTxt), barX + barW + 6, barY - 1, barColor);
-
-        // 3. Render Perk Cards side by side
+        // 3. Render LARGE sleek borderless Perk Cards
         List<RoundsCardOfferPayload.CardEntry> cards = payload.cards();
         for (int i = 0; i < cards.size(); i++) {
             RoundsCardOfferPayload.CardEntry card = cards.get(i);
             int cx = cardsStartX + i * (cardWidth + cardGap);
             int cy = cardsTopY;
-            boolean hovered = isInside(mouseX, mouseY, cx, cy, cardWidth, cardHeight);
-            int drawY = hovered ? cy - 6 : cy;
+            boolean hovered = isInside(mouseX, mouseY, cx, cy - 8, cardWidth, cardHeight + 8);
+            int drawY = hovered ? cy - 8 : cy;
             renderCard(graphics, font, card, i, cx, drawY, cardWidth, cardHeight, hovered);
         }
 
         // 4. Bottom Public Builds Strip (Your Perks vs Opponent's Perks)
-        int stripH = 38;
-        int stripY = this.height - stripH - 8;
-        int halfW = Math.min(230, (this.width - 36) / 2);
+        int stripH = 34;
+        int stripY = this.height - stripH - 6;
+        int halfW = Math.min(260, (this.width - 36) / 2);
         int leftX = centerX - halfW - 6;
         int rightX = centerX + 6;
 
@@ -166,83 +178,87 @@ public final class RoundsCardScreen extends Screen {
             boolean hovered
     ) {
         int rarity = card.rarityArgb();
-        int rarityDim = (rarity & 0x00FFFFFF) | 0x44000000;
-        int bgTop = hovered ? 0xF51E293B : 0xEB111827;
-        int bgBot = hovered ? 0xF50F172A : 0xEB090D16;
+        int rarityGlow = (rarity & 0x00FFFFFF) | 0x3A000000;
+        int bgTop = hovered ? 0xFA1F2D45 : 0xF011192B;
+        int bgBot = hovered ? 0xFA111A2E : 0xF0090E1A;
 
-        // Outer glow shadow when hovered
+        // Soft hover aura (clean, borderless!)
         if (hovered) {
-            graphics.fill(x - 3, y - 3, x + w + 3, y + h + 3, rarityDim);
+            graphics.fill(x - 4, y - 4, x + w + 4, y + h + 4, rarityGlow);
         }
 
-        // Card body + top rarity banner
+        // Card body + top rarity accent ribbon
         graphics.fillGradient(x, y, x + w, y + h, bgTop, bgBot);
-        graphics.fill(x, y, x + w, y + 14, (rarity & 0x00FFFFFF) | (hovered ? 0x55000000 : 0x33000000));
-        graphics.outline(x, y, w, h, hovered ? 0xFFFFFFFF : rarity);
-        if (hovered) {
-            graphics.outline(x - 1, y - 1, w + 2, h + 2, rarity);
-        }
+        graphics.fill(x, y, x + w, y + 4, rarity);
+        graphics.fill(x, y + 4, x + w, y + 19, (rarity & 0x00FFFFFF) | (hovered ? 0x48000000 : 0x28000000));
 
-        // Rarity label centered in top banner
+        // Rarity label centered in top ribbon
         String rLabel = card.rarityLabel();
-        int rlw = font.width(rLabel);
-        graphics.text(font, Component.literal(rLabel), x + (w - rlw) / 2, y + 3, rarity);
+        graphics.text(font, Component.literal(rLabel), x + (w - font.width(rLabel)) / 2, y + 8, rarity);
 
-        // Item icon (scaled 2x cleanly using Matrix3x2fStack!)
+        // Large scaled Item Icon (3.0x when card is wide, 2.5x on compact widths!)
         ItemStack iconStack = resolveItemStack(card.itemId());
-        int iconBoxY = y + 20;
-        graphics.fill(x + w / 2 - 18, iconBoxY - 2, x + w / 2 + 18, iconBoxY + 34, 0x55000000);
-        graphics.outline(x + w / 2 - 18, iconBoxY - 2, 36, 36, rarityDim);
+        float iconScale = (w >= 132) ? 3.0f : 2.5f;
+        int iconPx = Math.round(16.0f * iconScale);
+        int iconBoxY = y + 26;
+        int pad = 4;
+        graphics.fill(
+                x + (w - iconPx) / 2 - pad,
+                iconBoxY - pad,
+                x + (w + iconPx) / 2 + pad,
+                iconBoxY + iconPx + pad,
+                0x44000000
+        );
 
         graphics.pose().pushMatrix();
-        graphics.pose().translate(x + w / 2.0f - 16.0f, iconBoxY);
-        graphics.pose().scale(2.0f, 2.0f);
+        graphics.pose().translate(x + (w - iconPx) / 2.0f, (float) iconBoxY);
+        graphics.pose().scale(iconScale, iconScale);
         graphics.item(iconStack, 0, 0);
         graphics.pose().popMatrix();
 
-        // Card Title
-        int textY = iconBoxY + 38;
+        // Bold Card Title
+        int textY = iconBoxY + iconPx + 10;
         String name = card.name();
-        int nw = font.width(name);
-        graphics.text(font, Component.literal(name), x + (w - nw) / 2, textY, 0xFFFFFFFF);
-        textY += 11;
+        graphics.text(font, Component.literal(name), x + (w - font.width(name)) / 2, textY, 0xFFFFFFFF);
+        textY += 13;
 
         // Tagline
-        int innerW = w - 10;
+        int innerW = w - 14;
         if (!card.tagline().isBlank()) {
-            graphics.textWithWordWrap(font, Component.literal(card.tagline()), x + 5, textY, innerW, 0xFF94A3B8);
-            textY += font.wordWrapHeight(Component.literal(card.tagline()), innerW) + 4;
+            Component tagComp = Component.literal(card.tagline());
+            graphics.textWithWordWrap(font, tagComp, x + 7, textY, innerW, 0xFF94A3B8);
+            textY += font.wordWrapHeight(tagComp, innerW) + 6;
         }
 
-        // Divider
-        graphics.fill(x + 6, textY, x + w - 6, textY + 1, 0x33FFFFFF);
-        textY += 4;
+        // Subtle divider
+        graphics.fill(x + 10, textY, x + w - 10, textY + 1, 0x2EFFFFFF);
+        textY += 6;
 
         // Green '+' Buff lines
-        int maxTextY = y + h - 22;
+        int maxTextY = y + h - 28;
         for (String b : card.buffs()) {
             if (textY >= maxTextY) break;
             Component c = Component.literal("+ " + b);
-            graphics.textWithWordWrap(font, c, x + 5, textY, innerW, 0xFF4ADE80);
-            textY += font.wordWrapHeight(c, innerW) + 2;
+            graphics.textWithWordWrap(font, c, x + 7, textY, innerW, 0xFF4ADE80);
+            textY += font.wordWrapHeight(c, innerW) + 3;
         }
 
         // Red '-' Trade-off lines
         for (String t : card.tradeoffs()) {
             if (textY >= maxTextY) break;
             Component c = Component.literal("- " + t);
-            graphics.textWithWordWrap(font, c, x + 5, textY, innerW, 0xFFF87171);
-            textY += font.wordWrapHeight(c, innerW) + 2;
+            graphics.textWithWordWrap(font, c, x + 7, textY, innerW, 0xFFF87171);
+            textY += font.wordWrapHeight(c, innerW) + 3;
         }
 
-        // Bottom click button pill
-        int btnY = y + h - 18;
+        // Large Bottom Action Button Pill
+        int btnH = 18;
+        int btnY = y + h - btnH - 7;
         int btnBg = hovered ? rarity : 0xFF1E293B;
-        int btnTxtColor = hovered ? 0xFF090D16 : 0xFFE2E8F0;
-        graphics.fill(x + 6, btnY, x + w - 6, btnY + 13, btnBg);
-        String btnTxt = "[" + (index + 1) + "] PICK";
-        int bw = font.width(btnTxt);
-        graphics.text(font, Component.literal(btnTxt), x + (w - bw) / 2, btnY + 3, btnTxtColor);
+        int btnTxtColor = hovered ? 0xFF070B14 : 0xFFF1F5F9;
+        graphics.fill(x + 8, btnY, x + w - 8, btnY + btnH, btnBg);
+        String btnTxt = "[" + (index + 1) + "] SELECT CARD";
+        graphics.text(font, Component.literal(btnTxt), x + (w - font.width(btnTxt)) / 2, btnY + 5, btnTxtColor);
     }
 
     private static void renderBuildPanel(
@@ -256,26 +272,26 @@ public final class RoundsCardScreen extends Screen {
             int titleColor,
             List<String> perks
     ) {
-        graphics.fill(x, y, x + w, y + h, 0xC80F172A);
-        graphics.outline(x, y, w, h, (titleColor & 0x00FFFFFF) | 0x66000000);
-        graphics.text(font, Component.literal(title), x + 6, y + 4, titleColor);
+        graphics.fill(x, y, x + w, y + h, 0xCC0F172A);
+        graphics.fill(x, y, x + 3, y + h, titleColor);
+        graphics.text(font, Component.literal(title), x + 8, y + 4, titleColor);
 
         String listStr = perks.isEmpty() ? "None yet" : String.join(" • ", perks);
-        int maxW = w - 12;
+        int maxW = w - 14;
         if (font.width(listStr) > maxW) {
             listStr = font.plainSubstrByWidth(listStr, maxW - 8) + "…";
         }
-        graphics.text(font, Component.literal(listStr), x + 6, y + 17, perks.isEmpty() ? 0xFF64748B : 0xFFE2E8F0);
+        graphics.text(font, Component.literal(listStr), x + 8, y + 17, perks.isEmpty() ? 0xFF64748B : 0xFFE2E8F0);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-        if (event.button() == 0 && !pickSent) {
+        if ((event.button() == 0 || event.button() == 1) && canClickNow()) {
             List<RoundsCardOfferPayload.CardEntry> cards = payload.cards();
             for (int i = 0; i < cards.size(); i++) {
                 int cx = cardsStartX + i * (cardWidth + cardGap);
                 int cy = cardsTopY;
-                if (isInside(event.x(), event.y(), cx, cy - 8, cardWidth, cardHeight + 8)) {
+                if (isInside(event.x(), event.y(), cx - 2, cy - 10, cardWidth + 4, cardHeight + 12)) {
                     sendPick(i);
                     return true;
                 }
@@ -288,7 +304,7 @@ public final class RoundsCardScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
         // GLFW keys '1' (49) through '5' (53)
-        if (!pickSent && key >= 49 && key <= 53) {
+        if (canClickNow() && key >= 49 && key <= 53) {
             int idx = key - 49;
             if (idx < payload.cards().size()) {
                 sendPick(idx);
@@ -299,10 +315,24 @@ public final class RoundsCardScreen extends Screen {
     }
 
     private void sendPick(int index) {
-        pickSent = true;
+        pickSentAtMs = System.currentTimeMillis();
         Minecraft mc = Minecraft.getInstance();
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.25f));
-        ClientPlayNetworking.send(new RoundsCardPickPayload(index));
+        try {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.25f));
+        } catch (Exception ignored) {}
+
+        // Dual-path bulletproof dispatch: C2S custom packet OR direct /rounds pick command fallback!
+        boolean sentPacket = false;
+        try {
+            if (ClientPlayNetworking.canSend(RoundsCardPickPayload.TYPE)) {
+                ClientPlayNetworking.send(new RoundsCardPickPayload(index));
+                sentPacket = true;
+            }
+        } catch (Exception ignored) {}
+
+        if (!sentPacket && mc.player != null && mc.player.connection != null) {
+            mc.player.connection.sendCommand("rounds pick " + (index + 1));
+        }
     }
 
     private static boolean isInside(double mx, double my, int x, int y, int w, int h) {

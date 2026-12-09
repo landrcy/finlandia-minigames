@@ -30,16 +30,16 @@ public final class RoundsSettings {
     public static final int[] PERKS_PER_DRAFT_OPTIONS = {1, 2, 3};
     public static final int[] CARDS_OFFERED_OPTIONS = {2, 3, 4, 5};
     public static final int[] PERK_STRENGTH_OPTIONS = {50, 75, 100, 125, 150, 200};
-    public static final int[] DRAFT_SECONDS_OPTIONS = {15, 20, 30, 45};
+    public static final int[] DRAFT_SECONDS_OPTIONS = {0, 15, 20, 30, 45};
 
     private int roundsToWin = 5;
     private int pointsPerRound = 2;
     private int perksPerDraft = 1;
     private int cardsOffered = 3;
     private int perkStrengthPercent = 100;
-    private DraftMode draftMode = DraftMode.BOTH_PLAYERS;
+    private DraftMode draftMode = DraftMode.LOSER_ONLY;
     private boolean openingPerk = true;
-    private int draftSeconds = 20;
+    private int draftSeconds = 0; // 0 = Unlimited (always wait until picked!)
 
     public void resetDefaults() {
         this.roundsToWin = 5;
@@ -47,9 +47,9 @@ public final class RoundsSettings {
         this.perksPerDraft = 1;
         this.cardsOffered = 3;
         this.perkStrengthPercent = 100;
-        this.draftMode = DraftMode.BOTH_PLAYERS;
+        this.draftMode = DraftMode.LOSER_ONLY;
         this.openingPerk = true;
-        this.draftSeconds = 20;
+        this.draftSeconds = 0;
     }
 
     public int getRoundsToWin() {
@@ -121,7 +121,7 @@ public final class RoundsSettings {
     }
 
     public void setDraftMode(DraftMode draftMode) {
-        this.draftMode = draftMode != null ? draftMode : DraftMode.BOTH_PLAYERS;
+        this.draftMode = draftMode != null ? draftMode : DraftMode.LOSER_ONLY;
     }
 
     public void cycleDraftMode() {
@@ -144,8 +144,12 @@ public final class RoundsSettings {
         return draftSeconds;
     }
 
+    public String getDraftTimerLabel() {
+        return draftSeconds <= 0 ? "Unlimited" : (draftSeconds + "s");
+    }
+
     public void setDraftSeconds(int draftSeconds) {
-        this.draftSeconds = Math.max(5, Math.min(90, draftSeconds));
+        this.draftSeconds = draftSeconds <= 0 ? 0 : Math.max(5, Math.min(90, draftSeconds));
     }
 
     public void cycleDraftSeconds() {

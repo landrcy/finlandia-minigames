@@ -157,11 +157,13 @@ public final class RoundsConfigMenu extends ChestMenu {
 
         container.setItem(SLOT_DRAFT_SECONDS, makeButton(
                 Items.CLOCK,
-                "Draft Timer: " + s.getDraftSeconds() + "s",
+                "Draft Timer: " + s.getDraftTimerLabel(),
                 ChatFormatting.AQUA,
                 List.of(
-                        "Seconds allowed to choose a Perk Card before auto-pick.",
-                        "Options: 15s / 20s / 30s / 45s",
+                        s.getDraftSeconds() <= 0
+                                ? "Unlimited: always waits until you pick your Perk Card!"
+                                : "Seconds allowed to choose a Perk Card before auto-pick.",
+                        "Options: Unlimited / 15s / 20s / 30s / 45s",
                         "Click to cycle."
                 )
         ));
@@ -194,7 +196,7 @@ public final class RoundsConfigMenu extends ChestMenu {
                 ChatFormatting.GREEN,
                 List.of(
                         "Launch the match right now with these settings!",
-                        "Map: Stone Courtyard (1v1)"
+                        "Maps: 6 Custom Arenas (New Random Map Every Round!)"
                 )
         ));
 

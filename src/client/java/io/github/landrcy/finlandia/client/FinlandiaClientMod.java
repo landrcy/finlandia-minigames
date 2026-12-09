@@ -28,8 +28,14 @@ public final class FinlandiaClientMod implements ClientModInitializer {
                         RoundsCardScreen.handleOffer(context.client(), payload))
         );
 
+        ClientPlayNetworking.registerGlobalReceiver(
+                io.github.landrcy.finlandia.network.RoundsScoreHudPayload.TYPE,
+                (payload, context) -> RoundsScoreHudRenderer.update(payload)
+        );
+
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientHudState.reset();
+            RoundsScoreHudRenderer.reset();
             client.execute(() -> RoundsCardScreen.closeIfOpen(client));
         });
 
@@ -37,6 +43,12 @@ public final class FinlandiaClientMod implements ClientModInitializer {
                 VanillaHudElements.CHAT,
                 FinlandiaMod.id("right_server_panel"),
                 FinlandiaHudRenderer::render
+        );
+
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.CHAT,
+                FinlandiaMod.id("left_rounds_scoreboard"),
+                RoundsScoreHudRenderer::render
         );
 
         LevelRenderEvents.COLLECT_SUBMITS.register(NothingBlockClientRenderer::collect);

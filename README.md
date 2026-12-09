@@ -1,11 +1,32 @@
-# • finlandia • Minigames Mod (`v5.7.0`)
+# • finlandia • Minigames Mod (`v5.7.1`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **11 Active Minigames**, brand-new **ROUNDS** (Roguelike 1v1 Card Duels with mouse-unlocked Perk Card UI, 26 multiplicative stacking cards, public perk builds, & customizable settings), **The Pit Permanent Gear Upgrades** & **Instant Auto-Pop Golden Heads on Kill**, **Bed Wars Netherite Upgrades**, **Pink Bouncy Balls** & **Wool-Phasing Bouncy Bridge Eggs**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **11 Active Minigames**, **ROUNDS** (Roguelike 1v1 Card Duels across **6 Custom Arenas — Random Map Every Round!**, mouse-unlocked Perk Card UI, 26 multiplicative stacking cards, public perk builds, & customizable settings), **The Pit Permanent Gear Upgrades** & **Instant Auto-Pop Golden Heads on Kill**, **Bed Wars Netherite Upgrades**, **Pink Bouncy Balls** & **Wool-Phasing Bouncy Bridge Eggs**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.22` → `5.6.23`).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.6.23` → **`5.7.0`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.7.0` → **`5.7.1`**).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.6.23` → `5.7.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.7.1`
+- **Makers Wars II — High-Price Newgen, Fireballs & Full Netherite Upper-Shelf Market (`data/mw/function/resource/scene/market.mcfunction`, [`RealMapGame`](src/main/java/io/github/landrcy/finlandia/realmaps/RealMapGame.java))**:
+  - Added **18 new high-tier stalls** along the upper market shelf (`105` total stalls):
+    - **Mace (`500` pts)**, **Wind Charges (`8×` for `100` pts)**, **Throwable Explosive Fireballs (`2×` for `150` pts — right-click to launch explosive `LargeFireball`s!)**, **Netherite Spear (`380` pts)**, **Riptide II Trident (`350` pts)**, **Quick Charge II + Multishot Crossbow (`300` pts)**, **Totem of Undying (`400` pts)**, **Enchanted Golden Apple (`350` pts)**, **Wind Burst I Book (`350` pts)**, **Splash Wind Charging (`2×` for `175` pts)**, and **End Crystal (`250` pts)**!
+    - **Full Netherite Gear**: **Netherite Sword (`400`)**, **Netherite Axe (`350`)**, **Netherite Pickaxe (`300`)**, **Netherite Helmet (`275`)**, **Netherite Chestplate (`450`)**, **Netherite Leggings (`375`)**, and **Netherite Boots (`275`)**!
+- **ROUNDS — 6 Custom Borderless 1v1 Arenas & Random Map Every Round ([`RoundsMap`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsMap.java), [`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java))**:
+  - Replaced the placeholder stone box with all **6 custom ROUNDS arenas**, automatically selecting a **new random map every round** (zero back-to-back repeats & **all perimeter borders removed**!):
+    1. **Sakura Torii Courtyard** (`Basic • Open`, borderless courtyard, Koi Pond, Footbridge, Grand Torii Gate, Sub-Pond Culvert, 4 Sakura Trees)
+    2. **Obsidian Vaulted Cathedral** (`100% Enclosed`, checkered nave, ribbed vaulted roof, Rose & Lancet stained glass, 2 Cloister Balconies, chained chandeliers, Oak Pews, Under-Nave Crypt)
+    3. **Sky-Archipelago Bridges** (`Islands + Bridges`, 5 floating islands + 6 arched bridges over void)
+    4. **Amethyst Crystal Cavern** (`100% Enclosed Cave`, 3-layer hollow geode dome + 3D diagonal crystal spikes + subterranean pool + Deep Crystal Fissure)
+    5. **Infernal Foundry Spire** (`Crazy • 3-Tier + Bounce Pads`, borderless volcanic foundry, Lava Crucible, radial bridges, Tier 1 & Tier 3 catwalks, 4 cranes + **4 live Slime Updraft Bounce Pads**)
+    6. **Shattered Void Sanctum** (`Crazy • Split Void + Jump Pads`, 5 fractured End/Purpur void islands, central Monolith Gate, 2 Sniper Spires + **4 live Slime Void-Jump Pads**)
+- **ROUNDS — Gameplay, VFX & UI Overhaul ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsCardScreen`](src/client/java/io/github/landrcy/finlandia/client/RoundsCardScreen.java), [`RoundsScoreHudRenderer`](src/client/java/io/github/landrcy/finlandia/client/RoundsScoreHudRenderer.java))**:
+  - **Bulletproof Larger Borderless Perk Cards**: Much bigger borderless Perk Cards (up to `164×228` px with `3×` icons), explicit mouse unlock, left/right click + `1–5` keys, 600ms auto-retry unlock, dual-path C2S packet + `/rounds pick` fallback, **Unlimited** default draft timer (never auto-skips!), 2-tick screen re-send so closing menus never swallows it, AND a glowing **`✦ Open Perk Cards`** hotbar book during drafting!
+  - **Left-Side ROUNDS Circle Scoreboard HUD**: Displays full match progress on the left edge of the screen with glowing filled/hollow **Round Circles** (First to N) + golden **Point Dots** + active map + live public perks!
+  - **Explosive VFX Shatter Shards on Death**: Lethal hits & void knockouts blast the defeated player into **28 flying ballistic 3D crystal/glass VFX shards** with shockwave flash, firework/end-rod trails, shatter audio, and brief invisibility!
+  - **Round Loser Only Picks (Default)**: After Round 1's opening perk, only the round loser picks comeback Perk Cards by default (`DraftMode.LOSER_ONLY`).
+  - **Shield Counter Wooden Axe**: Any **Aegis Shield** upgrade automatically gives the opponent an unbreakable **Wooden Axe** every point (unless they already upgraded to Executioner's Axe).
+  - **Clean Arrow Flow**: Arrows **vanish immediately with a poof** when they hit the ground, and every duelist automatically receives **`+2 Arrows` every `10` seconds** during active fights!
 
 ## What's New in `v5.7.0`
 - **Brand-New 11th Minigame — ROUNDS ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsCardScreen`](src/client/java/io/github/landrcy/finlandia/client/RoundsCardScreen.java), [`RoundsConfigMenu`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsConfigMenu.java), [`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java))**:
