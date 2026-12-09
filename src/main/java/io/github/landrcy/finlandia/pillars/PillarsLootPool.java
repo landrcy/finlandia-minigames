@@ -65,6 +65,9 @@ public final class PillarsLootPool {
             new CustomLootEntry("lightning_arrow", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createLightningArrows(3)),
             new CustomLootEntry("berserk_potion", CUSTOM_ITEM_WEIGHT, reg -> createBerserkPotion()),
             new CustomLootEntry("decay_grate", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createDecayGrates(4)),
+            new CustomLootEntry("electric_fence", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createElectricFences(4)),
+            new CustomLootEntry("bramble_brick", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createBrambleBricks(4)),
+            new CustomLootEntry("aegis_block", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createAegisBlocks(4)),
             new CustomLootEntry("sonic_boom", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createSonicBoom()),
             new CustomLootEntry("slap_fish", CUSTOM_ITEM_WEIGHT, BedWarsShopCatalog::createSlapFish),
             new CustomLootEntry("player_finder", CUSTOM_ITEM_WEIGHT, reg -> BedWarsShopCatalog.createPlayerFinder()),
@@ -117,8 +120,8 @@ public final class PillarsLootPool {
 
     /**
      * Returns every vanilla/modded item from {@link BuiltInRegistries#ITEM} except {@link Items#AIR},
-     * internal {@link FinlandiaBlocks#NOTHING_BLOCK}, and {@link Items#FIRE_CHARGE} (which is upgraded
-     * to our 3x-weighted custom throwable Fireball entry).
+     * internal {@link FinlandiaBlocks#NOTHING_BLOCK}, {@link Items#FIRE_CHARGE}, and custom defense
+     * blocks (which are upgraded to 3x-weighted custom loot entries).
      */
     public static List<Item> getNormalItems() {
         List<Item> list = cachedNormalItems;
@@ -127,7 +130,10 @@ public final class PillarsLootPool {
             for (Item item : BuiltInRegistries.ITEM) {
                 if (item == Items.AIR
                         || item == Items.FIRE_CHARGE
-                        || (FinlandiaBlocks.NOTHING_BLOCK != null && item == FinlandiaBlocks.NOTHING_BLOCK.asItem())) {
+                        || (FinlandiaBlocks.NOTHING_BLOCK != null && item == FinlandiaBlocks.NOTHING_BLOCK.asItem())
+                        || (FinlandiaBlocks.ELECTRIC_FENCE_ITEM != null && item == FinlandiaBlocks.ELECTRIC_FENCE_ITEM)
+                        || (FinlandiaBlocks.BRAMBLE_BRICK_ITEM != null && item == FinlandiaBlocks.BRAMBLE_BRICK_ITEM)
+                        || (FinlandiaBlocks.AEGIS_BLOCK_ITEM != null && item == FinlandiaBlocks.AEGIS_BLOCK_ITEM)) {
                     continue;
                 }
                 built.add(item);

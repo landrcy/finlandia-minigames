@@ -159,7 +159,10 @@ public final class BedWarsShopCatalog {
         FROZEN_FIREBALL,
         TURRET,
         RIDE_PEARL,
-        MASTER_TOOL
+        MASTER_TOOL,
+        ELECTRIC_FENCE,
+        BRAMBLE_BRICK,
+        AEGIS_BLOCK
     }
 
     public record ShopOffer(
@@ -275,6 +278,15 @@ public final class BedWarsShopCatalog {
     public static final ShopOffer OBSIDIAN = new ShopOffer(
             "obsidian", "Obsidian", "Extreme protection for your bed.",
             Items.OBSIDIAN, 4, Currency.EMERALD, 4, SpecialKind.NONE);
+    public static final ShopOffer ELECTRIC_FENCE = new ShopOffer(
+            "electric_fence", "Electric Fence", "Glowing cyan bars that shock anyone who touches them.",
+            Items.IRON_BARS, 4, Currency.GOLD, 2, SpecialKind.ELECTRIC_FENCE);
+    public static final ShopOffer BRAMBLE_BRICK = new ShopOffer(
+            "bramble_brick", "Bramble Brick", "Thorny stone that slows rushers and tires whoever breaks it.",
+            Items.MOSSY_STONE_BRICKS, 4, Currency.IRON, 16, SpecialKind.BRAMBLE_BRICK);
+    public static final ShopOffer AEGIS_BLOCK = new ShopOffer(
+            "aegis_block", "Aegis Block", "Arcane ward stone that absorbs its first break or TNT blast.",
+            Items.AMETHYST_BLOCK, 4, Currency.GOLD, 4, SpecialKind.AEGIS_BLOCK);
 
     public static final ShopOffer STONE_SWORD = new ShopOffer(
             "stone_sword", "Stone Sword", "Replaces your wooden sword.",
@@ -431,7 +443,10 @@ public final class BedWarsShopCatalog {
                     SHEARS, PICKAXE, AXE,
                     GOLDEN_APPLE, FIREBALL, TNT, BRIDGE_EGG
             );
-            case BLOCKS -> List.of(WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN);
+            case BLOCKS -> List.of(
+                    WOOL, TERRACOTTA, BLAST_GLASS, END_STONE, LADDER, OAK_PLANKS, OBSIDIAN,
+                    ELECTRIC_FENCE, BRAMBLE_BRICK, AEGIS_BLOCK
+            );
             case MELEE -> List.of(STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KB_STICK, KB_STICK_2);
             case ARMOR -> List.of(CHAIN_ARMOR, IRON_ARMOR, DIAMOND_ARMOR);
             case TOOLS -> List.of(SHEARS, PICKAXE, AXE, MASTER_TOOL);
@@ -1018,6 +1033,48 @@ public final class BedWarsShopCatalog {
         CompoundTag tag = new CompoundTag();
         tag.putString(BW_ITEM_TAG, ID_MASTER_TOOL);
         CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
+        return stack;
+    }
+
+    public static ItemStack createElectricFences(int amount) {
+        Item item = io.github.landrcy.finlandia.block.FinlandiaBlocks.ELECTRIC_FENCE_ITEM != null
+                ? io.github.landrcy.finlandia.block.FinlandiaBlocks.ELECTRIC_FENCE_ITEM
+                : Items.IRON_BARS;
+        ItemStack stack = new ItemStack(item, Math.max(1, amount));
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Electric Fence").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Glowing cyan bars that shock anyone who touches them.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        return stack;
+    }
+
+    public static ItemStack createBrambleBricks(int amount) {
+        Item item = io.github.landrcy.finlandia.block.FinlandiaBlocks.BRAMBLE_BRICK_ITEM != null
+                ? io.github.landrcy.finlandia.block.FinlandiaBlocks.BRAMBLE_BRICK_ITEM
+                : Items.MOSSY_STONE_BRICKS;
+        ItemStack stack = new ItemStack(item, Math.max(1, amount));
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Bramble Brick").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Thorny stone that slows rushers and tires whoever breaks it.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
+        return stack;
+    }
+
+    public static ItemStack createAegisBlocks(int amount) {
+        Item item = io.github.landrcy.finlandia.block.FinlandiaBlocks.AEGIS_BLOCK_ITEM != null
+                ? io.github.landrcy.finlandia.block.FinlandiaBlocks.AEGIS_BLOCK_ITEM
+                : Items.AMETHYST_BLOCK;
+        ItemStack stack = new ItemStack(item, Math.max(1, amount));
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Aegis Block").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Arcane ward stone that absorbs its first break or TNT blast.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
         return stack;
     }
 

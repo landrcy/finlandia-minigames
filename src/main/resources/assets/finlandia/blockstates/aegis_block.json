@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "shielded=true": {
+      "model": "finlandia:block/aegis_block"
+    },
+    "shielded=false": {
+      "model": "finlandia:block/aegis_block_cracked"
+    }
+  }
+}

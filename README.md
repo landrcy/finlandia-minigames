@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.6.16`)
+# • finlandia • Minigames Mod (`v5.6.17`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **12 Bed Wars Maps** (every single base has a **Team Chest**, **Ender Chest**, **0 launch pads**, spacious multi-layer bed defense clearance, and **ray-attenuated End Stone TNT blast resistance**!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), **FFA** with an **Unbreakable Diamond Axe** in the default PvP kit, an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 34 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **10 Active Minigames**, **3 New Custom Defense Blocks** (**Electric Fence**, **Bramble Brick** & **Aegis Block**), **12 Bed Wars Maps** (every single base has a **Team Chest**, **Ender Chest**, **0 launch pads**, spacious multi-layer bed defense clearance, and **ray-attenuated End Stone TNT blast resistance**!) & **13 SkyWars Maps** (featuring **10 Crazy Arena Maps** — **Shattered Earth** with 18 SkyWars Slime Launch Pads, **Orbital Crucible**, **Heaven & Hell**, **The Solar System**, **Verity**, and **IShowSpeed Arena**!), **FFA** with an **Unbreakable Diamond Axe** in the default PvP kit, an expanded **The Pit** with **14 Combat Perks**, **26-item Shop** & **10-second `/pit spawn` gear-keeping warp**, the vanilla-authentic **Rainbow Master Tool**, **Pillars of Fortune** with **ALL 37 custom Finlandia items at 3× weight**, **TNT Fall** with **98%+ pure-floating cascading gravity islands**, and the **Organic Alpine Sakura Sky Hub** (`r = 37` rolling Alpine center island + **9 Sculpted Outer Minigame Islands + Survival Overworld at `d = 88`**)!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.15` → **`5.6.16`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.6.16` → **`5.6.17`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.5.7` → `5.6.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.6.17`
+- **3 New Custom Defense Blocks (Bed Wars `Blocks` Shop Tab & Pillars of Fortune 3× Custom Loot Pool)**:
+  - **Electric Fence (`finlandia:electric_fence`, `4×` for `2 Gold`)**: Glowing cyan iron bars (`lightLevel = 11`) with crackling ambient sparks that zap **anyone who touches them — including whoever placed them** — for **half a heart (`1.0` HP)**, resist Fireballs, and take **exact 2.0 seconds** to break with **any iron tool** (Iron Pickaxe/Axe/Shovel/Hoe/Sword or Master Tool).
+  - **Bramble Brick (`finlandia:bramble_brick`, `4×` for `16 Iron`)**: Thorny mossy deepslate defense stone that snares anyone brushing or walking on it with **Slowness II** and bursts thorny spores on break to inflict brief **Mining Fatigue I** on the breaker.
+  - **Aegis Block (`finlandia:aegis_block`, `4×` for `4 Gold`)**: 2-stage arcane ward stone whose glowing shield crest absorbs its **first break attempt or TNT blast** — shattering into a cracked state (`shielded=false`) and shielding inner blocks behind it from TNT rays — before breaking on the second strike!
 
 ## What's New in `v5.6.16`
 - **Stronger End Stone TNT Blast Resistance & Ray Shielding ([`BedWarsSession`](src/main/java/io/github/landrcy/finlandia/bedwars/BedWarsSession.java))**:

@@ -220,6 +220,9 @@ public final class BedWarsShopMenu extends ChestMenu {
             case FROZEN_FIREBALL -> BedWarsShopCatalog.createFrozenFireballPreview();
             case RIDE_PEARL -> BedWarsShopCatalog.createRidePearlPreview();
             case MASTER_TOOL -> BedWarsShopCatalog.createMasterToolPreview();
+            case ELECTRIC_FENCE -> BedWarsShopCatalog.createElectricFences(Math.max(1, count));
+            case BRAMBLE_BRICK -> BedWarsShopCatalog.createBrambleBricks(Math.max(1, count));
+            case AEGIS_BLOCK -> BedWarsShopCatalog.createAegisBlocks(Math.max(1, count));
             case BRIDGE_EGG, POPUP_TOWER, BEDBUG, DREAM_DEFENDER, MAGIC_MILK, TURRET -> {
                 ItemStack preview = new ItemStack(displayItem, Math.max(1, count));
                 preview.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -484,6 +487,9 @@ public final class BedWarsShopMenu extends ChestMenu {
             case FROZEN_FIREBALL -> BedWarsShopCatalog.createFrozenFireball();
             case TURRET -> BedWarsShopCatalog.createTurret();
             case RIDE_PEARL -> BedWarsShopCatalog.createRidePearl();
+            case ELECTRIC_FENCE -> BedWarsShopCatalog.createElectricFences(offer.amount());
+            case BRAMBLE_BRICK -> BedWarsShopCatalog.createBrambleBricks(offer.amount());
+            case AEGIS_BLOCK -> BedWarsShopCatalog.createAegisBlocks(offer.amount());
             default -> {
                 ItemStack item = new ItemStack(offer.icon(), offer.amount());
                 if (item.is(Items.BOW)) {

@@ -651,8 +651,8 @@ public final class SimulatedPlayerAudit {
                     }
                     int normalItems = PillarsLootPool.getNormalItemCount();
                     int customItems = PillarsLootPool.getCustomItemCount();
-                    boolean customPoolOk = customItems == 34
-                            && PillarsLootPool.getCustomTotalWeight() == 34 * 3
+                    boolean customPoolOk = customItems == 37
+                            && PillarsLootPool.getCustomTotalWeight() == 37 * 3
                             && PillarsLootPool.getCustomItems().stream().allMatch(e -> !e.factory().apply(server.registryAccess()).isEmpty());
                     boolean bossBarSent = conn.bossBarPackets > 0;
                     boolean readyOk = FinlandiaMod.getArcadeManager().toggleReady(simPlayer, server);
@@ -2017,6 +2017,115 @@ public final class SimulatedPlayerAudit {
                                     && mtStoneSpd >= 5.9f && mtWoodSpd >= 5.9f && mtDirtSpd >= 5.9f
                                     && mtWoolSpd >= 4.9f && mtLeafSpd >= 14.9f && mtWebSpd >= 14.9f
                                     && mtTierOk && mtSurvivesSync;
+
+                            // 3 Custom Defense Blocks (v5.6.17): Electric Fence, Bramble Brick, Aegis Block
+                            var blocksOffers = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.BLOCKS);
+                            boolean defOffersOk = blocksOffers.contains(BedWarsShopCatalog.ELECTRIC_FENCE)
+                                    && blocksOffers.contains(BedWarsShopCatalog.BRAMBLE_BRICK)
+                                    && blocksOffers.contains(BedWarsShopCatalog.AEGIS_BLOCK)
+                                    && BedWarsShopCatalog.ELECTRIC_FENCE.currency() == BedWarsShopCatalog.Currency.GOLD
+                                    && BedWarsShopCatalog.ELECTRIC_FENCE.cost() == 2
+                                    && io.github.landrcy.finlandia.block.FinlandiaBlocks.ELECTRIC_FENCE != null
+                                    && io.github.landrcy.finlandia.block.FinlandiaBlocks.BRAMBLE_BRICK != null
+                                    && io.github.landrcy.finlandia.block.FinlandiaBlocks.AEGIS_BLOCK != null;
+                            boolean defBlocksLiveOk = false;
+                            if (defOffersOk) {
+                                BlockPos defBase = bwArena.getCenter().offset(0, 6, 0);
+                                BlockPos efPos = defBase;
+                                BlockPos brPos = defBase.east(1);
+                                BlockPos aePos = defBase.east(2);
+                                var efState = io.github.landrcy.finlandia.block.FinlandiaBlocks.ELECTRIC_FENCE.defaultBlockState();
+                                var brState = io.github.landrcy.finlandia.block.FinlandiaBlocks.BRAMBLE_BRICK.defaultBlockState();
+                                var aeState = io.github.landrcy.finlandia.block.FinlandiaBlocks.AEGIS_BLOCK.defaultBlockState();
+                                vl.setBlock(efPos, efState, Block.UPDATE_ALL);
+                                vl.setBlock(brPos, brState, Block.UPDATE_ALL);
+                                vl.setBlock(aePos, aeState, Block.UPDATE_ALL);
+                                bwArena.markPlayerPlaced(efPos);
+                                bwArena.markPlayerPlaced(brPos);
+                                bwArena.markPlayerPlaced(aePos);
+
+                                // Electric Fence: glowing (light 11), fireball-immune, exact 2.0s iron tool break, 0.5-heart shock to placer
+                                simPlayer.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                                simPlayer.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                                simPlayer.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+                                simPlayer.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+                                simPlayer.removeAllEffects();
+                                simPlayer.setHealth(20.0f);
+                                simPlayer.setInvulnerableTime(0);
+                                simPlayer.damageCooldownTime = 0;
+                                simPlayer.hasChangedDimension();
+                                if (psVoid != null) {
+                                    psVoid.setSpawnProtectTicks(0);
+                                }
+                                for (int t = 0; t < 65; t++) {
+                                    simPlayer.connection.tickClientLoadTimeout();
+                                }
+                                simPlayer.getInventory().setSelectedSlot(0);
+                                simPlayer.getInventory().setItem(0, new ItemStack(Items.IRON_PICKAXE));
+                                float ironBreakProg = efState.getDestroyProgress(simPlayer, vl, efPos);
+                                simPlayer.getInventory().setItem(0, new ItemStack(Items.IRON_AXE));
+                                float ironAxeProg = efState.getDestroyProgress(simPlayer, vl, efPos);
+                                simPlayer.getInventory().setItem(0, new ItemStack(Items.IRON_SHOVEL));
+                                float ironShovelProg = efState.getDestroyProgress(simPlayer, vl, efPos);
+                                io.github.landrcy.finlandia.block.ElectricFenceBlock.clearCooldownFor(simPlayer.getUUID());
+                                float hpBeforeShock = simPlayer.getHealth();
+                                boolean shocked = io.github.landrcy.finlandia.block.ElectricFenceBlock.shockEntity(vl, efPos, simPlayer);
+                                float shockDelta = hpBeforeShock - simPlayer.getHealth();
+                                boolean efOk = efState.getLightEmission() == 11
+                                        && !FireballRules.isFireballDestructible(efState, true)
+                                        && Math.abs(ironBreakProg - 0.025f) < 0.0001f
+                                        && Math.abs(ironAxeProg - 0.025f) < 0.0001f
+                                        && Math.abs(ironShovelProg - 0.025f) < 0.0001f
+                                        && shocked && Math.abs(shockDelta - 1.0f) < 0.01f;
+
+                                // Bramble Brick: fireball-immune, Slowness II on touch, Mining Fatigue I on break
+                                simPlayer.removeAllEffects();
+                                io.github.landrcy.finlandia.block.BrambleBrickBlock.snareEntity(vl, brPos, simPlayer);
+                                boolean brSlowOk = simPlayer.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS)
+                                        && simPlayer.getEffect(net.minecraft.world.effect.MobEffects.SLOWNESS).getAmplifier() == 1;
+                                boolean brBreakAllowed = bwSess.onBeforeBlockBreak(simPlayer, brPos);
+                                boolean brFatigueOk = simPlayer.hasEffect(net.minecraft.world.effect.MobEffects.MINING_FATIGUE);
+                                boolean brOk = !FireballRules.isFireballDestructible(brState, true)
+                                        && brSlowOk && brBreakAllowed && brFatigueOk;
+
+                                // Aegis Block: starts shielded (light 9, ray attenuation 100), 1st break cracks to shielded=false (light 2), 2nd break succeeds
+                                boolean aeInitShielded = io.github.landrcy.finlandia.block.AegisBlock.isShielded(aeState)
+                                        && aeState.getLightEmission() == 9
+                                        && io.github.landrcy.finlandia.bedwars.BedWarsSession.tntRayAttenuation(aeState) >= 50.0
+                                        && !FireballRules.isFireballDestructible(aeState, true);
+                                boolean aeFirstBreak = bwSess.onBeforeBlockBreak(simPlayer, aePos);
+                                var aeAfterFirst = vl.getBlockState(aePos);
+                                boolean aeCrackedNow = !aeFirstBreak
+                                        && aeAfterFirst.is(io.github.landrcy.finlandia.block.FinlandiaBlocks.AEGIS_BLOCK)
+                                        && !io.github.landrcy.finlandia.block.AegisBlock.isShielded(aeAfterFirst)
+                                        && aeAfterFirst.getLightEmission() == 2;
+                                boolean aeSecondBreak = bwSess.onBeforeBlockBreak(simPlayer, aePos);
+                                boolean aeOk = aeInitShielded && aeCrackedNow && aeSecondBreak;
+
+                                defBlocksLiveOk = efOk && brOk && aeOk;
+                                if (!defBlocksLiveOk) {
+                                    FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Defense block detail: efOk={} (light={},fbImm={},p1={},p2={},p3={},shocked={},delta={}), brOk={} (fbImm={},slow={},brk={},fat={}), aeOk={} (init={},cracked={},brk2={})",
+                                            efOk, efState.getLightEmission(), !FireballRules.isFireballDestructible(efState, true),
+                                            ironBreakProg, ironAxeProg, ironShovelProg, shocked, shockDelta,
+                                            brOk, !FireballRules.isFireballDestructible(brState, true), brSlowOk, brBreakAllowed, brFatigueOk,
+                                            aeOk, aeInitShielded, aeCrackedNow, aeSecondBreak);
+                                }
+                                vl.setBlock(efPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                                vl.setBlock(brPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                                vl.setBlock(aePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                                bwArena.unmarkPlayerPlaced(efPos);
+                                bwArena.unmarkPlayerPlaced(brPos);
+                                bwArena.unmarkPlayerPlaced(aePos);
+                                simPlayer.removeAllEffects();
+                                simPlayer.setHealth(20.0f);
+                            }
+                            if (!defOffersOk || !defBlocksLiveOk) {
+                                FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Defense blocks (Electric Fence / Bramble Brick / Aegis Block) failed! offers={}, live={}",
+                                        defOffersOk, defBlocksLiveOk);
+                                failedChecks++;
+                            } else {
+                                FinlandiaMod.LOGGER.info("[VERIFY-SIM] Bed Wars v5.6.17 Defense Blocks OK: ElectricFence(2g,light11,2.0sIron,0.5heartPlacerShock), BrambleBrick(16i,SlowII+FatigueI), AegisBlock(4g,2stageWard+TNTShield)");
+                            }
 
                             bwSess.getPopUpTowers().clearAll();
                             bwSess.getFrozenIce().clearAll(vl, bwArena);

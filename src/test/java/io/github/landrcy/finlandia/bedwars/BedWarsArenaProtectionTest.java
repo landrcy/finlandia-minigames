@@ -417,5 +417,41 @@ class BedWarsArenaProtectionTest {
                 > BedWarsSession.tntRayAttenuation(net.minecraft.world.level.block.Blocks.OAK_PLANKS));
         assertTrue(BedWarsSession.tntRayAttenuation(net.minecraft.world.level.block.Blocks.GLASS) >= 50.0);
     }
+
+    @Test
+    void defenseBlocksShopAndElectricFenceBreakTiming() {
+        var blocksTab = BedWarsShopCatalog.getOffersForTab(BedWarsShopCatalog.ShopTab.BLOCKS);
+        assertEquals(10, blocksTab.size(), "Blocks tab should include all 7 classic blocks + 3 new defense blocks");
+        assertTrue(blocksTab.contains(BedWarsShopCatalog.ELECTRIC_FENCE));
+        assertTrue(blocksTab.contains(BedWarsShopCatalog.BRAMBLE_BRICK));
+        assertTrue(blocksTab.contains(BedWarsShopCatalog.AEGIS_BLOCK));
+
+        assertEquals(BedWarsShopCatalog.Currency.GOLD, BedWarsShopCatalog.ELECTRIC_FENCE.currency());
+        assertEquals(2, BedWarsShopCatalog.ELECTRIC_FENCE.cost());
+        assertEquals(1.0f, io.github.landrcy.finlandia.block.ElectricFenceBlock.TOUCH_DAMAGE, 0.0001f);
+
+        // Exact 2.0 seconds (40 ticks => 0.025f per tick) with ANY iron tool (including Master Tool!)
+        float expectedIron = 1.0f / 40.0f;
+        for (var tool : new net.minecraft.world.item.Item[]{
+                net.minecraft.world.item.Items.IRON_PICKAXE,
+                net.minecraft.world.item.Items.IRON_AXE,
+                net.minecraft.world.item.Items.IRON_SHOVEL,
+                net.minecraft.world.item.Items.IRON_HOE,
+                net.minecraft.world.item.Items.IRON_SWORD
+        }) {
+            var stack = new net.minecraft.world.item.ItemStack(tool);
+            assertTrue(io.github.landrcy.finlandia.block.ElectricFenceBlock.isIronTool(stack));
+            assertEquals(expectedIron, io.github.landrcy.finlandia.block.ElectricFenceBlock.computeDestroyProgressForTool(stack), 0.00001f);
+        }
+        var masterTool = BedWarsShopCatalog.createMasterTool();
+        assertTrue(io.github.landrcy.finlandia.block.ElectricFenceBlock.isIronTool(masterTool));
+        assertEquals(expectedIron, io.github.landrcy.finlandia.block.ElectricFenceBlock.computeDestroyProgressForTool(masterTool), 0.00001f);
+
+        // Slower with hand/wood/stone, faster with diamond/gold/netherite
+        float hand = io.github.landrcy.finlandia.block.ElectricFenceBlock.computeDestroyProgressForTool(net.minecraft.world.item.ItemStack.EMPTY);
+        float stone = io.github.landrcy.finlandia.block.ElectricFenceBlock.computeDestroyProgressForTool(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE));
+        float diamond = io.github.landrcy.finlandia.block.ElectricFenceBlock.computeDestroyProgressForTool(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
+        assertTrue(hand < stone && stone < expectedIron && expectedIron < diamond);
+    }
 }
 

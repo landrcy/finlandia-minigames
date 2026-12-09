@@ -1,4 +1,7 @@
 {
   "block.finlandia.nothing_block": "Nothing Block",
-  "block.finlandia.lucky_block": "Lucky Block"
+  "block.finlandia.lucky_block": "Lucky Block",
+  "block.finlandia.electric_fence": "Electric Fence",
+  "block.finlandia.bramble_brick": "Bramble Brick",
+  "block.finlandia.aegis_block": "Aegis Block"
 }

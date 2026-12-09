@@ -2249,6 +2249,16 @@ public final class BedWarsSession {
         }
 
         ServerLevel level = getLevel();
+        BlockState targetState = level.getBlockState(pos);
+        // Aegis Block absorbs its first break attempt and cracks instead of vanishing!
+        if (io.github.landrcy.finlandia.block.AegisBlock.tryAbsorbBreak(level, pos, targetState)) {
+            return false;
+        }
+        // Bramble Brick releases a thorny spore burst applying Mining Fatigue I on break
+        if (targetState.getBlock() instanceof io.github.landrcy.finlandia.block.BrambleBrickBlock) {
+            io.github.landrcy.finlandia.block.BrambleBrickBlock.applyBreakFatigue(level, pos, player);
+        }
+
         if (decayGrates.untrack(level, pos)) {
             BlockState oldState = level.getBlockState(pos);
             level.levelEvent(null, 2001, pos, Block.getId(oldState));
@@ -2678,6 +2688,7 @@ public final class BedWarsSession {
         int r = (int) Math.ceil(radius);
         BlockPos centerBlock = BlockPos.containing(origin);
         List<BlockPos> toBreak = new ArrayList<>();
+        List<BlockPos> toCrackAegis = new ArrayList<>();
         for (int dx = -r; dx <= r; dx++) {
             for (int dy = -r; dy <= r; dy++) {
                 for (int dz = -r; dz <= r; dz++) {
@@ -2697,6 +2708,13 @@ public final class BedWarsSession {
                         if (!FireballRules.isFireballDestructible(bs, true)) {
                             continue;
                         }
+                    } else if (io.github.landrcy.finlandia.block.AegisBlock.isShielded(bs)) {
+                        double dist = Math.sqrt(distSq);
+                        double attenuation = computeTntRayAttenuation(level, origin, bp, radius - dist);
+                        if (dist + attenuation <= radius) {
+                            toCrackAegis.add(bp);
+                        }
+                        continue;
                     } else {
                         double maxBreakDist = tntEffectiveBreakRadius(bs.getBlock(), radius);
                         if (maxBreakDist <= 0.0) {
@@ -2714,6 +2732,9 @@ public final class BedWarsSession {
                     toBreak.add(bp);
                 }
             }
+        }
+        for (BlockPos bp : toCrackAegis) {
+            io.github.landrcy.finlandia.block.AegisBlock.tryAbsorbBreak(level, bp, level.getBlockState(bp));
         }
         for (BlockPos bp : toBreak) {
             level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
@@ -2764,7 +2785,9 @@ public final class BedWarsSession {
      * <ul>
      *   <li>Obsidian / Bedrock / Blast-Proof Glass / Nothing Block: {@code 0.0} (blast-proof)</li>
      *   <li>End Stone / End Stone Bricks: {@code min(baseRadius, 2.15)} (sturdy blast resistance — only breaks right near TNT core)</li>
-     *   <li>Terracotta / Hardened Clay: {@code min(baseRadius, 3.0)}</li>
+     *   <li>Cracked Aegis Block: {@code min(baseRadius, 2.5)} (shielded Aegis absorbs the first TNT blast)</li>
+     *   <li>Electric Fence: {@code min(baseRadius, 2.6)}</li>
+     *   <li>Terracotta / Hardened Clay / Bramble Brick: {@code min(baseRadius, 3.0)}</li>
      *   <li>Soft blocks (Wool, Planks, Ladders): full {@code baseRadius}</li>
      * </ul>
      */
@@ -2775,10 +2798,30 @@ public final class BedWarsSession {
         if (isEndStone(block)) {
             return Math.min(baseRadius, 2.15);
         }
-        if (isTerracotta(block)) {
+        if (block instanceof io.github.landrcy.finlandia.block.AegisBlock) {
+            return Math.min(baseRadius, 2.5);
+        }
+        if (block instanceof io.github.landrcy.finlandia.block.ElectricFenceBlock) {
+            return Math.min(baseRadius, 2.6);
+        }
+        if (isTerracotta(block) || block instanceof io.github.landrcy.finlandia.block.BrambleBrickBlock) {
             return Math.min(baseRadius, 3.0);
         }
         return baseRadius;
+    }
+
+    /**
+     * Shockwave attenuation contributed when a TNT blast ray passes through {@code state}.
+     * A shielded {@link io.github.landrcy.finlandia.block.AegisBlock} completely blocks TNT rays behind it.
+     */
+    public static double tntRayAttenuation(BlockState state) {
+        if (state == null) {
+            return 0.0;
+        }
+        if (io.github.landrcy.finlandia.block.AegisBlock.isShielded(state)) {
+            return 100.0;
+        }
+        return tntRayAttenuation(state.getBlock());
     }
 
     /**
@@ -2792,8 +2835,14 @@ public final class BedWarsSession {
         if (isEndStone(block)) {
             return 1.75;
         }
-        if (isTerracotta(block)) {
+        if (block instanceof io.github.landrcy.finlandia.block.AegisBlock) {
+            return 1.2;
+        }
+        if (isTerracotta(block) || block instanceof io.github.landrcy.finlandia.block.BrambleBrickBlock) {
             return 0.95;
+        }
+        if (block instanceof io.github.landrcy.finlandia.block.ElectricFenceBlock) {
+            return 0.6;
         }
         if (block == Blocks.OAK_PLANKS || block.getExplosionResistance() >= 2.0f) {
             return 0.35;
@@ -2825,7 +2874,7 @@ public final class BedWarsSession {
             if (state.isAir() || !state.getFluidState().isEmpty()) {
                 continue;
             }
-            attenuation += tntRayAttenuation(state.getBlock());
+            attenuation += tntRayAttenuation(state);
             if (attenuation > budget) {
                 return attenuation;
             }

@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.6.16 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.6.17 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.6.16");
+                .orElse("5.6.17");
     }
 
     public static Identifier id(String path) {
@@ -157,7 +157,20 @@ public final class FinlandiaMod implements ModInitializer {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
                 return true;
             }
-            return ARCADE.onBeforeBlockBreak(sp, pos);
+            if (!ARCADE.onBeforeBlockBreak(sp, pos)) {
+                return false;
+            }
+            if (level instanceof net.minecraft.server.level.ServerLevel sl
+                    && !(ARCADE.resolveGameFor(sp.getUUID()) instanceof io.github.landrcy.finlandia.bedwars.BedWarsArcadeAdapter)) {
+                net.minecraft.world.level.block.state.BlockState liveState = sl.getBlockState(pos);
+                if (io.github.landrcy.finlandia.block.AegisBlock.tryAbsorbBreak(sl, pos, liveState)) {
+                    return false;
+                }
+                if (liveState.getBlock() instanceof io.github.landrcy.finlandia.block.BrambleBrickBlock) {
+                    io.github.landrcy.finlandia.block.BrambleBrickBlock.applyBreakFatigue(sl, pos, sp);
+                }
+            }
+            return true;
         });
 
         // 10. Combat, Friendly Fire & Post-Armor Lethal Death Interception

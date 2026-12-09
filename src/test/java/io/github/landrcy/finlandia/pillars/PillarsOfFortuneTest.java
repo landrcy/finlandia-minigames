@@ -83,8 +83,8 @@ class PillarsOfFortuneTest {
         assertEquals(3, PillarsLootPool.CUSTOM_ITEM_WEIGHT);
         assertEquals(3, PillarsLootPool.FIREBALL_WEIGHT);
         assertEquals(3, PillarsLootPool.BRIDGE_EGG_WEIGHT);
-        assertEquals(34, PillarsLootPool.getCustomItemCount());
-        assertEquals(34 * 3, PillarsLootPool.getCustomTotalWeight());
+        assertEquals(37, PillarsLootPool.getCustomItemCount());
+        assertEquals(37 * 3, PillarsLootPool.getCustomTotalWeight());
         assertTrue(PillarsLootPool.getNormalItemCount() >= 1000, "Pool should include all vanilla MC items!");
         assertEquals(PillarsLootPool.getNormalItemCount() + PillarsLootPool.getCustomTotalWeight(), PillarsLootPool.getTotalWeight());
 
