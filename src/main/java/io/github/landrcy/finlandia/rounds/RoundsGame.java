@@ -1,7 +1,9 @@
 package io.github.landrcy.finlandia.rounds;
 
 import io.github.landrcy.finlandia.FinlandiaMod;
+import io.github.landrcy.finlandia.bedwars.BedWarsShopCatalog;
 import io.github.landrcy.finlandia.core.ArenaLaunchController;
+import io.github.landrcy.finlandia.core.BouncyBallHelper;
 import io.github.landrcy.finlandia.core.FinlandiaWorlds;
 import io.github.landrcy.finlandia.core.FireballRules;
 import io.github.landrcy.finlandia.core.PlayerStateStore;
@@ -21,6 +23,7 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -39,17 +42,26 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.component.BlocksAttacks;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -74,6 +86,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -92,10 +105,16 @@ import java.util.UUID;
 public final class RoundsGame implements FinlandiaGame {
 
     public static final String ITEM_OPEN_CARDS = "rounds_open_cards";
+    public static final String ITEM_GHOST_VEIL = "rounds_ghost_veil";
+    public static final String ITEM_SWAPPER_ORB = "rounds_swapper_orb";
+    public static final String ITEM_INSTANT_TNT = "rounds_instant_tnt";
     public static final int ARROW_REGEN_INTERVAL_TICKS = 10 * 20; // +2 arrows every 10s (when holding a Bow)
     public static final int ARROW_REGEN_AMOUNT = 2;
     public static final int RANDOMIZER_INTERVAL_TICKS = 5 * 20; // Rotate good + bad effect every 5s
     public static final int PHOENIX_REBIRTH_TICKS = 30; // 1.5s outward-burst -> particle convergence -> rebirth explosion!
+    public static final int DOUBLE_JUMP_COOLDOWN_TICKS = 5 * 20; // 5s cooldown
+    public static final int GHOST_DURATION_TICKS = 4 * 20; // 4s invisibility + Speed II
+    public static final int DEMO_TNT_FUSE_TICKS = 40; // 2.0s snappy Demolitionist fuse
 
     private static final List<Holder<MobEffect>> RANDOMIZER_GOOD_EFFECTS = List.of(
             MobEffects.SPEED,
@@ -145,6 +164,18 @@ public final class RoundsGame implements FinlandiaGame {
         }
     }
 
+    private static final class TrackedDemoTnt {
+        final PrimedTnt entity;
+        final UUID ownerId;
+        int fuseTicks;
+
+        TrackedDemoTnt(PrimedTnt entity, UUID ownerId, int fuseTicks) {
+            this.entity = entity;
+            this.ownerId = ownerId;
+            this.fuseTicks = fuseTicks;
+        }
+    }
+
     public static final class DuelistState {
         public final UUID uuid;
         public String name;
@@ -157,7 +188,7 @@ public final class RoundsGame implements FinlandiaGame {
         public List<RoundsPerk> currentOffer = List.of();
         public int picksRemaining = 0;
 
-        // Per-point runtime state for Phoenix, Randomizer, and Birdy
+        // Per-point runtime state for Phoenix, Randomizer, Birdy, Double Jump, Ghost, Thor's Hammer & Bouncy
         public int phoenixRevivesRemaining = 0;
         public int phoenixRevivesUsed = 0;
         public boolean phoenixRebirthing = false;
@@ -165,6 +196,12 @@ public final class RoundsGame implements FinlandiaGame {
         public Vec3 phoenixAnchor = Vec3.ZERO;
         public final List<Holder<MobEffect>> activeRandomizerEffects = new ArrayList<>();
         public boolean birdyGroundPoisonActive = false;
+        public int doubleJumpCooldownTicks = 0;
+        public int ghostTicksRemaining = 0;
+        public int thorHitCounter = 0;
+        public boolean wasAirborne = false;
+        public double lastTrackedVy = 0.0;
+        public double lastTrackedY = 0.0;
 
         DuelistState(UUID uuid, String name, int side) {
             this.uuid = uuid;
@@ -180,6 +217,12 @@ public final class RoundsGame implements FinlandiaGame {
             this.phoenixAnchor = Vec3.ZERO;
             this.activeRandomizerEffects.clear();
             this.birdyGroundPoisonActive = false;
+            this.doubleJumpCooldownTicks = 0;
+            this.ghostTicksRemaining = 0;
+            this.thorHitCounter = 0;
+            this.wasAirborne = false;
+            this.lastTrackedVy = 0.0;
+            this.lastTrackedY = 0.0;
         }
 
         public void recordPerk(RoundsPerk perk) {
@@ -231,6 +274,8 @@ public final class RoundsGame implements FinlandiaGame {
     private final List<VfxShard> activeShards = new ArrayList<>();
     private final Set<BlockPos> placedRoundBlocks = new HashSet<>();
     private final Set<BlockPos> placedWaterSources = new HashSet<>();
+    private final Map<BlockPos, BlockState> brokenArenaBlocks = new LinkedHashMap<>();
+    private final List<TrackedDemoTnt> activeDemoTnts = new ArrayList<>();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
@@ -513,7 +558,8 @@ public final class RoundsGame implements FinlandiaGame {
     @Override
     public InteractionResult onUseItem(ServerPlayer player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        if (ITEM_OPEN_CARDS.equals(HubItems.getItemId(held)) && state == State.DRAFTING) {
+        String tagId = HubItems.getItemId(held);
+        if (ITEM_OPEN_CARDS.equals(tagId) && state == State.DRAFTING) {
             DuelistState d = getDuelist(player.getUUID());
             if (d != null && d.picksRemaining > 0 && !d.currentOffer.isEmpty()) {
                 sendCardOfferTo(player, d, currentDraftIsOpening);
@@ -521,8 +567,22 @@ public final class RoundsGame implements FinlandiaGame {
                 return InteractionResult.SUCCESS;
             }
         }
-        if (state == State.FIGHTING && held.is(Items.FIRE_CHARGE) && getDuelist(player.getUUID()) != null) {
-            return launchRoundsFireball(player, hand);
+        if (state == State.FIGHTING && getDuelist(player.getUUID()) != null) {
+            if (held.is(Items.FIRE_CHARGE)) {
+                return launchRoundsFireball(player, hand);
+            }
+            if (ITEM_GHOST_VEIL.equals(tagId)) {
+                return activateGhostVeil(player, hand);
+            }
+            if (ITEM_SWAPPER_ORB.equals(tagId)) {
+                return launchSwapperOrb(player, hand);
+            }
+            if (BedWarsShopCatalog.ID_BOUNCY_BALL.equals(tagId)) {
+                return launchRoundsBouncyBall(player, hand);
+            }
+            if (ITEM_INSTANT_TNT.equals(tagId) || held.is(Items.TNT)) {
+                return spawnDemolitionistTnt(player, hand, null);
+            }
         }
         return InteractionResult.PASS;
     }
@@ -533,27 +593,43 @@ public final class RoundsGame implements FinlandiaGame {
             return InteractionResult.PASS;
         }
         ItemStack held = player.getItemInHand(hand);
-        if (state == State.FIGHTING && held.is(Items.FIRE_CHARGE) && getDuelist(player.getUUID()) != null) {
-            return launchRoundsFireball(player, hand);
-        }
-        if (state == State.FIGHTING && held.is(Items.WATER_BUCKET) && getDuelist(player.getUUID()) != null) {
-            BlockPos target = hit.getBlockPos().relative(hit.getDirection());
-            if (builtArena != null && target.getY() < builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 2) {
-                ServerLevel level = player.level();
-                if (!level.getBlockState(target).is(Blocks.WATER)) {
-                    placedWaterSources.add(target.immutable());
+        String tagId = HubItems.getItemId(held);
+        if (state == State.FIGHTING && getDuelist(player.getUUID()) != null) {
+            if (held.is(Items.FIRE_CHARGE)) {
+                return launchRoundsFireball(player, hand);
+            }
+            if (ITEM_GHOST_VEIL.equals(tagId)) {
+                return activateGhostVeil(player, hand);
+            }
+            if (ITEM_SWAPPER_ORB.equals(tagId)) {
+                return launchSwapperOrb(player, hand);
+            }
+            if (BedWarsShopCatalog.ID_BOUNCY_BALL.equals(tagId)) {
+                return launchRoundsBouncyBall(player, hand);
+            }
+            if (ITEM_INSTANT_TNT.equals(tagId) || held.is(Items.TNT)) {
+                BlockPos placePos = hit.getBlockPos().relative(hit.getDirection());
+                return spawnDemolitionistTnt(player, hand, placePos);
+            }
+            if (held.is(Items.WATER_BUCKET)) {
+                BlockPos target = hit.getBlockPos().relative(hit.getDirection());
+                if (builtArena != null && target.getY() < builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 2) {
+                    ServerLevel level = player.level();
+                    if (!level.getBlockState(target).is(Blocks.WATER)) {
+                        placedWaterSources.add(target.immutable());
+                    }
+                    return InteractionResult.PASS;
                 }
-                return InteractionResult.PASS;
+                return InteractionResult.FAIL;
             }
-            return InteractionResult.FAIL;
-        }
-        if (state == State.FIGHTING && held.getItem() instanceof BlockItem && getDuelist(player.getUUID()) != null) {
-            BlockPos target = hit.getBlockPos().relative(hit.getDirection());
-            if (builtArena != null && target.getY() < builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 2) {
-                placedRoundBlocks.add(target.immutable());
-                return InteractionResult.PASS;
+            if (held.getItem() instanceof BlockItem) {
+                BlockPos target = hit.getBlockPos().relative(hit.getDirection());
+                if (builtArena != null && target.getY() < builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 2) {
+                    placedRoundBlocks.add(target.immutable());
+                    return InteractionResult.PASS;
+                }
+                return InteractionResult.FAIL;
             }
-            return InteractionResult.FAIL;
         }
         return InteractionResult.PASS;
     }
@@ -567,9 +643,16 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     private void clearPlacedRoundBlocks(ServerLevel level) {
+        for (TrackedDemoTnt tracked : activeDemoTnts) {
+            if (tracked.entity != null && tracked.entity.isAlive()) {
+                tracked.entity.discard();
+            }
+        }
+        activeDemoTnts.clear();
         if (level == null) {
             placedRoundBlocks.clear();
             placedWaterSources.clear();
+            brokenArenaBlocks.clear();
             return;
         }
         BlockState air = Blocks.AIR.defaultBlockState();
@@ -597,6 +680,189 @@ public final class RoundsGame implements FinlandiaGame {
                 }
             }
             placedWaterSources.clear();
+        }
+        // Restore every arena block shattered by Demolitionist TNT back to its exact original BlockState!
+        if (!brokenArenaBlocks.isEmpty()) {
+            for (var entry : brokenArenaBlocks.entrySet()) {
+                level.setBlock(entry.getKey(), entry.getValue(), Block.UPDATE_ALL);
+            }
+            brokenArenaBlocks.clear();
+        }
+    }
+
+    private InteractionResult activateGhostVeil(ServerPlayer player, InteractionHand hand) {
+        DuelistState d = getDuelist(player.getUUID());
+        ItemStack held = player.getItemInHand(hand);
+        if (d == null || held.isEmpty()) return InteractionResult.PASS;
+        held.shrink(1);
+        player.containerMenu.broadcastChanges();
+
+        d.ghostTicksRemaining = GHOST_DURATION_TICKS;
+        player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, GHOST_DURATION_TICKS, 0, true, false, true));
+        player.addEffect(new MobEffectInstance(MobEffects.SPEED, GHOST_DURATION_TICKS, 1, true, false, true));
+        ServerLevel level = player.level();
+        level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(), 18, 0.35, 0.5, 0.35, 0.08);
+        SoundHelper.play(player, SoundEvents.PHANTOM_FLAP, 0.9f, 1.35f);
+        SoundHelper.sendActionBar(player, Component.literal("👻 GHOST VEIL! (4s Invis + Speed II)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        return InteractionResult.SUCCESS;
+    }
+
+    private void breakGhostVeil(ServerPlayer attacker, DuelistState d) {
+        if (d == null || d.ghostTicksRemaining <= 0) return;
+        d.ghostTicksRemaining = 0;
+        attacker.removeEffect(MobEffects.INVISIBILITY);
+        attacker.setInvisible(false);
+        if (!d.activeRandomizerEffects.contains(MobEffects.SPEED)) {
+            attacker.removeEffect(MobEffects.SPEED);
+        }
+        SoundHelper.play(attacker, SoundEvents.PHANTOM_HURT, 0.8f, 1.25f);
+        SoundHelper.sendActionBar(attacker, Component.literal("👻 Ghost Veil broken on attack!").withStyle(ChatFormatting.GRAY));
+    }
+
+    private InteractionResult launchSwapperOrb(ServerPlayer player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (held.isEmpty()) return InteractionResult.PASS;
+        held.shrink(1);
+        player.containerMenu.broadcastChanges();
+
+        ServerLevel level = player.level();
+        Snowball orb = new Snowball(level, player, new ItemStack(Items.ENDER_EYE)) {
+            @Override
+            protected void onHitEntity(EntityHitResult hitResult) {
+                if (!this.level().isClientSide() && hitResult.getEntity() instanceof ServerPlayer target) {
+                    if (state == State.FIGHTING && !target.getUUID().equals(player.getUUID())
+                            && getDuelist(target.getUUID()) != null && getDuelist(player.getUUID()) != null) {
+                        swapDuelistPositions(player, target, (ServerLevel) this.level());
+                        this.discard();
+                        return;
+                    }
+                }
+                super.onHitEntity(hitResult);
+            }
+        };
+        orb.addTag("rounds_swapper_orb");
+        orb.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.85f, 0.4f);
+        level.addFreshEntity(orb);
+        SoundHelper.play(player, SoundEvents.ENDER_PEARL_THROW, 0.9f, 1.3f);
+        return InteractionResult.SUCCESS;
+    }
+
+    public void swapDuelistPositions(ServerPlayer a, ServerPlayer b, ServerLevel level) {
+        if (a == null || b == null || level == null) return;
+        Vec3 posA = a.position();
+        float yawA = a.getYRot();
+        float pitchA = a.getXRot();
+        Vec3 posB = b.position();
+        float yawB = b.getYRot();
+        float pitchB = b.getXRot();
+
+        teleport(a, level, posB, yawB, pitchB);
+        teleport(b, level, posA, yawA, pitchA);
+
+        level.sendParticles(ParticleTypes.PORTAL, posA.x, posA.y + 1.0, posA.z, 35, 0.4, 0.7, 0.4, 0.2);
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, posB.x, posB.y + 1.0, posB.z, 35, 0.4, 0.7, 0.4, 0.2);
+        SoundHelper.play(a, SoundEvents.ENDERMAN_TELEPORT, 1.0f, 1.15f);
+        SoundHelper.play(b, SoundEvents.ENDERMAN_TELEPORT, 1.0f, 1.15f);
+        SoundHelper.sendActionBar(a, Component.literal("⇄ SWAPPED POSITIONS!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+        SoundHelper.sendActionBar(b, Component.literal("⇄ SWAPPED POSITIONS!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+    }
+
+    private InteractionResult launchRoundsBouncyBall(ServerPlayer player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (held.isEmpty()) return InteractionResult.PASS;
+        held.shrink(1);
+        player.containerMenu.broadcastChanges();
+        BouncyBallHelper.launchHandThrown(
+                player.level(),
+                player,
+                target -> target instanceof ServerPlayer sp
+                        && !sp.getUUID().equals(player.getUUID())
+                        && getDuelist(sp.getUUID()) != null,
+                "rounds_bouncy_ball"
+        );
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult spawnDemolitionistTnt(ServerPlayer player, InteractionHand hand, BlockPos placePos) {
+        ItemStack held = player.getItemInHand(hand);
+        if (held.isEmpty()) return InteractionResult.PASS;
+        held.shrink(1);
+        player.containerMenu.broadcastChanges();
+
+        ServerLevel level = player.level();
+        Vec3 pos;
+        Vec3 vel;
+        if (placePos != null) {
+            pos = Vec3.atBottomCenterOf(placePos).add(0.0, 0.05, 0.0);
+            vel = new Vec3(0.0, 0.14, 0.0);
+        } else {
+            Vec3 look = player.getLookAngle().normalize();
+            pos = player.getEyePosition().add(look.scale(0.8));
+            vel = look.scale(0.65).add(0.0, 0.18, 0.0);
+        }
+        PrimedTnt tnt = new PrimedTnt(level, pos.x, pos.y, pos.z, player);
+        tnt.setFuse(200); // Managed directly by activeDemoTnts so we control exact block destruction & restoration!
+        tnt.setDeltaMovement(vel);
+        tnt.addTag("rounds_demo_tnt");
+        level.addFreshEntity(tnt);
+        activeDemoTnts.add(new TrackedDemoTnt(tnt, player.getUUID(), DEMO_TNT_FUSE_TICKS));
+        level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.TNT_PRIMED, SoundSource.BLOCKS, 1.0f, 1.15f);
+        return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Detonates a <b>Demolitionist</b> Instant-TNT charge: breaks <b>ALL</b> blocks in a 3.8-block blast
+     * sphere (saving original {@link BlockState}s for seamless restoration between points!) and deals
+     * heavy blast damage &amp; knockback!
+     */
+    public void detonateDemolitionistTnt(ServerLevel level, Vec3 impact, UUID ownerId) {
+        if (level == null || impact == null) return;
+        level.sendParticles(ParticleTypes.FLAME, impact.x, impact.y, impact.z, 45, 1.0, 1.0, 1.0, 0.18);
+        level.sendParticles(ParticleTypes.LAVA, impact.x, impact.y, impact.z, 22, 0.9, 0.9, 0.9, 0.14);
+        level.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 28, 0.8, 0.8, 0.8, 0.22);
+        level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.15f, 0.95f);
+
+        int maxBreakY = (builtArena != null)
+                ? builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 2
+                : (int) Math.floor(impact.y) + 5;
+        double blockRadius = 3.8;
+        int rCeil = (int) Math.ceil(blockRadius);
+        BlockPos center = BlockPos.containing(impact);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (int dx = -rCeil; dx <= rCeil; dx++) {
+            for (int dy = -rCeil; dy <= rCeil; dy++) {
+                for (int dz = -rCeil; dz <= rCeil; dz++) {
+                    if (dx * dx + dy * dy + dz * dz > blockRadius * blockRadius) continue;
+                    BlockPos bp = center.offset(dx, dy, dz);
+                    if (bp.getY() >= maxBreakY) continue;
+                    BlockState st = level.getBlockState(bp);
+                    if (st.isAir() || st.is(Blocks.BEDROCK) || st.is(Blocks.BARRIER)) continue;
+                    if (!placedRoundBlocks.remove(bp)) {
+                        brokenArenaBlocks.putIfAbsent(bp.immutable(), st);
+                    }
+                    level.setBlock(bp, air, Block.UPDATE_ALL);
+                }
+            }
+        }
+
+        double entityRadius = 5.0;
+        AABB box = new AABB(impact.x - entityRadius, impact.y - entityRadius, impact.z - entityRadius,
+                impact.x + entityRadius, impact.y + entityRadius, impact.z + entityRadius);
+        ServerPlayer owner = (ownerId != null && level.getServer() != null)
+                ? level.getServer().getPlayerList().getPlayer(ownerId)
+                : null;
+        for (ServerPlayer target : level.getEntitiesOfClass(ServerPlayer.class, box)) {
+            if (getDuelist(target.getUUID()) == null || state != State.FIGHTING) continue;
+            double dist = target.position().distanceTo(impact);
+            if (dist > entityRadius) continue;
+            float dmg = (float) Math.max(1.5, 11.0 * (1.0 - (dist / (entityRadius + 0.8))));
+            DamageSource src = (owner != null)
+                    ? level.damageSources().explosion(owner, owner)
+                    : level.damageSources().explosion(null, null);
+            target.hurtServer(level, src, dmg);
+            if (state == State.FIGHTING) {
+                FireballRules.applyFireballKnockback(target, impact, entityRadius, 1.55, 0.95);
+            }
         }
     }
 
@@ -1059,9 +1325,13 @@ public final class RoundsGame implements FinlandiaGame {
             player.setItemSlot(EquipmentSlot.CHEST, elytra);
         }
         player.setItemSlot(EquipmentSlot.LEGS, buildArmorPiece(level, 2, d.armorTiers[2]));
-        player.setItemSlot(EquipmentSlot.FEET, buildArmorPiece(level, 3, d.armorTiers[3]));
+        ItemStack boots = buildArmorPiece(level, 3, d.armorTiers[3]);
+        if (stats.blastProtBoots()) {
+            enchant(level, boots, Enchantments.BLAST_PROTECTION, 4);
+        }
+        player.setItemSlot(EquipmentSlot.FEET, boots);
 
-        // 2. Sword (Plain unbreakable Iron Sword at start — NO Sharpness until upgraded!)
+        // 2. Sword (Plain unbreakable Iron Sword at start — Giant Sword makes it look 2x bigger, 2x dmg & 3x wind-up!)
         Item swordItem = switch (Math.min(2, stats.swordUpgradeStacks())) {
             case 0 -> Items.IRON_SWORD;
             case 1 -> Items.DIAMOND_SWORD;
@@ -1077,6 +1347,18 @@ public final class RoundsGame implements FinlandiaGame {
         }
         if (stats.swordFireAspect()) {
             enchant(level, sword, Enchantments.FIRE_ASPECT, 2);
+        }
+        if (stats.giantSwordStacks() > 0) {
+            String modelName = swordItem == Items.NETHERITE_SWORD ? "giant_netherite_sword"
+                    : (swordItem == Items.DIAMOND_SWORD ? "giant_diamond_sword" : "giant_iron_sword");
+            sword.set(DataComponents.ITEM_MODEL, FinlandiaMod.id(modelName));
+            sword.set(DataComponents.CUSTOM_NAME,
+                    Component.literal("Giant Sword").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+            sword.set(DataComponents.LORE, new ItemLore(List.of(
+                    Component.literal("2× Size • 2× Damage • 3× Wind-up")
+                            .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+            )));
+            applyGiantSwordAttackSpeed(sword, stats.giantSwordStacks());
         }
         player.getInventory().setItem(0, sword);
 
@@ -1162,8 +1444,7 @@ public final class RoundsGame implements FinlandiaGame {
             player.setItemSlot(EquipmentSlot.OFFHAND, createProtectorShield(stats.protectorShieldDurability()));
         }
 
-        // 9. Consumables & Utility: Perks! (Gapple & Wind Charges), Bedwars (32 Wool & Fireball),
-        //    Spider (8 Cobwebs), Birdy (5 Fireworks), Ender Pearls, and Enemy Spider Counter (Water Bucket)!
+        // 9. Consumables & Utility: Perks!, Bedwars, Spider, Birdy, Demolitionist, Witch's Brew, Ghost, Blink, Swapper, Bouncy!
         if (stats.goldenApples() > 0) {
             slot = giveNextSlot(player, slot, new ItemStack(Items.GOLDEN_APPLE, Math.min(16, stats.goldenApples())));
         }
@@ -1181,6 +1462,51 @@ public final class RoundsGame implements FinlandiaGame {
                     Component.literal("Fireball").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
             slot = giveNextSlot(player, slot, fb);
         }
+        if (stats.instantTnt() > 0) {
+            ItemStack tnt = HubItems.tagged(
+                    Items.TNT,
+                    ITEM_INSTANT_TNT,
+                    Component.literal("Instant TNT").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED).withBold(true)),
+                    List.of(Component.literal("Right-click or place to ignite • Breaks ALL blocks!")
+                            .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
+            );
+            tnt.setCount(Math.min(16, stats.instantTnt()));
+            slot = giveNextSlot(player, slot, tnt);
+        }
+        if (stats.ghostVeils() > 0) {
+            ItemStack veil = HubItems.tagged(
+                    Items.PHANTOM_MEMBRANE,
+                    ITEM_GHOST_VEIL,
+                    Component.literal("Ghost Veil").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
+                    List.of(Component.literal("Right-click: 4s Invis (hides armor!) + Speed II • Breaks on attack")
+                            .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
+            );
+            veil.setCount(Math.min(8, stats.ghostVeils()));
+            slot = giveNextSlot(player, slot, veil);
+        }
+        if (stats.swapperOrbs() > 0) {
+            ItemStack orb = HubItems.tagged(
+                    Items.SNOWBALL,
+                    ITEM_SWAPPER_ORB,
+                    Component.literal("Swapper Orb").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)),
+                    List.of(Component.literal("Throw at your enemy to swap positions!")
+                            .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
+            );
+            orb.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+            orb.setCount(Math.min(8, stats.swapperOrbs()));
+            slot = giveNextSlot(player, slot, orb);
+        }
+        if (stats.bouncyBalls() > 0) {
+            slot = giveNextSlot(player, slot, BedWarsShopCatalog.createBouncyBall(Math.min(64, stats.bouncyBalls())));
+        }
+        if (stats.witchsBrewSets() > 0) {
+            int sets = Math.min(4, stats.witchsBrewSets());
+            for (int w = 0; w < sets; w++) {
+                slot = giveNextSlot(player, slot, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+                slot = giveNextSlot(player, slot, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HARMING));
+                slot = giveNextSlot(player, slot, createWitchSlownessSplash());
+            }
+        }
         if (stats.spiderCobwebs() > 0) {
             slot = giveNextSlot(player, slot, new ItemStack(Items.COBWEB, Math.min(64, stats.spiderCobwebs())));
         }
@@ -1193,8 +1519,14 @@ public final class RoundsGame implements FinlandiaGame {
                 remaining -= stackAmt;
             }
         }
-        if (stats.enderPearls() > 0) {
-            slot = giveNextSlot(player, slot, new ItemStack(Items.ENDER_PEARL, Math.min(8, stats.enderPearls())));
+        int totalPearls = Math.min(16, stats.enderPearls() + stats.zeroDmgPearls());
+        if (totalPearls > 0) {
+            ItemStack pearls = new ItemStack(Items.ENDER_PEARL, totalPearls);
+            if (stats.zeroDmgPearls() > 0) {
+                pearls.set(DataComponents.CUSTOM_NAME,
+                        Component.literal("Blink Pearl").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_AQUA).withBold(true)));
+            }
+            slot = giveNextSlot(player, slot, pearls);
         }
         if (oppStats != null && oppStats.spiderAbility()) {
             ItemStack water = new ItemStack(Items.WATER_BUCKET, 1);
@@ -1220,11 +1552,52 @@ public final class RoundsGame implements FinlandiaGame {
         player.setHealth((float) stats.effectiveMaxHealth());
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(0.0f);
+        d.lastTrackedY = player.getY();
 
         // 11. Apply permanent perk potion effects
         applyPermanentEffects(player, stats);
 
         player.containerMenu.broadcastChanges();
+    }
+
+    /**
+     * Adjusts the <b>Giant Sword</b> item's {@link Attributes#ATTACK_SPEED} modifier so its full
+     * attack wind-up is exactly {@code 3×} longer per stack (vanilla sword 1.6 hits/s → 0.533 hits/s,
+     * i.e. 1.875s wind-up vs 0.625s!), displayed natively on the crosshair cooldown bar!
+     */
+    private static void applyGiantSwordAttackSpeed(ItemStack sword, int stacks) {
+        double targetSpeed = 1.6 / Math.pow(3.0, Math.max(1, stacks));
+        double newModifierAmount = Math.max(-3.9, targetSpeed - 4.0);
+        ItemAttributeModifiers existing = sword.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
+        ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder();
+        for (var entry : existing.modifiers()) {
+            if (entry.attribute().equals(Attributes.ATTACK_SPEED)) {
+                AttributeModifier orig = entry.modifier();
+                builder.add(
+                        entry.attribute(),
+                        new AttributeModifier(orig.id(), newModifierAmount, orig.operation()),
+                        entry.slot(),
+                        entry.display()
+                );
+            } else {
+                builder.add(entry.attribute(), entry.modifier(), entry.slot(), entry.display());
+            }
+        }
+        sword.set(DataComponents.ATTRIBUTE_MODIFIERS, builder.build());
+    }
+
+    private static ItemStack createWitchSlownessSplash() {
+        ItemStack pot = new ItemStack(Items.SPLASH_POTION, 1);
+        pot.set(DataComponents.POTION_CONTENTS, new PotionContents(
+                Optional.empty(),
+                Optional.of(0x5A6C81),
+                List.of(new MobEffectInstance(MobEffects.SLOWNESS, 80, 1)),
+                Optional.empty()
+        ));
+        pot.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Splash Potion of Slowness (4s)")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
+        return pot;
     }
 
     private static int giveNextSlot(ServerPlayer player, int slot, ItemStack stack) {
@@ -1354,6 +1727,12 @@ public final class RoundsGame implements FinlandiaGame {
                 boolean isProjectile = source.getDirectEntity() instanceof AbstractArrow;
                 double dmgMult = isProjectile ? atkStats.bowDamageMultiplier() : atkStats.meleeDamageMultiplier();
 
+                if (atkStats.rageBerserkerStacks() > 0) {
+                    double hpFrac = attacker.getHealth() / Math.max(1.0, attacker.getMaxHealth());
+                    double rage = Math.max(0.0, Math.min(1.0, (1.0 - hpFrac) / 0.70));
+                    dmgMult *= (1.0 + 0.40 * rage * atkStats.rageBerserkerStacks());
+                }
+
                 if (atkStats.critChance() > 0.0 && rng.nextDouble() < atkStats.critChance()) {
                     dmgMult *= atkStats.critMultiplier();
                     pendingCritVictimId = victim.getUUID();
@@ -1385,8 +1764,13 @@ public final class RoundsGame implements FinlandiaGame {
                 return false;
             }
         }
-        if (source.is(DamageTypes.FALL) && launchController.hasFallDamageImmunity(victim.getUUID(), tickCount)) {
+        RoundsPerk.ComputedStats vicStatsPre = RoundsPerk.computeStats(victimState.pickedPerks, settings.getPerkStrengthPercent());
+        if (source.is(DamageTypes.FALL)
+                && (launchController.hasFallDamageImmunity(victim.getUUID(), tickCount) || vicStatsPre.bouncyPlayer())) {
             return false;
+        }
+        if (source.is(DamageTypes.ENDER_PEARL) && vicStatsPre.zeroDmgPearls() > 0) {
+            return false; // Blink: ZERO Ender Pearl teleport damage!
         }
         if (applyingExtraDamage || amount <= 0.0f) {
             return true;
@@ -1399,10 +1783,13 @@ public final class RoundsGame implements FinlandiaGame {
         if (attackerEntity instanceof ServerPlayer attacker && !attacker.getUUID().equals(victim.getUUID())) {
             DuelistState atkState = getDuelist(attacker.getUUID());
             if (atkState != null) {
+                // Ghost Veil breaks immediately when the ghost attacks!
+                if (atkState.ghostTicksRemaining > 0) {
+                    breakGhostVeil(attacker, atkState);
+                }
                 RoundsPerk.ComputedStats atkStats = RoundsPerk.computeStats(atkState.pickedPerks, settings.getPerkStrengthPercent());
-                RoundsPerk.ComputedStats vicStats = RoundsPerk.computeStats(victimState.pickedPerks, settings.getPerkStrengthPercent());
                 boolean isProjectile = source.getDirectEntity() instanceof AbstractArrow;
-                applyPostHitPerkEffects(attacker, victim, atkStats, vicStats, isProjectile, amount, procCrit);
+                applyPostHitPerkEffects(attacker, atkState, victim, atkStats, vicStatsPre, isProjectile, amount, procCrit);
             }
         }
         return true; // Always return true so vanilla Player.attack() emits real crit particles & damage hearts!
@@ -1410,6 +1797,7 @@ public final class RoundsGame implements FinlandiaGame {
 
     private void applyPostHitPerkEffects(
             ServerPlayer attacker,
+            DuelistState atkState,
             ServerPlayer victim,
             RoundsPerk.ComputedStats atkStats,
             RoundsPerk.ComputedStats vicStats,
@@ -1432,6 +1820,40 @@ public final class RoundsGame implements FinlandiaGame {
             SoundHelper.sendActionBar(attacker, Component.literal("✦ CRITICAL STRIKE!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         }
 
+        // Thor's Hammer: every 4th melee hit calls down a visual Lightning Bolt (+2 hearts bonus dmg & KB, zero arena fire!)
+        if (!isProjectile && atkStats.thorsHammerStacks() > 0 && victim.isAlive()) {
+            atkState.thorHitCounter++;
+            if (atkState.thorHitCounter % 4 == 0) {
+                LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
+                if (bolt != null) {
+                    bolt.setVisualOnly(true);
+                    bolt.setPos(victim.getX(), victim.getY(), victim.getZ());
+                    level.addFreshEntity(bolt);
+                }
+                level.playSound(null, victim.getX(), victim.getY(), victim.getZ(),
+                        SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 0.65f, 1.25f);
+                SoundHelper.sendActionBar(attacker, Component.literal("⚡ THOR'S LIGHTNING!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+                float bonusDmg = 4.0f * atkStats.thorsHammerStacks();
+                applyingExtraDamage = true;
+                try {
+                    victim.hurtServer(level, level.damageSources().lightningBolt(), bonusDmg);
+                } finally {
+                    applyingExtraDamage = false;
+                }
+                if (state == State.FIGHTING && victim.isAlive()) {
+                    Vec3 away = victim.position().subtract(attacker.position());
+                    double hLen = Math.hypot(away.x, away.z);
+                    double nx = hLen > 1e-4 ? away.x / hLen : 0.0;
+                    double nz = hLen > 1e-4 ? away.z / hLen : 0.0;
+                    victim.setDeltaMovement(nx * 0.55, 0.42, nz * 0.55);
+                    victim.syncVelocity = true;
+                    if (victim.connection != null) {
+                        victim.connection.send(new ClientboundSetEntityMotionPacket(victim));
+                    }
+                }
+            }
+        }
+
         // Vampire lifesteal (melee)
         if (!isProjectile && atkStats.lifestealFraction() > 0.0) {
             float heal = (float) (dealtDamage * atkStats.lifestealFraction());
@@ -1447,7 +1869,7 @@ public final class RoundsGame implements FinlandiaGame {
             victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, durTicks, 1, true, false, true));
         }
 
-        // Thorns Barrier reflection (on melee hits taken)
+        // Cactus / Thorns Barrier reflection (on melee hits taken)
         if (!isProjectile && vicStats.thornsFraction() > 0.0) {
             float reflect = (float) (dealtDamage * vicStats.thornsFraction());
             if (reflect >= 0.4f && attacker.isAlive()) {
@@ -1503,6 +1925,14 @@ public final class RoundsGame implements FinlandiaGame {
     public void awardPoint(DuelistState winner, DuelistState loser, MinecraftServer server) {
         if (winner == null || server == null) return;
         ServerLevel level = resolveLevel(server);
+        for (DuelistState d : activeDuelists()) {
+            ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
+            if (sp != null && (sp.getAbilities().mayfly || sp.getAbilities().flying)) {
+                sp.getAbilities().mayfly = false;
+                sp.getAbilities().flying = false;
+                sp.onUpdateAbilities();
+            }
+        }
 
         winner.pointWins++;
         ServerPlayer winPlayer = server.getPlayerList().getPlayer(winner.uuid);
@@ -1864,11 +2294,20 @@ public final class RoundsGame implements FinlandiaGame {
         } else if (phaseTicksRemaining <= 0) {
             state = State.FIGHTING;
             fightElapsedTicks = 0;
-            // Re-sync Attributes.SCALE & dimensions once all post-teleport chunk tracking has settled!
+            // Re-sync Attributes.SCALE & dimensions once all post-teleport chunk tracking has settled,
+            // and arm Double Jump flight trigger!
             for (DuelistState d : activeDuelists()) {
                 ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
                 if (sp != null) {
                     syncPlayerAttributesAndDimensions(sp, server);
+                    d.lastTrackedY = sp.getY();
+                    d.wasAirborne = !sp.onGround();
+                    RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
+                    if (stats.doubleJump()) {
+                        sp.getAbilities().mayfly = true;
+                        sp.getAbilities().flying = false;
+                        sp.onUpdateAbilities();
+                    }
                 }
             }
             broadcastScoreTitle(server, "⚔ FIGHT! ⚔", currentMap.getDisplayName() + " • First to " + settings.getPointsPerRound() + " pts");
@@ -1882,7 +2321,27 @@ public final class RoundsGame implements FinlandiaGame {
     private void tickFighting(MinecraftServer server, ServerLevel level) {
         fightElapsedTicks++;
 
-        // 1. Tick Phoenix Rebirth, Void Knockouts, Randomizer 5s wheel, Birdy ground poison, & Slime Bounce Pads
+        // 0. Tick Demolitionist Instant-TNT charges -> detonate & break ALL blocks!
+        if (!activeDemoTnts.isEmpty()) {
+            Iterator<TrackedDemoTnt> tntIt = activeDemoTnts.iterator();
+            while (tntIt.hasNext()) {
+                TrackedDemoTnt tracked = tntIt.next();
+                if (tracked.entity == null || !tracked.entity.isAlive()) {
+                    tntIt.remove();
+                    continue;
+                }
+                tracked.fuseTicks--;
+                if (tracked.fuseTicks <= 0) {
+                    Vec3 pos = tracked.entity.position();
+                    tracked.entity.discard();
+                    tntIt.remove();
+                    detonateDemolitionistTnt(level, pos, tracked.ownerId);
+                    if (state != State.FIGHTING) return;
+                }
+            }
+        }
+
+        // 1. Tick Phoenix Rebirth, Void Knockouts, Randomizer, Birdy, Ghost, Double Jump, Bouncy Player & Berserker!
         List<ServerPlayer> duelistPlayers = new ArrayList<>(2);
         for (DuelistState d : activeDuelists()) {
             ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
@@ -1904,6 +2363,9 @@ public final class RoundsGame implements FinlandiaGame {
                     spawnShatterVfxShards(level, sp, d.side);
                     sp.removeEffect(MobEffects.INVISIBILITY);
                     sp.setInvisible(false);
+                    sp.getAbilities().mayfly = false;
+                    sp.getAbilities().flying = false;
+                    sp.onUpdateAbilities();
                     teleport(sp, level, builtArena.lobbySpawn(), 0.0f, 35.0f);
                     DuelistState opp = getOpponent(d.uuid);
                     awardPoint(opp != null ? opp : d, d, server);
@@ -1911,6 +2373,78 @@ public final class RoundsGame implements FinlandiaGame {
                 }
 
                 RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
+
+                // Ghost Veil expiry cleanup
+                if (d.ghostTicksRemaining > 0) {
+                    d.ghostTicksRemaining--;
+                    if (d.ghostTicksRemaining <= 0) {
+                        sp.removeEffect(MobEffects.INVISIBILITY);
+                        sp.setInvisible(false);
+                    }
+                }
+
+                // Double Jump: mid-air Spacebar trigger with 5s cooldown!
+                if (stats.doubleJump()) {
+                    if (d.doubleJumpCooldownTicks > 0) {
+                        d.doubleJumpCooldownTicks--;
+                        if (sp.getAbilities().mayfly || sp.getAbilities().flying) {
+                            sp.getAbilities().mayfly = false;
+                            sp.getAbilities().flying = false;
+                            sp.onUpdateAbilities();
+                        }
+                    } else if (sp.getAbilities().flying) {
+                        sp.getAbilities().flying = false;
+                        sp.getAbilities().mayfly = false;
+                        sp.onUpdateAbilities();
+                        Vec3 look = sp.getLookAngle();
+                        double hLen = Math.hypot(look.x, look.z);
+                        double hx = hLen > 1e-4 ? (look.x / hLen) * 0.48 : 0.0;
+                        double hz = hLen > 1e-4 ? (look.z / hLen) * 0.48 : 0.0;
+                        sp.setDeltaMovement(hx, 0.74, hz);
+                        sp.fallDistance = 0.0;
+                        sp.syncVelocity = true;
+                        if (sp.connection != null) {
+                            sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                        }
+                        d.doubleJumpCooldownTicks = DOUBLE_JUMP_COOLDOWN_TICKS;
+                        level.sendParticles(ParticleTypes.CLOUD, sp.getX(), sp.getY() + 0.1, sp.getZ(), 14, 0.3, 0.08, 0.3, 0.08);
+                        SoundHelper.play(sp, SoundEvents.WIND_CHARGE_BURST.value(), 0.85f, 1.35f);
+                        SoundHelper.sendActionBar(sp, Component.literal("✦ DOUBLE JUMP! (5s cd)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                    } else if (!sp.getAbilities().mayfly && !sp.isFallFlying()) {
+                        sp.getAbilities().mayfly = true;
+                        sp.onUpdateAbilities();
+                    }
+                }
+
+                // Bouncy Player: landing from a jump or fall automatically BOINGS you back into the air!
+                double dy = sp.getY() - d.lastTrackedY;
+                double effectiveVy = Math.min(dy, sp.getDeltaMovement().y);
+                if (stats.bouncyPlayer()) {
+                    if (d.wasAirborne && sp.onGround() && !sp.isShiftKeyDown() && d.lastTrackedVy < -0.18) {
+                        double bounceVy = Math.min(1.05, Math.max(0.54, Math.abs(d.lastTrackedVy) * 0.90));
+                        Vec3 cur = sp.getDeltaMovement();
+                        sp.setDeltaMovement(cur.x * 1.15, bounceVy, cur.z * 1.15);
+                        sp.fallDistance = 0.0;
+                        sp.syncVelocity = true;
+                        if (sp.connection != null) {
+                            sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                        }
+                        level.sendParticles(BouncyBallHelper.PINK_DUST, sp.getX(), sp.getY() + 0.1, sp.getZ(), 12, 0.25, 0.08, 0.25, 0.06);
+                        level.sendParticles(ParticleTypes.ITEM_SLIME, sp.getX(), sp.getY() + 0.1, sp.getZ(), 8, 0.22, 0.06, 0.22, 0.08);
+                        level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 0.85f, 1.35f);
+                    }
+                }
+                d.wasAirborne = !sp.onGround();
+                d.lastTrackedVy = effectiveVy;
+                d.lastTrackedY = sp.getY();
+
+                // Berserker dynamic movement speed boost (scales up to +25% per stack as HP drops!)
+                if (stats.rageBerserkerStacks() > 0 && tickCount % 5 == 0) {
+                    double hpFrac = sp.getHealth() / Math.max(1.0, sp.getMaxHealth());
+                    double rage = Math.max(0.0, Math.min(1.0, (1.0 - hpFrac) / 0.70));
+                    double speedMult = stats.moveSpeedMultiplier() * (1.0 + 0.25 * rage * stats.rageBerserkerStacks());
+                    setAttr(sp, Attributes.MOVEMENT_SPEED, Math.max(0.04, Math.min(0.32, 0.10000000149011612 * speedMult)));
+                }
 
                 // Randomizer: rotate random Good (Lv I–II) + random Bad (Lv I–II) every 5 seconds!
                 if (stats.randomizerStacks() > 0

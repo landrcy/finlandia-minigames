@@ -106,6 +106,72 @@ public enum RoundsPerk {
             List.of("+4 Hearts (+8 Max HP)", "+1 Extra Damage always & +10% Speed"),
             List.of("+10% bigger hitbox")
     ),
+    DEMOLITIONIST(
+            "demolitionist", "Demolitionist", false, Items.TNT,
+            "Blast through everything",
+            List.of("+2 Instant-Ignite TNT (breaks ALL blocks!)", "Blast Protection IV Boots"),
+            List.of()
+    ),
+    CACTUS(
+            "cactus", "Cactus", false, Items.CACTUS,
+            "Spiky melee punishment",
+            List.of("Reflects 30% of melee damage taken"),
+            List.of("-20% Max HP", "-10% Move Speed")
+    ),
+    WITCHS_BREW(
+            "witchs_brew", "Witch's Brew", false, Items.SPLASH_POTION,
+            "Alchemist's clutch trio",
+            List.of("Splash Healing II + Splash Harming I", "Splash Slowness II (4s)"),
+            List.of()
+    ),
+    RAGE_BERSERKER(
+            "rage_berserker", "Berserker", false, Items.REDSTONE,
+            "Stronger as you bleed",
+            List.of("Lower HP = up to +40% Damage", "Lower HP = up to +25% Move Speed"),
+            List.of()
+    ),
+    DOUBLE_JUMP(
+            "double_jump", "Double Jump", false, Items.FEATHER,
+            "Mid-air burst boost",
+            List.of("Tap Jump in mid-air for Double Jump (5s cd)"),
+            List.of("-15% Max HP")
+    ),
+    GHOST(
+            "ghost", "Ghost", false, Items.PHANTOM_MEMBRANE,
+            "Vanish without a trace",
+            List.of("1-Use Phantom Membrane: 4s Invis (hides armor!) + Speed II"),
+            List.of("Breaks immediately if you attack")
+    ),
+    BLINK(
+            "blink", "Blink", false, Items.ENDER_PEARL,
+            "Painless instant teleports",
+            List.of("+2 Ender Pearls with ZERO teleport damage"),
+            List.of("-20% Max HP")
+    ),
+    SWAPPER(
+            "swapper", "Swapper", false, Items.ENDER_EYE,
+            "Turn the tables instantly",
+            List.of("1-Use Swapper Orb: swaps positions on hit!"),
+            List.of()
+    ),
+    THORS_HAMMER(
+            "thors_hammer", "Thor's Hammer", false, Items.LIGHTNING_ROD.weathering().unaffected(),
+            "Call down the storm",
+            List.of("Every 4th melee hit strikes Lightning (+2 ❤ dmg & KB)"),
+            List.of()
+    ),
+    GIANT_SWORD(
+            "giant_sword", "Giant Sword", false, Items.IRON_SWORD,
+            "Colossal heavy cleaver",
+            List.of("Sword looks & swings 2× bigger", "Deals 2× melee damage"),
+            List.of("3× longer attack wind-up")
+    ),
+    BOUNCY(
+            "bouncy", "Bouncy", false, Items.SLIME_BALL,
+            "Chaotic ricochets everywhere",
+            List.of("+16 Pink Bouncy Balls (3 wall bounces!)", "YOU bounce on landing (zero fall damage!)"),
+            List.of()
+    ),
 
     // === VAULTED UPGRADES (26 legacy upgrades — vaulted) ===
     ARMOR_FORGE(
@@ -323,10 +389,23 @@ public enum RoundsPerk {
             int spiderCobwebs,
             boolean spiderAbility,
             boolean birdyElytra,
-            int birdyFireworks
+            int birdyFireworks,
+            int instantTnt,
+            boolean blastProtBoots,
+            int witchsBrewSets,
+            int rageBerserkerStacks,
+            boolean doubleJump,
+            int ghostVeils,
+            int zeroDmgPearls,
+            int swapperOrbs,
+            int thorsHammerStacks,
+            int giantSwordStacks,
+            int bouncyBalls,
+            boolean bouncyPlayer
     ) {
+        /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! */
         public double effectiveMaxHealth() {
-            return Math.max(4.0, Math.min(200.0, 20.0 * maxHealthMultiplier + flatMaxHealthBonus));
+            return Math.max(2.0, Math.min(200.0, 20.0 * maxHealthMultiplier + flatMaxHealthBonus));
         }
 
         public double effectiveReach() {
@@ -521,6 +600,18 @@ public enum RoundsPerk {
         boolean spiderAbility = false;
         boolean birdyElytra = false;
         int birdyFireworks = 0;
+        int instantTnt = 0;
+        boolean blastProtBoots = false;
+        int witchsBrewSets = 0;
+        int rageBerserkerStacks = 0;
+        boolean doubleJump = false;
+        int ghostVeils = 0;
+        int zeroDmgPearls = 0;
+        int swapperOrbs = 0;
+        int thorsHammerStacks = 0;
+        int giantSwordStacks = 0;
+        int bouncyBalls = 0;
+        boolean bouncyPlayer = false;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -570,6 +661,37 @@ public enum RoundsPerk {
                         scale *= 1.10;
                         flatDamage += 1.0;
                         moveSpeed *= 1.10;
+                    }
+                    case DEMOLITIONIST -> {
+                        instantTnt += 2;
+                        blastProtBoots = true;
+                    }
+                    case CACTUS -> {
+                        thorns += 0.30;
+                        moveSpeed *= 0.90;
+                        maxHp *= 0.80;
+                    }
+                    case WITCHS_BREW -> witchsBrewSets += 1;
+                    case RAGE_BERSERKER -> rageBerserkerStacks += 1;
+                    case DOUBLE_JUMP -> {
+                        doubleJump = true;
+                        maxHp *= 0.85;
+                    }
+                    case GHOST -> ghostVeils += 1;
+                    case BLINK -> {
+                        zeroDmgPearls += 2;
+                        maxHp *= 0.80;
+                    }
+                    case SWAPPER -> swapperOrbs += 1;
+                    case THORS_HAMMER -> thorsHammerStacks += 1;
+                    case GIANT_SWORD -> {
+                        giantSwordStacks += 1;
+                        meleeDmg *= 2.0;
+                        reach *= 1.45;
+                    }
+                    case BOUNCY -> {
+                        bouncyBalls += 16;
+                        bouncyPlayer = true;
                     }
                     case ARMOR_FORGE -> armorForge++;
                     case BLADE_SMITH -> swordUpgrades++;
@@ -702,7 +824,10 @@ public enum RoundsPerk {
                 bedwarsArmorOnly, dashSpears,
                 flatMaxHp, flatDamage, randomizerStacks, phoenixRevives,
                 sharpShooterStacks, protectorShieldDur, theMaceDur,
-                spiderCobwebs, spiderAbility, birdyElytra, birdyFireworks
+                spiderCobwebs, spiderAbility, birdyElytra, birdyFireworks,
+                instantTnt, blastProtBoots, witchsBrewSets, rageBerserkerStacks,
+                doubleJump, ghostVeils, zeroDmgPearls, swapperOrbs,
+                thorsHammerStacks, giantSwordStacks, bouncyBalls, bouncyPlayer
         );
     }
 

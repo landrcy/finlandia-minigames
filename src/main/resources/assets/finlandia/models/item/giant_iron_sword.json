@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "minecraft:item/iron_sword"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [0, -90, 55],
+      "translation": [0, 9.0, 1.0],
+      "scale": [1.7, 1.7, 1.7]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [0, 90, -55],
+      "translation": [0, 9.0, 1.0],
+      "scale": [1.7, 1.7, 1.7]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, -90, 25],
+      "translation": [2.2, 6.2, 1.8],
+      "scale": [1.36, 1.36, 1.36]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 90, -25],
+      "translation": [2.2, 6.2, 1.8],
+      "scale": [1.36, 1.36, 1.36]
+    },
+    "ground": {
+      "translation": [0, 4, 0],
+      "scale": [1.0, 1.0, 1.0]
+    }
+  }
+}

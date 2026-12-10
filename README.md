@@ -1,11 +1,27 @@
-# • finlandia • Minigames Mod (`v5.8.3`)
+# • finlandia • Minigames Mod (`v5.8.4`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **ROUNDS (14 Equal-Odds Upgrades & Fixed Body Scaling!)**, **Kit Evolution FFA** (Open **49×49 Stone Baseplate FFA** starting with **Full Leather + Stone Sword & Axe** where every round winner gets Creative Mode + `/enchant` + `/durability` (`/durablity`) to add **ANYTHING** to everyone's shared kit!), **Makers Wars II Newgen/Netherite Market**, **The Pit Permanent Gear Upgrades**, **Bed Wars Netherite & Pink Bouncy Balls**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **ROUNDS (25 Equal-Odds Upgrades, 2× Giant Sword, Bouncy Players & 1-Heart Min HP Floor!)**, **Kit Evolution FFA**, **Makers Wars II Newgen/Netherite Market**, **The Pit Permanent Gear Upgrades**, **Bed Wars Netherite & Pink Bouncy Balls**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.2` → **`5.8.3`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.3` → **`5.8.4`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.4`
+- **ROUNDS — Stacked Health-Down Floor (`1` Full Heart Minimum) & 11 Brand-New Equal-Odds Upgrades (`25` Active Total, Zero Rarities, Zero Levels!) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  - **1-Heart Minimum HP Floor**: Health-down penalties stack cleanly all the way down to **1 full heart (`2.0` HP)** minimum (never 0 HP).
+  - **11 Brand-New Active Upgrades**:
+    1. **`Demolitionist`**: **+2 Instant-Ignite TNT** (breaks **ALL blocks** in the blast sphere — auto-restored cleanly between points!) + **Blast Protection IV** Boots.
+    2. **`Cactus`**: Reflects **30% of melee damage**, **-20% Max HP**, and **-10% Move Speed**.
+    3. **`Witch's Brew`**: Spawn with **1 Splash Healing II**, **1 Splash Harming I**, and **1 Splash Slowness II (4s)**.
+    4. **`Berserker`**: The lower your HP, the harder you hit & faster you move (up to **+40% Damage** & **+25% Move Speed**).
+    5. **`Double Jump`**: Tap Jump in mid-air for a burst **Double Jump** (`5s` cooldown), with **-15% Max HP**.
+    6. **`Ghost`**: **1-use Phantom Membrane** — turn **100% invisible (armor hidden!)** + **Speed II** for `4s`; breaks immediately if you attack!
+    7. **`Blink`**: **+2 Ender Pearls** with **ZERO teleport damage**, with **-20% Max HP**.
+    8. **`Swapper`**: **1-use Swapper Orb** — hit your opponent to **swap positions** instantaneously!
+    9. **`Thor's Hammer`**: Every **4th melee hit** calls down a **Lightning Bolt** (`+2` hearts bonus damage & knockback, zero arena fire).
+    10. **`Giant Sword`**: Your sword **looks 2× bigger** (custom 2× scaled 1st- & 3rd-person models!) & swings further, deals **2× melee damage**, and has an exact **3× longer attack wind-up** (`1.875s`)!
+    11. **`Bouncy`**: **+16 Pink Bouncy Balls** (3 wall bounces, 0.5❤ + KB) AND **YOU bounce automatically on landing** with zero fall damage!
 
 ## What's New in `v5.8.3`
 - **ROUNDS — `Hard to Kill Dwarf` Balance Tweak ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java))**:
