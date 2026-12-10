@@ -3,6 +3,7 @@ package io.github.landrcy.finlandia.rounds;
 import io.github.landrcy.finlandia.FinlandiaMod;
 import io.github.landrcy.finlandia.core.ArenaLaunchController;
 import io.github.landrcy.finlandia.core.FinlandiaWorlds;
+import io.github.landrcy.finlandia.core.FireballRules;
 import io.github.landrcy.finlandia.core.PlayerStateStore;
 import io.github.landrcy.finlandia.core.SoundHelper;
 import io.github.landrcy.finlandia.games.FinlandiaGame;
@@ -25,6 +26,7 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Unit;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
@@ -37,14 +39,23 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -52,6 +63,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -171,6 +183,7 @@ public final class RoundsGame implements FinlandiaGame {
     private final Map<RoundsMap, RoundsArenaBuilder.BuiltArena> builtArenas = new EnumMap<>(RoundsMap.class);
     private final Deque<RoundsMap> mapBag = new ArrayDeque<>();
     private final List<VfxShard> activeShards = new ArrayList<>();
+    private final Set<BlockPos> placedRoundBlocks = new HashSet<>();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
@@ -449,7 +462,124 @@ public final class RoundsGame implements FinlandiaGame {
                 return InteractionResult.SUCCESS;
             }
         }
+        if (state == State.FIGHTING && held.is(Items.FIRE_CHARGE) && getDuelist(player.getUUID()) != null) {
+            return launchRoundsFireball(player, hand);
+        }
         return InteractionResult.PASS;
+    }
+
+    @Override
+    public InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
+        if (!participants.contains(player.getUUID())) {
+            return InteractionResult.PASS;
+        }
+        ItemStack held = player.getItemInHand(hand);
+        if (state == State.FIGHTING && held.is(Items.FIRE_CHARGE) && getDuelist(player.getUUID()) != null) {
+            return launchRoundsFireball(player, hand);
+        }
+        if (state == State.FIGHTING && held.getItem() instanceof BlockItem && getDuelist(player.getUUID()) != null) {
+            BlockPos target = hit.getBlockPos().relative(hit.getDirection());
+            if (builtArena != null && target.getY() < builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 2) {
+                placedRoundBlocks.add(target.immutable());
+                return InteractionResult.PASS;
+            }
+            return InteractionResult.FAIL;
+        }
+        return InteractionResult.PASS;
+    }
+
+    @Override
+    public boolean onBeforeBlockBreak(ServerPlayer player, BlockPos pos) {
+        if (state != State.FIGHTING || getDuelist(player.getUUID()) == null) {
+            return false;
+        }
+        return placedRoundBlocks.remove(pos);
+    }
+
+    private void clearPlacedRoundBlocks(ServerLevel level) {
+        if (level == null || placedRoundBlocks.isEmpty()) {
+            placedRoundBlocks.clear();
+            return;
+        }
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (BlockPos bp : placedRoundBlocks) {
+            if (!level.getBlockState(bp).isAir()) {
+                level.setBlock(bp, air, Block.UPDATE_CLIENTS);
+            }
+        }
+        placedRoundBlocks.clear();
+    }
+
+    private InteractionResult launchRoundsFireball(ServerPlayer player, InteractionHand hand) {
+        ServerLevel level = player.level();
+        ItemStack held = player.getItemInHand(hand);
+        if (held.isEmpty() || !held.is(Items.FIRE_CHARGE)) {
+            return InteractionResult.PASS;
+        }
+        held.shrink(1);
+        player.containerMenu.broadcastChanges();
+
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 spawnPos = player.getEyePosition().add(look.scale(1.1));
+        LargeFireball fireball = new LargeFireball(level, player, look.scale(0.1), 0) {
+            @Override
+            protected boolean canHitEntity(Entity target) {
+                if (target == player && this.tickCount <= 3) return false;
+                return super.canHitEntity(target);
+            }
+
+            @Override
+            protected void onHitEntity(EntityHitResult entityHitResult) {
+                // Handled in onHit below
+            }
+
+            @Override
+            protected void onHit(HitResult hitResult) {
+                if (!this.level().isClientSide()) {
+                    if (hitResult instanceof EntityHitResult ehr && ehr.getEntity() == player && this.tickCount <= 3) {
+                        return;
+                    }
+                    detonateRoundsFireball((ServerLevel) this.level(), this.position(), player);
+                    this.discard();
+                }
+            }
+        };
+        fireball.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+        fireball.setDeltaMovement(look.scale(1.25));
+        level.addFreshEntity(fireball);
+        SoundHelper.play(player, SoundEvents.GHAST_SHOOT, 0.85f, 1.05f);
+        return InteractionResult.SUCCESS;
+    }
+
+    private void detonateRoundsFireball(ServerLevel level, Vec3 impact, ServerPlayer shooter) {
+        level.sendParticles(ParticleTypes.FLAME, impact.x, impact.y, impact.z, 22, 0.7, 0.7, 0.7, 0.14);
+        level.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 16, 0.5, 0.5, 0.5, 0.16);
+        level.playSound(null, impact.x, impact.y, impact.z,
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.0f, 1.1f);
+
+        // Break ONLY player-placed wool blocks within 3.2 blocks (never griefs the 6 arenas!)
+        Iterator<BlockPos> it = placedRoundBlocks.iterator();
+        while (it.hasNext()) {
+            BlockPos bp = it.next();
+            if (Vec3.atCenterOf(bp).distanceToSqr(impact) <= 3.2 * 3.2) {
+                level.setBlock(bp, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                it.remove();
+            }
+        }
+
+        double radius = 3.6;
+        AABB box = new AABB(impact.x - radius, impact.y - radius, impact.z - radius,
+                impact.x + radius, impact.y + radius, impact.z + radius);
+        for (ServerPlayer target : level.getEntitiesOfClass(ServerPlayer.class, box)) {
+            if (getDuelist(target.getUUID()) == null || state != State.FIGHTING) continue;
+            double dist = target.position().distanceTo(impact);
+            if (dist > radius) continue;
+            float dmg = target.getUUID().equals(shooter.getUUID()) ? 2.0f : (float) (5.5 * (1.0 - (dist / (radius + 1.0))));
+            target.hurtServer(level, level.damageSources().explosion(shooter, shooter), Math.max(1.0f, dmg));
+            if (state == State.FIGHTING) {
+                FireballRules.applyFireballKnockback(target, impact, radius, 1.40, 0.92);
+            }
+        }
     }
 
     @Override
@@ -580,7 +710,14 @@ public final class RoundsGame implements FinlandiaGame {
         draftTicksElapsed = 0;
 
         ServerLevel level = resolveLevel(server);
+        clearPlacedRoundBlocks(level);
         boolean bothDraft = isOpening || settings.getDraftMode() == RoundsSettings.DraftMode.BOTH_PLAYERS || soloPractice;
+
+        List<RoundsPerk> activePool = RoundsPerk.getActivePerks();
+        if (activePool.isEmpty()) {
+            beginPointCountdown(server);
+            return;
+        }
 
         for (DuelistState d : activeDuelists()) {
             boolean drafts = bothDraft || (roundLoserId != null && roundLoserId.equals(d.uuid));
@@ -598,7 +735,7 @@ public final class RoundsGame implements FinlandiaGame {
                     sendChatCardFallback(sp, d);
                 } else {
                     sendCloseCardScreen(sp);
-                    sp.sendSystemMessage(Component.literal("⏳ Round winner! Waiting for your opponent to pick their comeback Perk Card...")
+                    sp.sendSystemMessage(Component.literal("⏳ Round winner! Waiting for your opponent to pick their comeback Upgrade...")
                             .withStyle(ChatFormatting.GRAY));
                 }
             }
@@ -623,8 +760,8 @@ public final class RoundsGame implements FinlandiaGame {
         int maxSec = draftMaxTicks > 0 ? Math.max(1, draftMaxTicks / 20) : 0;
         DuelistState opp = getOpponent(d.uuid);
         String header = isOpening
-                ? "OPENING PERK DRAFT • ROUND 1"
-                : "CHOOSE A PERK CARD • ROUND " + currentRoundNumber;
+                ? "OPENING UPGRADE DRAFT • ROUND 1"
+                : "CHOOSE AN UPGRADE • ROUND " + currentRoundNumber;
         String subtitle = d.picksRemaining > 1
                 ? "Pick " + d.picksRemaining + " cards • Click a card or press 1-" + d.currentOffer.size() + " (" + settings.getPerkStrengthPercent() + "% Strength)"
                 : "Click any card (or press 1-" + d.currentOffer.size() + ") • " + currentMap.getDisplayName();
@@ -653,12 +790,11 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     private void sendChatCardFallback(ServerPlayer player, DuelistState d) {
-        player.sendSystemMessage(Component.literal("✦ Choose a Perk Card (or /rounds pick <1-" + d.currentOffer.size() + ">):")
+        player.sendSystemMessage(Component.literal("✦ Choose an Upgrade (or /rounds pick <1-" + d.currentOffer.size() + ">):")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         for (int i = 0; i < d.currentOffer.size(); i++) {
             RoundsPerk p = d.currentOffer.get(i);
             player.sendSystemMessage(Component.literal("  [" + (i + 1) + "] ").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
-                    .append(Component.literal("[" + p.getRarity().getLabel() + "] ").withStyle(p.getRarity().getChatColor(), ChatFormatting.BOLD))
                     .append(Component.literal(p.getDisplayName()).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
                     .append(Component.literal(" — " + p.getTagline()).withStyle(ChatFormatting.GRAY)));
         }
@@ -705,12 +841,10 @@ public final class RoundsGame implements FinlandiaGame {
         d.picksRemaining = Math.max(0, d.picksRemaining - 1);
         int stackCount = d.pickedPerks.getOrDefault(chosen, 1);
 
-        // Public announcement visible to EVERY player & spectator!
+        // Public announcement visible to EVERY player & spectator (no rarity tags!)
         Component pickMsg = Component.literal("✦ ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(d.name).withStyle(d.side == 0 ? ChatFormatting.RED : ChatFormatting.AQUA, ChatFormatting.BOLD))
                 .append(Component.literal(autoPicked ? " auto-picked " : " picked ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("[" + chosen.getRarity().getLabel() + "] ")
-                        .withStyle(chosen.getRarity().getChatColor(), ChatFormatting.BOLD))
                 .append(Component.literal(chosen.getDisplayName() + (stackCount > 1 ? " (x" + stackCount + ")" : ""))
                         .withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
                 .append(Component.literal("!").withStyle(ChatFormatting.GOLD));
@@ -764,6 +898,7 @@ public final class RoundsGame implements FinlandiaGame {
 
         ServerLevel level = resolveLevel(server);
         launchController.clearAll(server);
+        clearPlacedRoundBlocks(level);
         RoundsArenaBuilder.clearArenaEntities(level, builtArena);
 
         for (DuelistState d : activeDuelists()) {
@@ -782,29 +917,43 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     /**
-     * Equips the duelist with the ROUNDS base kit (Full Iron Armor, Sharpness I Iron Sword,
-     * Bow + 3 Arrows) plus all stacked Perk Card gear upgrades, attributes, and permanent effects!
+     * Equips the duelist with the clean ROUNDS base kit (Full Iron Armor + plain Iron Sword;
+     * NO bow/arrows &amp; NO Sharpness at start!) plus all active Upgrade Cards:
+     * Perks! (1 Gapple + 8 Wind Charges), Old Faithful (Loaded Crossbow), Sharpened Swords (+1 Sharp),
+     * Bedwars (32 Wool + 1 Fireball + Iron Boots &amp; Leggings only), and Dash (1-use Lunge III Netherite Spear)!
      */
     public void equipDuelistForPoint(ServerPlayer player, DuelistState d, ServerLevel level) {
-        sharedStates.prepareClean(player, GameType.ADVENTURE);
+        sharedStates.prepareClean(player, GameType.SURVIVAL);
+        player.removeAllEffects();
         player.removeEffect(MobEffects.INVISIBILITY);
         player.setInvisible(false);
+        player.setPermanentlyInvulnerable(false);
+        player.setInvulnerableTime(0);
+        player.clearFire();
         RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
 
-        // 1. Armor (Full Iron base -> Armor Forge upgrades 2 lowest pieces Iron -> Diamond -> Netherite + Protection)
-        player.setItemSlot(EquipmentSlot.HEAD, buildArmorPiece(level, 0, d.armorTiers[0]));
-        player.setItemSlot(EquipmentSlot.CHEST, buildArmorPiece(level, 1, d.armorTiers[1]));
+        // 1. Armor (Full Iron base — OR Iron Leggings & Boots ONLY when Bedwars upgrade is active!)
+        if (stats.bedwarsArmorOnly()) {
+            player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        } else {
+            player.setItemSlot(EquipmentSlot.HEAD, buildArmorPiece(level, 0, d.armorTiers[0]));
+            player.setItemSlot(EquipmentSlot.CHEST, buildArmorPiece(level, 1, d.armorTiers[1]));
+        }
         player.setItemSlot(EquipmentSlot.LEGS, buildArmorPiece(level, 2, d.armorTiers[2]));
         player.setItemSlot(EquipmentSlot.FEET, buildArmorPiece(level, 3, d.armorTiers[3]));
 
-        // 2. Sword (Iron Sword + Sharpness I base; Blade Smith upgrades rarity + Sharpness!)
+        // 2. Sword (Plain unbreakable Iron Sword at start — NO Sharpness until upgraded!)
         Item swordItem = switch (Math.min(2, stats.swordUpgradeStacks())) {
             case 0 -> Items.IRON_SWORD;
             case 1 -> Items.DIAMOND_SWORD;
             default -> Items.NETHERITE_SWORD;
         };
         ItemStack sword = makeUnbreakable(swordItem, 1);
-        enchant(level, sword, Enchantments.SHARPNESS, 1 + stats.swordUpgradeStacks());
+        int totalSharp = stats.swordUpgradeStacks() + stats.swordSharpnessBonus();
+        if (totalSharp > 0) {
+            enchant(level, sword, Enchantments.SHARPNESS, Math.min(5, totalSharp));
+        }
         if (stats.swordKnockbackStacks() > 0) {
             enchant(level, sword, Enchantments.KNOCKBACK, Math.min(4, stats.swordKnockbackStacks()));
         }
@@ -813,18 +962,33 @@ public final class RoundsGame implements FinlandiaGame {
         }
         player.getInventory().setItem(0, sword);
 
-        // 3. Bow (unbreakable) + 3 base Arrows (+ bonusArrows)
-        ItemStack bow = makeUnbreakable(Items.BOW, 1);
-        if (stats.bowPowerStacks() > 0) {
-            enchant(level, bow, Enchantments.POWER, Math.min(5, stats.bowPowerStacks()));
-        }
-        if (stats.bowFlame()) {
-            enchant(level, bow, Enchantments.FLAME, 1);
-        }
-        player.getInventory().setItem(1, bow);
+        int slot = 1;
 
-        int slot = 2;
-        // 4. Optional Executioner's Axe OR automatic Wooden Axe counter if opponent has any Shield upgrade!
+        // 3. Old Faithful: Pre-loaded Crossbow(s) ready to fire at spawn!
+        for (int i = 0; i < Math.min(4, stats.loadedCrossbows()); i++) {
+            ItemStack crossbow = makeUnbreakable(Items.CROSSBOW, 1);
+            crossbow.set(DataComponents.CUSTOM_NAME,
+                    Component.literal("Old Faithful").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+            crossbow.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.ofNonEmpty(List.of(new ItemStack(Items.ARROW, 1))));
+            player.getInventory().setItem(slot++, crossbow);
+        }
+
+        // 4. Dash: 1-use Lunge III Netherite Spear (uses ZERO hunger!)
+        for (int i = 0; i < Math.min(3, stats.dashSpears()); i++) {
+            ItemStack spear = new ItemStack(Items.NETHERITE_SPEAR, 1);
+            spear.set(DataComponents.CUSTOM_NAME,
+                    Component.literal("Dash Spear").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+            spear.set(DataComponents.MAX_DAMAGE, 1);
+            spear.set(DataComponents.DAMAGE, 0);
+            enchant(level, spear, Enchantments.LUNGE, 3);
+            spear.set(DataComponents.LORE, new ItemLore(List.of(
+                    Component.literal("1-use Lunge III dash • Uses zero hunger!")
+                            .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+            )));
+            player.getInventory().setItem(slot++, spear);
+        }
+
+        // 5. Optional Executioner's Axe OR automatic Wooden Axe counter if opponent has any Shield upgrade
         DuelistState opp = getOpponent(d.uuid);
         boolean opponentHasShield = opp != null
                 && RoundsPerk.computeStats(opp.pickedPerks, settings.getPerkStrengthPercent()).shieldStacks() > 0;
@@ -843,27 +1007,51 @@ public final class RoundsGame implements FinlandiaGame {
             player.getInventory().setItem(slot++, makeUnbreakable(Items.WOODEN_AXE, 1));
         }
 
-        // 5. Optional Aegis Shield in offhand
+        // 6. Optional Aegis Shield in offhand
         if (stats.shieldStacks() > 0) {
             player.setItemSlot(EquipmentSlot.OFFHAND, makeUnbreakable(Items.SHIELD, 1));
         }
 
-        // 6. Consumables (Golden Apples, Wind Charges, Ender Pearls)
+        // 7. Consumables: Perks! (Golden Apples & Wind Charges), Bedwars (32 Wool & Fireball), Ender Pearls
         if (stats.goldenApples() > 0) {
             player.getInventory().setItem(slot++, new ItemStack(Items.GOLDEN_APPLE, Math.min(16, stats.goldenApples())));
         }
         if (stats.windCharges() > 0) {
-            player.getInventory().setItem(slot++, new ItemStack(Items.WIND_CHARGE, Math.min(32, stats.windCharges())));
+            player.getInventory().setItem(slot++, new ItemStack(Items.WIND_CHARGE, Math.min(64, stats.windCharges())));
+        }
+        if (stats.fireballs() > 0) {
+            ItemStack fb = new ItemStack(Items.FIRE_CHARGE, Math.min(16, stats.fireballs()));
+            fb.set(DataComponents.CUSTOM_NAME,
+                    Component.literal("Fireball").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+            player.getInventory().setItem(slot++, fb);
+        }
+        if (stats.woolCount() > 0) {
+            Item woolItem = (d.side == 0) ? Items.WOOL.cyan() : Items.WOOL.red();
+            int remaining = Math.min(128, stats.woolCount());
+            while (remaining > 0 && slot < 9) {
+                int stackAmt = Math.min(64, remaining);
+                player.getInventory().setItem(slot++, new ItemStack(woolItem, stackAmt));
+                remaining -= stackAmt;
+            }
         }
         if (stats.enderPearls() > 0) {
             player.getInventory().setItem(slot++, new ItemStack(Items.ENDER_PEARL, Math.min(8, stats.enderPearls())));
         }
 
-        // Arrows in hotbar slot 8 so they're always visible & easy to count
-        int totalArrows = 3 + stats.bonusArrows();
-        player.getInventory().setItem(8, new ItemStack(Items.ARROW, Math.min(64, totalArrows)));
+        // Legacy vaulted bow perks: only give Bow + Arrows if a bow perk is explicitly active
+        if (stats.bowPowerStacks() > 0 || stats.bowFlame() || stats.bonusArrows() > 0) {
+            ItemStack bow = makeUnbreakable(Items.BOW, 1);
+            if (stats.bowPowerStacks() > 0) {
+                enchant(level, bow, Enchantments.POWER, Math.min(5, stats.bowPowerStacks()));
+            }
+            if (stats.bowFlame()) {
+                enchant(level, bow, Enchantments.FLAME, 1);
+            }
+            player.getInventory().setItem(slot++, bow);
+            player.getInventory().setItem(8, new ItemStack(Items.ARROW, Math.min(64, Math.max(3, stats.bonusArrows()))));
+        }
 
-        // 7. Apply multiplicative attributes
+        // 8. Apply multiplicative attributes
         setAttr(player, Attributes.MAX_HEALTH, stats.effectiveMaxHealth());
         setAttr(player, Attributes.ATTACK_SPEED, Math.max(1.2, Math.min(16.0, 4.0 * stats.attackSpeedMultiplier())));
         setAttr(player, Attributes.MOVEMENT_SPEED, Math.max(0.04, Math.min(0.32, 0.10000000149011612 * stats.moveSpeedMultiplier())));
@@ -875,11 +1063,12 @@ public final class RoundsGame implements FinlandiaGame {
         setAttr(player, Attributes.KNOCKBACK_RESISTANCE, stats.knockbackResistance());
         setAttr(player, Attributes.ARMOR_TOUGHNESS, stats.armorToughnessBonus());
 
+        // CRITICAL FIX: Set saturation to 0.0f so neither player EVER gets rapid-saturation invincibility!
         player.setHealth((float) stats.effectiveMaxHealth());
         player.getFoodData().setFoodLevel(20);
-        player.getFoodData().setSaturation(10.0f);
+        player.getFoodData().setSaturation(0.0f);
 
-        // 8. Apply permanent perk potion effects (Slowness from TANK, Jump Boost from Acrobat, Fire Res from Pyromancer)
+        // 9. Apply permanent perk potion effects
         applyPermanentEffects(player, stats);
 
         player.containerMenu.broadcastChanges();
@@ -1212,6 +1401,7 @@ public final class RoundsGame implements FinlandiaGame {
 
         ServerLevel level = resolveLevel(server);
         ensureArenaBuilt(level);
+        clearPlacedRoundBlocks(level);
         RoundsArenaBuilder.clearArenaEntities(level, builtArena);
 
         for (ServerPlayer sp : getOnlineParticipants(server)) {
@@ -1227,6 +1417,7 @@ public final class RoundsGame implements FinlandiaGame {
     public void forceStop(MinecraftServer server) {
         launchController.clearAll(server);
         activeShards.clear();
+        clearPlacedRoundBlocks(resolveLevel(server));
         for (ServerPlayer sp : getOnlineParticipants(server)) {
             sendCloseCardScreen(sp);
             sendHideScoreHud(sp);
@@ -1327,10 +1518,14 @@ public final class RoundsGame implements FinlandiaGame {
         // Tick flying VFX shatter shards smoothly across all phases
         tickVfxShards(level);
 
-        // Prevent hunger drain in all ROUNDS phases
+        // Prevent hunger drain in all ROUNDS phases AND clamp saturation to 0.0f so neither player
+        // can EVER trigger rapid-saturation invincibility (Golden Apples still give real Regen II + Absorption!)
         for (ServerPlayer sp : getOnlineParticipants(server)) {
             if (sp.getFoodData().getFoodLevel() < 20) {
                 sp.getFoodData().setFoodLevel(20);
+            }
+            if (sp.getFoodData().getSaturationLevel() > 0.0f) {
+                sp.getFoodData().setSaturation(0.0f);
             }
         }
 
@@ -1511,13 +1706,15 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
 
-        // 3. Grant +2 Arrows every 10 seconds (200 ticks) during active fights!
+        // 3. Grant +2 Arrows every 10 seconds (200 ticks) ONLY if the duelist actually has a Bow!
         if (fightElapsedTicks > 0 && fightElapsedTicks % ARROW_REGEN_INTERVAL_TICKS == 0) {
             for (ServerPlayer sp : duelistPlayers) {
-                sp.getInventory().add(new ItemStack(Items.ARROW, ARROW_REGEN_AMOUNT));
-                sp.containerMenu.broadcastChanges();
-                SoundHelper.play(sp, SoundEvents.ITEM_PICKUP, 0.65f, 1.35f);
-                SoundHelper.sendActionBar(sp, Component.literal("🏹 +" + ARROW_REGEN_AMOUNT + " Arrows").withStyle(ChatFormatting.YELLOW));
+                if (sp.getInventory().contains(new ItemStack(Items.BOW))) {
+                    sp.getInventory().add(new ItemStack(Items.ARROW, ARROW_REGEN_AMOUNT));
+                    sp.containerMenu.broadcastChanges();
+                    SoundHelper.play(sp, SoundEvents.ITEM_PICKUP, 0.65f, 1.35f);
+                    SoundHelper.sendActionBar(sp, Component.literal("🏹 +" + ARROW_REGEN_AMOUNT + " Arrows").withStyle(ChatFormatting.YELLOW));
+                }
             }
         }
 

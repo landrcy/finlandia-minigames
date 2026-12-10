@@ -12,216 +12,208 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * 26 roguelike Perk Cards for <b>ROUNDS</b>, spanning simple gear upgrades (Common/Uncommon)
- * and playstyle-warping stat cards with real trade-offs (Rare/Epic/Legendary).
+ * Roguelike Upgrade Cards for <b>ROUNDS</b>.
  * <p>
- * Percentage stat bonuses stack <b>multiplicatively</b>! For example, {@link #TANK} gives
- * {@code ×1.50} (+50%) Max HP + Slowness I per stack, so 2 stacks give
- * {@code 1.50 × 1.50 = 2.25×} (+125% HP) and permanent Slowness II!
+ * <b>No levels or rarities:</b> every active (non-vaulted) upgrade has the exact same
+ * uniform probability of appearing in a draft!
+ * <p>
+ * All 26 legacy upgrades are currently <b>vaulted</b> while the new balanced pool is curated.
  */
 public enum RoundsPerk {
 
-    // --- COMMON: Simple Gear & Kit Upgrades ---
+    // === ACTIVE UPGRADES (Equal Chance — No Levels, No Rarities!) ===
+    PERKS_PACK(
+            "perks_pack", "Perks!", false, Items.GOLDEN_APPLE,
+            "Clutch healing & wind mobility",
+            List.of("+1 Golden Apple every point", "+8 Wind Charges every point"),
+            List.of()
+    ),
+    OLD_FAITHFUL(
+            "old_faithful", "Old Faithful", false, Items.CROSSBOW,
+            "Locked and loaded at spawn",
+            List.of("Start with a Loaded Crossbow"),
+            List.of()
+    ),
+    SHARPENED_SWORDS(
+            "sharpened_swords", "Sharpened Swords", false, Items.IRON_SWORD,
+            "Keener edge in every duel",
+            List.of("Gives your Sword Sharpness +1"),
+            List.of()
+    ),
+    BEDWARS(
+            "bedwars", "Bedwars", false, Items.WOOL.red(),
+            "Bridge, blast & outplay",
+            List.of("+32 Wool every point", "+1 Throwable Fireball every point"),
+            List.of("No Helmet or Chestplate (Iron Boots & Leggings only)")
+    ),
+    DASH(
+            "dash", "Dash", false, Items.NETHERITE_SPEAR,
+            "Explosive forward lunge",
+            List.of("1-Use Lunge III Netherite Spear", "Uses ZERO hunger"),
+            List.of()
+    ),
+
+    // === VAULTED UPGRADES (26 legacy upgrades — vaulted) ===
     ARMOR_FORGE(
-            "armor_forge", "Armor Forge", Rarity.COMMON, Items.DIAMOND_CHESTPLATE,
+            "armor_forge", "Armor Forge", true, Items.DIAMOND_CHESTPLATE,
             "Reinforce your defenses",
             List.of("Upgrades 2 armor pieces' rarity", "+1 Protection on upgraded armor"),
             List.of()
     ),
     BLADE_SMITH(
-            "blade_smith", "Blade Smith", Rarity.COMMON, Items.DIAMOND_SWORD,
+            "blade_smith", "Blade Smith", true, Items.DIAMOND_SWORD,
             "Sharper steel for duels",
             List.of("Upgrades Sword rarity (Iron→Dia→Neth)", "+1 Sharpness on your Sword"),
             List.of()
     ),
     FLETCHER_KIT(
-            "fletcher_kit", "Fletcher's Kit", Rarity.COMMON, Items.BOW,
+            "fletcher_kit", "Fletcher's Kit", true, Items.BOW,
             "Heavier bowstring & fuller quiver",
             List.of("+1 Power on your Bow", "+4 Arrows every point"),
             List.of()
     ),
     AEGIS_SHIELD(
-            "aegis_shield", "Aegis Shield", Rarity.COMMON, Items.SHIELD,
+            "aegis_shield", "Aegis Shield", true, Items.SHIELD,
             "Block incoming strikes & arrows",
             List.of("Equips an unbreakable Shield", "Repeat stacks: +2 Armor Toughness"),
             List.of("Opponent receives a Wooden Axe")
     ),
     EXECUTIONER_AXE(
-            "executioner_axe", "Executioner's Axe", Rarity.COMMON, Items.IRON_AXE,
+            "executioner_axe", "Executioner's Axe", true, Items.IRON_AXE,
             "Shatter enemy shields",
             List.of("Grants an unbreakable Axe", "Repeat stacks upgrade Axe rarity"),
             List.of()
     ),
     QUICK_ARROWS(
-            "quick_arrows", "Quick Quiver", Rarity.COMMON, Items.ARROW,
+            "quick_arrows", "Quick Quiver", true, Items.ARROW,
             "Fast, relentless volleys",
             List.of("+6 Arrows every point", "+{15}% Arrow Speed"),
             List.of()
     ),
-
-    // --- UNCOMMON: Tactical Utility & Combat Upgrades ---
     GOLDEN_SNACK(
-            "golden_snack", "Golden Snack", Rarity.UNCOMMON, Items.GOLDEN_APPLE,
+            "golden_snack", "Golden Snack", true, Items.GOLDEN_APPLE,
             "Mid-duel clutch healing",
             List.of("+1 Golden Apple every point"),
             List.of()
     ),
     WIND_BURST(
-            "wind_burst", "Wind Burst", Rarity.UNCOMMON, Items.WIND_CHARGE,
+            "wind_burst", "Wind Burst", true, Items.WIND_CHARGE,
             "Launch yourself or juggle foes",
             List.of("+4 Wind Charges every point"),
             List.of()
     ),
     FLAME_QUIVER(
-            "flame_quiver", "Flame Quiver", Rarity.UNCOMMON, Items.BLAZE_POWDER,
+            "flame_quiver", "Flame Quiver", true, Items.BLAZE_POWDER,
             "Ignite foes from afar",
             List.of("Adds Flame to your Bow", "+2 Arrows every point"),
             List.of()
     ),
     KNOCKBACK_BLADE(
-            "knockback_blade", "Knockback Blade", Rarity.UNCOMMON, Items.STICK,
+            "knockback_blade", "Knockback Blade", true, Items.STICK,
             "Control spacing on every swing",
             List.of("+1 Knockback on your Sword", "+{15}% Knockback Resistance"),
             List.of()
     ),
-
-    // --- RARE: Core Stat-Bending Roguelike Cards ---
     TANK(
-            "tank", "TANK", Rarity.RARE, Items.NETHERITE_CHESTPLATE,
+            "tank", "TANK", true, Items.NETHERITE_CHESTPLATE,
             "Unstoppable walking fortress",
             List.of("+{50}% Max HP (multiplicative!)", "2 stacks = +125% HP!"),
             List.of("Permanent Slowness +1 per stack")
     ),
     LONG_ARMS(
-            "long_arms", "Long Arms", Rarity.RARE, Items.SPYGLASS,
+            "long_arms", "Long Arms", true, Items.SPYGLASS,
             "Strike from far out of reach",
             List.of("+{35}% Attack Reach"),
             List.of("-{20}% Attack Damage")
     ),
     BERSERKER(
-            "berserker", "Berserker", Rarity.RARE, Items.REDSTONE,
+            "berserker", "Berserker", true, Items.REDSTONE,
             "Relentless flurry of blows",
             List.of("+{30}% Attack Speed", "+{20}% Move Speed"),
             List.of("-{15}% Max HP")
     ),
     ACROBAT(
-            "acrobat", "Acrobat", Rarity.RARE, Items.FEATHER,
+            "acrobat", "Acrobat", true, Items.FEATHER,
             "Dance around every swing",
             List.of("+{30}% Move Speed", "Permanent Jump Boost +2"),
             List.of("-{10}% Attack Damage")
     ),
     FROSTBITE(
-            "frostbite", "Frostbite", Rarity.RARE, Items.BLUE_ICE,
+            "frostbite", "Frostbite", true, Items.BLUE_ICE,
             "Chill foes on every strike",
             List.of("Hits inflict Slowness II (2.5s)", "+{10}% Attack Damage"),
             List.of("-{10}% Move Speed")
     ),
     THORNS_BARRIER(
-            "thorns_barrier", "Thorns Barrier", Rarity.RARE, Items.CACTUS,
+            "thorns_barrier", "Thorns Barrier", true, Items.CACTUS,
             "Punish every melee hit taken",
             List.of("Reflects {25}% melee damage taken", "+{15}% Max HP"),
             List.of("-{10}% Move Speed")
     ),
     LOW_GRAVITY(
-            "low_gravity", "Moon Boots", Rarity.RARE, Items.PHANTOM_MEMBRANE,
+            "low_gravity", "Moon Boots", true, Items.PHANTOM_MEMBRANE,
             "Soar through aerial duels",
             List.of("-{40}% Gravity & +{20}% Jump", "+40% Safe Fall Distance"),
             List.of("-{10}% Knockback Resistance")
     ),
-
-    // --- EPIC: High-Impact Playstyle Changers ---
     GLASS_CANNON(
-            "glass_cannon", "Glass Cannon", Rarity.EPIC, Items.NETHERITE_SWORD,
+            "glass_cannon", "Glass Cannon", true, Items.NETHERITE_SWORD,
             "Shred opponents in seconds",
             List.of("+{55}% Attack Damage"),
             List.of("-{30}% Max HP")
     ),
     JUGGERNAUT(
-            "juggernaut", "Juggernaut", Rarity.EPIC, Items.ANVIL,
+            "juggernaut", "Juggernaut", true, Items.ANVIL,
             "Immovable heavy bruiser",
             List.of("+{35}% Max HP", "+{40}% Knockback Resistance"),
             List.of("-{20}% Attack Speed")
     ),
     VAMPIRE(
-            "vampire", "Vampire", Rarity.EPIC, Items.FERMENTED_SPIDER_EYE,
+            "vampire", "Vampire", true, Items.FERMENTED_SPIDER_EYE,
             "Drain life on every swing",
             List.of("Heal {25}% of melee damage dealt"),
             List.of("-{15}% Max HP")
     ),
     SNIPER(
-            "sniper", "Sniper", Rarity.EPIC, Items.SPECTRAL_ARROW,
+            "sniper", "Sniper", true, Items.SPECTRAL_ARROW,
             "Deadly precision bow shots",
             List.of("+{60}% Bow Damage", "+{40}% Arrow Speed", "+3 Arrows"),
             List.of("-{25}% Melee Damage")
     ),
     SHADOW_STEP(
-            "shadow_step", "Shadow Step", Rarity.EPIC, Items.ENDER_PEARL,
+            "shadow_step", "Shadow Step", true, Items.ENDER_PEARL,
             "Teleport behind your rival",
             List.of("+1 Ender Pearl every point", "+{20}% Move Speed"),
             List.of("-{15}% Max HP")
     ),
     PYROMANCER(
-            "pyromancer", "Pyromancer", Rarity.EPIC, Items.FIRE_CHARGE,
+            "pyromancer", "Pyromancer", true, Items.FIRE_CHARGE,
             "Set the arena ablaze",
             List.of("Fire Aspect II Sword & Flame Bow", "Permanent Fire Resistance"),
             List.of("-{10}% Max HP")
     ),
-
-    // --- LEGENDARY: Game-Warping Build Definers ---
     TITAN(
-            "titan", "TITAN", Rarity.LEGENDARY, Items.GOLDEN_CHESTPLATE,
+            "titan", "TITAN", true, Items.GOLDEN_CHESTPLATE,
             "Tower over the battlefield",
             List.of("+{35}% Body Size & +{25}% Reach", "+{45}% Max HP & +{25}% Damage"),
             List.of("-{20}% Move Speed", "-{15}% Attack Speed")
     ),
     TINY_DEMON(
-            "tiny_demon", "Tiny Demon", Rarity.LEGENDARY, Items.NETHER_STAR,
+            "tiny_demon", "Tiny Demon", true, Items.NETHER_STAR,
             "Impossible to catch or hit",
             List.of("-{28}% Body Size (tiny hitbox!)", "+{35}% Move Speed & +{25}% Atk Speed"),
             List.of("-{25}% Max HP")
     ),
     CRITICAL_STRIKE(
-            "critical_strike", "Critical Strike", Rarity.LEGENDARY, Items.AMETHYST_SHARD,
+            "critical_strike", "Critical Strike", true, Items.AMETHYST_SHARD,
             "Explosive lucky crits",
             List.of("{25}% chance for 1.65× Crit Damage", "Stacks crit chance & multiplier!"),
             List.of("-{15}% Max HP")
     );
 
-    public enum Rarity {
-        COMMON("COMMON", 0xFF94A3B8, ChatFormatting.GRAY, 38),
-        UNCOMMON("UNCOMMON", 0xFF34D399, ChatFormatting.GREEN, 28),
-        RARE("RARE", 0xFF38BDF8, ChatFormatting.AQUA, 20),
-        EPIC("EPIC", 0xFFC084FC, ChatFormatting.LIGHT_PURPLE, 10),
-        LEGENDARY("LEGENDARY", 0xFFFBBF24, ChatFormatting.GOLD, 4);
-
-        private final String label;
-        private final int argbColor;
-        private final ChatFormatting chatColor;
-        private final int weight;
-
-        Rarity(String label, int argbColor, ChatFormatting chatColor, int weight) {
-            this.label = label;
-            this.argbColor = argbColor;
-            this.chatColor = chatColor;
-            this.weight = weight;
-        }
-
-        public String getLabel() {
-            return label;
-        }
-
-        public int getArgbColor() {
-            return argbColor;
-        }
-
-        public ChatFormatting getChatColor() {
-            return chatColor;
-        }
-
-        public int getWeight() {
-            return weight;
-        }
-    }
+    /** Uniform sleek card accent color (no rarity tiers or levels!). */
+    public static final int UNIFORM_CARD_ARGB = 0xFF38BDF8;
+    public static final ChatFormatting UNIFORM_CHAT_COLOR = ChatFormatting.AQUA;
 
     /**
      * Aggregated multiplicative & additive combat stats computed from a player's picked perks
@@ -260,7 +252,13 @@ public enum RoundsPerk {
             boolean swordFireAspect,
             int axeStacks,
             int shieldStacks,
-            int armorForgeStacks
+            int armorForgeStacks,
+            int loadedCrossbows,
+            int swordSharpnessBonus,
+            int woolCount,
+            int fireballs,
+            boolean bedwarsArmorOnly,
+            int dashSpears
     ) {
         public double effectiveMaxHealth() {
             return Math.max(4.0, Math.min(200.0, 20.0 * maxHealthMultiplier));
@@ -281,7 +279,7 @@ public enum RoundsPerk {
 
     private final String id;
     private final String displayName;
-    private final Rarity rarity;
+    private final boolean vaulted;
     private final Item icon;
     private final String tagline;
     private final List<String> rawBuffs;
@@ -290,7 +288,7 @@ public enum RoundsPerk {
     RoundsPerk(
             String id,
             String displayName,
-            Rarity rarity,
+            boolean vaulted,
             Item icon,
             String tagline,
             List<String> rawBuffs,
@@ -298,7 +296,7 @@ public enum RoundsPerk {
     ) {
         this.id = id;
         this.displayName = displayName;
-        this.rarity = rarity;
+        this.vaulted = vaulted;
         this.icon = icon;
         this.tagline = tagline;
         this.rawBuffs = rawBuffs;
@@ -313,8 +311,8 @@ public enum RoundsPerk {
         return displayName;
     }
 
-    public Rarity getRarity() {
-        return rarity;
+    public boolean isVaulted() {
+        return vaulted;
     }
 
     public Item getIcon() {
@@ -325,13 +323,33 @@ public enum RoundsPerk {
         return tagline;
     }
 
+    public static List<RoundsPerk> getActivePerks() {
+        List<RoundsPerk> active = new ArrayList<>();
+        for (RoundsPerk p : values()) {
+            if (!p.vaulted) {
+                active.add(p);
+            }
+        }
+        return active;
+    }
+
+    public static List<RoundsPerk> getVaultedPerks() {
+        List<RoundsPerk> v = new ArrayList<>();
+        for (RoundsPerk p : values()) {
+            if (p.vaulted) {
+                v.add(p);
+            }
+        }
+        return v;
+    }
+
     public RoundsCardOfferPayload.CardEntry toCardEntry(int perkStrengthPercent) {
         double s = perkStrengthPercent / 100.0;
         List<String> buffs = rawBuffs.stream().map(line -> scaleLine(line, s)).toList();
         List<String> tradeoffs = rawTradeoffs.stream().map(line -> scaleLine(line, s)).toList();
         String itemId = BuiltInRegistries.ITEM.getKey(icon).toString();
         return new RoundsCardOfferPayload.CardEntry(
-                id, displayName, rarity.getLabel(), rarity.getArgbColor(),
+                id, displayName, "UPGRADE", UNIFORM_CARD_ARGB,
                 itemId, tagline, buffs, tradeoffs
         );
     }
@@ -364,29 +382,15 @@ public enum RoundsPerk {
     }
 
     /**
-     * Draws {@code count} distinct perk cards weighted by rarity (never offering duplicate cards
-     * within the same draft screen).
+     * Draws {@code count} distinct active (non-vaulted) upgrades with <b>exact equal probability</b>
+     * for every upgrade (zero rarity weights, zero levels!).
      */
     public static List<RoundsPerk> rollDistinctCards(int count, Random rng) {
-        List<RoundsPerk> pool = new ArrayList<>(List.of(values()));
+        List<RoundsPerk> pool = getActivePerks();
         List<RoundsPerk> picked = new ArrayList<>(Math.min(count, pool.size()));
         for (int k = 0; k < count && !pool.isEmpty(); k++) {
-            int totalWeight = 0;
-            for (RoundsPerk p : pool) {
-                totalWeight += p.rarity.getWeight();
-            }
-            int roll = rng.nextInt(Math.max(1, totalWeight));
-            int acc = 0;
-            RoundsPerk chosen = pool.get(0);
-            for (RoundsPerk p : pool) {
-                acc += p.rarity.getWeight();
-                if (roll < acc) {
-                    chosen = p;
-                    break;
-                }
-            }
-            picked.add(chosen);
-            pool.remove(chosen);
+            int idx = rng.nextInt(pool.size());
+            picked.add(pool.remove(idx));
         }
         return picked;
     }
@@ -435,6 +439,12 @@ public enum RoundsPerk {
         int axeStacks = 0;
         int shieldStacks = 0;
         int armorForge = 0;
+        int loadedCrossbows = 0;
+        int swordSharpnessBonus = 0;
+        int woolCount = 0;
+        int fireballs = 0;
+        boolean bedwarsArmorOnly = false;
+        int dashSpears = 0;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -443,6 +453,18 @@ public enum RoundsPerk {
 
             for (int n = 0; n < stacks; n++) {
                 switch (perk) {
+                    case PERKS_PACK -> {
+                        gapples += 1;
+                        windCharges += 8;
+                    }
+                    case OLD_FAITHFUL -> loadedCrossbows += 1;
+                    case SHARPENED_SWORDS -> swordSharpnessBonus += 1;
+                    case BEDWARS -> {
+                        woolCount += 32;
+                        fireballs += 1;
+                        bedwarsArmorOnly = true;
+                    }
+                    case DASH -> dashSpears += 1;
                     case ARMOR_FORGE -> armorForge++;
                     case BLADE_SMITH -> swordUpgrades++;
                     case FLETCHER_KIT -> {
@@ -569,7 +591,9 @@ public enum RoundsPerk {
                 critChance, critMult, frostbite,
                 bonusArrows, gapples, windCharges, pearls,
                 swordUpgrades, bowPower, bowFlame, swordKb, swordFire,
-                axeStacks, shieldStacks, armorForge
+                axeStacks, shieldStacks, armorForge,
+                loadedCrossbows, swordSharpnessBonus, woolCount, fireballs,
+                bedwarsArmorOnly, dashSpears
         );
     }
 

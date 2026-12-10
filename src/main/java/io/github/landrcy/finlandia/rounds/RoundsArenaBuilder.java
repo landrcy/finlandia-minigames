@@ -273,6 +273,7 @@ public final class RoundsArenaBuilder {
             double rx = -dz, rz = dx;
             int hw = Math.max(1, (int) Math.round(halfW));
             int prevY = y0;
+            java.util.Set<Long> deckTiles = new java.util.HashSet<>();
             for (int i = 0; i <= steps; i++) {
                 double t = i / (double) steps;
                 double bx = x0 + (x1 - x0) * t;
@@ -283,10 +284,24 @@ public final class RoundsArenaBuilder {
                     int wz = (int) Math.round(bz + rz * w);
                     boolean isEdge = Math.abs(w) == hw;
                     setB(wx, by, wz, isEdge ? trimBlk : deckBlk);
-                    if (by != prevY) setB(wx, Math.min(by, prevY), wz, trimBlk);
-                    if (isEdge || i % 4 == 0) setB(wx, by - 1, wz, trimBlk, SH_SLAB_TOP);
+                    deckTiles.add(pack(wx, by, wz));
+                    // Guarantee 3 blocks of clean headroom above every bridge tile
+                    for (int h = 1; h <= 3; h++) {
+                        if (!deckTiles.contains(pack(wx, by + h, wz))) {
+                            setB(wx, by + h, wz, AIR);
+                        }
+                    }
+                    if (by != prevY) {
+                        int lowerY = Math.min(by, prevY);
+                        if (!deckTiles.contains(pack(wx, lowerY, wz))) {
+                            setB(wx, lowerY, wz, trimBlk);
+                        }
+                    }
+                    if ((isEdge || i % 4 == 0) && !deckTiles.contains(pack(wx, by - 1, wz))) {
+                        setB(wx, by - 1, wz, trimBlk, SH_SLAB_TOP);
+                    }
                 }
-                if (railBlk != AIR && i > 2 && i < steps - 2 && i % 4 == 0) {
+                if (railBlk != AIR && hw >= 2 && i > 2 && i < steps - 2 && i % 4 == 0) {
                     boolean isLight = lightBlk != AIR && Math.abs(i - Math.round(steps * 0.5)) <= 2;
                     for (int s : new int[]{-1, 1}) {
                         int wx = (int) Math.round(bx + rx * s * hw);
@@ -473,6 +488,25 @@ public final class RoundsArenaBuilder {
             GalleryVoxelKit.setState(level, ox + rx, oy + ry, oz + rz, state);
         }
 
+        // Pass 3: Connect fences, walls, iron bars, glass panes, and stair corners cleanly!
+        for (var entry : c.voxels.entrySet()) {
+            long packed = entry.getKey();
+            int val = entry.getValue();
+            int blk = val & 0xFF;
+            int shp = (val >>> 8) & 0xFF;
+            if (shp == SH_WALL || shp == SH_FENCE || (shp >= SH_STAIR_N && shp <= SH_USTAIR_W) || blk == IRON_BARS) {
+                int rx = (int) ((packed >>> 32) & 0xFFFFL) - 256;
+                int ry = (int) ((packed >>> 16) & 0xFFFFL) - 256;
+                int rz = (int) (packed & 0xFFFFL) - 256;
+                cursor.set(ox + rx, oy + ry, oz + rz);
+                BlockState cur = level.getBlockState(cursor);
+                BlockState updated = Block.updateFromNeighbourShapes(cur, level, cursor);
+                if (!updated.equals(cur)) {
+                    level.setBlock(cursor, updated, Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+
         // Build elevated Glass Lobby & Spectator Observation Deck cleanly overhead (world Y = oy + LOBBY_OFFSET_Y)
         buildGlassSpectatorDeck(level, ox, oy + LOBBY_OFFSET_Y, oz);
 
@@ -536,7 +570,7 @@ public final class RoundsArenaBuilder {
             if (pondDist < 2.4 && Math.abs(z) < 13) return WATER;
             if (Math.abs(z) <= 2 && Math.abs(x) <= 13) return hash2(x, z, 11) < 0.55 ? STONE_BRICKS : ANDESITE;
             double n = hash2(x, z, 12);
-            if (Math.abs(x) > 10 && Math.abs(z) < 6) return n < 0.65 ? GRAVEL : ANDESITE;
+            if (Math.abs(x) > 10 && Math.abs(z) < 6) return n < 0.65 ? STONE_BRICKS : ANDESITE;
             return n < 0.52 ? GRASS : (n < 0.78 ? MOSS : MOSSY_STONE_BRICKS);
         }, (x, y, z) -> hash3(x, y, z, 13) < 0.5 ? COBBLE : STONE,
            (x, y, z) -> hash3(x, y, z, 14) < 0.5 ? DEEPSLATE_BRICKS : STONE_BRICKS, 1.80);
@@ -625,14 +659,14 @@ public final class RoundsArenaBuilder {
             return hash2(x, z, 21) < 0.55 ? DEEPSLATE_BRICKS : POLISHED_BLACKSTONE;
         }, (x, y, z) -> DEEPSLATE, (x, y, z) -> BLACKSTONE, 2.05);
 
-        // Under-Nave Crypt Cross Tunnel
+        // Under-Nave Crypt Cross Tunnel (entrances cleanly clear of spawns at z=±14!)
         TunnelPal tunPal = new TunnelPal(DEEPSLATE_TILES, POLISHED_BLACKSTONE, OBSIDIAN, DEEPSLATE_BRICKS, GILDED_BLACKSTONE, SOUL_LANTERN);
-        c.carveTunnel(-10, 0, 10, 0, 13, tunPal);
-        c.carveTunnel(0, -10, 0, 10, 13, tunPal);
+        c.carveTunnel(-8, 0, 8, 0, 13, tunPal);
+        c.carveTunnel(0, -8, 0, 8, 13, tunPal);
         c.carveTunnelStair(-12, 0,  1, 0, 18, 13, DEEPSLATE_BRICKS, OBSIDIAN);
         c.carveTunnelStair( 12, 0, -1, 0, 18, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair(0, -13, 0,  1, 18, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair(0,  13, 0, -1, 18, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(0, -11, 0,  1, 18, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(0,  11, 0, -1, 18, 13, DEEPSLATE_BRICKS, OBSIDIAN);
 
         // Full Enclosed Gothic Outer Walls + Stained Glass Rose & Lancet Windows
         for (int y = 19; y <= 28; y++) {
@@ -695,7 +729,7 @@ public final class RoundsArenaBuilder {
 
         // Elevated East & West Cloister Balconies + Stairways + Bookshelf Alcoves
         for (int sx : new int[]{-1, 1}) {
-            c.fillBox(sx * 9, 23, -12, sx * 13, 23, 12, DEEPSLATE_TILES);
+            c.fillBox(sx * 9, 23, -10, sx * 13, 23, 10, DEEPSLATE_TILES);
             for (int z = -12; z <= 12; z += 4) {
                 for (int y = 19; y <= 28; y++) c.setB(sx * 9, y, z, y == 23 ? GILDED_BLACKSTONE : POLISHED_BLACKSTONE);
                 if (z < 12) {
@@ -703,7 +737,7 @@ public final class RoundsArenaBuilder {
                     c.setB(sx * 9, 22, z + 3, DEEPSLATE_BRICKS, SH_USTAIR_S);
                 }
             }
-            for (int z = -11; z <= 11; z++) {
+            for (int z = -10; z <= 10; z++) {
                 if (Math.abs(z) % 4 != 0) c.setB(sx * 9, 24, z, DEEPSLATE_BRICKS, SH_WALL);
                 if (Math.abs(z) % 8 == 4) c.setB(sx * 9, 25, z, SOUL_LANTERN);
             }
@@ -859,35 +893,38 @@ public final class RoundsArenaBuilder {
                 }
             }
         }
-        // Central subterranean glowing crystal pool + center stepping stone
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                if (Math.hypot(dx, dz) <= 3.6) {
+        // Central subterranean glowing crystal pool + center stepping stone (watertight floor at Y=17!)
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                double dist = Math.hypot(dx, dz);
+                if (dist <= 3.6) {
                     c.setB(dx, 17, dz, ((Math.abs(dx) + Math.abs(dz)) & 1) == 0 ? SEA_LANTERN : AMETHYST_GLOW);
+                } else if (dist <= 4.4) {
+                    c.setB(dx, 18, dz, CALCITE);
                 }
             }
         }
         c.fillBox(-1, 18, -1, 1, 18, 1, CALCITE);
         c.setB(0, 18, 0, AMETHYST_GLOW);
 
-        // Deep Crystal Fissure Cross-Tunnel
+        // Deep Crystal Fissure Cross-Tunnel (cleanly enters inside the open cavern at ±10, never blocked by dome wall!)
         TunnelPal tunPal = new TunnelPal(OBSIDIAN, AMETHYST_BLOCK, DEEPSLATE, CALCITE, AMETHYST_BLOCK, AMETHYST_GLOW);
-        c.carveTunnel(-8, 0, 8, 0, 13, tunPal);
-        c.carveTunnel(0, -8, 0, 8, 13, tunPal);
-        c.carveTunnelStair(-12, 0,  1, 0, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair( 12, 0, -1, 0, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair(0, -12, 0,  1, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair(0,  12, 0, -1, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnel(-6, 0, 6, 0, 13, tunPal);
+        c.carveTunnel(0, -6, 0, 6, 13, tunPal);
+        c.carveTunnelStair(-10, 0,  1, 0, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair( 10, 0, -1, 0, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(0, -10, 0,  1, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(0,  10, 0, -1, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
 
         // Diagonal 3D Amethyst Crystal Spikes + Hanging Stalactites
         c.buildCrystalSpike(-6, 19, -5,  0.42, 0.85,  0.32, 6.2, 1.35, AMETHYST_BLOCK, AMETHYST_GLOW);
         c.buildCrystalSpike( 6, 19,  5, -0.42, 0.85, -0.32, 6.2, 1.35, AMETHYST_BLOCK, AMETHYST_GLOW);
         c.buildCrystalSpike(-5, 19,  6,  0.35, 0.88, -0.32, 5.4, 1.20, BUDDING_AMETHYST, AMETHYST_GLOW);
         c.buildCrystalSpike( 5, 19, -6, -0.35, 0.88,  0.32, 5.4, 1.20, BUDDING_AMETHYST, AMETHYST_GLOW);
-        c.buildCrystalSpike(-11, 22, -4,  0.75, 0.45,  0.20, 4.4, 1.05, AMETHYST_BLOCK, AMETHYST_GLOW);
-        c.buildCrystalSpike( 11, 22,  4, -0.75, 0.45, -0.20, 4.4, 1.05, AMETHYST_BLOCK, AMETHYST_GLOW);
-        c.buildCrystalSpike( -4, 22, 11,  0.20, 0.45, -0.75, 4.4, 1.05, AMETHYST_BLOCK, AMETHYST_GLOW);
-        c.buildCrystalSpike(  4, 22,-11, -0.20, 0.45,  0.75, 4.4, 1.05, AMETHYST_BLOCK, AMETHYST_GLOW);
+        c.buildCrystalSpike(-11, 23, -3,  0.75, 0.45,  0.20, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
+        c.buildCrystalSpike( 11, 23,  3, -0.75, 0.45, -0.20, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
+        c.buildCrystalSpike( -3, 23, 11,  0.20, 0.45, -0.75, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
+        c.buildCrystalSpike(  3, 23,-11, -0.20, 0.45,  0.75, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
         c.buildCrystalSpike( 0, 32,  0,  0.00,-1.00,  0.00, 5.0, 1.15, BUDDING_AMETHYST, AMETHYST_GLOW);
         c.buildCrystalSpike(-5, 31,  3,  0.18,-0.95, -0.10, 4.2, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
         c.buildCrystalSpike( 5, 31, -3, -0.18,-0.95,  0.10, 4.2, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
@@ -904,7 +941,8 @@ public final class RoundsArenaBuilder {
             c.setB(0, 22, sz * 8, AMETHYST_GLOW);
         }
 
-        c.placeDuelSpawns(-9, 20, -6, 9, 20, 6, CALCITE);
+        // Clean spawns with guaranteed 3x3x4 open headroom inside the cavern!
+        c.placeDuelSpawns(-8, 20, -6, 8, 20, 6, CALCITE);
     }
 
     // =========================================================================
@@ -934,16 +972,15 @@ public final class RoundsArenaBuilder {
             }
         }
 
-        // Tier 1: Sub-Floor Smelter Ring Tunnel
+        // Tier 1: Sub-Floor Smelter Ring Tunnel (strictly inside R=17 at ±10 with sealed Obsidian walls — zero void leaks!)
         TunnelPal tunPal = new TunnelPal(POLISHED_BLACKSTONE, GILDED_BLACKSTONE, OBSIDIAN, DEEPSLATE_BRICKS, RED_NETHER_BRICKS, SHROOMLIGHT);
-        c.carveTunnel(-12, -12, 12, -12, 13, tunPal);
-        c.carveTunnel(-12,  12, 12,  12, 13, tunPal);
-        c.carveTunnel(-12, -12, -12, 12, 13, tunPal);
-        c.carveTunnel( 12, -12,  12, 12, 13, tunPal);
-        c.carveTunnelStair(-12, -4,  0, -1, 19, 13, DEEPSLATE_BRICKS, BLACKSTONE);
-        c.carveTunnelStair( 12,  4,  0,  1, 19, 13, DEEPSLATE_BRICKS, BLACKSTONE);
-        c.carveTunnelStair( -4, 12, -1,  0, 19, 13, DEEPSLATE_BRICKS, BLACKSTONE);
-        c.carveTunnelStair(  4,-12,  1,  0, 19, 13, DEEPSLATE_BRICKS, BLACKSTONE);
+        c.carveTunnel(-10, -10, 10, -10, 12, tunPal);
+        c.carveTunnel(-10,  10, 10,  10, 12, tunPal);
+        c.carveTunnel(-10, -10, -10, 10, 12, tunPal);
+        c.carveTunnel( 10, -10,  10, 10, 12, tunPal);
+        // Clean North & South stairs safely clear of all 4 Slime Bounce Pads and the Lava Crucible!
+        c.carveTunnelStair(0, -15, 0,  1, 19, 12, DEEPSLATE_BRICKS, BLACKSTONE);
+        c.carveTunnelStair(0,  15, 0, -1, 19, 12, DEEPSLATE_BRICKS, BLACKSTONE);
 
         // Tier 2: 4 Radial Iron-Grate & Gilded Bridges spanning Lava Crucible
         for (int k = -11; k <= 11; k++) {
@@ -1081,11 +1118,11 @@ public final class RoundsArenaBuilder {
             c.setB(hx, 25, hz + s * 2, AIR);
         }
 
-        // 4 Slime Void-Jump Pads launching across the chasm onto the High Y=24 Sniper Spires!
-        c.placeSlimeBouncePad( -7, 20, -14,  10, 25, -13, 31, PURPUR_BLOCK, "NE Sniper Spire", ChatFormatting.LIGHT_PURPLE);
-        c.placeSlimeBouncePad(-14, 20,  -7, -13, 25,  10, 31, PURPUR_BLOCK, "SW Sniper Spire", ChatFormatting.LIGHT_PURPLE);
-        c.placeSlimeBouncePad(  7, 20,  14, -10, 25,  13, 31, PURPUR_BLOCK, "SW Sniper Spire", ChatFormatting.LIGHT_PURPLE);
-        c.placeSlimeBouncePad( 14, 20,   7,  13, 25, -10, 31, PURPUR_BLOCK, "NE Sniper Spire", ChatFormatting.LIGHT_PURPLE);
+        // 4 Slime Void-Jump Pads solidly planted on Spawn Islands, landing cleanly in the center of the Sniper Spires!
+        c.placeSlimeBouncePad( -8, 20, -13,  13, 25, -13, 32, PURPUR_BLOCK, "NE Sniper Spire", ChatFormatting.LIGHT_PURPLE);
+        c.placeSlimeBouncePad(-13, 20,  -8, -13, 25,  13, 32, PURPUR_BLOCK, "SW Sniper Spire", ChatFormatting.LIGHT_PURPLE);
+        c.placeSlimeBouncePad(  8, 20,  13, -13, 25,  13, 32, PURPUR_BLOCK, "SW Sniper Spire", ChatFormatting.LIGHT_PURPLE);
+        c.placeSlimeBouncePad( 13, 20,   8,  13, 25, -13, 32, PURPUR_BLOCK, "NE Sniper Spire", ChatFormatting.LIGHT_PURPLE);
 
         c.placeDuelSpawns(-12, 20, -12, 12, 20, 12, CRYING_OBSIDIAN);
     }

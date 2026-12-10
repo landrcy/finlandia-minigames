@@ -3413,30 +3413,33 @@ public final class SimulatedPlayerAudit {
                             && simPlayer.getInventory().getItem(0).is(Items.ENCHANTED_BOOK);
                     var round1Map = rg.getCurrentMap();
 
-                    // 3. Pick TANK x1 (Opening Perk) -> verify 30 HP + Slowness I + Full Iron + Sharp I Sword + Bow + 3 Arrows
+                    // 3. Pick Perks! (Opening Upgrade) -> verify plain Iron base kit (NO Sharpness, NO Bow/Arrows, 0 saturation!) + 1 Gapple + 8 Wind Charges!
                     rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
-                            io.github.landrcy.finlandia.rounds.RoundsPerk.TANK,
-                            io.github.landrcy.finlandia.rounds.RoundsPerk.ARMOR_FORGE,
-                            io.github.landrcy.finlandia.rounds.RoundsPerk.LONG_ARMS
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.PERKS_PACK,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.OLD_FAITHFUL,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.SHARPENED_SWORDS
                     ));
-                    boolean pickTank1 = rg.handleCardPick(simPlayer, 0);
-                    double hpAfterTank1 = simPlayer.getMaxHealth();
-                    boolean slow1 = simPlayer.hasEffect(MobEffects.SLOWNESS)
-                            && simPlayer.getEffect(MobEffects.SLOWNESS).getAmplifier() == 0;
-                    boolean baseKitOk = simPlayer.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)
+                    boolean pickPerksPack = rg.handleCardPick(simPlayer, 0);
+                    boolean noBowOrArrowsAtStart = !simPlayer.getInventory().contains(new ItemStack(Items.BOW))
+                            && !simPlayer.getInventory().contains(new ItemStack(Items.ARROW));
+                    boolean zeroSatOk = simPlayer.getFoodData().getSaturationLevel() <= 0.01f
+                            && !simPlayer.isInvulnerable();
+                    boolean baseKitOk = pickPerksPack
+                            && simPlayer.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)
                             && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE)
                             && simPlayer.getItemBySlot(EquipmentSlot.LEGS).is(Items.IRON_LEGGINGS)
                             && simPlayer.getItemBySlot(EquipmentSlot.FEET).is(Items.IRON_BOOTS)
                             && simPlayer.getInventory().getItem(0).is(Items.IRON_SWORD)
-                            && !simPlayer.getInventory().getItem(0).getEnchantments().isEmpty()
-                            && simPlayer.getInventory().getItem(1).is(Items.BOW)
-                            && simPlayer.getInventory().getItem(8).is(Items.ARROW)
-                            && simPlayer.getInventory().getItem(8).getCount() == 3;
+                            && simPlayer.getInventory().getItem(0).getEnchantments().isEmpty()
+                            && noBowOrArrowsAtStart
+                            && zeroSatOk;
+                    boolean perksPackOk = simPlayer.getInventory().countItem(Items.GOLDEN_APPLE) == 1
+                            && simPlayer.getInventory().countItem(Items.WIND_CHARGE) == 8;
 
                     // 3b. Verify explosive death VFX shatter shards execute cleanly without errors
                     rg.spawnShatterVfxShards(rLvl, simPlayer, 0);
 
-                    // 4. Win Round 1 (2 points!) -> smooth 3s ROUND_PAUSE celebration -> switches to a DIFFERENT random map for Round 2! -> pick TANK x2 -> verify +125% HP (45.0 HP) & Slowness II!
+                    // 4. Win Round 1 (2 points!) -> smooth 3s ROUND_PAUSE -> switches to a DIFFERENT random map -> pick Old Faithful (Loaded Crossbow)!
                     var duelist = rg.getDuelist(simPlayer.getUUID());
                     rg.awardPoint(duelist, duelist, server); // Point 1 of 2
                     boolean midRoundPointOk = duelist != null && duelist.pointWins == 1 && duelist.roundWins == 0;
@@ -3453,19 +3456,18 @@ public final class SimulatedPlayerAudit {
                             && round2Map != round1Map;
 
                     rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
-                            io.github.landrcy.finlandia.rounds.RoundsPerk.TANK,
-                            io.github.landrcy.finlandia.rounds.RoundsPerk.ARMOR_FORGE,
-                            io.github.landrcy.finlandia.rounds.RoundsPerk.LONG_ARMS
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.OLD_FAITHFUL,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.SHARPENED_SWORDS,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.DASH
                     ));
-                    boolean pickTank2 = rg.handleCardPick(simPlayer, 0);
-                    double hpAfterTank2 = simPlayer.getMaxHealth();
-                    boolean slow2 = simPlayer.hasEffect(MobEffects.SLOWNESS)
-                            && simPlayer.getEffect(MobEffects.SLOWNESS).getAmplifier() == 1;
-                    boolean tankStackOk = pickTank1 && pickTank2
-                            && Math.abs(hpAfterTank1 - 30.0) < 0.05 && slow1
-                            && Math.abs(hpAfterTank2 - 45.0) < 0.05 && slow2;
+                    boolean pickOldFaithful = rg.handleCardPick(simPlayer, 0);
+                    ItemStack crossbowSlot = simPlayer.getInventory().getItem(1);
+                    var chargedProj = crossbowSlot.get(DataComponents.CHARGED_PROJECTILES);
+                    boolean oldFaithfulOk = pickOldFaithful
+                            && crossbowSlot.is(Items.CROSSBOW)
+                            && chargedProj != null && !chargedProj.isEmpty();
 
-                    // 5. Win Round 2 -> 3s ROUND_PAUSE -> switches to Random Map #3 -> Draft Armor Forge -> verify 2 armor pieces upgraded to Diamond + Protection I!
+                    // 5. Win Round 2 -> 3s ROUND_PAUSE -> Random Map #3 -> Pick Sharpened Swords -> Sharpness I Iron Sword!
                     rg.awardPoint(duelist, duelist, server);
                     rg.awardPoint(duelist, duelist, server);
                     for (int t = 0; t < io.github.landrcy.finlandia.rounds.RoundsGame.ROUND_PAUSE_TICKS; t++) {
@@ -3474,50 +3476,89 @@ public final class SimulatedPlayerAudit {
                     var round3Map = rg.getCurrentMap();
                     boolean randomMapEveryRoundOk = (round2Map != round1Map) && (round3Map != round2Map);
                     rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
-                            io.github.landrcy.finlandia.rounds.RoundsPerk.ARMOR_FORGE,
-                            io.github.landrcy.finlandia.rounds.RoundsPerk.LONG_ARMS,
-                            io.github.landrcy.finlandia.rounds.RoundsPerk.GLASS_CANNON
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.SHARPENED_SWORDS,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.BEDWARS,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.DASH
                     ));
-                    boolean pickArmorForge = rg.handleCardPick(simPlayer, 0);
-                    boolean armorForgeOk = pickArmorForge
-                            && simPlayer.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET)
-                            && !simPlayer.getItemBySlot(EquipmentSlot.HEAD).getEnchantments().isEmpty()
-                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE)
-                            && !simPlayer.getItemBySlot(EquipmentSlot.CHEST).getEnchantments().isEmpty()
-                            && simPlayer.getItemBySlot(EquipmentSlot.LEGS).is(Items.IRON_LEGGINGS);
+                    boolean pickSharp = rg.handleCardPick(simPlayer, 0);
+                    var enchReg = server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                    int sharpLvl = simPlayer.getInventory().getItem(0).getEnchantments()
+                            .getLevel(enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS));
+                    boolean sharpSwordsOk = pickSharp && sharpLvl == 1;
 
-                    // 6. Win Rounds 3, 4, 5 -> verify MATCH_END reached cleanly at First-to-5 with random maps every round!
-                    var prevMap = round3Map;
-                    for (int r = 3; r <= 5; r++) {
-                        rg.awardPoint(duelist, duelist, server);
-                        rg.awardPoint(duelist, duelist, server);
-                        if (rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.ROUND_PAUSE) {
-                            for (int t = 0; t < io.github.landrcy.finlandia.rounds.RoundsGame.ROUND_PAUSE_TICKS; t++) {
-                                rg.tick(server);
-                            }
-                        }
-                        if (rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.DRAFTING) {
-                            if (rg.getCurrentMap() == prevMap) {
-                                randomMapEveryRoundOk = false;
-                            }
-                            prevMap = rg.getCurrentMap();
-                            rg.handleCardPick(simPlayer, 0);
+                    // 6. Win Round 3 -> Random Map #4 -> Pick Bedwars (32 Wool + 1 Fireball + Iron Legs/Boots ONLY, no Helmet/Chestplate!)
+                    rg.awardPoint(duelist, duelist, server);
+                    rg.awardPoint(duelist, duelist, server);
+                    for (int t = 0; t < io.github.landrcy.finlandia.rounds.RoundsGame.ROUND_PAUSE_TICKS; t++) {
+                        rg.tick(server);
+                    }
+                    var round4Map = rg.getCurrentMap();
+                    if (round4Map == round3Map) randomMapEveryRoundOk = false;
+                    rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.BEDWARS,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.DASH,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.PERKS_PACK
+                    ));
+                    boolean pickBedwars = rg.handleCardPick(simPlayer, 0);
+                    boolean bedwarsUpgradeOk = pickBedwars
+                            && simPlayer.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+                            && simPlayer.getItemBySlot(EquipmentSlot.LEGS).is(Items.IRON_LEGGINGS)
+                            && simPlayer.getItemBySlot(EquipmentSlot.FEET).is(Items.IRON_BOOTS)
+                            && simPlayer.getInventory().countItem(Items.WOOL.cyan()) == 32
+                            && simPlayer.getInventory().countItem(Items.FIRE_CHARGE) == 1;
+
+                    // 7. Win Round 4 -> Random Map #5 -> Pick Dash (1-use Lunge III Netherite Spear + ZERO hunger on Lunge!)
+                    rg.awardPoint(duelist, duelist, server);
+                    rg.awardPoint(duelist, duelist, server);
+                    for (int t = 0; t < io.github.landrcy.finlandia.rounds.RoundsGame.ROUND_PAUSE_TICKS; t++) {
+                        rg.tick(server);
+                    }
+                    var round5Map = rg.getCurrentMap();
+                    if (round5Map == round4Map) randomMapEveryRoundOk = false;
+                    rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.DASH,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.PERKS_PACK,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.OLD_FAITHFUL
+                    ));
+                    boolean pickDash = rg.handleCardPick(simPlayer, 0);
+                    ItemStack dashSpear = ItemStack.EMPTY;
+                    for (int sIdx = 0; sIdx < simPlayer.getInventory().getContainerSize(); sIdx++) {
+                        ItemStack cand = simPlayer.getInventory().getItem(sIdx);
+                        if (cand.is(Items.NETHERITE_SPEAR)) {
+                            dashSpear = cand;
+                            break;
                         }
                     }
+                    int lungeLvl = dashSpear.getEnchantments()
+                            .getLevel(enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.LUNGE));
+                    simPlayer.getFoodData().setFoodLevel(20);
+                    simPlayer.getFoodData().setSaturation(0.0f);
+                    simPlayer.causeFoodExhaustion(12.0f);
+                    boolean dashUpgradeOk = pickDash
+                            && dashSpear.is(Items.NETHERITE_SPEAR)
+                            && dashSpear.getMaxDamage() == 1
+                            && dashSpear.getDamageValue() == 0
+                            && lungeLvl == 3
+                            && simPlayer.getFoodData().getFoodLevel() == 20
+                            && simPlayer.getFoodData().getSaturationLevel() <= 0.01f;
+
+                    // 8. Win Round 5 -> verify MATCH_END reached cleanly at First-to-5!
+                    rg.awardPoint(duelist, duelist, server);
+                    rg.awardPoint(duelist, duelist, server);
                     boolean matchWonOk = rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.MATCH_END
                             && duelist != null && duelist.roundWins == 5;
 
+                    boolean all5UpgradesOk = perksPackOk && oldFaithfulOk && sharpSwordsOk && bedwarsUpgradeOk && dashUpgradeOk;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(Iron+Sharp1+Bow+3Arr)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), tankStack(hp1={},hp2={},slow1={},slow2={})={}, armorForge(2xDiaProt)={}, matchFT5={}",
+                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(PlainIron+NoBow+ZeroSat)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), upgrades(Perks!={},OldFaithful={},Sharp={},Bedwars={},Dash+0Hunger={})={}, matchFT5={}",
                             dimAndArenaOk, all6MapsBuiltOk,
                             round1Map.getId(), round2Map.getId(), round3Map.getId(), randomMapEveryRoundOk,
                             configWorks, openingDraftOk, baseKitOk,
                             midRoundPointOk, enteredRoundPause, round1DraftOk,
-                            String.format(java.util.Locale.ROOT, "%.1f", hpAfterTank1),
-                            String.format(java.util.Locale.ROOT, "%.1f", hpAfterTank2),
-                            slow1, slow2, tankStackOk, armorForgeOk, matchWonOk);
+                            perksPackOk, oldFaithfulOk, sharpSwordsOk, bedwarsUpgradeOk, dashUpgradeOk, all5UpgradesOk, matchWonOk);
                     if (!dimAndArenaOk || !all6MapsBuiltOk || !randomMapEveryRoundOk || !configWorks || !openingDraftOk || !baseKitOk
-                            || !midRoundPointOk || !round1DraftOk || !tankStackOk || !armorForgeOk || !matchWonOk) {
+                            || !midRoundPointOk || !round1DraftOk || !all5UpgradesOk || !matchWonOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] ROUNDS LIVE verification failed!");
                         failedChecks++;
                     }

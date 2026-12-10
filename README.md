@@ -1,11 +1,32 @@
-# • finlandia • Minigames Mod (`v5.8.0`)
+# • finlandia • Minigames Mod (`v5.8.1`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Kit Evolution FFA** (Open **49×49 Stone Baseplate FFA** starting with **Full Leather + Stone Sword & Axe** where every round winner gets Creative Mode + `/enchant` + `/durability` (`/durablity`) to add **ANYTHING** to everyone's shared kit!), **Makers Wars II Newgen/Netherite Market**, **ROUNDS**, **The Pit Permanent Gear Upgrades**, **Bed Wars Netherite & Pink Bouncy Balls**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **ROUNDS Rebalanced** (5 equal-odds upgrades, plain Iron base kit, saturation bug fixed & all 6 arenas repaired!), **Kit Evolution FFA** (Open **49×49 Stone Baseplate FFA** starting with **Full Leather + Stone Sword & Axe** where every round winner gets Creative Mode + `/enchant` + `/durability` (`/durablity`) to add **ANYTHING** to everyone's shared kit!), **Makers Wars II Newgen/Netherite Market**, **The Pit Permanent Gear Upgrades**, **Bed Wars Netherite & Pink Bouncy Balls**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.7.1` → `5.7.2`).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → **`5.8.0`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.0` → **`5.8.1`**).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.1`
+- **ROUNDS — Complete Upgrade Pool Rebalance (Zero Rarities, Zero Levels, Equal Odds!) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  - **Vaulted all 26 legacy upgrades** and removed all rarity tiers and levels — every active upgrade now has an exact equal probability (`1/5`).
+  - **Clean Starting Kit**: **Full Iron Armor** + **plain unbreakable Iron Sword** (NO Sharpness at start) + **NO Bow and NO Arrows** at start!
+  - **5 Brand-New Active Upgrades**:
+    1. **`Perks!`**: Gives **1 Golden Apple** and **8 Wind Charges** every point.
+    2. **`Old Faithful`**: Start every point with a **pre-loaded Crossbow** (1 Arrow already loaded in the barrel).
+    3. **`Sharpened Swords`**: Grants **Sharpness +1** on your Sword (stacks cleanly).
+    4. **`Bedwars`**: Gives **32 placeable/breakable Wool** + **1 throwable explosive Fireball** every point, and strips your Helmet & Chestplate so you wear **Iron Leggings & Iron Boots only**.
+    5. **`Dash`**: Grants a **1-use Lunge III Netherite Spear** (`1` durability) that consumes **ZERO hunger** ([`BedWarsNoHungerMixin`](src/main/java/io/github/landrcy/finlandia/mixin/BedWarsNoHungerMixin.java)).
+- **ROUNDS — Fixed Saturation / Invincibility Bug ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  - Fixed a bug where players spawned with `10.0` saturation while food stayed locked at `20`, triggering rapid vanilla saturation regen (`+2 HP/sec`) that made players feel invincible for a round. Saturation is now initialized and clamped to `0.0f` every tick (Golden Apples still grant their authentic Regeneration II + Absorption effects), and `invulnerable` / `invulnerableTime` are cleanly reset every point.
+- **ROUNDS — Repaired Terrain & Map Geometry Across All 6 Custom Arenas ([`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java))**:
+  - Added a post-build `Block.updateFromNeighbourShapes` pass so all **fences, walls, iron bars, glass panes, and stairs** connect properly instead of rendering as disconnected sticks.
+  - Fixed **arched bridges** so underside slabs never overwrite deck tiles and headroom is always clear.
+  - **Sakura Torii**: Replaced falling `GRAVEL` over sub-pond tunnels with `STONE_BRICKS` so the courtyard never collapses.
+  - **Gothic Cathedral**: Fixed crypt stairs sealed shut by spawn platforms and misaligned balcony stair joins.
+  - **Amethyst Cavern**: Moved fissure stairs clear of the dome wall, sealed the crystal pool rim watertight, and cleared spawn headroom.
+  - **Infernal Foundry Spire**: Pulled smelter ring tunnels inside the platform so corners never poke into the void, and relocated stairs away from Slime Bounce Pads.
+  - **Shattered Void Sanctum**: Pulled Slime Bounce Pads 1 block inward onto solid ground with clean landing arcs inside the Sniper Spires instead of slamming into Purpur walls.
 
 ## What's New in `v5.8.0`
 - **Brand-New 12th Minigame — Kit Evolution FFA ([`KitEvolutionGame`](src/main/java/io/github/landrcy/finlandia/kitevolution/KitEvolutionGame.java), [`KitEvolutionArenaBuilder`](src/main/java/io/github/landrcy/finlandia/kitevolution/KitEvolutionArenaBuilder.java))**:

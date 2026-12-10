@@ -23,17 +23,57 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas26UniquePerksAcrossAllFiveRarities() {
-        assertEquals(26, RoundsPerk.values().length);
+    void deckHas5ActiveAnd26VaultedPerksWithZeroRarities() {
+        assertEquals(31, RoundsPerk.values().length);
+        List<RoundsPerk> active = RoundsPerk.getActivePerks();
+        List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
+        assertEquals(5, active.size(), "Exactly 5 active upgrades should be enabled");
+        assertEquals(26, vaulted.size(), "All 26 legacy upgrades should be vaulted");
+        assertTrue(active.containsAll(List.of(
+                RoundsPerk.PERKS_PACK,
+                RoundsPerk.OLD_FAITHFUL,
+                RoundsPerk.SHARPENED_SWORDS,
+                RoundsPerk.BEDWARS,
+                RoundsPerk.DASH
+        )));
+
         Set<String> ids = new HashSet<>();
-        Set<RoundsPerk.Rarity> rarities = new HashSet<>();
         for (RoundsPerk p : RoundsPerk.values()) {
             assertTrue(ids.add(p.getId()), "Duplicate perk id: " + p.getId());
-            rarities.add(p.getRarity());
             var entry = p.toCardEntry(100);
+            assertEquals("UPGRADE", entry.rarityLabel(), "No rarity tiers or levels should appear on cards");
+            assertEquals(RoundsPerk.UNIFORM_CARD_ARGB, entry.rarityArgb());
             assertFalse(entry.buffs().isEmpty(), p.getId() + " should list at least 1 buff");
         }
-        assertEquals(5, rarities.size(), "All 5 rarities should be represented");
+    }
+
+    @Test
+    void allFiveActiveUpgradesComputeExactStats() {
+        // 1. Perks! -> +1 Golden Apple & +8 Wind Charges
+        var perks = RoundsPerk.computeStats(Map.of(RoundsPerk.PERKS_PACK, 1), 100);
+        assertEquals(1, perks.goldenApples());
+        assertEquals(8, perks.windCharges());
+        var perks2 = RoundsPerk.computeStats(Map.of(RoundsPerk.PERKS_PACK, 2), 100);
+        assertEquals(2, perks2.goldenApples());
+        assertEquals(16, perks2.windCharges());
+
+        // 2. Old Faithful -> Pre-loaded Crossbow
+        var faithful = RoundsPerk.computeStats(Map.of(RoundsPerk.OLD_FAITHFUL, 1), 100);
+        assertEquals(1, faithful.loadedCrossbows());
+
+        // 3. Sharpened Swords -> +1 Sharpness on Sword (stacks!)
+        var sharp = RoundsPerk.computeStats(Map.of(RoundsPerk.SHARPENED_SWORDS, 2), 100);
+        assertEquals(2, sharp.swordSharpnessBonus());
+
+        // 4. Bedwars -> +32 Wool + 1 Fireball + Iron Boots & Leggings only (no Helmet/Chestplate!)
+        var bw = RoundsPerk.computeStats(Map.of(RoundsPerk.BEDWARS, 1), 100);
+        assertEquals(32, bw.woolCount());
+        assertEquals(1, bw.fireballs());
+        assertTrue(bw.bedwarsArmorOnly());
+
+        // 5. Dash -> 1-use Lunge III Netherite Spear (zero hunger)
+        var dash = RoundsPerk.computeStats(Map.of(RoundsPerk.DASH, 1), 100);
+        assertEquals(1, dash.dashSpears());
     }
 
     @Test
@@ -92,12 +132,14 @@ class RoundsTest {
     }
 
     @Test
-    void rollDistinctCardsReturnsUniqueHandsAndSettingsDefaultsMatchSpec() {
+    void rollDistinctCardsReturnsEqualOddsActiveHandsAndSettingsDefaultsMatchSpec() {
         Random rng = new Random(42L);
-        for (int i = 0; i < 30; i++) {
-            List<RoundsPerk> hand = RoundsPerk.rollDistinctCards(5, rng);
-            assertEquals(5, hand.size());
-            assertEquals(5, new HashSet<>(hand).size(), "Each card offer must contain distinct perks");
+        Set<RoundsPerk> activeSet = new HashSet<>(RoundsPerk.getActivePerks());
+        for (int i = 0; i < 40; i++) {
+            List<RoundsPerk> hand = RoundsPerk.rollDistinctCards(3, rng);
+            assertEquals(3, hand.size());
+            assertEquals(3, new HashSet<>(hand).size(), "Each card offer must contain distinct active upgrades");
+            assertTrue(activeSet.containsAll(hand), "Rolled cards must ONLY come from the 5 active upgrades (never vaulted!)");
         }
 
         RoundsSettings s = new RoundsSettings();

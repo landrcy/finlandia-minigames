@@ -18,9 +18,12 @@ public final class BedWarsNoHungerMixin {
     @Inject(method = "causeFoodExhaustion", at = @At("HEAD"), cancellable = true)
     private void finlandia$preventBedWarsExhaustion(float exhaustion, CallbackInfo ci) {
         Player self = (Player) (Object) this;
-        if (self instanceof ServerPlayer sp
-                && FinlandiaMod.getArcadeManager().getBedWarsManager().isInBedWars(sp.getUUID())) {
-            ci.cancel();
+        if (self instanceof ServerPlayer sp) {
+            var arcade = FinlandiaMod.getArcadeManager();
+            if (arcade != null && (arcade.getBedWarsManager().isInBedWars(sp.getUUID())
+                    || arcade.getRoundsGame().isParticipant(sp.getUUID()))) {
+                ci.cancel();
+            }
         }
     }
 }
