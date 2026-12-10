@@ -1,11 +1,25 @@
-# • finlandia • Minigames Mod (`v5.8.1`)
+# • finlandia • Minigames Mod (`v5.8.2`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **ROUNDS Rebalanced** (5 equal-odds upgrades, plain Iron base kit, saturation bug fixed & all 6 arenas repaired!), **Kit Evolution FFA** (Open **49×49 Stone Baseplate FFA** starting with **Full Leather + Stone Sword & Axe** where every round winner gets Creative Mode + `/enchant` + `/durability` (`/durablity`) to add **ANYTHING** to everyone's shared kit!), **Makers Wars II Newgen/Netherite Market**, **The Pit Permanent Gear Upgrades**, **Bed Wars Netherite & Pink Bouncy Balls**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **ROUNDS (14 Equal-Odds Upgrades & Fixed Body Scaling!)**, **Kit Evolution FFA** (Open **49×49 Stone Baseplate FFA** starting with **Full Leather + Stone Sword & Axe** where every round winner gets Creative Mode + `/enchant` + `/durability` (`/durablity`) to add **ANYTHING** to everyone's shared kit!), **Makers Wars II Newgen/Netherite Market**, **The Pit Permanent Gear Upgrades**, **Bed Wars Netherite & Pink Bouncy Balls**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.0` → **`5.8.1`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.1` → **`5.8.2`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.2`
+- **ROUNDS — 9 Brand-New Equal-Odds Upgrades (14 Active Upgrades Total, Zero Rarities, Zero Levels!) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  1. **`Randomizer`**: Every **5 seconds**, grants a random **Good effect (Level I–II)** and a random **Bad effect (Level I–II)** for 5 seconds, rotating cleanly every 5s!
+  2. **`Phoenix`**: On death (combat or void), you explode outward in blazing particles that **spiral back together into a fiery rebirth explosion**, reviving you into the fight with **50% less Max HP**!
+  3. **`Hard to Kill Dwarf`**: Makes you **50% smaller** (`0.50×` body & hitbox) with **-25% Max HP** and **-25% Damage**.
+  4. **`Sharp Shooter`**: Spawn every point with an unbreakable **Bow** and **2 Arrows**.
+  5. **`Protector`**: Start with a **3-durability Shield** configured to take exact `1` durability damage per blocked hit (genuinely blocks 3 full strikes!).
+  6. **`THE MACE`**: Grants a **2-durability Wind Burst I Mace** and **1 Wind Charge**.
+  7. **`Spider`** ([`RoundsSpiderClimbMixin`](src/main/java/io/github/landrcy/finlandia/mixin/RoundsSpiderClimbMixin.java), [`RoundsSpiderWebMixin`](src/main/java/io/github/landrcy/finlandia/mixin/RoundsSpiderWebMixin.java)): **Climb walls like a spider**, **move through cobwebs with zero slowdown**, get **8 Cobwebs**, **-25% Max HP**, and **your enemy receives a Water Bucket** (auto-drained between points)!
+  8. **`Birdy`**: Start wearing an unbreakable **Elytra** + **5 Firework Rockets**, **-25% Max HP**, and suffer **Poison while standing on the ground** (clears when airborne!).
+  9. **`Level Up`**: **+4 Hearts** (`+8` Max HP), **+10% bigger**, **+1 extra damage always** on every attack, and **+10% faster movement**!
+- **ROUNDS — Fixed Body Size (`Attributes.SCALE`) Syncing**:
+  - Fixed size upgrades not visibly shrinking/growing players by immediately refreshing server dimensions (`refreshDimensions()`), lowering the minimum scale clamp to `0.25×`, explicitly broadcasting `ClientboundUpdateAttributesPacket` to all participants after spawn teleports & when `FIGHT!` begins, and re-enforcing scale consistency every second.
 
 ## What's New in `v5.8.1`
 - **ROUNDS — Complete Upgrade Pool Rebalance (Zero Rarities, Zero Levels, Equal Odds!) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:

@@ -30,12 +30,20 @@ public final class FinlandiaClientMod implements ClientModInitializer {
 
         ClientPlayNetworking.registerGlobalReceiver(
                 io.github.landrcy.finlandia.network.RoundsScoreHudPayload.TYPE,
-                (payload, context) -> RoundsScoreHudRenderer.update(payload)
+                (payload, context) -> {
+                    RoundsScoreHudRenderer.update(payload);
+                    var player = context.player();
+                    io.github.landrcy.finlandia.rounds.RoundsSpiderState.setClientLocalSpider(
+                            player != null ? player.getUUID() : null,
+                            payload.active() && payload.viewerHasSpider()
+                    );
+                }
         );
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientHudState.reset();
             RoundsScoreHudRenderer.reset();
+            io.github.landrcy.finlandia.rounds.RoundsSpiderState.clearClient();
             client.execute(() -> RoundsCardScreen.closeIfOpen(client));
         });
 

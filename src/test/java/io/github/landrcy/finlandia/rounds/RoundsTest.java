@@ -23,18 +23,27 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas5ActiveAnd26VaultedPerksWithZeroRarities() {
-        assertEquals(31, RoundsPerk.values().length);
+    void deckHas14ActiveAnd26VaultedPerksWithZeroRarities() {
+        assertEquals(40, RoundsPerk.values().length);
         List<RoundsPerk> active = RoundsPerk.getActivePerks();
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(5, active.size(), "Exactly 5 active upgrades should be enabled");
+        assertEquals(14, active.size(), "Exactly 14 active upgrades should be enabled");
         assertEquals(26, vaulted.size(), "All 26 legacy upgrades should be vaulted");
         assertTrue(active.containsAll(List.of(
                 RoundsPerk.PERKS_PACK,
                 RoundsPerk.OLD_FAITHFUL,
                 RoundsPerk.SHARPENED_SWORDS,
                 RoundsPerk.BEDWARS,
-                RoundsPerk.DASH
+                RoundsPerk.DASH,
+                RoundsPerk.RANDOMIZER,
+                RoundsPerk.PHOENIX,
+                RoundsPerk.HARD_TO_KILL_DWARF,
+                RoundsPerk.SHARP_SHOOTER,
+                RoundsPerk.PROTECTOR,
+                RoundsPerk.THE_MACE,
+                RoundsPerk.SPIDER,
+                RoundsPerk.BIRDY,
+                RoundsPerk.LEVEL_UP
         )));
 
         Set<String> ids = new HashSet<>();
@@ -48,7 +57,7 @@ class RoundsTest {
     }
 
     @Test
-    void allFiveActiveUpgradesComputeExactStats() {
+    void allFourteenActiveUpgradesComputeExactStats() {
         // 1. Perks! -> +1 Golden Apple & +8 Wind Charges
         var perks = RoundsPerk.computeStats(Map.of(RoundsPerk.PERKS_PACK, 1), 100);
         assertEquals(1, perks.goldenApples());
@@ -74,6 +83,53 @@ class RoundsTest {
         // 5. Dash -> 1-use Lunge III Netherite Spear (zero hunger)
         var dash = RoundsPerk.computeStats(Map.of(RoundsPerk.DASH, 1), 100);
         assertEquals(1, dash.dashSpears());
+
+        // 6. Randomizer -> 1 stack
+        var rand = RoundsPerk.computeStats(Map.of(RoundsPerk.RANDOMIZER, 1), 100);
+        assertEquals(1, rand.randomizerStacks());
+
+        // 7. Phoenix -> 1 revive
+        var phx = RoundsPerk.computeStats(Map.of(RoundsPerk.PHOENIX, 1), 100);
+        assertEquals(1, phx.phoenixRevives());
+
+        // 8. Hard to Kill Dwarf -> 50% smaller (0.50 scale), -25% HP (15.0), -25% dmg (0.75)
+        var dwarf = RoundsPerk.computeStats(Map.of(RoundsPerk.HARD_TO_KILL_DWARF, 1), 100);
+        assertEquals(0.50, dwarf.effectiveScale(), 1e-6);
+        assertEquals(15.0, dwarf.effectiveMaxHealth(), 1e-6);
+        assertEquals(0.75, dwarf.meleeDamageMultiplier(), 1e-6);
+        assertEquals(0.75, dwarf.bowDamageMultiplier(), 1e-6);
+
+        // 9. Sharp Shooter -> Bow + 2 Arrows
+        var shooter = RoundsPerk.computeStats(Map.of(RoundsPerk.SHARP_SHOOTER, 1), 100);
+        assertEquals(1, shooter.sharpShooterStacks());
+
+        // 10. Protector -> 3-durability Shield
+        var prot = RoundsPerk.computeStats(Map.of(RoundsPerk.PROTECTOR, 1), 100);
+        assertEquals(3, prot.protectorShieldDurability());
+
+        // 11. THE MACE -> 2-durability Wind Burst I Mace + 1 Wind Charge
+        var mace = RoundsPerk.computeStats(Map.of(RoundsPerk.THE_MACE, 1), 100);
+        assertEquals(2, mace.theMaceDurability());
+        assertEquals(1, mace.windCharges());
+
+        // 12. Spider -> climb/web immunity + 8 Cobwebs + -25% HP (15.0)
+        var spider = RoundsPerk.computeStats(Map.of(RoundsPerk.SPIDER, 1), 100);
+        assertTrue(spider.spiderAbility());
+        assertEquals(8, spider.spiderCobwebs());
+        assertEquals(15.0, spider.effectiveMaxHealth(), 1e-6);
+
+        // 13. Birdy -> Elytra + 5 Fireworks + -25% HP (15.0)
+        var birdy = RoundsPerk.computeStats(Map.of(RoundsPerk.BIRDY, 1), 100);
+        assertTrue(birdy.birdyElytra());
+        assertEquals(5, birdy.birdyFireworks());
+        assertEquals(15.0, birdy.effectiveMaxHealth(), 1e-6);
+
+        // 14. Level Up -> +4 hearts (+8 HP -> 28.0), +10% bigger (1.10), +1 dmg always, +10% speed (1.10)
+        var lvl = RoundsPerk.computeStats(Map.of(RoundsPerk.LEVEL_UP, 1), 100);
+        assertEquals(28.0, lvl.effectiveMaxHealth(), 1e-6);
+        assertEquals(1.10, lvl.effectiveScale(), 1e-6);
+        assertEquals(1.0, lvl.flatDamageBonus(), 1e-6);
+        assertEquals(1.10, lvl.moveSpeedMultiplier(), 1e-6);
     }
 
     @Test

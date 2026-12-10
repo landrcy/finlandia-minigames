@@ -52,6 +52,60 @@ public enum RoundsPerk {
             List.of("1-Use Lunge III Netherite Spear", "Uses ZERO hunger"),
             List.of()
     ),
+    RANDOMIZER(
+            "randomizer", "Randomizer", false, Items.BREWING_STAND,
+            "Chaotic 5s buff & debuff wheel",
+            List.of("Random Good effect (Lv I–II) every 5s", "Rotates every 5 seconds"),
+            List.of("Random Bad effect (Lv I–II) every 5s")
+    ),
+    PHOENIX(
+            "phoenix", "Phoenix", false, Items.BLAZE_POWDER,
+            "Rise from the ashes in flame",
+            List.of("Death triggers particle convergence explosion", "Revives you back into the fight"),
+            List.of("Revived with 50% less Max HP")
+    ),
+    HARD_TO_KILL_DWARF(
+            "hard_to_kill_dwarf", "Hard to Kill Dwarf", false, Items.IRON_BOOTS,
+            "Tiny elusive hitbox",
+            List.of("50% smaller body & hitbox"),
+            List.of("-25% Max HP", "-25% Damage dealt")
+    ),
+    SHARP_SHOOTER(
+            "sharp_shooter", "Sharp Shooter", false, Items.BOW,
+            "Classic ranged duel opener",
+            List.of("Spawn with an unbreakable Bow", "+2 Arrows every point"),
+            List.of()
+    ),
+    PROTECTOR(
+            "protector", "Protector", false, Items.SHIELD,
+            "Clutch three-hit guard",
+            List.of("Start with a 3-durability Shield", "Blocks 3 hits before breaking"),
+            List.of()
+    ),
+    THE_MACE(
+            "the_mace", "THE MACE", false, Items.MACE,
+            "Sky-high smash & launch",
+            List.of("2-durability Wind Burst I Mace", "+1 Wind Charge every point"),
+            List.of()
+    ),
+    SPIDER(
+            "spider", "Spider", false, Items.COBWEB,
+            "Scale walls & weave traps",
+            List.of("Climb walls & move freely in webs", "+8 Cobwebs every point"),
+            List.of("-25% Max HP", "Enemy gets a Water Bucket")
+    ),
+    BIRDY(
+            "birdy", "Birdy", false, Items.ELYTRA,
+            "Rule the skies, fear the floor",
+            List.of("Start wearing an Elytra", "+5 Firework Rockets every point"),
+            List.of("Poisoned while standing on the ground", "-25% Max HP")
+    ),
+    LEVEL_UP(
+            "level_up", "Level Up", false, Items.EXPERIENCE_BOTTLE,
+            "All-around stat power-up",
+            List.of("+4 Hearts (+8 Max HP)", "+1 Extra Damage always & +10% Speed"),
+            List.of("+10% bigger hitbox")
+    ),
 
     // === VAULTED UPGRADES (26 legacy upgrades — vaulted) ===
     ARMOR_FORGE(
@@ -258,10 +312,21 @@ public enum RoundsPerk {
             int woolCount,
             int fireballs,
             boolean bedwarsArmorOnly,
-            int dashSpears
+            int dashSpears,
+            double flatMaxHealthBonus,
+            double flatDamageBonus,
+            int randomizerStacks,
+            int phoenixRevives,
+            int sharpShooterStacks,
+            int protectorShieldDurability,
+            int theMaceDurability,
+            int spiderCobwebs,
+            boolean spiderAbility,
+            boolean birdyElytra,
+            int birdyFireworks
     ) {
         public double effectiveMaxHealth() {
-            return Math.max(4.0, Math.min(200.0, 20.0 * maxHealthMultiplier));
+            return Math.max(4.0, Math.min(200.0, 20.0 * maxHealthMultiplier + flatMaxHealthBonus));
         }
 
         public double effectiveReach() {
@@ -269,7 +334,7 @@ public enum RoundsPerk {
         }
 
         public double effectiveScale() {
-            return Math.max(0.45, Math.min(2.2, scaleMultiplier));
+            return Math.max(0.25, Math.min(2.5, scaleMultiplier));
         }
 
         public double effectiveGravity() {
@@ -445,6 +510,17 @@ public enum RoundsPerk {
         int fireballs = 0;
         boolean bedwarsArmorOnly = false;
         int dashSpears = 0;
+        double flatMaxHp = 0.0;
+        double flatDamage = 0.0;
+        int randomizerStacks = 0;
+        int phoenixRevives = 0;
+        int sharpShooterStacks = 0;
+        int protectorShieldDur = 0;
+        int theMaceDur = 0;
+        int spiderCobwebs = 0;
+        boolean spiderAbility = false;
+        boolean birdyElytra = false;
+        int birdyFireworks = 0;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -465,6 +541,36 @@ public enum RoundsPerk {
                         bedwarsArmorOnly = true;
                     }
                     case DASH -> dashSpears += 1;
+                    case RANDOMIZER -> randomizerStacks += 1;
+                    case PHOENIX -> phoenixRevives += 1;
+                    case HARD_TO_KILL_DWARF -> {
+                        scale *= 0.50;
+                        maxHp *= 0.75;
+                        meleeDmg *= 0.75;
+                        bowDmg *= 0.75;
+                    }
+                    case SHARP_SHOOTER -> sharpShooterStacks += 1;
+                    case PROTECTOR -> protectorShieldDur += 3;
+                    case THE_MACE -> {
+                        theMaceDur += 2;
+                        windCharges += 1;
+                    }
+                    case SPIDER -> {
+                        spiderAbility = true;
+                        spiderCobwebs += 8;
+                        maxHp *= 0.75;
+                    }
+                    case BIRDY -> {
+                        birdyElytra = true;
+                        birdyFireworks += 5;
+                        maxHp *= 0.75;
+                    }
+                    case LEVEL_UP -> {
+                        flatMaxHp += 8.0;
+                        scale *= 1.10;
+                        flatDamage += 1.0;
+                        moveSpeed *= 1.10;
+                    }
                     case ARMOR_FORGE -> armorForge++;
                     case BLADE_SMITH -> swordUpgrades++;
                     case FLETCHER_KIT -> {
@@ -593,7 +699,10 @@ public enum RoundsPerk {
                 swordUpgrades, bowPower, bowFlame, swordKb, swordFire,
                 axeStacks, shieldStacks, armorForge,
                 loadedCrossbows, swordSharpnessBonus, woolCount, fireballs,
-                bedwarsArmorOnly, dashSpears
+                bedwarsArmorOnly, dashSpears,
+                flatMaxHp, flatDamage, randomizerStacks, phoenixRevives,
+                sharpShooterStacks, protectorShieldDur, theMaceDur,
+                spiderCobwebs, spiderAbility, birdyElytra, birdyFireworks
         );
     }
 

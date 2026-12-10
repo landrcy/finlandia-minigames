@@ -31,6 +31,8 @@
     "NetherPortalBlockMixin",
     "ProtectedDropMixin",
     "RoundsDamageScaleMixin",
+    "RoundsSpiderClimbMixin",
+    "RoundsSpiderWebMixin",
     "ServerEntityInvisibleArmorMixin",
     "TntFallArrowMixin",
     "TntFallFallingBlockMixin"

@@ -3543,22 +3543,114 @@ public final class SimulatedPlayerAudit {
                             && simPlayer.getFoodData().getFoodLevel() == 20
                             && simPlayer.getFoodData().getSaturationLevel() <= 0.01f;
 
+                    // 7b. Live-verify ALL 9 new v5.8.2 upgrades (Randomizer, Phoenix, Hard to Kill Dwarf + FIXED SCALE,
+                    //     Sharp Shooter, Protector, THE MACE, Spider wall-climb/web-pass, Birdy Elytra+ground poison, Level Up)!
+                    var origPerksSnapshot = new java.util.LinkedHashMap<>(duelist.pickedPerks);
+                    // Hard to Kill Dwarf: 0.50 scale + shrunken hitbox + 15.0 HP!
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.HARD_TO_KILL_DWARF, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean dwarfOk = Math.abs(simPlayer.getScale() - 0.50f) < 0.01f
+                            && simPlayer.getBbHeight() < 1.0f
+                            && Math.abs(simPlayer.getMaxHealth() - 15.0f) < 0.05f;
+
+                    // Level Up: 28.0 HP (+4 hearts), 1.10 scale + taller hitbox, +10% move speed!
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.LEVEL_UP, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean levelUpOk = Math.abs(simPlayer.getScale() - 1.10f) < 0.01f
+                            && simPlayer.getBbHeight() > 1.90f
+                            && Math.abs(simPlayer.getMaxHealth() - 28.0f) < 0.05f;
+
+                    // Sharp Shooter (Bow + 2 Arrows) + Protector (3-dur Shield, 1 dur/hit) + THE MACE (2-dur Wind Burst I + 1 Wind Charge)
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.SHARP_SHOOTER, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.PROTECTOR, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.THE_MACE, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    ItemStack protShield = simPlayer.getItemBySlot(EquipmentSlot.OFFHAND);
+                    var blocksAtk = protShield.get(DataComponents.BLOCKS_ATTACKS);
+                    ItemStack foundMace = ItemStack.EMPTY;
+                    for (int sIdx = 0; sIdx < simPlayer.getInventory().getContainerSize(); sIdx++) {
+                        ItemStack cand = simPlayer.getInventory().getItem(sIdx);
+                        if (cand.is(Items.MACE)) {
+                            foundMace = cand;
+                            break;
+                        }
+                    }
+                    int wbLvl = foundMace.getEnchantments()
+                            .getLevel(enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.WIND_BURST));
+                    boolean sharpProtMaceOk = simPlayer.getInventory().countItem(Items.BOW) > 0
+                            && simPlayer.getInventory().countItem(Items.ARROW) == 2
+                            && protShield.is(Items.SHIELD) && protShield.getMaxDamage() == 3
+                            && blocksAtk != null && blocksAtk.itemDamage().apply(10.0f) == 1
+                            && foundMace.is(Items.MACE) && foundMace.getMaxDamage() == 2 && wbLvl == 1
+                            && simPlayer.getInventory().countItem(Items.WIND_CHARGE) == 1;
+
+                    // Spider (8 Cobwebs, 15 HP, wall climbing via onClimbable, zero cobweb slowdown!)
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.SPIDER, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    simPlayer.horizontalCollision = true;
+                    boolean spiderClimbOk = simPlayer.onClimbable();
+                    simPlayer.horizontalCollision = false;
+                    boolean spiderOk = simPlayer.getInventory().countItem(Items.COBWEB) == 8
+                            && Math.abs(simPlayer.getMaxHealth() - 15.0f) < 0.05f
+                            && rg.hasActiveSpider(simPlayer.getUUID())
+                            && spiderClimbOk;
+
+                    // Birdy (Elytra + 5 Fireworks + 15 HP) + Randomizer + Phoenix rebirth (50% less HP after 30 ticks!)
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.BIRDY, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.RANDOMIZER, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.PHOENIX, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean birdyEquipOk = simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)
+                            && simPlayer.getInventory().countItem(Items.FIREWORK_ROCKET) == 5
+                            && Math.abs(simPlayer.getMaxHealth() - 15.0f) < 0.05f;
+                    // Tick countdown into FIGHTING so Randomizer rolls effects + Phoenix revives at 50% less HP (15 -> 7.5 HP)!
+                    for (int t = 0; t < 65; t++) {
+                        rg.tick(server);
+                    }
+                    boolean randomizerRolledOk = duelist.activeRandomizerEffects.size() == 2
+                            && simPlayer.getActiveEffects().size() >= 2;
+                    simPlayer.setOnGround(true);
+                    rg.tick(server);
+                    boolean birdyGroundPoisonOk = simPlayer.hasEffect(MobEffects.POISON);
+                    double maxHpBeforePhoenix = simPlayer.getMaxHealth();
+                    rg.onAllowDeath(simPlayer, rLvl.damageSources().generic(), 99.0f);
+                    boolean phoenixTriggered = duelist.phoenixRebirthing && duelist.phoenixRevivesRemaining == 0;
+                    for (int t = 0; t < io.github.landrcy.finlandia.rounds.RoundsGame.PHOENIX_REBIRTH_TICKS; t++) {
+                        rg.tick(server);
+                    }
+                    boolean phoenixRevivedHalfHp = phoenixTriggered
+                            && !duelist.phoenixRebirthing
+                            && !simPlayer.isInvisible()
+                            && Math.abs(simPlayer.getMaxHealth() - (maxHpBeforePhoenix * 0.5)) < 0.1;
+
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.putAll(origPerksSnapshot);
+
                     // 8. Win Round 5 -> verify MATCH_END reached cleanly at First-to-5!
                     rg.awardPoint(duelist, duelist, server);
                     rg.awardPoint(duelist, duelist, server);
                     boolean matchWonOk = rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.MATCH_END
                             && duelist != null && duelist.roundWins == 5;
 
-                    boolean all5UpgradesOk = perksPackOk && oldFaithfulOk && sharpSwordsOk && bedwarsUpgradeOk && dashUpgradeOk;
+                    boolean all14UpgradesOk = perksPackOk && oldFaithfulOk && sharpSwordsOk && bedwarsUpgradeOk && dashUpgradeOk
+                            && dwarfOk && levelUpOk && sharpProtMaceOk && spiderOk
+                            && birdyEquipOk && birdyGroundPoisonOk && randomizerRolledOk && phoenixRevivedHalfHp;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(PlainIron+NoBow+ZeroSat)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), upgrades(Perks!={},OldFaithful={},Sharp={},Bedwars={},Dash+0Hunger={})={}, matchFT5={}",
+                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(PlainIron+NoBow+ZeroSat)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), upgrades14(Perks!={},OldFaithful={},Sharp={},Bedwars={},Dash+0H={},DwarfScale={},LevelUp={},Bow+Prot3+Mace={},Spider={},Birdy={},Rand5s={},PhoenixHalfHP={})={}, matchFT5={}",
                             dimAndArenaOk, all6MapsBuiltOk,
                             round1Map.getId(), round2Map.getId(), round3Map.getId(), randomMapEveryRoundOk,
                             configWorks, openingDraftOk, baseKitOk,
                             midRoundPointOk, enteredRoundPause, round1DraftOk,
-                            perksPackOk, oldFaithfulOk, sharpSwordsOk, bedwarsUpgradeOk, dashUpgradeOk, all5UpgradesOk, matchWonOk);
+                            perksPackOk, oldFaithfulOk, sharpSwordsOk, bedwarsUpgradeOk, dashUpgradeOk,
+                            dwarfOk, levelUpOk, sharpProtMaceOk, spiderOk, (birdyEquipOk && birdyGroundPoisonOk), randomizerRolledOk, phoenixRevivedHalfHp,
+                            all14UpgradesOk, matchWonOk);
                     if (!dimAndArenaOk || !all6MapsBuiltOk || !randomMapEveryRoundOk || !configWorks || !openingDraftOk || !baseKitOk
-                            || !midRoundPointOk || !round1DraftOk || !all5UpgradesOk || !matchWonOk) {
+                            || !midRoundPointOk || !round1DraftOk || !all14UpgradesOk || !matchWonOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] ROUNDS LIVE verification failed!");
                         failedChecks++;
                     }

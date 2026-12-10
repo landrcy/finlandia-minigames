@@ -27,14 +27,15 @@ public record RoundsScoreHudPayload(
         int roundsB,
         int pointsB,
         List<String> perksB,
-        boolean viewerIsA
+        boolean viewerIsA,
+        boolean viewerHasSpider
 ) implements CustomPacketPayload {
 
     public static final Identifier ID = FinlandiaMod.id("rounds_hud");
     public static final Type<RoundsScoreHudPayload> TYPE = new Type<>(ID);
 
     public static RoundsScoreHudPayload hidePacket() {
-        return new RoundsScoreHudPayload(false, "", 0, 5, 2, "", 0, 0, List.of(), "", 0, 0, List.of(), true);
+        return new RoundsScoreHudPayload(false, "", 0, 5, 2, "", 0, 0, List.of(), "", 0, 0, List.of(), true, false);
     }
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RoundsScoreHudPayload> CODEC = StreamCodec.of(
@@ -59,6 +60,7 @@ public record RoundsScoreHudPayload(
         buf.writeVarInt(p.perksB().size());
         for (String s : p.perksB()) buf.writeUtf(s, 48);
         buf.writeBoolean(p.viewerIsA());
+        buf.writeBoolean(p.viewerHasSpider());
     }
 
     private static RoundsScoreHudPayload read(RegistryFriendlyByteBuf buf) {
@@ -80,11 +82,12 @@ public record RoundsScoreHudPayload(
         List<String> perksB = new ArrayList<>(countB);
         for (int i = 0; i < countB; i++) perksB.add(buf.readUtf(48));
         boolean viewerIsA = buf.readBoolean();
+        boolean viewerHasSpider = buf.readBoolean();
         return new RoundsScoreHudPayload(
                 active, mapName, roundNumber, roundsToWin, pointsPerRound,
                 nameA, roundsA, pointsA, List.copyOf(perksA),
                 nameB, roundsB, pointsB, List.copyOf(perksB),
-                viewerIsA
+                viewerIsA, viewerHasSpider
         );
     }
 
