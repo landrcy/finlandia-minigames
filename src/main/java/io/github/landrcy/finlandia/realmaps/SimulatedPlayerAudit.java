@@ -3546,12 +3546,12 @@ public final class SimulatedPlayerAudit {
                     // 7b. Live-verify ALL 9 new v5.8.2 upgrades (Randomizer, Phoenix, Hard to Kill Dwarf + FIXED SCALE,
                     //     Sharp Shooter, Protector, THE MACE, Spider wall-climb/web-pass, Birdy Elytra+ground poison, Level Up)!
                     var origPerksSnapshot = new java.util.LinkedHashMap<>(duelist.pickedPerks);
-                    // Hard to Kill Dwarf: 0.50 scale + shrunken hitbox + 15.0 HP!
+                    // Hard to Kill Dwarf: 0.80 scale (20% smaller) + shrunken hitbox (1.44m) + 15.0 HP!
                     duelist.pickedPerks.clear();
                     duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.HARD_TO_KILL_DWARF, 1);
                     rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
-                    boolean dwarfOk = Math.abs(simPlayer.getScale() - 0.50f) < 0.01f
-                            && simPlayer.getBbHeight() < 1.0f
+                    boolean dwarfOk = Math.abs(simPlayer.getScale() - 0.80f) < 0.01f
+                            && simPlayer.getBbHeight() < 1.55f
                             && Math.abs(simPlayer.getMaxHealth() - 15.0f) < 0.05f;
 
                     // Level Up: 28.0 HP (+4 hearts), 1.10 scale + taller hitbox, +10% move speed!

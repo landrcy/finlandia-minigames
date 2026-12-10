@@ -1,11 +1,15 @@
-# • finlandia • Minigames Mod (`v5.8.2`)
+# • finlandia • Minigames Mod (`v5.8.3`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **ROUNDS (14 Equal-Odds Upgrades & Fixed Body Scaling!)**, **Kit Evolution FFA** (Open **49×49 Stone Baseplate FFA** starting with **Full Leather + Stone Sword & Axe** where every round winner gets Creative Mode + `/enchant` + `/durability` (`/durablity`) to add **ANYTHING** to everyone's shared kit!), **Makers Wars II Newgen/Netherite Market**, **The Pit Permanent Gear Upgrades**, **Bed Wars Netherite & Pink Bouncy Balls**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.1` → **`5.8.2`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.2` → **`5.8.3`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.3`
+- **ROUNDS — `Hard to Kill Dwarf` Balance Tweak ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java))**:
+  - Tuned **`Hard to Kill Dwarf`** from `50%` smaller (`0.50×`) to **`20%` smaller (`0.80×`)** while keeping `-25%` Max HP and `-25%` Damage.
 
 ## What's New in `v5.8.2`
 - **ROUNDS — 9 Brand-New Equal-Odds Upgrades (14 Active Upgrades Total, Zero Rarities, Zero Levels!) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:

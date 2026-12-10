@@ -92,9 +92,9 @@ class RoundsTest {
         var phx = RoundsPerk.computeStats(Map.of(RoundsPerk.PHOENIX, 1), 100);
         assertEquals(1, phx.phoenixRevives());
 
-        // 8. Hard to Kill Dwarf -> 50% smaller (0.50 scale), -25% HP (15.0), -25% dmg (0.75)
+        // 8. Hard to Kill Dwarf -> 20% smaller (0.80 scale), -25% HP (15.0), -25% dmg (0.75)
         var dwarf = RoundsPerk.computeStats(Map.of(RoundsPerk.HARD_TO_KILL_DWARF, 1), 100);
-        assertEquals(0.50, dwarf.effectiveScale(), 1e-6);
+        assertEquals(0.80, dwarf.effectiveScale(), 1e-6);
         assertEquals(15.0, dwarf.effectiveMaxHealth(), 1e-6);
         assertEquals(0.75, dwarf.meleeDamageMultiplier(), 1e-6);
         assertEquals(0.75, dwarf.bowDamageMultiplier(), 1e-6);

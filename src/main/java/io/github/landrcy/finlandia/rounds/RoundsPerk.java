@@ -67,7 +67,7 @@ public enum RoundsPerk {
     HARD_TO_KILL_DWARF(
             "hard_to_kill_dwarf", "Hard to Kill Dwarf", false, Items.IRON_BOOTS,
             "Tiny elusive hitbox",
-            List.of("50% smaller body & hitbox"),
+            List.of("20% smaller body & hitbox"),
             List.of("-25% Max HP", "-25% Damage dealt")
     ),
     SHARP_SHOOTER(
@@ -544,7 +544,7 @@ public enum RoundsPerk {
                     case RANDOMIZER -> randomizerStacks += 1;
                     case PHOENIX -> phoenixRevives += 1;
                     case HARD_TO_KILL_DWARF -> {
-                        scale *= 0.50;
+                        scale *= 0.80;
                         maxHp *= 0.75;
                         meleeDmg *= 0.75;
                         bowDmg *= 0.75;
