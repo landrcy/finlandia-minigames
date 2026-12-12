@@ -1,11 +1,22 @@
-# • finlandia • Minigames Mod (`v5.8.5`)
+# • finlandia • Minigames Mod (`v5.8.6`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (All Losers Draft Perks + 6 Larger FFA Arenas + 6 Watertight 1v1 Arenas + 25 Equal-Odds Upgrades!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (18 Custom Arenas: 12 Compact 1v1 Duel Maps + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 25 Equal-Odds Upgrades!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.4` → **`5.8.5`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.5` → **`5.8.6`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.6`
+- **ROUNDS — 6 Brand-New Pack 2 1v1 Duel Arenas (12 Total 1v1 Maps + 6 Larger FFA Maps = 18 Custom Arenas!) ([`RoundsMap`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsMap.java), [`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java))**:
+  - Kept all 6 watertight classic 1v1 maps AND added all **6 brand-new Pack 2 1v1 maps** to the 1v1 random rotation (zero back-to-back repeats, zero theme overlap!):
+    1. **Pharaoh's Sunken Tomb** (`100% ENCLOSED • EGYPT`) — enclosed stepped pyramid vault, golden sarcophagus dais, Lapis/Gold lotus columns, twin Gilded Anubis sentinels, Hieroglyph balconies & Sub-Tomb Catacomb tunnel.
+    2. **Overgrown Mayan Ziggurat** (`JUNGLE • VERTICAL`) — 3-tier stepped jungle pyramid with 4 grand stairs to the Y=25 Sun-Altar summit, playable hollow inner temple chamber with 4 connected archways, gnarled jungle trees & sealed Jade Cenote reflection pools.
+    3. **Bioluminescent Spore Hollow** (`FANTASY • 2 SPORE PADS`) — contoured mycelium & glowing shroomlight veins, 5 sculpted giant playable mushrooms with canopy bridges, **2 Spore Bounce Pads**, and a Mycelium Root Tunnel.
+    4. **Red-Rock Canyon Trestle** (`WILD WEST • MESA`) — banded terracotta mesa cliffs, soaring wooden railroad trestle with parked ore cart, timber-shored Gold Mine tunnels, Hay Bales, Barrels & vanilla Cacti with Pink Cactus Flowers.
+    5. **Twin Pirate Galleons** (`PIRATE • SHIPS`, void arena) — two sculpted broadside pirate galleons (Crimson-Striped vs Black-Sail Corsair) locked together by 3 wooden boarding gangplanks, broadside cannons, powder barrels & billowing wool sails.
+    6. **Grandmaster's Chessboard Hall** (`100% ENCLOSED • ROYAL`) — enclosed royal bookshelf library centered on a giant 8×8 chessboard with climbable Ivory & Obsidian Rook battlements, crowned King & Queen statues, Pawn cover, Under-Board Passage & hanging golden chandelier.
+  - Added automatic gravity-sand stabilization (`sealFallingSand`) and bottom-to-top deferred Cactus/Cactus Flower placement so zero terrain blocks ever collapse or pop.
 
 ## What's New in `v5.8.5`
 - **ROUNDS — Unlimited Players (Last-Man-Standing FFA) & All Losers Draft Perks ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsScoreHudRenderer`](src/client/java/io/github/landrcy/finlandia/client/RoundsScoreHudRenderer.java))**:

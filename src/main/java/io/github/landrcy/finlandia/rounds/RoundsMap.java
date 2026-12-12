@@ -9,10 +9,11 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * All <b>12 custom ROUNDS arenas</b>:
+ * All <b>18 custom ROUNDS arenas</b>:
  * <ul>
- *   <li><b>6 Compact 1v1 Duel Arenas</b> ({@code multiplayer = false}) — used for 1P/2P matches,
- *       ported from {@code finlandia_roguelike_1v1_maps.html}.</li>
+ *   <li><b>12 Compact 1v1 Duel Arenas</b> ({@code multiplayer = false}) — used for 1P/2P matches:
+ *       6 classic arenas ({@code finlandia_roguelike_1v1_maps.html}) + 6 Pack 2 arenas
+ *       ({@code finlandia_roguelike_1v1_pack2.html}).</li>
  *   <li><b>6 Larger Multi-Player FFA Arenas</b> ({@code multiplayer = true}) — automatically used
  *       for 3+ player matches, ported from {@code finlandia_roguelike_2v2_maps.html}.</li>
  * </ul>
@@ -20,7 +21,7 @@ import java.util.Optional;
  */
 public enum RoundsMap {
 
-    // --- 6 Compact 2-Player Duel Arenas ---
+    // --- 6 Classic Compact 2-Player Duel Arenas ---
     SAKURA_TORII(
             "sakura_torii",
             "Sakura Torii Courtyard",
@@ -73,6 +74,62 @@ public enum RoundsMap {
             ChatFormatting.DARK_PURPLE,
             1280,
             true,
+            false
+    ),
+
+    // --- 6 Pack 2 Compact 2-Player Duel Arenas ---
+    PHARAOH_TOMB(
+            "pharaoh_tomb",
+            "Pharaoh's Sunken Tomb",
+            "100% ENCLOSED • EGYPT",
+            ChatFormatting.GOLD,
+            5120,
+            false,
+            false
+    ),
+    MAYAN_ZIGGURAT(
+            "mayan_ziggurat",
+            "Overgrown Mayan Ziggurat",
+            "JUNGLE • VERTICAL",
+            ChatFormatting.GREEN,
+            5376,
+            false,
+            false
+    ),
+    SPORE_HOLLOW(
+            "spore_hollow",
+            "Bioluminescent Spore Hollow",
+            "FANTASY • 2 SPORE PADS",
+            ChatFormatting.LIGHT_PURPLE,
+            5632,
+            false,
+            false
+    ),
+    CANYON_TRESTLE(
+            "canyon_trestle",
+            "Red-Rock Canyon Trestle",
+            "WILD WEST • MESA",
+            ChatFormatting.GOLD,
+            5888,
+            false,
+            false
+    ),
+    PIRATE_GALLEONS(
+            "pirate_galleons",
+            "Twin Pirate Galleons",
+            "PIRATE • SHIPS",
+            ChatFormatting.RED,
+            6144,
+            true,
+            false
+    ),
+    CHESS_HALL(
+            "chess_hall",
+            "Grandmaster's Chessboard Hall",
+            "100% ENCLOSED • ROYAL",
+            ChatFormatting.YELLOW,
+            6400,
+            false,
             false
     ),
 

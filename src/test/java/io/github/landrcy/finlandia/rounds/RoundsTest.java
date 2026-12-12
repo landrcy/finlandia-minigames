@@ -263,9 +263,9 @@ class RoundsTest {
     }
 
     @Test
-    void twelveCustomArenasHaveDistinctOriginsAndRandomizerNeverRepeatsBackToBack() {
-        assertEquals(12, RoundsMap.values().length);
-        assertEquals(6, RoundsMap.getDuelMaps().size());
+    void eighteenCustomArenasHaveDistinctOriginsAndRandomizerNeverRepeatsBackToBack() {
+        assertEquals(18, RoundsMap.values().length);
+        assertEquals(12, RoundsMap.getDuelMaps().size());
         assertEquals(6, RoundsMap.getMultiplayerMaps().size());
         Set<Integer> origins = new HashSet<>();
         for (RoundsMap m : RoundsMap.values()) {
@@ -275,17 +275,17 @@ class RoundsTest {
 
         RoundsGame game = new RoundsGame(new io.github.landrcy.finlandia.core.PlayerStateStore());
 
-        // 1. 2-Player Duel Pool rotation
+        // 1. 2-Player Duel Pool rotation (12 maps: 6 Classic + 6 Pack 2)
         RoundsMap prev = null;
         Set<RoundsMap> seenDuel = new HashSet<>();
-        for (int i = 0; i < 18; i++) {
+        for (int i = 0; i < 36; i++) {
             RoundsMap next = game.rollNextRandomMap(prev, false);
             assertFalse(next.isMultiplayer(), "2P pool must only pick compact duel arenas");
             assertTrue(next != prev, "Random map per round must never repeat the immediately previous map!");
             seenDuel.add(next);
             prev = next;
         }
-        assertEquals(6, seenDuel.size(), "All 6 compact 2P ROUNDS arenas should appear in rotation");
+        assertEquals(12, seenDuel.size(), "All 12 compact 2P ROUNDS arenas should appear in rotation");
 
         // 2. 3+ Player Larger FFA Pool rotation
         prev = null;
