@@ -134,8 +134,8 @@ class TntFallTest {
         assertEquals(1, TntFallGame.requiredReadyCount(1));
         assertEquals(2, TntFallGame.requiredReadyCount(2));
         assertEquals(2, TntFallGame.requiredReadyCount(3));
-        assertEquals(6, TntFallGame.requiredReadyCount(8));
-        assertEquals(8, TntFallGame.requiredReadyCount(12));
+        assertEquals(5, TntFallGame.requiredReadyCount(8));
+        assertEquals(7, TntFallGame.requiredReadyCount(12));
     }
 
     @Test

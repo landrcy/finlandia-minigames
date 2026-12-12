@@ -149,14 +149,14 @@ public final class BedWarsSession {
     }
 
     /**
-     * Exact integer ceiling of two-thirds of {@code totalPlayers}: {@code ceil(2n / 3)}.
-     * Examples: 1->1, 2->2, 3->2, 4->3, 5->4, 6->4, 7->5, 8->6, 9->6, 16->11.
+     * Strictly more than 50% of {@code totalPlayers}: {@code (totalPlayers / 2) + 1}.
+     * Examples: 1->1, 2->2, 3->2, 4->3, 5->3, 6->4, 7->4, 8->5, 12->7, 16->9.
      */
     public static int requiredReadyCount(int totalPlayers) {
         if (totalPlayers <= 0) {
             return 1;
         }
-        return (2 * totalPlayers + 2) / 3;
+        return (totalPlayers / 2) + 1;
     }
 
     public BedWarsArena getArena() {
@@ -280,7 +280,7 @@ public final class BedWarsSession {
                 .append(Component.literal("★ Ready Up").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
                 .append(Component.literal(" (or /ready) when ready! Need ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(req + "/" + participants.size()).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
-                .append(Component.literal(" players ready (2/3 rounded up).").withStyle(ChatFormatting.GRAY)));
+                .append(Component.literal(" players ready (>50% auto-readies everyone!).").withStyle(ChatFormatting.GRAY)));
 
         evaluateReadyCountdown();
         return true;
@@ -435,7 +435,13 @@ public final class BedWarsSession {
         Vec3 newLobby = arena.getLobbySpawn();
         preferredTeams.entrySet().removeIf(entry -> !newSize.hasTeam(entry.getValue()));
         for (ServerPlayer sp : getOnlineParticipants()) {
-            sp.teleportTo(level, newLobby.x, newLobby.y, newLobby.z, Set.of(), 0.0f, 0.0f, true);
+            boolean alreadyInLobby = sp.level() == level
+                    && Math.abs(sp.getY() - newLobby.y) <= 4.0
+                    && Math.abs(sp.getX() - newLobby.x) <= 9.0
+                    && Math.abs(sp.getZ() - newLobby.z) <= 9.0;
+            if (!alreadyInLobby) {
+                sp.teleportTo(level, newLobby.x, newLobby.y, newLobby.z, Set.of(), sp.getYRot(), sp.getXRot(), true);
+            }
             io.github.landrcy.finlandia.hub.HubItems.replaceHubItem(
                     sp,
                     io.github.landrcy.finlandia.hub.HubItems.ID_MAP_SIZE,
@@ -462,6 +468,21 @@ public final class BedWarsSession {
             return;
         }
         int total = participants.size();
+        if (total >= 2 && readyPlayers.size() * 2 > total && readyPlayers.size() < total) {
+            readyPlayers.addAll(participants);
+            for (ServerPlayer sp : getOnlineParticipants()) {
+                io.github.landrcy.finlandia.hub.HubItems.replaceHubItem(
+                        sp,
+                        io.github.landrcy.finlandia.hub.HubItems.ID_START_GAME,
+                        0,
+                        io.github.landrcy.finlandia.hub.HubItems.createReadyStar(true)
+                );
+            }
+            broadcast(Component.literal("⚡ >50% Ready! Auto-readying everyone (" + total + "/" + total + ")!")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            SoundHelper.playAll(getOnlineParticipants(), SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.4f);
+        }
+
         int ready = readyPlayers.size();
         int req = requiredReadyCount(total);
 

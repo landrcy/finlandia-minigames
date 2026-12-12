@@ -1,11 +1,25 @@
-# • finlandia • Minigames Mod (`v5.8.4`)
+# • finlandia • Minigames Mod (`v5.8.5`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **ROUNDS (25 Equal-Odds Upgrades, 2× Giant Sword, Bouncy Players & 1-Heart Min HP Floor!)**, **Kit Evolution FFA**, **Makers Wars II Newgen/Netherite Market**, **The Pit Permanent Gear Upgrades**, **Bed Wars Netherite & Pink Bouncy Balls**, **12 Bed Wars Maps** & **13 SkyWars Maps**, **FFA**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (All Losers Draft Perks + 6 Larger FFA Arenas + 6 Watertight 1v1 Arenas + 25 Equal-Odds Upgrades!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.3` → **`5.8.4`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.4` → **`5.8.5`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.5`
+- **ROUNDS — Unlimited Players (Last-Man-Standing FFA) & All Losers Draft Perks ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsScoreHudRenderer`](src/client/java/io/github/landrcy/finlandia/client/RoundsScoreHudRenderer.java))**:
+  - Removed the 2-player cap — **as many players as join** now fight simultaneously in ROUNDS!
+  - **Only ONE Winner**: each point is Last-Man-Standing (eliminated fighters shatter into color-coded VFX shards and watch from the glass sky-deck until 1 survivor wins the point).
+  - **All Losers Get Perks**: after every round, **every fighter except the round winner** drafts Upgrade Cards!
+  - Upgraded the left-side **ROUNDS Circle Scoreboard HUD** to render all N fighters with unique signature colors (auto-compacting cleanly for 4+ players).
+- **ROUNDS — 6 Brand-New Larger FFA Arenas (`3+` Players) & 2P Water/Lava Fixes ([`RoundsMap`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsMap.java), [`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java))**:
+  - Matches with **`3+` players** automatically rotate randomly (no back-to-back repeats) through **6 new larger FFA arenas**: **Orbital Space Station**, **The Matrix Construct**, **Neon Cyberpunk Rooftops** (4 Boost Pads), **Sunken Atlantis Sanctum**, **Steampunk Airship Dock**, and **Boreal Glacial Canyon** (2 Ice Geyser Pads).
+  - **2P Map Fixes**: Fixed glitching/leaking water in **Amethyst Crystal Cavern**, leaking lava in **Infernal Foundry Spire**, and culvert proximity in **Sakura Torii Courtyard**, plus added a global automatic **Fluid Containment Seal** guaranteeing **zero water/lava leaks** across all 12 arenas!
+- **Auto-Ready When `>50%` Are Ready Across All Games**:
+  - Across **Bed Wars**, **SkyWars**, **Pillars of Fortune**, **TNT Fall**, **Advancement Hunters**, and **Manhunt**, whenever strictly **more than 50%** of lobby players are readied up (on `/ready`, Ready Star click, or player leave), **everyone else is automatically readied up** and the match starts immediately!
+- **Stay-Open Non-Warping Map Selector Menus**:
+  - Clicking maps in **Bed Wars Map Selector**, **Bed Wars Mode Selector**, **SkyWars Map Selector**, and **TNT Fall Map Selector** now keeps your menu window smoothly open with live glowing selection refresh — and no longer warps players who are already standing in the waiting lobby!
 
 ## What's New in `v5.8.4`
 - **ROUNDS — Stacked Health-Down Floor (`1` Full Heart Minimum) & 11 Brand-New Equal-Odds Upgrades (`25` Active Total, Zero Rarities, Zero Levels!) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:

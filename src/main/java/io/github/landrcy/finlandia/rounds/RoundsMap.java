@@ -3,21 +3,31 @@ package io.github.landrcy.finlandia.rounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
 /**
- * The 6 custom compact 1v1 roguelike duel arenas for <b>ROUNDS</b>, ported faithfully from
- * {@code finlandia_roguelike_1v1_maps.html}. Each round selects a random map from this pool!
+ * All <b>12 custom ROUNDS arenas</b>:
+ * <ul>
+ *   <li><b>6 Compact 1v1 Duel Arenas</b> ({@code multiplayer = false}) — used for 1P/2P matches,
+ *       ported from {@code finlandia_roguelike_1v1_maps.html}.</li>
+ *   <li><b>6 Larger Multi-Player FFA Arenas</b> ({@code multiplayer = true}) — automatically used
+ *       for 3+ player matches, ported from {@code finlandia_roguelike_2v2_maps.html}.</li>
+ * </ul>
+ * Each round picks a random arena from the matching pool with zero back-to-back repeats!
  */
 public enum RoundsMap {
 
+    // --- 6 Compact 2-Player Duel Arenas ---
     SAKURA_TORII(
             "sakura_torii",
             "Sakura Torii Courtyard",
             "BASIC • OPEN",
             ChatFormatting.LIGHT_PURPLE,
             0,
+            false,
             false
     ),
     GOTHIC_CATHEDRAL(
@@ -26,6 +36,7 @@ public enum RoundsMap {
             "100% ENCLOSED",
             ChatFormatting.DARK_PURPLE,
             256,
+            false,
             false
     ),
     SKY_BRIDGES(
@@ -34,7 +45,8 @@ public enum RoundsMap {
             "ISLANDS + BRIDGES",
             ChatFormatting.AQUA,
             512,
-            true
+            true,
+            false
     ),
     AMETHYST_CAVERN(
             "amethyst_cavern",
@@ -42,6 +54,7 @@ public enum RoundsMap {
             "100% ENCLOSED CAVE",
             ChatFormatting.LIGHT_PURPLE,
             768,
+            false,
             false
     ),
     FOUNDRY_SPIRE(
@@ -50,6 +63,7 @@ public enum RoundsMap {
             "CRAZY • 3-TIER + BOUNCE PADS",
             ChatFormatting.RED,
             1024,
+            false,
             false
     ),
     VOID_SANCTUM(
@@ -58,10 +72,75 @@ public enum RoundsMap {
             "CRAZY • SPLIT VOID + JUMP PADS",
             ChatFormatting.DARK_PURPLE,
             1280,
+            true,
+            false
+    ),
+
+    // --- 6 Larger Multi-Player FFA Arenas (3+ Players) ---
+    SPACE_STATION(
+            "space_station",
+            "Orbital Space Station",
+            "SPACE • LARGER FFA",
+            ChatFormatting.AQUA,
+            2048,
+            false,
+            true
+    ),
+    MATRIX_CONSTRUCT(
+            "matrix_construct",
+            "The Matrix Construct",
+            "MATRIX • LARGER FFA",
+            ChatFormatting.GREEN,
+            2560,
+            false,
+            true
+    ),
+    CYBERPUNK_ROOFTOPS(
+            "cyberpunk_rooftops",
+            "Neon Cyberpunk Rooftops",
+            "CYBERPUNK • 4 BOOST PADS",
+            ChatFormatting.LIGHT_PURPLE,
+            3072,
+            true,
+            true
+    ),
+    ATLANTIS_SANCTUM(
+            "atlantis_sanctum",
+            "Sunken Atlantis Sanctum",
+            "ATLANTIS • OCEAN DOME",
+            ChatFormatting.DARK_AQUA,
+            3584,
+            false,
+            true
+    ),
+    STEAMPUNK_AIRSHIP(
+            "steampunk_airship",
+            "Steampunk Airship Dock",
+            "STEAMPUNK • SKYPORT FFA",
+            ChatFormatting.GOLD,
+            4096,
+            true,
+            true
+    ),
+    GLACIAL_CANYON(
+            "glacial_canyon",
+            "Boreal Glacial Canyon",
+            "FROST • 2 GEYSER PADS",
+            ChatFormatting.AQUA,
+            4608,
+            false,
             true
     );
 
     public static final int BASE_ORIGIN_Y = 80; // Blueprint Y=20 maps cleanly to world Y=100
+
+    private static final List<RoundsMap> DUEL_MAPS = Arrays.stream(values())
+            .filter(m -> !m.multiplayer)
+            .toList();
+
+    private static final List<RoundsMap> MULTIPLAYER_MAPS = Arrays.stream(values())
+            .filter(m -> m.multiplayer)
+            .toList();
 
     private final String id;
     private final String displayName;
@@ -69,14 +148,24 @@ public enum RoundsMap {
     private final ChatFormatting color;
     private final int originX;
     private final boolean voidArena;
+    private final boolean multiplayer;
 
-    RoundsMap(String id, String displayName, String styleBadge, ChatFormatting color, int originX, boolean voidArena) {
+    RoundsMap(
+            String id,
+            String displayName,
+            String styleBadge,
+            ChatFormatting color,
+            int originX,
+            boolean voidArena,
+            boolean multiplayer
+    ) {
         this.id = id;
         this.displayName = displayName;
         this.styleBadge = styleBadge;
         this.color = color;
         this.originX = originX;
         this.voidArena = voidArena;
+        this.multiplayer = multiplayer;
     }
 
     public String getId() {
@@ -101,6 +190,18 @@ public enum RoundsMap {
 
     public boolean isVoidArena() {
         return voidArena;
+    }
+
+    public boolean isMultiplayer() {
+        return multiplayer;
+    }
+
+    public static List<RoundsMap> getDuelMaps() {
+        return DUEL_MAPS;
+    }
+
+    public static List<RoundsMap> getMultiplayerMaps() {
+        return MULTIPLAYER_MAPS;
     }
 
     public static Optional<RoundsMap> fromName(String raw) {

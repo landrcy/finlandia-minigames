@@ -11,6 +11,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CopperBulbBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -28,20 +29,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Faithful native Java MC 26.3 builder for all <b>6 custom ROUNDS 1v1 Arenas</b> from
- * {@code finlandia_roguelike_1v1_maps.html}:
- * <ol>
- *   <li><b>Sakura Torii Courtyard</b> — Clean open Japanese Zen courtyard, Koi Pond, Grand Torii Gate, Sub-Pond Culvert</li>
- *   <li><b>Obsidian Vaulted Cathedral</b> — 100% enclosed Gothic cathedral with stained-glass rose windows, balconies &amp; Under-Nave Crypt</li>
- *   <li><b>Sky-Archipelago Bridges</b> — 5 floating marble/timber islands linked by 6 arched bridges over the open void</li>
- *   <li><b>Amethyst Crystal Cavern</b> — 100% enclosed 3-layer Obsidian/Calcite/Amethyst geode dome with diagonal crystal spikes</li>
- *   <li><b>Infernal Foundry Spire</b> — 3-tier vertical volcanic foundry with Lava Crucible, Sky Catwalk Ring &amp; 4 Slime Updraft Pads</li>
- *   <li><b>Shattered Void Sanctum</b> — 5 fractured End/Purpur void islands, central Monolith Gate &amp; 4 Slime Void-Jump Pads</li>
- * </ol>
+ * Faithful native Java MC 26.3 builder for all <b>12 custom ROUNDS Arenas</b>:
+ * <ul>
+ *   <li><b>6 Compact 1v1 Duel Arenas</b> ({@code finlandia_roguelike_1v1_maps.html}):
+ *       Sakura Torii, Obsidian Cathedral, Sky-Archipelago Bridges, Amethyst Cavern, Foundry Spire, Void Sanctum.</li>
+ *   <li><b>6 Larger Multi-Player FFA Arenas (3+ Players)</b> ({@code finlandia_roguelike_2v2_maps.html}):
+ *       Orbital Space Station, The Matrix Construct, Neon Cyberpunk Rooftops, Sunken Atlantis Sanctum,
+ *       Steampunk Airship Dock, Boreal Glacial Canyon.</li>
+ * </ul>
  */
 public final class RoundsArenaBuilder {
 
-    public static final int LOBBY_OFFSET_Y = 48; // World Y=128 (safely above all 6 maps' tallest roofs/spires!)
+    public static final int LOBBY_OFFSET_Y = 50; // World Y=130 (safely above all 12 maps' tallest domes & airships!)
 
     private static final int SH_FULL = 0;
     private static final int SH_SLAB_BOT = 1;
@@ -57,7 +56,7 @@ public final class RoundsArenaBuilder {
     private static final int SH_WALL = 11;
     private static final int SH_FENCE = 12;
 
-    // Exact block palette IDs matching finlandia_roguelike_1v1_maps.html
+    // Exact block palette IDs matching both 1v1 and Larger FFA HTML packs
     private static final int AIR = 0;
     private static final int DEEPSLATE = 1, DEEPSLATE_BRICKS = 2, DEEPSLATE_TILES = 3;
     private static final int STONE = 4, COBBLE = 5, MOSSY_COBBLE = 6, ANDESITE = 7;
@@ -81,6 +80,22 @@ public final class RoundsArenaBuilder {
     private static final int IRON_BARS = 66, CHAIN = 67, SLIME_BLOCK = 68;
     private static final int GLASS_AMBER = 69, GLASS_CYAN = 70, GLASS_PURPLE = 71, GLASS_ROSE = 72;
     private static final int SPAWN_P1 = 73, SPAWN_P2 = 74, RELIC_CORE = 75, WOOL_RED = 76, WOOL_GOLD = 77;
+    // Extended vanilla MC 26.3 blocks for the 6 Larger FFA Arenas
+    private static final int SMOOTH_QUARTZ = 78, DIORITE = 79, LODESTONE = 80, SMOOTH_STONE = 81;
+    private static final int LAPIS_BLOCK = 82, BEACON = 83, COBBLED_DEEPSLATE = 84, POLISHED_DEEPSLATE = 85;
+    private static final int CRACKED_DEEPSLATE_BRICKS = 86, TUFF = 87, CHISELED_TUFF_BRICKS = 88;
+    private static final int POLISHED_BLACKSTONE_BRICKS = 89, CRACKED_POLISHED_BLACKSTONE_BRICKS = 90;
+    private static final int SCULK = 91, SCULK_CATALYST = 92, EMERALD_BLOCK = 93, OBSERVER = 94;
+    private static final int BLAST_FURNACE = 95, DIAMOND_BLOCK = 96, REDSTONE_BLOCK = 97;
+    private static final int BLACK_CONCRETE = 98, GRAY_CONCRETE = 99, GRAY_CONCRETE_POWDER = 100, LIGHT_GRAY_CONCRETE = 101;
+    private static final int CYAN_CONCRETE = 102, MAGENTA_CONCRETE = 103, YELLOW_CONCRETE = 104, RED_CONCRETE = 105;
+    private static final int LIGHT_BLUE_CONCRETE = 106, WHITE_WOOL = 107, RED_TERRACOTTA = 108, SMOOTH_SANDSTONE = 109;
+    private static final int PRISMARINE = 110, BRAIN_CORAL_BLOCK = 111, TUBE_CORAL_BLOCK = 112, HORN_CORAL_BLOCK = 113;
+    private static final int CUT_COPPER = 114, EXPOSED_COPPER = 115, WEATHERED_COPPER = 116, OXIDIZED_CUT_COPPER = 117;
+    private static final int COPPER_GRATE = 118, COPPER_BULB = 119, RAW_GOLD_BLOCK = 120, BRICKS = 121;
+    private static final int SNOW_BLOCK = 122, PACKED_ICE = 123, BLUE_ICE = 124, SPRUCE_LEAVES = 125;
+    private static final int VERDANT_FROGLIGHT = 126, PEARLESCENT_FROGLIGHT = 127, OCHRE_FROGLIGHT = 128;
+    private static final int GLASS_LIGHT_BLUE = 129, GLASS_LIME = 130, GLASS_GREEN = 131, GLASS_GRAY = 132, GLASS_MAGENTA = 133;
 
     public record BuiltArena(
             RoundsMap map,
@@ -89,6 +104,8 @@ public final class RoundsArenaBuilder {
             float yawA,
             Vec3 spawnB,
             float yawB,
+            List<Vec3> spawns,
+            List<Float> spawnYaws,
             Vec3 lobbySpawn,
             List<ArenaLaunchPad> launchPads,
             int minX,
@@ -105,6 +122,30 @@ public final class RoundsArenaBuilder {
 
         public AABB arenaBounds() {
             return new AABB(minX - 6, minY - 6, minZ - 6, maxX + 7, maxY + 14, maxZ + 7);
+        }
+
+        /** Returns the exact spawn position for fighter index {@code idx} (supports 1..N players!). */
+        public Vec3 spawnForIndex(int idx) {
+            if (spawns == null || spawns.isEmpty()) {
+                return (idx % 2 == 0) ? spawnA : spawnB;
+            }
+            int baseIdx = Math.floorMod(idx, spawns.size());
+            Vec3 base = spawns.get(baseIdx);
+            int lap = idx / spawns.size();
+            if (lap <= 0) {
+                return base;
+            }
+            // Subtle offset within the 3×3 spawn plinth when more fighters than spawn pads join (5+ players!)
+            double ang = (lap * 1.57079632679) + (baseIdx * 0.78539816339);
+            return base.add(Math.cos(ang) * 0.75, 0.0, Math.sin(ang) * 0.75);
+        }
+
+        /** Returns the exact facing yaw for fighter index {@code idx}. */
+        public float yawForIndex(int idx) {
+            if (spawnYaws == null || spawnYaws.isEmpty()) {
+                return (idx % 2 == 0) ? yawA : yawB;
+            }
+            return spawnYaws.get(Math.floorMod(idx, spawnYaws.size()));
         }
     }
 
@@ -126,13 +167,15 @@ public final class RoundsArenaBuilder {
     private record TunnelPal(int floor, int floorAlt, int wall, int ceil, int rib, int light) {}
 
     /**
-     * In-memory voxel canvas matching the exact blueprint coordinates (X, Y=1..42, Z),
-     * then flushed cleanly in a single pass with proper MC 26.3 states &amp; hanging lanterns!
+     * In-memory voxel canvas matching the exact blueprint coordinates (X, Y=1..46, Z),
+     * then flushed cleanly in a single pass with proper MC 26.3 states, fluid containment &amp; hanging lanterns!
      */
     private static final class Canvas {
         final BlockPos origin;
-        final Map<Long, Integer> voxels = new HashMap<>(24_576);
+        final Map<Long, Integer> voxels = new HashMap<>(49_152);
         final List<ArenaLaunchPad> pads = new ArrayList<>();
+        final List<Vec3> spawns = new ArrayList<>();
+        final List<Float> spawnYaws = new ArrayList<>();
         Vec3 spawnA = Vec3.ZERO;
         Vec3 spawnB = Vec3.ZERO;
         float yawA = -90.0f;
@@ -166,6 +209,10 @@ public final class RoundsArenaBuilder {
             return voxels.getOrDefault(pack(x, y, z), 0) & 0xFF;
         }
 
+        int getShape(int x, int y, int z) {
+            return (voxels.getOrDefault(pack(x, y, z), 0) >>> 8) & 0xFF;
+        }
+
         void fillBox(int x0, int y0, int z0, int x1, int y1, int z1, int blk) {
             fillBox(x0, y0, z0, x1, y1, z1, blk, SH_FULL);
         }
@@ -181,6 +228,10 @@ public final class RoundsArenaBuilder {
                     }
                 }
             }
+        }
+
+        int pickTex(int x, int y, int z, int seed, int[] arr) {
+            return arr[Math.min(arr.length - 1, (int) (hash3(x, y, z, seed) * arr.length))];
         }
 
         void buildFloatingIsland(int cx, int topY, int cz, double rad, int depth, TopFn topFn, SubFn subFn, SubFn deepFn, int seed) {
@@ -264,6 +315,24 @@ public final class RoundsArenaBuilder {
             }
         }
 
+        void buildStairRamp(int x0, int z0, int dirX, int dirZ, int y0, int y1, int halfW, int stairBlk, int sideBlk) {
+            int steps = Math.abs(y1 - y0);
+            int up = y1 > y0 ? 1 : -1;
+            int stShape = up > 0
+                    ? (dirX > 0 ? SH_STAIR_E : (dirX < 0 ? SH_STAIR_W : (dirZ > 0 ? SH_STAIR_S : SH_STAIR_N)))
+                    : (dirX > 0 ? SH_STAIR_W : (dirX < 0 ? SH_STAIR_E : (dirZ > 0 ? SH_STAIR_N : SH_STAIR_S)));
+            int rtX = -dirZ, rtZ = dirX;
+            for (int i = 0; i <= steps; i++) {
+                int cx = x0 + dirX * i, cz = z0 + dirZ * i, sy = y0 + up * i;
+                for (int w = -halfW; w <= halfW; w++) {
+                    int bx = cx + rtX * w, bz = cz + rtZ * w;
+                    fillBox(bx, Math.min(y0, sy) - 1, bz, bx, sy - 1, bz, sideBlk);
+                    setB(bx, sy, bz, stairBlk, (i == 0 || i == steps) ? SH_FULL : stShape);
+                    for (int h = 1; h <= 3; h++) setB(bx, sy + h, bz, AIR);
+                }
+            }
+        }
+
         void buildArchedBridge(int x0, int y0, int z0, int x1, int y1, int z1, double halfW, double archH,
                                int deckBlk, int trimBlk, int railBlk, int lightBlk) {
             double dist = Math.hypot(x1 - x0, z1 - z0);
@@ -285,7 +354,6 @@ public final class RoundsArenaBuilder {
                     boolean isEdge = Math.abs(w) == hw;
                     setB(wx, by, wz, isEdge ? trimBlk : deckBlk);
                     deckTiles.add(pack(wx, by, wz));
-                    // Guarantee 3 blocks of clean headroom above every bridge tile
                     for (int h = 1; h <= 3; h++) {
                         if (!deckTiles.contains(pack(wx, by + h, wz))) {
                             setB(wx, by + h, wz, AIR);
@@ -384,6 +452,25 @@ public final class RoundsArenaBuilder {
             }
         }
 
+        void buildSnowPine(int cx, int baseY, int cz, int h) {
+            for (int y = 1; y <= h; y++) setB(cx, baseY + y, cz, SPRUCE_WOOD);
+            for (int dy = 0; dy <= 5; dy++) {
+                double r = dy >= 4 ? 0.6 : (dy >= 2 ? 1.6 : 2.3);
+                int wy = baseY + h - 3 + dy;
+                for (int dx = -2; dx <= 2; dx++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        if (Math.hypot(dx, dz) <= r && getB(cx + dx, wy, cz + dz) == AIR) {
+                            setB(cx + dx, wy, cz + dz, SPRUCE_LEAVES);
+                            if (dy >= 3 && getB(cx + dx, wy + 1, cz + dz) == AIR && (Math.abs(dx) + Math.abs(dz) <= 1)) {
+                                setB(cx + dx, wy + 1, cz + dz, SNOW_BLOCK, SH_SLAB_BOT);
+                            }
+                        }
+                    }
+                }
+            }
+            setB(cx, baseY + h + 3, cz, SPRUCE_LEAVES);
+        }
+
         void placeSlimeBouncePad(int x, int y, int z, int destX, int destY, int destZ, int arcPeak,
                                  int rimBlk, String label, ChatFormatting col) {
             for (int dx = -1; dx <= 1; dx++) {
@@ -410,6 +497,67 @@ public final class RoundsArenaBuilder {
             this.spawnB = new Vec3(origin.getX() + x2 + 0.5, origin.getY() + y2 + 1.0, origin.getZ() + z2 + 0.5);
             this.yawA = faceYaw(x1, z1, x2, z2);
             this.yawB = faceYaw(x2, z2, x1, z1);
+            this.spawns.clear();
+            this.spawnYaws.clear();
+            this.spawns.add(spawnA);
+            this.spawns.add(spawnB);
+            this.spawnYaws.add(yawA);
+            this.spawnYaws.add(yawB);
+        }
+
+        void placeFFASpawns(int[][] pts, int trimBlk) {
+            int[] centerBlocks = {DIAMOND_BLOCK, REDSTONE_BLOCK, EMERALD_BLOCK, GOLD_BLOCK};
+            this.spawns.clear();
+            this.spawnYaws.clear();
+            for (int i = 0; i < pts.length; i++) {
+                int sx = pts[i][0], sy = pts[i][1], sz = pts[i][2];
+                fillBox(sx - 1, sy, sz - 1, sx + 1, sy, sz + 1, trimBlk);
+                setB(sx, sy, sz, centerBlocks[i % centerBlocks.length]);
+                fillBox(sx - 1, sy + 1, sz - 1, sx + 1, sy + 3, sz + 1, AIR);
+                Vec3 pos = new Vec3(origin.getX() + sx + 0.5, origin.getY() + sy + 1.0, origin.getZ() + sz + 0.5);
+                float yaw = faceYaw(sx, sz, 0, 0);
+                this.spawns.add(pos);
+                this.spawnYaws.add(yaw);
+            }
+            if (!spawns.isEmpty()) {
+                this.spawnA = spawns.get(0);
+                this.yawA = spawnYaws.get(0);
+                this.spawnB = spawns.size() > 1 ? spawns.get(1) : spawnA;
+                this.yawB = spawnYaws.size() > 1 ? spawnYaws.get(1) : yawA;
+            }
+        }
+
+        /**
+         * Global watertight containment pass: ensures NO {@code WATER} or {@code LAVA} voxel is ever
+         * horizontally adjacent to or directly above {@code AIR} or a non-full leaky shape!
+         */
+        void sealFluidLeaks(int wallSealBlock) {
+            List<int[]> fluids = new ArrayList<>();
+            for (var entry : voxels.entrySet()) {
+                int blk = entry.getValue() & 0xFF;
+                if (blk == WATER || blk == LAVA) {
+                    long packed = entry.getKey();
+                    int rx = (int) ((packed >>> 32) & 0xFFFFL) - 256;
+                    int ry = (int) ((packed >>> 16) & 0xFFFFL) - 256;
+                    int rz = (int) (packed & 0xFFFFL) - 256;
+                    fluids.add(new int[]{rx, ry, rz});
+                }
+            }
+            int[][] dirs = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}};
+            for (int[] f : fluids) {
+                for (int[] d : dirs) {
+                    int nx = f[0] + d[0], ny = f[1] + d[1], nz = f[2] + d[2];
+                    int nb = getB(nx, ny, nz);
+                    int nshp = getShape(nx, ny, nz);
+                    boolean leaky = (nb == AIR)
+                            || (nb != WATER && nb != LAVA && (nshp != SH_FULL
+                                || nb == LILY_PAD || nb == LANTERN || nb == SOUL_LANTERN
+                                || nb == IRON_BARS || nb == CHAIN || nb == COPPER_GRATE));
+                    if (leaky) {
+                        setB(nx, ny, nz, wallSealBlock, SH_FULL);
+                    }
+                }
+            }
         }
 
         private static float faceYaw(int fx, int fz, int tx, int tz) {
@@ -427,9 +575,12 @@ public final class RoundsArenaBuilder {
         int oy = origin.getY();
         int oz = origin.getZ();
 
+        int chunkR = map.isMultiplayer() ? 34 : 24;
+        int clearR = map.isMultiplayer() ? 31 : 22;
+
         // Force-load chunks covering the full arena + spectator deck
-        for (int cx = (ox - 24) >> 4; cx <= (ox + 24) >> 4; cx++) {
-            for (int cz = (oz - 24) >> 4; cz <= (oz + 24) >> 4; cz++) {
+        for (int cx = (ox - chunkR) >> 4; cx <= (ox + chunkR) >> 4; cx++) {
+            for (int cz = (oz - chunkR) >> 4; cz <= (oz + chunkR) >> 4; cz++) {
                 level.getChunk(cx, cz, ChunkStatus.FULL, true);
             }
         }
@@ -437,8 +588,8 @@ public final class RoundsArenaBuilder {
         // Clear any old blocks in this map's box
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
-        for (int x = ox - 22; x <= ox + 22; x++) {
-            for (int z = oz - 22; z <= oz + 22; z++) {
+        for (int x = ox - clearR; x <= ox + clearR; x++) {
+            for (int z = oz - clearR; z <= oz + clearR; z++) {
                 for (int y = oy + 4; y <= oy + LOBBY_OFFSET_Y + 6; y++) {
                     if (!level.getBlockState(cursor.set(x, y, z)).isAir()) {
                         level.setBlock(cursor, air, GalleryVoxelKit.FAST_FLAGS);
@@ -455,7 +606,22 @@ public final class RoundsArenaBuilder {
             case AMETHYST_CAVERN -> buildAmethystCavern(c);
             case FOUNDRY_SPIRE -> buildFoundrySpire(c);
             case VOID_SANCTUM -> buildVoidSanctum(c);
+            case SPACE_STATION -> buildSpaceStation(c);
+            case MATRIX_CONSTRUCT -> buildMatrixConstruct(c);
+            case CYBERPUNK_ROOFTOPS -> buildCyberpunkRooftops(c);
+            case ATLANTIS_SANCTUM -> buildAtlantisSanctum(c);
+            case STEAMPUNK_AIRSHIP -> buildSteampunkAirship(c);
+            case GLACIAL_CANYON -> buildGlacialCanyon(c);
         }
+
+        // Automatic Water/Lava Containment Pass: guarantees ZERO fluid leaks across all 12 arenas!
+        int sealBlk = switch (map) {
+            case AMETHYST_CAVERN -> CALCITE;
+            case FOUNDRY_SPIRE -> OBSIDIAN;
+            case ATLANTIS_SANCTUM -> DARK_PRISMARINE;
+            default -> STONE_BRICKS;
+        };
+        c.sealFluidLeaks(sealBlk);
 
         // Flush canvas voxels to ServerLevel (pass 1: solid/non-lantern blocks, pass 2: lanterns/lily pads so support exists!)
         List<long[]> deferred = new ArrayList<>();
@@ -466,6 +632,14 @@ public final class RoundsArenaBuilder {
             int rx = (int) ((packed >>> 32) & 0xFFFFL) - 256;
             int ry = (int) ((packed >>> 16) & 0xFFFFL) - 256;
             int rz = (int) (packed & 0xFFFFL) - 256;
+            int wx = ox + rx, wy = oy + ry, wz = oz + rz;
+            if (wx < minX) minX = wx;
+            if (wx > maxX) maxX = wx;
+            if (wy < minY) minY = wy;
+            if (wy > maxY) maxY = wy;
+            if (wz < minZ) minZ = wz;
+            if (wz > maxZ) maxZ = wz;
+
             int val = entry.getValue();
             int blk = val & 0xFF;
             int shp = (val >>> 8) & 0xFF;
@@ -475,7 +649,7 @@ public final class RoundsArenaBuilder {
                 continue;
             }
             BlockState state = resolveState(blk, shp, false);
-            GalleryVoxelKit.setState(level, ox + rx, oy + ry, oz + rz, state);
+            GalleryVoxelKit.setState(level, wx, wy, wz, state);
         }
 
         for (long[] d : deferred) {
@@ -517,6 +691,8 @@ public final class RoundsArenaBuilder {
                 origin,
                 c.spawnA, c.yawA,
                 c.spawnB, c.yawB,
+                List.copyOf(c.spawns),
+                List.copyOf(c.spawnYaws),
                 lobbySpawn,
                 List.copyOf(c.pads),
                 minX, maxX, minY, maxY, minZ, maxZ,
@@ -581,14 +757,14 @@ public final class RoundsArenaBuilder {
             if (Math.abs(pt[1]) >= 6) c.setB(pt[0], 19, pt[1], LILY_PAD);
         }
 
-        // Sub-Pond Stone Culvert Tunnels (Y=13..16)
+        // Sub-Pond Stone Culvert Tunnels (Y=13..16, safely below Y=18 Koi Pond with watertight Y=17 ceiling!)
         TunnelPal tunPal = new TunnelPal(STONE_BRICKS, MOSSY_COBBLE, DEEPSLATE_BRICKS, STONE_BRICKS, DARK_OAK_PLANKS, LANTERN);
         c.carveTunnel(-8, -9, 8, -9, 13, tunPal);
         c.carveTunnel(-8,  9, 8,  9, 13, tunPal);
-        c.carveTunnelStair(-12, -9,  1, 0, c.getH(topMap, -12, -9), 13, STONE_BRICKS, DEEPSLATE_BRICKS);
-        c.carveTunnelStair( 12, -9, -1, 0, c.getH(topMap,  12, -9), 13, STONE_BRICKS, DEEPSLATE_BRICKS);
-        c.carveTunnelStair(-12,  9,  1, 0, c.getH(topMap, -12,  9), 13, STONE_BRICKS, DEEPSLATE_BRICKS);
-        c.carveTunnelStair( 12,  9, -1, 0, c.getH(topMap,  12,  9), 13, STONE_BRICKS, DEEPSLATE_BRICKS);
+        c.carveTunnelStair(-13, -9,  1, 0, 19, 13, STONE_BRICKS, DEEPSLATE_BRICKS);
+        c.carveTunnelStair( 13, -9, -1, 0, 19, 13, STONE_BRICKS, DEEPSLATE_BRICKS);
+        c.carveTunnelStair(-13,  9,  1, 0, 19, 13, STONE_BRICKS, DEEPSLATE_BRICKS);
+        c.carveTunnelStair( 13,  9, -1, 0, 19, 13, STONE_BRICKS, DEEPSLATE_BRICKS);
 
         // Arched Japanese Timber & Crimson Footbridge across Mid
         for (int x = -4; x <= 4; x++) {
@@ -893,28 +1069,30 @@ public final class RoundsArenaBuilder {
                 }
             }
         }
-        // Central subterranean glowing crystal pool + center stepping stone (watertight floor at Y=17!)
+        // Deep Crystal Fissure Cross-Tunnel (floorY=13, headroom Y=14..16, solid Y=17 ceiling; stairs end at ±5 strictly outside the pool!)
+        TunnelPal tunPal = new TunnelPal(OBSIDIAN, AMETHYST_BLOCK, DEEPSLATE, CALCITE, AMETHYST_BLOCK, AMETHYST_GLOW);
+        c.carveTunnel(-5, 0, 5, 0, 13, tunPal);
+        c.carveTunnel(0, -5, 0, 5, 13, tunPal);
+        c.carveTunnelStair(-11, 0,  1, 0, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair( 11, 0, -1, 0, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(0, -11, 0,  1, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(0,  11, 0, -1, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+
+        // Central subterranean glowing crystal pool + center stepping stone (re-sealed AFTER tunnels for 100% watertightness!)
         for (int dx = -4; dx <= 4; dx++) {
             for (int dz = -4; dz <= 4; dz++) {
                 double dist = Math.hypot(dx, dz);
                 if (dist <= 3.6) {
                     c.setB(dx, 17, dz, ((Math.abs(dx) + Math.abs(dz)) & 1) == 0 ? SEA_LANTERN : AMETHYST_GLOW);
-                } else if (dist <= 4.4) {
+                    c.setB(dx, 18, dz, WATER);
+                } else if (dist <= 4.6) {
+                    c.setB(dx, 17, dz, DEEPSLATE);
                     c.setB(dx, 18, dz, CALCITE);
                 }
             }
         }
         c.fillBox(-1, 18, -1, 1, 18, 1, CALCITE);
         c.setB(0, 18, 0, AMETHYST_GLOW);
-
-        // Deep Crystal Fissure Cross-Tunnel (cleanly enters inside the open cavern at ±10, never blocked by dome wall!)
-        TunnelPal tunPal = new TunnelPal(OBSIDIAN, AMETHYST_BLOCK, DEEPSLATE, CALCITE, AMETHYST_BLOCK, AMETHYST_GLOW);
-        c.carveTunnel(-6, 0, 6, 0, 13, tunPal);
-        c.carveTunnel(0, -6, 0, 6, 13, tunPal);
-        c.carveTunnelStair(-10, 0,  1, 0, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair( 10, 0, -1, 0, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair(0, -10, 0,  1, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair(0,  10, 0, -1, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
 
         // Diagonal 3D Amethyst Crystal Spikes + Hanging Stalactites
         c.buildCrystalSpike(-6, 19, -5,  0.42, 0.85,  0.32, 6.2, 1.35, AMETHYST_BLOCK, AMETHYST_GLOW);
@@ -972,15 +1150,15 @@ public final class RoundsArenaBuilder {
             }
         }
 
-        // Tier 1: Sub-Floor Smelter Ring Tunnel (strictly inside R=17 at ±10 with sealed Obsidian walls — zero void leaks!)
+        // Tier 1: Sub-Floor Smelter Ring Tunnel at ±12 (strictly outside the d < 10.2 Lava Crucible — zero lava leaks!)
         TunnelPal tunPal = new TunnelPal(POLISHED_BLACKSTONE, GILDED_BLACKSTONE, OBSIDIAN, DEEPSLATE_BRICKS, RED_NETHER_BRICKS, SHROOMLIGHT);
-        c.carveTunnel(-10, -10, 10, -10, 12, tunPal);
-        c.carveTunnel(-10,  10, 10,  10, 12, tunPal);
-        c.carveTunnel(-10, -10, -10, 10, 12, tunPal);
-        c.carveTunnel( 10, -10,  10, 10, 12, tunPal);
-        // Clean North & South stairs safely clear of all 4 Slime Bounce Pads and the Lava Crucible!
-        c.carveTunnelStair(0, -15, 0,  1, 19, 12, DEEPSLATE_BRICKS, BLACKSTONE);
-        c.carveTunnelStair(0,  15, 0, -1, 19, 12, DEEPSLATE_BRICKS, BLACKSTONE);
+        c.carveTunnel(-12, -12, 12, -12, 12, tunPal);
+        c.carveTunnel(-12,  12, 12,  12, 12, tunPal);
+        c.carveTunnel(-12, -12, -12, 12, 12, tunPal);
+        c.carveTunnel( 12, -12,  12, 12, 12, tunPal);
+        // Tangential North & South stairs along z=±12 (every step stays at d >= 12.0, 100% clear of Lava & Bounce Pads!)
+        c.carveTunnelStair(-6, -12,  1, 0, 19, 12, DEEPSLATE_BRICKS, BLACKSTONE);
+        c.carveTunnelStair( 6,  12, -1, 0, 19, 12, DEEPSLATE_BRICKS, BLACKSTONE);
 
         // Tier 2: 4 Radial Iron-Grate & Gilded Bridges spanning Lava Crucible
         for (int k = -11; k <= 11; k++) {
@@ -1128,6 +1306,827 @@ public final class RoundsArenaBuilder {
     }
 
     // =========================================================================
+    // MAP 7 (FFA 1): ORBITAL SPACE STATION (51×55 Larger FFA • 0 Pads)
+    // =========================================================================
+    private static void buildSpaceStation(Canvas c) {
+        int R = 25;
+        int[] deckMix = {POLISHED_DEEPSLATE, DEEPSLATE_TILES, DEEPSLATE_BRICKS, TUFF_BRICKS, CRACKED_DEEPSLATE_BRICKS};
+        int[] pathMix = {SMOOTH_QUARTZ, QUARTZ_BRICKS, CALCITE, IRON_BLOCK, LODESTONE};
+        int[] hullSub = {DEEPSLATE, DEEPSLATE_BRICKS, TUFF};
+        int[] wallMix = {POLISHED_DEEPSLATE, DEEPSLATE_BRICKS, CHISELED_TUFF_BRICKS};
+        int[] catMix = {POLISHED_DEEPSLATE, DEEPSLATE_TILES, SMOOTH_STONE};
+
+        // 1) Multi-Tier Textured Octagonal Hull Deck (4-Way Symmetrical Raised FFA Spawn Bays Y=19 + Sunken Coolant Grates)
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
+                if (Math.abs(x) + Math.abs(z) > 37) continue;
+                double d = Math.hypot(x, z);
+                int edge = Math.max(Math.abs(x), Math.abs(z));
+                int bot = edge > 22 ? 15 : (edge > 18 ? 13 : 11);
+                boolean raised = (d < 7.2) || (Math.abs(x) >= 20 && Math.abs(z) <= 6) || (Math.abs(z) >= 20 && Math.abs(x) <= 6);
+                int topY = raised ? 19 : 18;
+                boolean isGrate = !raised && ((Math.abs(z) == 3 && Math.abs(x) >= 7 && Math.abs(x) <= 18)
+                        || (Math.abs(x) == 3 && Math.abs(z) >= 7 && Math.abs(z) <= 11));
+                for (int y = bot; y <= topY; y++) {
+                    int blk;
+                    if (y == topY) {
+                        if (d < 3.6) blk = ((Math.abs(x) + Math.abs(z)) & 1) == 0 ? BEACON : SEA_LANTERN;
+                        else if (d < 5.2) blk = CHISELED_TUFF_BRICKS;
+                        else if (isGrate) blk = ((x + z) & 1) == 0 ? COPPER_GRATE : GLASS_LIGHT_BLUE;
+                        else if (Math.abs(z) <= 2 || Math.abs(x) <= 2) blk = c.pickTex(x, y, z, 11, pathMix);
+                        else if (Math.abs(x) % 5 == 0 || Math.abs(z) % 5 == 0) blk = LODESTONE;
+                        else blk = c.pickTex(x, y, z, 12, deckMix);
+                    } else if (isGrate && y == topY - 1) {
+                        blk = SEA_LANTERN;
+                    } else {
+                        blk = y == bot ? POLISHED_DEEPSLATE : c.pickTex(x, y, z, 13, hullSub);
+                    }
+                    c.setB(x, y, z, blk);
+                }
+            }
+        }
+        for (int k = -2; k <= 2; k++) {
+            c.setB(-7, 19, k, QUARTZ_BRICKS, SH_STAIR_E); c.setB(7, 19, k, QUARTZ_BRICKS, SH_STAIR_W);
+            c.setB(k, 19, -7, QUARTZ_BRICKS, SH_STAIR_S); c.setB(k, 19, 7, QUARTZ_BRICKS, SH_STAIR_N);
+            c.setB(-19, 19, k, QUARTZ_BRICKS, SH_STAIR_W); c.setB(19, 19, k, QUARTZ_BRICKS, SH_STAIR_E);
+        }
+
+        // 2) Sub-Deck Jefferies Maintenance Tunnels (Y=13..16)
+        TunnelPal tunPal = new TunnelPal(DEEPSLATE_TILES, LODESTONE, POLISHED_DEEPSLATE, IRON_BLOCK, QUARTZ_BRICKS, SEA_LANTERN);
+        c.carveTunnel(-14, 0, 14, 0, 13, tunPal);
+        c.carveTunnel(0, -14, 0, 14, 13, tunPal);
+        c.carveTunnelStair(-19, 0,  1, 0, 18, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
+        c.carveTunnelStair( 19, 0, -1, 0, 18, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
+        c.carveTunnelStair(0, -19, 0,  1, 18, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
+        c.carveTunnelStair(0,  19, 0, -1, 18, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
+
+        // 3) Central Reactor Core Column with Containment Rings (Y=20..33)
+        for (int y = 20; y <= 33; y++) {
+            boolean isRing = (y == 21 || y == 26 || y == 31);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (Math.abs(dx) == 1 && Math.abs(dz) == 1) continue;
+                    c.setB(dx, y, dz, (dx == 0 && dz == 0) ? ((y & 1) == 0 ? BEACON : SEA_LANTERN) : (isRing ? LODESTONE : GLASS_CYAN));
+                }
+            }
+            if (isRing) {
+                c.setB(-2, y, 0, QUARTZ_BRICKS, SH_USTAIR_E); c.setB(2, y, 0, QUARTZ_BRICKS, SH_USTAIR_W);
+                c.setB(0, y, -2, QUARTZ_BRICKS, SH_USTAIR_S); c.setB(0, y, 2, QUARTZ_BRICKS, SH_USTAIR_N);
+            }
+        }
+        for (int[] p : new int[][]{{-7, -7}, {7, -7}, {-7, 7}, {7, 7}}) {
+            int cx = p[0], cz = p[1];
+            c.setB(cx - 1, 19, cz, BLAST_FURNACE); c.setB(cx, 19, cz, CHISELED_TUFF_BRICKS); c.setB(cx + 1, 19, cz, BLAST_FURNACE);
+            c.setB(cx - 1, 20, cz, DEEPSLATE_BRICKS, SH_STAIR_E); c.setB(cx, 20, cz, GLASS_LIGHT_BLUE); c.setB(cx + 1, 20, cz, DEEPSLATE_BRICKS, SH_STAIR_W);
+            c.setB(cx, 19, cz + Integer.signum(cz), CRATE);
+        }
+
+        // 4) Elevated North & South Bridge Control Catwalks (Y=23)
+        for (int sz : new int[]{-1, 1}) {
+            for (int x = -10; x <= 10; x++) {
+                for (int z = 12; z <= 16; z++) {
+                    int wz = sz * z;
+                    c.setB(x, 23, wz, z == 12 ? LODESTONE : (z == 14 && (x & 1) == 0 ? COPPER_GRATE : c.pickTex(x, 23, wz, 15, catMix)));
+                }
+                c.setB(x, 24, sz * 12, Math.abs(x) % 3 == 0 ? QUARTZ_PILLAR : GLASS_LIGHT_BLUE, Math.abs(x) % 3 == 0 ? SH_WALL : SH_FULL);
+                if (Math.abs(x) % 6 == 0) c.setB(x, 25, sz * 12, COPPER_BULB);
+            }
+            for (int px : new int[]{-9, -3, 3, 9}) {
+                for (int y = 19; y <= 22; y++) c.setB(px, y, sz * 13, (y == 19 || y == 22) ? CHISELED_TUFF_BRICKS : QUARTZ_PILLAR);
+                c.setB(px, 22, sz * 12, POLISHED_DEEPSLATE, sz > 0 ? SH_USTAIR_S : SH_USTAIR_N);
+            }
+            c.buildStairRamp(-15, sz * 14,  1, 0, 18, 23, 1, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
+            c.buildStairRamp( 15, sz * 14, -1, 0, 18, 23, 1, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
+        }
+
+        // 5) Parked Vanilla Starfighters + Cargo Pallets in Hangar Bays
+        for (int sx : new int[]{-1, 1}) {
+            int fx = sx * 15;
+            for (int sz : new int[]{-1, 1}) {
+                int fz = sz * 8;
+                c.setB(fx, 19, fz, DEEPSLATE_BRICKS, SH_WALL); c.setB(fx + sx * 2, 19, fz, DEEPSLATE_BRICKS, SH_WALL);
+                for (int k = -2; k <= 3; k++) {
+                    c.setB(fx - sx * k, 20, fz, k == -2 ? SEA_LANTERN : (k == 3 ? IRON_BLOCK : ((k & 1) == 0 ? SMOOTH_QUARTZ : QUARTZ_BRICKS)));
+                }
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (dz == 0) continue;
+                    c.setB(fx + sx, 20, fz + dz, Math.abs(dz) == 2 ? (sx < 0 ? LIGHT_BLUE_CONCRETE : RED_CONCRETE) : IRON_BLOCK, Math.abs(dz) == 2 ? SH_SLAB_BOT : SH_FULL);
+                }
+                c.setB(fx - sx, 21, fz, GLASS_CYAN); c.setB(fx, 21, fz, POLISHED_DEEPSLATE, sx < 0 ? SH_STAIR_W : SH_STAIR_E);
+                c.setB(fx + sx * 3, 19, fz - sz * 2, CRATE); c.setB(fx + sx * 3, 20, fz - sz * 2, COPPER_GRATE);
+                c.setB(fx + sx * 4, 19, fz - sz * 2, OBSERVER);
+            }
+        }
+
+        // 6) 100% Enclosed Ribbed Orbital Biodome
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
+                if (Math.abs(x) + Math.abs(z) > 37) continue;
+                boolean onOuter = (Math.abs(x) == R || Math.abs(z) == R || Math.abs(x) + Math.abs(z) == 37);
+                if (onOuter) {
+                    boolean isRibCol = (Math.abs(x) % 4 == 0 || Math.abs(z) % 4 == 0);
+                    for (int y = 19; y <= 24; y++) {
+                        boolean win = !isRibCol && y >= 20 && y <= 22;
+                        c.setB(x, y, z, win ? GLASS_LIGHT_BLUE : (y == 24 ? QUARTZ_BRICKS : (isRibCol ? QUARTZ_PILLAR : c.pickTex(x, y, z, 18, wallMix))));
+                    }
+                }
+                int ry = spaceDomeY(x, z);
+                int lowN = Math.min(ry, Math.min(Math.min(spaceDomeY(x + 1, z), spaceDomeY(x - 1, z)),
+                        Math.min(spaceDomeY(x, z + 1), spaceDomeY(x, z - 1))));
+                boolean isRib = (Math.abs(x) <= 1 || Math.abs(z) <= 1 || Math.abs(Math.abs(x) - Math.abs(z)) <= 1);
+                for (int y = Math.max(24, lowN); y <= ry; y++) {
+                    c.setB(x, y, z, isRib ? (y == ry ? QUARTZ_BRICKS : POLISHED_DEEPSLATE) : (Math.floorMod(x + z, 3) == 0 ? GLASS_CYAN : GLASS_LIGHT_BLUE));
+                }
+            }
+        }
+
+        // 7) Twin External Lapis-and-Iron Solar Panel Wings
+        for (int sz : new int[]{-1, 1}) {
+            for (int x = -12; x <= 12; x++) {
+                c.setB(x, 21, sz * 25, Math.floorMod(x, 4) == 0 ? IRON_BLOCK : POLISHED_DEEPSLATE);
+                c.setB(x, 21, sz * 26, Math.floorMod(x, 4) == 0 ? IRON_BLOCK : LAPIS_BLOCK);
+                c.setB(x, 21, sz * 27, Math.floorMod(x, 4) == 0 ? IRON_BLOCK : LAPIS_BLOCK);
+            }
+        }
+
+        c.placeFFASpawns(new int[][]{{-22, 19, 0}, {22, 19, 0}, {0, 19, -22}, {0, 19, 22}}, QUARTZ_BRICKS);
+    }
+
+    private static int spaceDomeY(int x, int z) {
+        double dn = Math.min(1.0, Math.hypot(x, z) / 26.2);
+        return (int) Math.round(24.0 + 12.0 * Math.sqrt(Math.max(0.0, 1.0 - dn * dn)));
+    }
+
+    // =========================================================================
+    // MAP 8 (FFA 2): THE MATRIX CONSTRUCT (49×49 Larger FFA • 0 Pads)
+    // =========================================================================
+    private static void buildMatrixConstruct(Canvas c) {
+        int R = 24;
+        int[] darkMix = {OBSIDIAN, BLACK_CONCRETE, POLISHED_BLACKSTONE_BRICKS, CRACKED_POLISHED_BLACKSTONE_BRICKS, DEEPSLATE_TILES, SCULK};
+        int[] subMix = {OBSIDIAN, DEEPSLATE, BLACK_CONCRETE};
+        int[] rackMix = {POLISHED_BLACKSTONE_BRICKS, SCULK, OBSIDIAN};
+
+        // 1) Textured Obsidian/Sculk/Blackstone Cyber-Grid Floor with Sunken Lit Data Channels
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
+                int edge = Math.max(Math.abs(x), Math.abs(z));
+                int bot = edge > 21 ? 14 : 11;
+                boolean onTrace = (Math.abs(x) % 6 == 0 || Math.abs(z) % 6 == 0);
+                boolean onNode = (Math.abs(x) % 6 == 0 && Math.abs(z) % 6 == 0);
+                boolean raisedBase = (Math.abs(x) >= 18 && Math.abs(z) <= 9);
+                int topY = raisedBase ? 19 : 18;
+                for (int y = bot; y <= topY; y++) {
+                    int blk;
+                    if (y == topY) {
+                        if (onNode) blk = EMERALD_BLOCK;
+                        else if (onTrace) blk = ((x + z) & 1) == 0 ? GLASS_LIME : GLASS_GREEN;
+                        else blk = c.pickTex(x, y, z, 21, darkMix);
+                    } else if (onTrace && !onNode && y == topY - 1) {
+                        blk = Math.floorMod(x + z, 3) == 0 ? VERDANT_FROGLIGHT : SCULK_CATALYST;
+                    } else {
+                        blk = c.pickTex(x, y, z, 22, subMix);
+                    }
+                    c.setB(x, y, z, blk);
+                }
+            }
+        }
+        for (int z = -8; z <= 8; z++) {
+            c.setB(-17, 19, z, POLISHED_BLACKSTONE_BRICKS, SH_STAIR_W);
+            c.setB( 17, 19, z, POLISHED_BLACKSTONE_BRICKS, SH_STAIR_E);
+        }
+
+        // 2) Under-Grid Fiber-Optic Tunnel Network (Y=13..16)
+        TunnelPal tunPal = new TunnelPal(POLISHED_BLACKSTONE_BRICKS, EMERALD_BLOCK, OBSIDIAN, DEEPSLATE_TILES, SCULK, VERDANT_FROGLIGHT);
+        c.carveTunnel(-14, 0, 14, 0, 13, tunPal);
+        c.carveTunnel(0, -14, 0, 14, 13, tunPal);
+        c.carveTunnelStair(-19, 0,  1, 0, 19, 13, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair( 19, 0, -1, 0, 19, 13, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(0, -19, 0,  1, 18, 13, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(0,  19, 0, -1, 18, 13, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN);
+
+        // 3) Central Elevated Mainframe Pavilion (Y=23) + 4 Grand Stairs
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                boolean rim = (Math.abs(x) == 5 || Math.abs(z) == 5);
+                boolean cross = (x == 0 || z == 0);
+                c.setB(x, 23, z, rim ? (((x + z) & 1) == 0 ? EMERALD_BLOCK : POLISHED_BLACKSTONE_BRICKS)
+                        : (cross ? VERDANT_FROGLIGHT : (((x + z) & 1) == 0 ? GLASS_LIME : GLASS_GREEN)));
+            }
+        }
+        for (int[] p : new int[][]{{-5, -5}, {5, -5}, {-5, 5}, {5, 5}}) {
+            int px = p[0], pz = p[1];
+            for (int y = 19; y <= 33; y++) {
+                c.setB(px, y, pz, y % 4 == 0 ? VERDANT_FROGLIGHT : ((y & 1) == 0 ? EMERALD_BLOCK : GLASS_GREEN));
+            }
+            c.setB(px - Integer.signum(px), 22, pz, POLISHED_BLACKSTONE_BRICKS, px < 0 ? SH_USTAIR_W : SH_USTAIR_E);
+            c.setB(px, 22, pz - Integer.signum(pz), POLISHED_BLACKSTONE_BRICKS, pz < 0 ? SH_USTAIR_N : SH_USTAIR_S);
+        }
+        c.buildStairRamp(-10, 0,  1, 0, 18, 23, 1, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN);
+        c.buildStairRamp( 10, 0, -1, 0, 18, 23, 1, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN);
+        c.buildStairRamp(0, -10, 0,  1, 18, 23, 1, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN);
+        c.buildStairRamp(0,  10, 0, -1, 18, 23, 1, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN);
+        c.setB(0, 24, 0, BEACON);
+        c.setB(0, 25, 0, GLASS_LIME);
+
+        // 4) Four Observer & Blast-Furnace Server-Rack Monolith Decks + Skywalks
+        for (int[] s : new int[][]{{-1, -1}, {1, -1}, {-1, 1}, {1, 1}}) {
+            int sx = s[0], sz = s[1], bx = sx * 13, bz = sz * 12;
+            for (int[] o : new int[][]{{-3, -3}, {2, -3}, {-3, 2}, {2, 2}}) {
+                for (int dx = 0; dx <= 1; dx++) {
+                    for (int dz = 0; dz <= 1; dz++) {
+                        for (int y = 19; y <= 22; y++) {
+                            c.setB(bx + o[0] + dx, y, bz + o[1] + dz, y == 20 ? OBSERVER : (y == 21 ? BLAST_FURNACE : POLISHED_BLACKSTONE_BRICKS));
+                        }
+                    }
+                }
+            }
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    boolean e = (Math.abs(dx) == 3 || Math.abs(dz) == 3);
+                    c.setB(bx + dx, 23, bz + dz, e ? DEEPSLATE_TILES : (Math.abs(dx) <= 1 && Math.abs(dz) <= 1 ? GLASS_LIME : c.pickTex(bx + dx, 23, bz + dz, 24, rackMix)));
+                }
+            }
+            c.setB(bx - sx * 2, 24, bz, OBSERVER); c.setB(bx - sx * 2, 24, bz + 1, BLAST_FURNACE);
+            c.setB(bx, 24, bz - sz * 2, OBSERVER); c.setB(bx + 1, 24, bz - sz * 2, DEEPSLATE_BRICKS, SH_SLAB_BOT);
+            c.buildStairRamp(bx, bz + sz * 8, 0, -sz, 18, 23, 1, DEEPSLATE_BRICKS, OBSIDIAN);
+            if (sx < 0) {
+                for (int x = -10; x <= 10; x++) {
+                    c.setB(x, 23, bz, Math.floorMod(x, 3) == 0 ? VERDANT_FROGLIGHT : GLASS_LIME);
+                    c.setB(x, 23, bz - 1, (x & 1) == 0 ? POLISHED_BLACKSTONE_BRICKS : DEEPSLATE_TILES);
+                    c.setB(x, 23, bz + 1, (x & 1) == 0 ? POLISHED_BLACKSTONE_BRICKS : DEEPSLATE_TILES);
+                }
+            }
+        }
+
+        // 5) 12 Matrix Code-Rain Pillars + Overhead Wireframe Truss (Y=33)
+        int[][] rainPts = {{-22,-22},{0,-22},{22,-22},{-22,0},{22,0},{-22,22},{0,22},{22,22},{-12,-22},{12,-22},{-12,22},{12,22}};
+        for (int[] rp : rainPts) {
+            for (int y = 19; y <= 33; y++) {
+                int b = (y % 5 == 0) ? VERDANT_FROGLIGHT : ((y % 3 == 0) ? EMERALD_BLOCK : (((y & 1) == 0) ? GLASS_LIME : GLASS_GREEN));
+                c.setB(rp[0], y, rp[1], b);
+            }
+        }
+        for (int k = -22; k <= 22; k++) {
+            int b1 = Math.abs(k) % 4 == 0 ? EMERALD_BLOCK : POLISHED_BLACKSTONE_BRICKS;
+            c.setB(k, 33, -22, b1); c.setB(k, 33, 22, b1); c.setB(-22, 33, k, b1); c.setB(22, 33, k, b1);
+            c.setB(k, 33, -5, DEEPSLATE_TILES); c.setB(k, 33, 5, DEEPSLATE_TILES);
+            c.setB(-5, 33, k, DEEPSLATE_TILES); c.setB(5, 33, k, DEEPSLATE_TILES);
+        }
+
+        // 6) Sculpted Blue-Pill & Red-Pill Archways + Perimeter Cyber Parapet
+        int[][] pills = {{-1, DIAMOND_BLOCK, LIGHT_BLUE_CONCRETE}, {1, REDSTONE_BLOCK, RED_CONCRETE}};
+        for (int[] pl : pills) {
+            int sx = pl[0], pillCore = pl[1], pillShell = pl[2], ax = sx * 22;
+            for (int dz : new int[]{-4, 4}) {
+                for (int y = 20; y <= 26; y++) c.setB(ax, y, dz, y == 23 ? pillCore : POLISHED_BLACKSTONE_BRICKS);
+                c.setB(ax, 25, dz - Integer.signum(dz), DEEPSLATE_BRICKS, dz > 0 ? SH_USTAIR_S : SH_USTAIR_N);
+            }
+            for (int z = -4; z <= 4; z++) {
+                c.setB(ax, 26, z, Math.abs(z) <= 1 ? pillCore : (Math.abs(z) <= 2 ? pillShell : EMERALD_BLOCK));
+            }
+        }
+        for (int k = -R; k <= R; k++) {
+            for (int s : new int[]{-R, R}) {
+                boolean p = Math.abs(k) % 4 == 0;
+                c.setB(k, 19, s, p ? SCULK_CATALYST : POLISHED_BLACKSTONE_BRICKS, p ? SH_FULL : SH_WALL);
+                if (p) c.setB(k, 20, s, VERDANT_FROGLIGHT, SH_SLAB_BOT);
+                c.setB(s, 19, k, p ? SCULK_CATALYST : POLISHED_BLACKSTONE_BRICKS, p ? SH_FULL : SH_WALL);
+                if (p) c.setB(s, 20, k, VERDANT_FROGLIGHT, SH_SLAB_BOT);
+            }
+        }
+
+        c.placeFFASpawns(new int[][]{{-19, 18, -19}, {19, 18, 19}, {19, 18, -19}, {-19, 18, 19}}, EMERALD_BLOCK);
+    }
+
+    // =========================================================================
+    // MAP 9 (FFA 3): NEON CYBERPUNK ROOFTOPS (51×49 Larger FFA • 4 Boost Pads)
+    // =========================================================================
+    private static void buildCyberpunkRooftops(Canvas c) {
+        int[] roofMix = {GRAY_CONCRETE, GRAY_CONCRETE_POWDER, TUFF, COBBLED_DEEPSLATE, DEEPSLATE_TILES};
+        int[] wallMix = {DEEPSLATE_BRICKS, CRACKED_DEEPSLATE_BRICKS, TUFF_BRICKS, GRAY_CONCRETE};
+
+        // 1) Five 3D-Textured Skyscraper Rooftops
+        buildCyberSkyscraper(c, -25, -14, -12, 14, 20, CYAN_CONCRETE, SEA_LANTERN, GLASS_CYAN, roofMix, wallMix);
+        buildCyberSkyscraper(c,  12, -14,  25, 14, 20, MAGENTA_CONCRETE, PEARLESCENT_FROGLIGHT, GLASS_MAGENTA, roofMix, wallMix);
+        buildCyberSkyscraper(c,  -8, -10,   8, 10, 22, YELLOW_CONCRETE, OCHRE_FROGLIGHT, GLASS_GRAY, roofMix, wallMix);
+        buildCyberSkyscraper(c,  -7, -24,   7,-15, 26, CYAN_CONCRETE, SEA_LANTERN, GLASS_CYAN, roofMix, wallMix);
+        buildCyberSkyscraper(c,  -7,  15,   7, 24, 26, MAGENTA_CONCRETE, PEARLESCENT_FROGLIGHT, GLASS_MAGENTA, roofMix, wallMix);
+
+        // 2) Wide Neon Skybridges & Fire-Escape Stairs
+        for (int sx : new int[]{-1, 1}) {
+            int xStart = sx < 0 ? -12 : 12;
+            c.buildStairRamp(xStart, 0, -sx, 0, 20, 22, 3, DEEPSLATE_BRICKS, BASALT);
+            for (int x = Math.min(sx * 12, sx * 8); x <= Math.max(sx * 12, sx * 8); x++) {
+                c.setB(x, 22, -4, sx < 0 ? SEA_LANTERN : PEARLESCENT_FROGLIGHT);
+                c.setB(x, 22,  4, sx < 0 ? SEA_LANTERN : PEARLESCENT_FROGLIGHT);
+                c.setB(x, 23, -4, sx < 0 ? GLASS_CYAN : GLASS_MAGENTA);
+                c.setB(x, 23,  4, sx < 0 ? GLASS_CYAN : GLASS_MAGENTA);
+            }
+        }
+        c.buildStairRamp(0, -15, 0,  1, 26, 22, 2, POLISHED_DEEPSLATE, BASALT);
+        c.buildStairRamp(0,  15, 0, -1, 26, 22, 2, POLISHED_DEEPSLATE, BASALT);
+
+        // 3) Central Atrium Curved Glass Canopy + Ramen-Bar Cover
+        for (int[] p : new int[][]{{-5, -6}, {5, -6}, {-5, 6}, {5, 6}}) {
+            int cx = p[0], cz = p[1];
+            for (int y = 23; y <= 28; y++) c.setB(cx, y, cz, y == 28 ? OCHRE_FROGLIGHT : BASALT);
+            c.setB(cx - Integer.signum(cx), 27, cz, DEEPSLATE_BRICKS, cx < 0 ? SH_USTAIR_W : SH_USTAIR_E);
+        }
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -6; z <= 6; z++) {
+                int lift = Math.abs(x) <= 2 ? 1 : 0;
+                boolean rib = (Math.abs(z) == 6 || z == 0 || Math.abs(x) == 5);
+                c.setB(x, 28 + lift, z, rib ? POLISHED_DEEPSLATE : (((x + z) & 1) == 0 ? GLASS_GRAY : GLASS_CYAN));
+                if (Math.abs(x) == 2) c.setB(x, 28, z, BASALT);
+            }
+        }
+        for (int z = -4; z <= 4; z++) {
+            c.setB(0, 21, z, OCHRE_FROGLIGHT);
+            c.setB(0, 22, z, (z & 1) == 0 ? COPPER_GRATE : GLASS_GRAY);
+        }
+        for (int sx : new int[]{-1, 1}) {
+            c.setB(sx * 3, 23, -2, CRATE); c.setB(sx * 3, 23, -1, BLAST_FURNACE);
+            c.setB(sx * 3, 23,  0, sx < 0 ? CYAN_CONCRETE : MAGENTA_CONCRETE);
+            c.setB(sx * 3, 23,  1, BLAST_FURNACE); c.setB(sx * 3, 23,  2, CRATE);
+            c.setB(sx * 3, 24,  0, sx < 0 ? SEA_LANTERN : PEARLESCENT_FROGLIGHT);
+            c.setB(sx * 3, 24, -1, DEEPSLATE_TILES, SH_SLAB_BOT); c.setB(sx * 3, 24, 1, DEEPSLATE_TILES, SH_SLAB_BOT);
+        }
+
+        // 4) Rooftop Props: Neon Billboards, HVAC Duct Banks & Radio Antennas
+        int[][] sides = {{-1, CYAN_CONCRETE, SEA_LANTERN}, {1, MAGENTA_CONCRETE, PEARLESCENT_FROGLIGHT}};
+        for (int[] sd : sides) {
+            int sx = sd[0], conc = sd[1], light = sd[2], bx = sx * 24;
+            for (int dz : new int[]{-5, 5}) for (int y = 21; y <= 29; y++) c.setB(bx, y, dz, BASALT);
+            for (int y = 25; y <= 29; y++) {
+                for (int z = -4; z <= 4; z++) {
+                    boolean border = (y == 25 || y == 29 || Math.abs(z) == 4);
+                    c.setB(bx, y, z, border ? light : ((y == 27 && Math.abs(z) <= 2) ? OCHRE_FROGLIGHT : conc));
+                }
+            }
+            for (int dz : new int[]{-9, 9}) {
+                for (int x = 16; x <= 18; x++) {
+                    for (int z = dz - 1; z <= dz + 1; z++) {
+                        c.setB(sx * x, 21, z, x == 17 ? BLAST_FURNACE : IRON_BLOCK);
+                        c.setB(sx * x, 22, z, z == dz ? COPPER_GRATE : SMOOTH_STONE, z == dz ? SH_FULL : SH_SLAB_BOT);
+                    }
+                }
+                c.setB(sx * 19, 21, dz, CRATE);
+            }
+            c.fillBox(sx * 16, 21, -2, sx * 18, 21, 2, GLASS_GRAY);
+            c.setB(sx * 17, 20, 0, light);
+        }
+        int[][] antSides = {{-1, SEA_LANTERN}, {1, PEARLESCENT_FROGLIGHT}};
+        for (int[] as : antSides) {
+            int sz = as[0], light = as[1], az = sz * 22;
+            for (int y = 27; y <= 34; y++) c.setB(0, y, az, y == 34 ? light : (y < 30 ? BASALT : IRON_BARS));
+            for (int dx = -2; dx <= 2; dx++) c.setB(dx, 30, az, IRON_BLOCK);
+            c.setB(-4, 27, sz * 19, BLAST_FURNACE); c.setB(-4, 28, sz * 19, COPPER_GRATE);
+            c.setB( 4, 27, sz * 19, BLAST_FURNACE); c.setB( 4, 28, sz * 19, COPPER_GRATE);
+        }
+
+        // 5) 4 Slime Boost Pads (West/East -> North/South Y=26 Sniper Roofs!)
+        c.placeSlimeBouncePad(-14, 20, -12, -5, 27, -18, 31, CYAN_CONCRETE, "North Sniper Roof", ChatFormatting.AQUA);
+        c.placeSlimeBouncePad(-14, 20,  12, -5, 27,  18, 31, CYAN_CONCRETE, "South Sniper Roof", ChatFormatting.LIGHT_PURPLE);
+        c.placeSlimeBouncePad( 14, 20, -12,  5, 27, -18, 31, MAGENTA_CONCRETE, "North Sniper Roof", ChatFormatting.AQUA);
+        c.placeSlimeBouncePad( 14, 20,  12,  5, 27,  18, 31, MAGENTA_CONCRETE, "South Sniper Roof", ChatFormatting.LIGHT_PURPLE);
+
+        c.placeFFASpawns(new int[][]{{-21, 20, -10}, {21, 20, 10}, {21, 20, -10}, {-21, 20, 10}}, IRON_BLOCK);
+    }
+
+    private static void buildCyberSkyscraper(
+            Canvas c, int x0, int z0, int x1, int z1, int topY,
+            int neonConc, int neonLight, int neonGlass, int[] roofMix, int[] wallMix
+    ) {
+        int midX = (int) Math.round((x0 + x1) / 2.0);
+        int midZ = (int) Math.round((z0 + z1) / 2.0);
+        for (int y = 8; y <= topY; y++) {
+            boolean isCornice = (y == topY - 1 || y == topY - 5 || y == topY - 9);
+            for (int x = x0; x <= x1; x++) {
+                for (int z = z0; z <= z1; z++) {
+                    boolean onWall = (x == x0 || x == x1 || z == z0 || z == z1);
+                    if (y < topY - 1 && !onWall) continue;
+                    int blk;
+                    if (y == topY) {
+                        boolean stripe = !onWall && (x == midX || z == midZ);
+                        blk = onWall ? CHISELED_TUFF_BRICKS : (stripe ? LIGHT_GRAY_CONCRETE : c.pickTex(x, y, z, 31, roofMix));
+                    } else if (y == topY - 1) {
+                        blk = onWall ? (Math.floorMod(x + z, 3) == 0 ? neonLight : neonConc) : POLISHED_DEEPSLATE;
+                    } else {
+                        boolean corner = (x == x0 || x == x1) && (z == z0 || z == z1);
+                        boolean pilaster = (Math.floorMod(x, 4) == 0 || Math.floorMod(z, 4) == 0);
+                        boolean winBand = !pilaster && (Math.floorMod(y, 4) == 1 || Math.floorMod(y, 4) == 2);
+                        if (corner || pilaster) blk = BASALT;
+                        else if (isCornice) blk = TUFF_BRICKS;
+                        else if (winBand) blk = hash3(x, y, z, 32) < 0.24 ? neonLight : (hash3(x, y, z, 33) < 0.5 ? neonGlass : GLASS_GRAY);
+                        else blk = c.pickTex(x, y, z, 34, wallMix);
+                    }
+                    c.setB(x, y, z, blk);
+                }
+            }
+        }
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                boolean onWall = (x == x0 || x == x1 || z == z0 || z == z1);
+                if (!onWall) continue;
+                boolean isDoorGap = (Math.abs(z) <= 4 && (x == x0 || x == x1)) || (Math.abs(x) <= 3 && (z == z0 || z == z1));
+                if (isDoorGap) continue;
+                if (Math.floorMod(x + z, 3) != 0) {
+                    c.setB(x, topY + 1, z, ((x + z) & 1) == 0 ? TUFF_BRICKS : POLISHED_DEEPSLATE, SH_WALL);
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // MAP 10 (FFA 4): SUNKEN ATLANTIS SANCTUM (49×49 Larger FFA • 0 Pads • 0 Leaks)
+    // =========================================================================
+    private static void buildAtlantisSanctum(Canvas c) {
+        int R = 24;
+        int[] floorMix = {PRISMARINE_BRICKS, PRISMARINE, OXIDIZED_CUT_COPPER, WEATHERED_COPPER, MOSSY_STONE_BRICKS};
+        int[] pathMix = {QUARTZ_BRICKS, SMOOTH_QUARTZ, CALCITE, PRISMARINE_BRICKS};
+        int[] poolSub = {DARK_PRISMARINE, PRISMARINE_BRICKS};
+        int[] deepSub = {DEEPSLATE_BRICKS, DARK_PRISMARINE};
+        int[] galMix = {PRISMARINE_BRICKS, OXIDIZED_CUT_COPPER, DARK_PRISMARINE};
+
+        // 1) Circular Temple Floor (Y=19/20) with 4 Strictly Wall-Contained Water Basins (Y=18)
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
+                double d = Math.hypot(x, z);
+                if (d > R + 0.2) continue;
+                boolean isPool = (d > 4.4 && d < 9.4 && Math.abs(x) > 2 && Math.abs(z) > 2);
+                boolean raisedOuter = !isPool && d > 17.5;
+                int topY = raisedOuter ? 20 : 19;
+                int bot = d > R - 2 ? 13 : 10;
+                for (int y = bot; y <= topY; y++) {
+                    if (isPool && y == 19) continue;
+                    int blk;
+                    if (isPool && y == 18) blk = WATER;
+                    else if (isPool && y == 17) blk = Math.floorMod(x + z, 3) == 0 ? SEA_LANTERN : c.pickTex(x, y, z, 40, poolSub);
+                    else if (y == topY) {
+                        if (d < 2.2) blk = ((x + z) & 1) == 0 ? GOLD_BLOCK : RAW_GOLD_BLOCK;
+                        else if (Math.abs(x) <= 2 || Math.abs(z) <= 2) blk = c.pickTex(x, y, z, 41, pathMix);
+                        else if (d < 10.6) blk = ((x + z) & 1) == 0 ? GOLD_BLOCK : RAW_GOLD_BLOCK;
+                        else blk = c.pickTex(x, y, z, 42, floorMix);
+                    } else {
+                        blk = y >= 17 ? DARK_PRISMARINE : c.pickTex(x, y, z, 43, deepSub);
+                    }
+                    c.setB(x, y, z, blk);
+                }
+            }
+        }
+        for (int k = -2; k <= 2; k++) {
+            c.setB(-17, 20, k, QUARTZ_BRICKS, SH_STAIR_W); c.setB(17, 20, k, QUARTZ_BRICKS, SH_STAIR_E);
+            c.setB(k, 20, -17, QUARTZ_BRICKS, SH_STAIR_N); c.setB(k, 20, 17, QUARTZ_BRICKS, SH_STAIR_S);
+        }
+
+        // 2) Dry Sunken Vault Underpass Tunnel (Y=13..16 — safely below Y=17 pool floor!)
+        TunnelPal tunPal = new TunnelPal(PRISMARINE_BRICKS, OXIDIZED_CUT_COPPER, DARK_PRISMARINE, DARK_PRISMARINE, QUARTZ_BRICKS, SEA_LANTERN);
+        c.carveTunnel(-13, 0, 13, 0, 13, tunPal);
+        c.carveTunnel(0, -13, 0, 13, 13, tunPal);
+        c.carveTunnelStair(-18, 0,  1, 0, 20, 13, PRISMARINE_BRICKS, DARK_PRISMARINE);
+        c.carveTunnelStair( 18, 0, -1, 0, 20, 13, PRISMARINE_BRICKS, DARK_PRISMARINE);
+        c.carveTunnelStair(0, -18, 0,  1, 20, 13, PRISMARINE_BRICKS, DARK_PRISMARINE);
+        c.carveTunnelStair(0,  18, 0, -1, 20, 13, PRISMARINE_BRICKS, DARK_PRISMARINE);
+
+        // 3) Giant Sculpted Golden Trident Monument at Mid (Y=20..31)
+        c.fillBox(-2, 20, -2, 2, 20, 2, PRISMARINE_BRICKS);
+        c.setB(-2, 20, 0, QUARTZ_BRICKS, SH_STAIR_E); c.setB(2, 20, 0, QUARTZ_BRICKS, SH_STAIR_W);
+        c.setB(0, 20, -2, QUARTZ_BRICKS, SH_STAIR_S); c.setB(0, 20, 2, QUARTZ_BRICKS, SH_STAIR_N);
+        for (int y = 21; y <= 27; y++) c.setB(0, y, 0, (y & 1) == 0 ? GOLD_BLOCK : RAW_GOLD_BLOCK);
+        for (int z = -3; z <= 3; z++) c.setB(0, 26, z, Math.abs(z) == 1 ? RAW_GOLD_BLOCK : GOLD_BLOCK);
+        for (int y = 27; y <= 31; y++) c.setB(0, y, 0, y == 31 ? SEA_LANTERN : GOLD_BLOCK);
+        for (int pz : new int[]{-3, 3}) {
+            for (int y = 27; y <= 30; y++) c.setB(0, y, pz, y == 30 ? SEA_LANTERN : GOLD_BLOCK);
+        }
+
+        // 4) Elevated Ring Colonnade Gallery (Y=24) + Live Coral Reef Cover (hidden sealed water under coral keeps it vibrant!)
+        for (int x = -19; x <= 19; x++) {
+            for (int z = -19; z <= 19; z++) {
+                double d = Math.hypot(x, z);
+                if (d < 14.2 || d > 18.6) continue;
+                if ((Math.abs(x) <= 2 && Math.abs(z) > 13) || (Math.abs(z) <= 2 && Math.abs(x) > 13)) continue;
+                c.setB(x, 24, z, d < 15.2 ? (((x + z) & 1) == 0 ? GOLD_BLOCK : RAW_GOLD_BLOCK) : c.pickTex(x, 24, z, 45, galMix));
+                if (d < 15.0 && ((x + z) & 1) == 0) c.setB(x, 25, z, QUARTZ_BRICKS, SH_WALL);
+            }
+        }
+        for (int sz : new int[]{-1, 1}) {
+            c.buildStairRamp(-9, sz * 15,  1, 0, 19, 24, 1, QUARTZ_BRICKS, PRISMARINE_BRICKS);
+            c.buildStairRamp( 9, sz * 15, -1, 0, 19, 24, 1, QUARTZ_BRICKS, PRISMARINE_BRICKS);
+        }
+        int[] corals = {BRAIN_CORAL_BLOCK, TUBE_CORAL_BLOCK, HORN_CORAL_BLOCK};
+        int[] coralTops = {MAGENTA_CONCRETE, LIGHT_BLUE_CONCRETE, YELLOW_CONCRETE};
+        for (int a = 0; a < 8; a++) {
+            double ang = (a + 0.5) * Math.PI / 4.0;
+            int px = (int) Math.round(Math.cos(ang) * 17.0), pz = (int) Math.round(Math.sin(ang) * 17.0);
+            for (int y = 20; y <= 28; y++) c.setB(px, y, pz, (y == 20 || y == 24 || y == 28) ? GOLD_BLOCK : QUARTZ_PILLAR);
+            c.setB(px, 29, pz, SEA_LANTERN);
+            int cx = (int) Math.round(Math.cos(ang) * 12.0), cz = (int) Math.round(Math.sin(ang) * 12.0);
+            int c1 = corals[a % 3], c2 = corals[(a + 1) % 3], cTop = coralTops[(a + 1) % 3];
+            // Sealed under-floor water pocket directly below coral blocks keeps them 100% vibrantly alive with 0 leaks!
+            c.setB(cx, 19, cz, WATER);
+            c.setB(cx + 1, 19, cz, WATER);
+            c.setB(cx, 20, cz, c1);
+            c.setB(cx, 21, cz, cTop);
+            c.setB(cx + 1, 20, cz, c2);
+            c.setB(cx, 20, cz + 1, PRISMARINE, SH_SLAB_BOT);
+        }
+
+        // 5) 100% Enclosed Shimmering Oceanic Glass Dome
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
+                double d = Math.hypot(x, z);
+                if (d > R + 0.2) continue;
+                if (d >= R - 1.1) {
+                    for (int y = 20; y <= 24; y++) {
+                        c.setB(x, y, z, y == 24 ? GOLD_BLOCK : ((Math.abs(x) + Math.abs(z)) % 4 == 0 ? PRISMARINE_BRICKS : GLASS_CYAN));
+                    }
+                }
+                int ry = atlantisDomeY(x, z, R);
+                int lowN = Math.min(ry, Math.min(Math.min(atlantisDomeY(x + 1, z, R), atlantisDomeY(x - 1, z, R)),
+                        Math.min(atlantisDomeY(x, z + 1, R), atlantisDomeY(x, z - 1, R))));
+                boolean isRib = (Math.abs(x) <= 1 || Math.abs(z) <= 1 || Math.abs(Math.abs(x) - Math.abs(z)) <= 1);
+                for (int y = Math.max(24, lowN); y <= ry; y++) {
+                    c.setB(x, y, z, isRib ? (y == ry ? OXIDIZED_CUT_COPPER : DARK_PRISMARINE) : (((x + z) & 1) == 0 ? GLASS_CYAN : GLASS_LIGHT_BLUE));
+                }
+            }
+        }
+
+        c.placeFFASpawns(new int[][]{{-20, 20, 0}, {20, 20, 0}, {0, 20, -20}, {0, 20, 20}}, GOLD_BLOCK);
+    }
+
+    private static int atlantisDomeY(int x, int z, int R) {
+        double dn = Math.min(1.0, Math.hypot(x, z) / (R + 0.3));
+        return (int) Math.round(24.0 + 13.0 * Math.sqrt(Math.max(0.0, 1.0 - dn * dn)));
+    }
+
+    // =========================================================================
+    // MAP 11 (FFA 5): STEAMPUNK AIRSHIP DOCK (55×37 Larger FFA • 0 Pads)
+    // =========================================================================
+    private static void buildSteampunkAirship(Canvas c) {
+        int[] woodMix = {SPRUCE_PLANKS, OAK_PLANKS, DARK_OAK_PLANKS, SPRUCE_PLANKS};
+        int[] copMix = {COPPER_BLOCK, CUT_COPPER, EXPOSED_COPPER, WEATHERED_COPPER};
+        int[] gearCop = {COPPER_BLOCK, CUT_COPPER, EXPOSED_COPPER};
+        int[] hullStone = {STONE_BRICKS, CRACKED_STONE_BRICKS, DEEPSLATE_BRICKS, BRICKS};
+        int[] deepMix = {DEEPSLATE_BRICKS, CRACKED_DEEPSLATE_BRICKS, TUFF_BRICKS};
+        int[] deckWood = {OAK_PLANKS, SPRUCE_PLANKS, OAK_PLANKS};
+        int[] trussCop = {OXIDIZED_CUT_COPPER, WEATHERED_COPPER};
+        int[] stripeMix = {WOOL_RED, RED_TERRACOTTA};
+        int[] bagMix = {WHITE_WOOL, SMOOTH_SANDSTONE, WHITE_WOOL};
+
+        // 1) Twin Textured Floating Sky-Piers (West & East, Y=20)
+        for (int sx : new int[]{-1, 1}) {
+            int xMin = sx < 0 ? -27 : 14, xMax = sx < 0 ? -14 : 27;
+            for (int x = xMin; x <= xMax; x++) {
+                for (int z = -18; z <= 18; z++) {
+                    int distEdge = Math.min(Math.min(x - xMin, xMax - x), 18 - Math.abs(z));
+                    int bot = Math.max(12, 18 - distEdge * 2);
+                    boolean isVent = (Math.abs(x) == 20 && Math.abs(z) <= 12 && Math.floorMod(z, 3) != 0);
+                    for (int y = bot; y <= 20; y++) {
+                        int blk;
+                        if (y == 20) {
+                            boolean rim = (x == xMin || x == xMax || Math.abs(z) == 18);
+                            if (rim) blk = c.pickTex(x, y, z, 51, copMix);
+                            else if (isVent) blk = COPPER_GRATE;
+                            else blk = c.pickTex(x, y, z, 52, woodMix);
+                        } else if (isVent && y == 19) {
+                            blk = COPPER_BULB;
+                        } else {
+                            blk = y >= 18 ? c.pickTex(x, y, z, 53, hullStone) : c.pickTex(x, y, z, 54, deepMix);
+                        }
+                        c.setB(x, y, z, blk);
+                    }
+                }
+            }
+            for (int z = -18; z <= 18; z++) {
+                int px = sx < 0 ? -27 : 27;
+                c.setB(px, 21, z, Math.floorMod(z, 4) == 0 ? CUT_COPPER : SPRUCE_WOOD, Math.floorMod(z, 4) == 0 ? SH_FULL : SH_FENCE);
+                if (Math.floorMod(z, 8) == 0) c.setB(px, 22, z, LANTERN);
+            }
+            // Giant Sculpted 3D Copper & Gold Clockwork Gears
+            for (int sz : new int[]{-1, 1}) {
+                int gx = sx < 0 ? -27 : 27, gz = sz * 11, gy = 25;
+                c.fillBox(gx - sx, 21, gz - 1, gx - sx, 25, gz + 1, CUT_COPPER);
+                for (int dy = -4; dy <= 4; dy++) {
+                    for (int dz = -4; dz <= 4; dz++) {
+                        double d = Math.hypot(dy, dz);
+                        boolean cardinalTooth = (Math.abs(dy) == 4 && Math.abs(dz) <= 1) || (Math.abs(dz) == 4 && Math.abs(dy) <= 1);
+                        if ((d >= 1.5 && d <= 3.5) || cardinalTooth || (dy == 0 && Math.abs(dz) <= 3) || (dz == 0 && Math.abs(dy) <= 3)) {
+                            c.setB(gx, gy + dy, gz + dz, d < 1.8 ? GOLD_BLOCK : c.pickTex(gx, gy + dy, gz + dz, 55, gearCop));
+                        }
+                    }
+                }
+            }
+            // Steampunk Boiler + Stacked Barrel Cargo Cover
+            for (int dz : new int[]{-8, 8}) {
+                c.setB(sx * 18, 21, dz - 1, CRATE); c.setB(sx * 18, 21, dz, BLAST_FURNACE); c.setB(sx * 18, 21, dz + 1, CRATE);
+                c.setB(sx * 19, 21, dz, BRICKS); c.setB(sx * 19, 22, dz, OXIDIZED_CUT_COPPER); c.setB(sx * 19, 23, dz, COPPER_GRATE);
+                c.setB(sx * 18, 22, dz, CUT_COPPER, SH_SLAB_BOT);
+            }
+        }
+
+        // 2) Central Docked Steampunk Airship (Wood/Copper Hull + Raised Bridge Helm)
+        for (int x = -11; x <= 11; x++) {
+            int halfZ = Math.max(1, (int) Math.round(5.6 * Math.sqrt(Math.max(0.0, 1.0 - (x / 11.8) * (x / 11.8)))));
+            for (int z = -halfZ; z <= halfZ; z++) {
+                double zRatio = z / (halfZ + 0.6);
+                int keelDepth = Math.max(1, (int) Math.round(4.5 * Math.sqrt(Math.max(0.0, 1.0 - zRatio * zRatio)) * (1.0 - Math.abs(x) / 14.0)));
+                for (int y = 21 - keelDepth; y <= 21; y++) {
+                    int blk;
+                    if (y == 21) blk = Math.abs(z) == halfZ ? GOLD_BLOCK : c.pickTex(x, y, z, 56, deckWood);
+                    else blk = (y == 20 || Math.abs(z) == halfZ) ? DARK_OAK_PLANKS : c.pickTex(x, y, z, 57, copMix);
+                    c.setB(x, y, z, blk);
+                }
+                if (Math.abs(z) == halfZ && Math.abs(x) <= 9) {
+                    c.setB(x, 22, z, Math.floorMod(x, 3) == 0 ? CUT_COPPER : SPRUCE_WOOD, Math.floorMod(x, 3) == 0 ? SH_FULL : SH_FENCE);
+                    if (Math.floorMod(x, 6) == 0) c.setB(x, 23, z, LANTERN);
+                }
+            }
+        }
+        c.fillBox(-3, 22, -2, 3, 23, 2, DARK_OAK_PLANKS);
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -1; z <= 1; z++) {
+                c.setB(x, 23, z, (x == 0 && z == 0) ? COPPER_BULB : RAW_GOLD_BLOCK);
+            }
+        }
+        c.buildStairRamp(-5, 0,  1, 0, 21, 23, 1, OAK_PLANKS, DARK_OAK_PLANKS);
+        c.buildStairRamp( 5, 0, -1, 0, 21, 23, 1, OAK_PLANKS, DARK_OAK_PLANKS);
+
+        // 3) Boarding Gangplanks + Flanking Weathered-Copper Truss Sky-Bridges
+        for (int sx : new int[]{-1, 1}) {
+            for (int x = Math.min(sx * 14, sx * 10); x <= Math.max(sx * 14, sx * 10); x++) {
+                for (int z = -2; z <= 2; z++) {
+                    c.setB(x, 21, z, Math.abs(z) == 2 ? CUT_COPPER : (z == 0 ? COPPER_GRATE : OAK_PLANKS));
+                    c.setB(x, 20, z, DARK_OAK_PLANKS);
+                }
+            }
+        }
+        for (int sz : new int[]{-1, 1}) {
+            int bz = sz * 14;
+            for (int x = -14; x <= 14; x++) {
+                int arch = Math.abs(x) <= 5 ? 1 : 0;
+                int py = 20 + arch;
+                for (int dz = -2; dz <= 2; dz++) {
+                    c.setB(x, py, bz + dz, Math.abs(dz) == 2 ? c.pickTex(x, py, bz + dz, 58, trussCop) : (dz == 0 && (x & 1) == 0 ? COPPER_GRATE : SPRUCE_PLANKS));
+                    if (Math.abs(x) == 5) c.setB(x, 20, bz + dz, DARK_OAK_PLANKS);
+                }
+                if (Math.abs(x) % 4 == 0) {
+                    c.setB(x, py + 1, bz - 2, COPPER_BLOCK, SH_FENCE); c.setB(x, py + 1, bz + 2, COPPER_BLOCK, SH_FENCE);
+                    if (x == 0) { c.setB(x, py + 2, bz - 2, LANTERN); c.setB(x, py + 2, bz + 2, LANTERN); }
+                }
+            }
+        }
+
+        // 4) Sculpted Wool & Terracotta Dirigible Gasbag Suspended on Copper Masts (Y=22..39)
+        for (int[] m : new int[][]{{-7, -3}, {-7, 3}, {7, -3}, {7, 3}}) {
+            for (int y = 22; y <= 31; y++) c.setB(m[0], y, m[1], (y & 1) == 0 ? CUT_COPPER : GOLD_BLOCK);
+        }
+        for (int x = -13; x <= 13; x++) {
+            for (int y = 30; y <= 38; y++) {
+                for (int z = -5; z <= 5; z++) {
+                    double ell = (x / 13.4) * (x / 13.4) + ((y - 34.0) / 4.2) * ((y - 34.0) / 4.2) + (z / 5.0) * (z / 5.0);
+                    if (ell <= 1.0 && ell >= 0.56) {
+                        boolean stripe = (Math.abs(x) % 6 == 0 || y == 34);
+                        c.setB(x, y, z, stripe ? c.pickTex(x, y, z, 59, stripeMix) : c.pickTex(x, y, z, 60, bagMix));
+                    }
+                }
+            }
+        }
+        c.setB(-14, 34, 0, GOLD_BLOCK); c.setB(14, 34, 0, GOLD_BLOCK);
+        for (int x = 9; x <= 12; x++) {
+            for (int z = 3; z <= 6; z++) { c.setB(x, 34, -z, CUT_COPPER); c.setB(x, 34, z, CUT_COPPER); }
+            c.setB(x, 38, 0, CUT_COPPER); c.setB(x, 39, 0, GOLD_BLOCK);
+        }
+
+        c.placeFFASpawns(new int[][]{{-23, 20, -14}, {23, 20, 14}, {23, 20, -14}, {-23, 20, 14}}, GOLD_BLOCK);
+    }
+
+    // =========================================================================
+    // MAP 12 (FFA 6): BOREAL GLACIAL CANYON (51×51 Larger FFA • 2 Geyser Pads)
+    // =========================================================================
+    private static void buildGlacialCanyon(Canvas c) {
+        int R = 25;
+        int[] snowMix = {SNOW_BLOCK, SNOW_BLOCK, CALCITE, DIORITE};
+        int[] rockMix = {STONE, ANDESITE, COBBLE, STONE_BRICKS, CRACKED_STONE_BRICKS};
+        int[] cliffMix = {PACKED_ICE, BLUE_ICE, STONE_BRICKS, COBBLE};
+        int[] subIce = {PACKED_ICE, STONE, ANDESITE};
+        int[] deepRock = {DEEPSLATE, DEEPSLATE_BRICKS};
+        int[] bridgeEdge = {STONE_BRICKS, CRACKED_STONE_BRICKS, MOSSY_STONE_BRICKS};
+        int[] bridgeWood = {SPRUCE_PLANKS, OAK_PLANKS, DARK_OAK_PLANKS};
+        int[] sideBridgeWood = {SPRUCE_PLANKS, OAK_PLANKS};
+
+        // 1) Organic Contoured Snowdrift Massif split by a Walkable Frozen Blue-Ice Chasm (Y=16, 0 open water!)
+        Map<Long, Integer> topMap = new HashMap<>();
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
+                if (Math.abs(x) + Math.abs(z) > 39) continue;
+                double chasmDist = Math.abs(x - Math.sin(z * 0.14) * 1.8);
+                int drift = (int) Math.round(Math.sin(x * 0.22) * Math.cos(z * 0.22) * 1.3 + Math.cos((x - z) * 0.16) * 0.8);
+                int h = 21 + Math.max(-1, Math.min(2, drift));
+                if (chasmDist < 5.2) h = 16;
+                else if (chasmDist < 7.2) h = 18 + (hash2(x, z, 60) < 0.4 ? 1 : 0);
+                else if (Math.abs(x) >= 18 && Math.abs(x) <= 22 && Math.abs(z) >= 7 && Math.abs(z) <= 11) h = 21;
+                else if (Math.abs(x) > 20 || Math.abs(z) > 20) h = 23 + (Math.abs(drift) > 0 ? 1 : 0);
+                topMap.put(Canvas.pack(x, 0, z), h);
+
+                int bot = Math.max(Math.abs(x), Math.abs(z)) > 22 ? 13 : 10;
+                for (int y = bot; y <= h; y++) {
+                    int blk;
+                    if (y == h) {
+                        if (chasmDist < 5.2) blk = hash2(x, z, 61) < 0.55 ? BLUE_ICE : PACKED_ICE;
+                        else if (chasmDist < 7.4) blk = c.pickTex(x, y, z, 62, cliffMix);
+                        else if (Math.abs(z) <= 3 && Math.abs(x) <= 18) blk = c.pickTex(x, y, z, 63, rockMix);
+                        else blk = c.pickTex(x, y, z, 64, snowMix);
+                    } else {
+                        blk = y >= h - 2 ? c.pickTex(x, y, z, 65, subIce) : c.pickTex(x, y, z, 66, deepRock);
+                    }
+                    c.setB(x, y, z, blk);
+                }
+            }
+        }
+
+        // 2) Under-Glacier Ice-Cave Flank Tunnels (Y=12..15)
+        TunnelPal tunPal = new TunnelPal(STONE_BRICKS, PACKED_ICE, DEEPSLATE_BRICKS, BLUE_ICE, SPRUCE_WOOD, SOUL_LANTERN);
+        c.carveTunnel(-16, -12, -16, 12, 12, tunPal);
+        c.carveTunnel( 16, -12,  16, 12, 12, tunPal);
+        c.carveTunnel(-16, 0, -4, 0, 12, tunPal);
+        c.carveTunnel(  4, 0, 16, 0, 12, tunPal);
+        c.carveTunnelStair(-16, -16, 0,  1, c.getH(topMap, -16, -16), 12, SPRUCE_PLANKS, STONE_BRICKS);
+        c.carveTunnelStair(-16,  16, 0, -1, c.getH(topMap, -16,  16), 12, SPRUCE_PLANKS, STONE_BRICKS);
+        c.carveTunnelStair( 16, -16, 0,  1, c.getH(topMap,  16, -16), 12, SPRUCE_PLANKS, STONE_BRICKS);
+        c.carveTunnelStair( 16,  16, 0, -1, c.getH(topMap,  16,  16), 12, SPRUCE_PLANKS, STONE_BRICKS);
+
+        // 3) Three Nordic Bridges spanning the Frozen Chasm + Overhead Arch Ribs
+        for (int x = -9; x <= 9; x++) {
+            int lift = Math.abs(x) <= 4 ? 1 : 0;
+            int py = 21 + lift;
+            for (int z = -3; z <= 3; z++) {
+                c.setB(x, py, z, Math.abs(z) == 3 ? c.pickTex(x, py, z, 67, bridgeEdge) : c.pickTex(x, py, z, 68, bridgeWood));
+                if (Math.abs(x) == 4) c.setB(x, 21, z, STONE_BRICKS);
+                if (Math.abs(z) == 3 && Math.abs(x) % 3 == 0) {
+                    c.setB(x, py + 1, z, SPRUCE_WOOD, SH_FENCE);
+                    if (x == 0) c.setB(x, py + 2, z, SOUL_LANTERN);
+                }
+            }
+        }
+        for (int sz : new int[]{-3, 3}) {
+            int prevAy = 22;
+            for (int x = -5; x <= 5; x++) {
+                int ay = (int) Math.round(23.0 + 5.0 * Math.cos((x / 5.5) * Math.PI * 0.5));
+                int blk = Math.abs(x) <= 1 ? (x == 0 ? SEA_LANTERN : BLUE_ICE) : SPRUCE_WOOD;
+                for (int y = Math.min(prevAy, ay); y <= Math.max(prevAy, ay); y++) c.setB(x, y, sz, blk);
+                if (Math.abs(x) == 5) for (int y = 22; y <= ay; y++) c.setB(x, y, sz, SPRUCE_WOOD);
+                prevAy = ay;
+            }
+            c.setB(0, 27, sz, CHAIN); c.setB(0, 26, sz, SOUL_LANTERN);
+        }
+        for (int sz : new int[]{-1, 1}) {
+            int bz = sz * 14;
+            for (int x = -9; x <= 9; x++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    c.setB(x, 21, bz + dz, Math.abs(dz) == 1 ? STONE_BRICKS : c.pickTex(x, 21, bz + dz, 69, sideBridgeWood));
+                    if (Math.abs(x) >= 7) c.setB(x, 20, bz + dz, STONE_BRICKS);
+                }
+                if (Math.abs(x) % 4 == 0) {
+                    c.setB(x, 22, bz - 1, SPRUCE_WOOD, SH_FENCE);
+                    c.setB(x, 22, bz + 1, SPRUCE_WOOD, SH_FENCE);
+                }
+            }
+        }
+
+        // 4) Carved Canyon Stairways + 2 Ice Geyser Slime Pads in the Chasm!
+        c.buildStairRamp(-9, -8,  1, 0, 21, 16, 1, STONE_BRICKS, DEEPSLATE_BRICKS);
+        c.buildStairRamp( 9,  8, -1, 0, 21, 16, 1, STONE_BRICKS, DEEPSLATE_BRICKS);
+        c.placeSlimeBouncePad(0, 16, -10, 0, 23, -3, 28, BLUE_ICE, "Nordic Bridge Launch", ChatFormatting.AQUA);
+        c.placeSlimeBouncePad(0, 16,  10, 0, 23,  3, 28, BLUE_ICE, "Nordic Bridge Launch", ChatFormatting.AQUA);
+
+        // 5) Blue-Ice Glacial Spires, Rocky Outcrops, Snow Pines & Perimeter Rim Posts
+        c.buildCrystalSpike(-11, 21, -10,  0.35, 0.90,  0.25, 6.0, 1.25, BLUE_ICE, SEA_LANTERN);
+        c.buildCrystalSpike( 11, 21,  10, -0.35, 0.90, -0.25, 6.0, 1.25, BLUE_ICE, SEA_LANTERN);
+        c.buildCrystalSpike(-11, 21,  10,  0.35, 0.90, -0.25, 5.5, 1.15, PACKED_ICE, BLUE_ICE);
+        c.buildCrystalSpike( 11, 21, -10, -0.35, 0.90,  0.25, 5.5, 1.15, PACKED_ICE, BLUE_ICE);
+        for (int[] o : new int[][]{{-12, 0}, {12, 0}, {-14, -6}, {14, 6}, {-14, 6}, {14, -6}}) {
+            int cx = o[0], cz = o[1], h = c.getH(topMap, cx, cz);
+            c.setB(cx, h + 1, cz, CRACKED_STONE_BRICKS); c.setB(cx, h + 2, cz, STONE_BRICKS, SH_WALL);
+            c.setB(cx, h + 1, cz + 1, CRATE); c.setB(cx + Integer.signum(cx), h + 1, cz, COBBLE, SH_SLAB_BOT);
+        }
+        for (int[] t : new int[][]{{-20, -14}, {-20, 14}, {20, -14}, {20, 14}, {-12, -20}, {12, 20}}) {
+            c.buildSnowPine(t[0], c.getH(topMap, t[0], t[1]), t[1], 5);
+        }
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
+                boolean onEdge = (Math.abs(x) == R || Math.abs(z) == R || Math.abs(x) + Math.abs(z) == 39);
+                if (!onEdge || Math.abs(x) + Math.abs(z) > 39) continue;
+                int h = c.getH(topMap, x, z);
+                boolean post = (Math.abs(x) + Math.abs(z)) % 6 == 0;
+                c.setB(x, h + 1, z, post ? SPRUCE_WOOD : STONE_BRICKS, post ? SH_FULL : SH_WALL);
+                if (post) c.setB(x, h + 2, z, SOUL_LANTERN);
+            }
+        }
+
+        c.placeFFASpawns(new int[][]{{-20, 21, -9}, {20, 21, 9}, {20, 21, -9}, {-20, 21, 9}}, PACKED_ICE);
+    }
+
+    // =========================================================================
     // MC 26.3 BLOCK + SHAPE RESOLVER (Full / Slabs / Stairs / Walls / Fences)
     // =========================================================================
 
@@ -1170,6 +2169,9 @@ public final class RoundsArenaBuilder {
         if (full instanceof LanternBlock && st.hasProperty(LanternBlock.HANGING)) {
             st = st.setValue(LanternBlock.HANGING, hangingLantern);
         }
+        if (blk == COPPER_BULB && st.hasProperty(CopperBulbBlock.LIT)) {
+            st = st.setValue(CopperBulbBlock.LIT, true);
+        }
         return st;
     }
 
@@ -1178,6 +2180,9 @@ public final class RoundsArenaBuilder {
             case DEEPSLATE -> Blocks.DEEPSLATE;
             case DEEPSLATE_BRICKS -> Blocks.DEEPSLATE_BRICKS;
             case DEEPSLATE_TILES -> Blocks.DEEPSLATE_TILES;
+            case COBBLED_DEEPSLATE -> Blocks.COBBLED_DEEPSLATE;
+            case POLISHED_DEEPSLATE -> Blocks.POLISHED_DEEPSLATE;
+            case CRACKED_DEEPSLATE_BRICKS -> Blocks.CRACKED_DEEPSLATE_BRICKS;
             case STONE -> Blocks.STONE;
             case COBBLE -> Blocks.COBBLESTONE;
             case MOSSY_COBBLE -> Blocks.MOSSY_COBBLESTONE;
@@ -1185,13 +2190,17 @@ public final class RoundsArenaBuilder {
             case STONE_BRICKS -> Blocks.STONE_BRICKS;
             case MOSSY_STONE_BRICKS -> Blocks.MOSSY_STONE_BRICKS;
             case CRACKED_STONE_BRICKS -> Blocks.CRACKED_STONE_BRICKS;
+            case TUFF -> Blocks.TUFF;
             case TUFF_BRICKS -> Blocks.TUFF_BRICKS;
+            case CHISELED_TUFF_BRICKS -> Blocks.CHISELED_TUFF_BRICKS;
             case CALCITE -> Blocks.CALCITE;
+            case DIORITE -> Blocks.DIORITE;
             case DIRT -> Blocks.DIRT;
             case GRASS -> Blocks.GRASS_BLOCK;
             case MOSS -> Blocks.MOSS_BLOCK;
             case GRAVEL -> Blocks.GRAVEL;
             case OAK_LEAVES -> Blocks.OAK_LEAVES;
+            case SPRUCE_LEAVES -> Blocks.SPRUCE_LEAVES;
             case CHERRY_LEAVES, CHERRY_LEAVES_LIGHT -> Blocks.CHERRY_LEAVES;
             case LILY_PAD -> Blocks.LILY_PAD;
             case OAK_WOOD -> Blocks.OAK_WOOD;
@@ -1206,34 +2215,77 @@ public final class RoundsArenaBuilder {
             case BOOKSHELF -> Blocks.BOOKSHELF;
             case CRATE -> Blocks.BARREL;
             case QUARTZ -> Blocks.QUARTZ_BLOCK;
+            case SMOOTH_QUARTZ -> Blocks.SMOOTH_QUARTZ;
             case QUARTZ_PILLAR -> Blocks.QUARTZ_PILLAR;
             case QUARTZ_BRICKS -> Blocks.QUARTZ_BRICKS;
+            case SMOOTH_STONE -> Blocks.SMOOTH_STONE;
+            case SMOOTH_SANDSTONE -> Blocks.SMOOTH_SANDSTONE;
+            case LODESTONE -> Blocks.LODESTONE;
+            case LAPIS_BLOCK -> Blocks.LAPIS_BLOCK;
+            case BEACON, RELIC_CORE -> Blocks.BEACON;
             case GOLD_BLOCK -> Blocks.GOLD_BLOCK;
+            case RAW_GOLD_BLOCK -> Blocks.RAW_GOLD_BLOCK;
+            case BRICKS -> Blocks.BRICKS;
+            case PRISMARINE -> Blocks.PRISMARINE;
             case PRISMARINE_BRICKS -> Blocks.PRISMARINE_BRICKS;
             case DARK_PRISMARINE -> Blocks.DARK_PRISMARINE;
+            case BRAIN_CORAL_BLOCK -> Blocks.BRAIN_CORAL_BLOCK;
+            case TUBE_CORAL_BLOCK -> Blocks.TUBE_CORAL_BLOCK;
+            case HORN_CORAL_BLOCK -> Blocks.HORN_CORAL_BLOCK;
             case TERRACOTTA_WHITE -> Blocks.DYED_TERRACOTTA.white();
             case TERRACOTTA_CYAN -> Blocks.DYED_TERRACOTTA.cyan();
+            case RED_TERRACOTTA -> Blocks.DYED_TERRACOTTA.red();
             case WATER -> Blocks.WATER;
             case BLACKSTONE -> Blocks.BLACKSTONE;
             case POLISHED_BLACKSTONE -> Blocks.POLISHED_BLACKSTONE;
+            case POLISHED_BLACKSTONE_BRICKS -> Blocks.POLISHED_BLACKSTONE_BRICKS;
+            case CRACKED_POLISHED_BLACKSTONE_BRICKS -> Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS;
             case GILDED_BLACKSTONE -> Blocks.GILDED_BLACKSTONE;
             case BASALT -> Blocks.POLISHED_BASALT;
             case OBSIDIAN -> Blocks.OBSIDIAN;
             case CRYING_OBSIDIAN -> Blocks.CRYING_OBSIDIAN;
+            case SCULK -> Blocks.SCULK;
+            case SCULK_CATALYST -> Blocks.SCULK_CATALYST;
+            case EMERALD_BLOCK -> Blocks.EMERALD_BLOCK;
+            case DIAMOND_BLOCK -> Blocks.DIAMOND_BLOCK;
+            case REDSTONE_BLOCK -> Blocks.REDSTONE_BLOCK;
+            case OBSERVER -> Blocks.OBSERVER;
+            case BLAST_FURNACE -> Blocks.BLAST_FURNACE;
             case RED_NETHER_BRICKS -> Blocks.RED_NETHER_BRICKS;
             case MAGMA -> Blocks.MAGMA_BLOCK;
             case LAVA -> Blocks.LAVA;
             case IRON_BLOCK -> Blocks.IRON_BLOCK;
             case ANVIL -> Blocks.ANVIL;
             case COPPER_BLOCK -> Blocks.COPPER_BLOCK.waxed().unaffected();
+            case CUT_COPPER -> Blocks.CUT_COPPER.waxed().unaffected();
+            case EXPOSED_COPPER -> Blocks.COPPER_BLOCK.waxed().exposed();
+            case WEATHERED_COPPER -> Blocks.COPPER_BLOCK.waxed().weathered();
             case OXIDIZED_COPPER -> Blocks.COPPER_BLOCK.waxed().oxidized();
+            case OXIDIZED_CUT_COPPER -> Blocks.CUT_COPPER.waxed().oxidized();
+            case COPPER_GRATE -> Blocks.COPPER_GRATE.waxed().unaffected();
+            case COPPER_BULB -> Blocks.COPPER_BULB.waxed().unaffected();
             case AMETHYST_BLOCK -> Blocks.AMETHYST_BLOCK;
             case BUDDING_AMETHYST -> Blocks.BUDDING_AMETHYST;
-            case AMETHYST_GLOW -> Blocks.PEARLESCENT_FROGLIGHT;
+            case AMETHYST_GLOW, PEARLESCENT_FROGLIGHT -> Blocks.PEARLESCENT_FROGLIGHT;
+            case VERDANT_FROGLIGHT -> Blocks.VERDANT_FROGLIGHT;
+            case OCHRE_FROGLIGHT -> Blocks.OCHRE_FROGLIGHT;
             case PURPUR_BLOCK -> Blocks.PURPUR_BLOCK;
             case PURPUR_PILLAR -> Blocks.PURPUR_PILLAR;
             case END_STONE_BRICKS -> Blocks.END_STONE_BRICKS;
             case END_STONE -> Blocks.END_STONE;
+            case SNOW_BLOCK -> Blocks.SNOW_BLOCK;
+            case PACKED_ICE -> Blocks.PACKED_ICE;
+            case BLUE_ICE -> Blocks.BLUE_ICE;
+            case BLACK_CONCRETE -> Blocks.CONCRETE.black();
+            case GRAY_CONCRETE -> Blocks.CONCRETE.gray();
+            case GRAY_CONCRETE_POWDER -> Blocks.CONCRETE_POWDER.gray();
+            case LIGHT_GRAY_CONCRETE -> Blocks.CONCRETE.lightGray();
+            case CYAN_CONCRETE -> Blocks.CONCRETE.cyan();
+            case MAGENTA_CONCRETE -> Blocks.CONCRETE.magenta();
+            case YELLOW_CONCRETE -> Blocks.CONCRETE.yellow();
+            case RED_CONCRETE -> Blocks.CONCRETE.red();
+            case LIGHT_BLUE_CONCRETE -> Blocks.CONCRETE.lightBlue();
+            case WHITE_WOOL -> Blocks.WOOL.white();
             case LANTERN -> Blocks.LANTERN;
             case SOUL_LANTERN -> Blocks.SOUL_LANTERN;
             case GLOWSTONE -> Blocks.GLOWSTONE;
@@ -1244,11 +2296,15 @@ public final class RoundsArenaBuilder {
             case SLIME_BLOCK -> Blocks.SLIME_BLOCK;
             case GLASS_AMBER -> Blocks.STAINED_GLASS.orange();
             case GLASS_CYAN -> Blocks.STAINED_GLASS.cyan();
+            case GLASS_LIGHT_BLUE -> Blocks.STAINED_GLASS.lightBlue();
+            case GLASS_LIME -> Blocks.STAINED_GLASS.lime();
+            case GLASS_GREEN -> Blocks.STAINED_GLASS.green();
+            case GLASS_GRAY -> Blocks.STAINED_GLASS.gray();
+            case GLASS_MAGENTA -> Blocks.STAINED_GLASS.magenta();
             case GLASS_PURPLE -> Blocks.STAINED_GLASS.purple();
             case GLASS_ROSE -> Blocks.STAINED_GLASS.pink();
             case SPAWN_P1 -> Blocks.SEA_LANTERN;
             case SPAWN_P2 -> Blocks.SHROOMLIGHT;
-            case RELIC_CORE -> Blocks.BEACON;
             case WOOL_RED -> Blocks.WOOL.red();
             case WOOL_GOLD -> Blocks.WOOL.yellow();
             default -> Blocks.STONE_BRICKS;
@@ -1257,14 +2313,26 @@ public final class RoundsArenaBuilder {
 
     private static Block resolveSlabBlock(int blk) {
         return switch (blk) {
-            case DEEPSLATE_BRICKS -> Blocks.DEEPSLATE_BRICK_SLAB;
+            case DEEPSLATE_BRICKS, CRACKED_DEEPSLATE_BRICKS -> Blocks.DEEPSLATE_BRICK_SLAB;
             case DEEPSLATE_TILES -> Blocks.DEEPSLATE_TILE_SLAB;
+            case POLISHED_DEEPSLATE -> Blocks.POLISHED_DEEPSLATE_SLAB;
+            case COBBLED_DEEPSLATE -> Blocks.COBBLED_DEEPSLATE_SLAB;
             case POLISHED_BLACKSTONE, GILDED_BLACKSTONE -> Blocks.POLISHED_BLACKSTONE_SLAB;
+            case POLISHED_BLACKSTONE_BRICKS, CRACKED_POLISHED_BLACKSTONE_BRICKS -> Blocks.POLISHED_BLACKSTONE_BRICK_SLAB;
             case BLACKSTONE -> Blocks.BLACKSTONE_SLAB;
-            case TUFF_BRICKS -> Blocks.TUFF_BRICK_SLAB;
+            case TUFF -> Blocks.TUFF_SLAB;
+            case TUFF_BRICKS, CHISELED_TUFF_BRICKS -> Blocks.TUFF_BRICK_SLAB;
+            case PRISMARINE -> Blocks.PRISMARINE_SLAB;
             case PRISMARINE_BRICKS -> Blocks.PRISMARINE_BRICK_SLAB;
             case DARK_PRISMARINE -> Blocks.DARK_PRISMARINE_SLAB;
-            case QUARTZ, QUARTZ_BRICKS, CALCITE -> Blocks.SMOOTH_QUARTZ_SLAB;
+            case QUARTZ, SMOOTH_QUARTZ, QUARTZ_BRICKS, CALCITE, SNOW_BLOCK -> Blocks.SMOOTH_QUARTZ_SLAB;
+            case SMOOTH_STONE -> Blocks.SMOOTH_STONE_SLAB;
+            case SMOOTH_SANDSTONE -> Blocks.SMOOTH_SANDSTONE_SLAB;
+            case COBBLE -> Blocks.COBBLESTONE_SLAB;
+            case CUT_COPPER, COPPER_BLOCK -> Blocks.CUT_COPPER_SLAB.waxed().unaffected();
+            case OXIDIZED_CUT_COPPER, OXIDIZED_COPPER -> Blocks.CUT_COPPER_SLAB.waxed().oxidized();
+            case LIGHT_BLUE_CONCRETE -> Blocks.CONCRETE_SLAB.lightBlue();
+            case RED_CONCRETE -> Blocks.CONCRETE_SLAB.red();
             case PURPUR_BLOCK, PURPUR_PILLAR -> Blocks.PURPUR_SLAB;
             case END_STONE_BRICKS -> Blocks.END_STONE_BRICK_SLAB;
             case RED_NETHER_BRICKS -> Blocks.RED_NETHER_BRICK_SLAB;
@@ -1272,19 +2340,26 @@ public final class RoundsArenaBuilder {
             case SPRUCE_PLANKS, SPRUCE_WOOD -> Blocks.SPRUCE_SLAB;
             case OAK_PLANKS, OAK_WOOD -> Blocks.OAK_SLAB;
             case CRIMSON_LACQUER, CRIMSON_TRIM -> Blocks.CRIMSON_SLAB;
+            case VERDANT_FROGLIGHT -> Blocks.POLISHED_BLACKSTONE_BRICK_SLAB;
             default -> Blocks.STONE_BRICK_SLAB;
         };
     }
 
     private static Block resolveStairBlock(int blk) {
         return switch (blk) {
-            case DEEPSLATE_BRICKS -> Blocks.DEEPSLATE_BRICK_STAIRS;
+            case DEEPSLATE_BRICKS, CRACKED_DEEPSLATE_BRICKS -> Blocks.DEEPSLATE_BRICK_STAIRS;
             case DEEPSLATE_TILES -> Blocks.DEEPSLATE_TILE_STAIRS;
+            case POLISHED_DEEPSLATE -> Blocks.POLISHED_DEEPSLATE_STAIRS;
+            case COBBLED_DEEPSLATE -> Blocks.COBBLED_DEEPSLATE_STAIRS;
             case POLISHED_BLACKSTONE, GILDED_BLACKSTONE -> Blocks.POLISHED_BLACKSTONE_STAIRS;
+            case POLISHED_BLACKSTONE_BRICKS, CRACKED_POLISHED_BLACKSTONE_BRICKS -> Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS;
             case BLACKSTONE -> Blocks.BLACKSTONE_STAIRS;
+            case TUFF_BRICKS -> Blocks.TUFF_BRICK_STAIRS;
+            case PRISMARINE -> Blocks.PRISMARINE_STAIRS;
             case PRISMARINE_BRICKS -> Blocks.PRISMARINE_BRICK_STAIRS;
             case DARK_PRISMARINE -> Blocks.DARK_PRISMARINE_STAIRS;
-            case QUARTZ, QUARTZ_BRICKS -> Blocks.SMOOTH_QUARTZ_STAIRS;
+            case QUARTZ, SMOOTH_QUARTZ, QUARTZ_BRICKS -> Blocks.SMOOTH_QUARTZ_STAIRS;
+            case CUT_COPPER, COPPER_BLOCK -> Blocks.CUT_COPPER_STAIRS.waxed().unaffected();
             case PURPUR_BLOCK, PURPUR_PILLAR -> Blocks.PURPUR_STAIRS;
             case END_STONE_BRICKS -> Blocks.END_STONE_BRICK_STAIRS;
             case RED_NETHER_BRICKS -> Blocks.RED_NETHER_BRICK_STAIRS;
@@ -1298,14 +2373,18 @@ public final class RoundsArenaBuilder {
 
     private static Block resolveWallBlock(int blk) {
         return switch (blk) {
-            case DEEPSLATE_BRICKS -> Blocks.DEEPSLATE_BRICK_WALL;
+            case DEEPSLATE_BRICKS, CRACKED_DEEPSLATE_BRICKS -> Blocks.DEEPSLATE_BRICK_WALL;
             case DEEPSLATE_TILES -> Blocks.DEEPSLATE_TILE_WALL;
+            case POLISHED_DEEPSLATE -> Blocks.POLISHED_DEEPSLATE_WALL;
+            case COBBLED_DEEPSLATE -> Blocks.COBBLED_DEEPSLATE_WALL;
             case POLISHED_BLACKSTONE, GILDED_BLACKSTONE -> Blocks.POLISHED_BLACKSTONE_WALL;
+            case POLISHED_BLACKSTONE_BRICKS, CRACKED_POLISHED_BLACKSTONE_BRICKS -> Blocks.POLISHED_BLACKSTONE_BRICK_WALL;
             case BLACKSTONE -> Blocks.BLACKSTONE_WALL;
+            case TUFF_BRICKS, CHISELED_TUFF_BRICKS -> Blocks.TUFF_BRICK_WALL;
             case RED_NETHER_BRICKS -> Blocks.RED_NETHER_BRICK_WALL;
-            case PRISMARINE_BRICKS, DARK_PRISMARINE -> Blocks.PRISMARINE_WALL;
+            case PRISMARINE, PRISMARINE_BRICKS, DARK_PRISMARINE -> Blocks.PRISMARINE_WALL;
             case END_STONE_BRICKS, PURPUR_BLOCK -> Blocks.END_STONE_BRICK_WALL;
-            case TERRACOTTA_WHITE -> Blocks.DIORITE_WALL;
+            case TERRACOTTA_WHITE, QUARTZ_PILLAR, QUARTZ_BRICKS -> Blocks.DIORITE_WALL;
             default -> Blocks.STONE_BRICK_WALL;
         };
     }
@@ -1317,6 +2396,7 @@ public final class RoundsArenaBuilder {
             case DARK_OAK_WOOD, DARK_OAK_PLANKS -> Blocks.DARK_OAK_FENCE;
             case QUARTZ, QUARTZ_BRICKS, PRISMARINE_BRICKS -> Blocks.PRISMARINE_WALL;
             case PURPUR_PILLAR, PURPUR_BLOCK -> Blocks.END_STONE_BRICK_WALL;
+            case COPPER_BLOCK, CUT_COPPER -> Blocks.COPPER_BARS.waxed().unaffected();
             default -> Blocks.OAK_FENCE;
         };
     }

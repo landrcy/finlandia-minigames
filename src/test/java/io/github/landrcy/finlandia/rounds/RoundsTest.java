@@ -263,8 +263,10 @@ class RoundsTest {
     }
 
     @Test
-    void sixCustomArenasHaveDistinctOriginsAndRandomizerNeverRepeatsBackToBack() {
-        assertEquals(6, RoundsMap.values().length);
+    void twelveCustomArenasHaveDistinctOriginsAndRandomizerNeverRepeatsBackToBack() {
+        assertEquals(12, RoundsMap.values().length);
+        assertEquals(6, RoundsMap.getDuelMaps().size());
+        assertEquals(6, RoundsMap.getMultiplayerMaps().size());
         Set<Integer> origins = new HashSet<>();
         for (RoundsMap m : RoundsMap.values()) {
             assertTrue(origins.add(m.getOrigin().getX()), "Each map needs its own spaced X origin");
@@ -272,14 +274,29 @@ class RoundsTest {
         }
 
         RoundsGame game = new RoundsGame(new io.github.landrcy.finlandia.core.PlayerStateStore());
+
+        // 1. 2-Player Duel Pool rotation
         RoundsMap prev = null;
-        Set<RoundsMap> seen = new HashSet<>();
+        Set<RoundsMap> seenDuel = new HashSet<>();
         for (int i = 0; i < 18; i++) {
-            RoundsMap next = game.rollNextRandomMap(prev);
+            RoundsMap next = game.rollNextRandomMap(prev, false);
+            assertFalse(next.isMultiplayer(), "2P pool must only pick compact duel arenas");
             assertTrue(next != prev, "Random map per round must never repeat the immediately previous map!");
-            seen.add(next);
+            seenDuel.add(next);
             prev = next;
         }
-        assertEquals(6, seen.size(), "All 6 custom ROUNDS arenas should appear in rotation");
+        assertEquals(6, seenDuel.size(), "All 6 compact 2P ROUNDS arenas should appear in rotation");
+
+        // 2. 3+ Player Larger FFA Pool rotation
+        prev = null;
+        Set<RoundsMap> seenFfa = new HashSet<>();
+        for (int i = 0; i < 18; i++) {
+            RoundsMap next = game.rollNextRandomMap(prev, true);
+            assertTrue(next.isMultiplayer(), "3+P pool must only pick larger FFA arenas");
+            assertTrue(next != prev, "Random FFA map per round must never repeat back-to-back!");
+            seenFfa.add(next);
+            prev = next;
+        }
+        assertEquals(6, seenFfa.size(), "All 6 larger multiplayer FFA ROUNDS arenas should appear in rotation");
     }
 }

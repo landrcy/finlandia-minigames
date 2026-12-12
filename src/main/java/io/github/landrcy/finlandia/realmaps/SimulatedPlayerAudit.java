@@ -3371,16 +3371,44 @@ public final class SimulatedPlayerAudit {
                             && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.LOBBY
                             && !rLvl.getBlockState(initArena.origin().above(io.github.landrcy.finlandia.rounds.RoundsArenaBuilder.LOBBY_OFFSET_Y)).isAir();
 
-                    // 0. Build & verify ALL 6 custom ROUNDS arenas + exact Slime Bounce Pad counts!
-                    boolean all6MapsBuiltOk = true;
+                    // 0. Build & verify ALL 12 custom ROUNDS arenas (6 2P + 6 larger FFA), spawns, Bounce Pads & ZERO fluid leaks!
+                    boolean all6MapsBuiltOk = io.github.landrcy.finlandia.rounds.RoundsMap.values().length == 12;
                     for (var m : io.github.landrcy.finlandia.rounds.RoundsMap.values()) {
                         var built = rg.getOrBuildArena(rLvl, m);
-                        BlockPos spA = BlockPos.containing(built.spawnA()).below();
-                        BlockPos spB = BlockPos.containing(built.spawnB()).below();
-                        boolean solidSpawns = !rLvl.getBlockState(spA).isAir() && !rLvl.getBlockState(spB).isAir();
-                        int expectedPads = (m == io.github.landrcy.finlandia.rounds.RoundsMap.FOUNDRY_SPIRE
-                                || m == io.github.landrcy.finlandia.rounds.RoundsMap.VOID_SANCTUM) ? 4 : 0;
-                        if (!solidSpawns || built.launchPads().size() != expectedPads) {
+                        int expectedSpawns = m.isMultiplayer() ? 4 : 2;
+                        boolean solidSpawns = built.spawns().size() == expectedSpawns;
+                        for (Vec3 spVec : built.spawns()) {
+                            BlockPos spBelow = BlockPos.containing(spVec).below();
+                            if (rLvl.getBlockState(spBelow).isAir()) {
+                                solidSpawns = false;
+                            }
+                        }
+                        int expectedPads = switch (m) {
+                            case FOUNDRY_SPIRE, VOID_SANCTUM, CYBERPUNK_ROOFTOPS -> 4;
+                            case GLACIAL_CANYON -> 2;
+                            default -> 0;
+                        };
+                        // Verify ZERO water/lava leaks (no WATER/LAVA touching horizontal or below AIR!)
+                        boolean zeroFluidLeaks = true;
+                        BlockPos.MutableBlockPos scan = new BlockPos.MutableBlockPos();
+                        BlockPos.MutableBlockPos adj = new BlockPos.MutableBlockPos();
+                        for (int sx = built.minX(); sx <= built.maxX() && zeroFluidLeaks; sx++) {
+                            for (int sz = built.minZ(); sz <= built.maxZ() && zeroFluidLeaks; sz++) {
+                                for (int sy = built.minY(); sy <= built.maxY() && zeroFluidLeaks; sy++) {
+                                    var bs = rLvl.getBlockState(scan.set(sx, sy, sz));
+                                    if (bs.is(Blocks.WATER) || bs.is(Blocks.LAVA)) {
+                                        if (rLvl.getBlockState(adj.set(sx + 1, sy, sz)).isAir()
+                                                || rLvl.getBlockState(adj.set(sx - 1, sy, sz)).isAir()
+                                                || rLvl.getBlockState(adj.set(sx, sy, sz + 1)).isAir()
+                                                || rLvl.getBlockState(adj.set(sx, sy, sz - 1)).isAir()
+                                                || rLvl.getBlockState(adj.set(sx, sy - 1, sz)).isAir()) {
+                                            zeroFluidLeaks = false;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (!solidSpawns || built.launchPads().size() != expectedPads || !zeroFluidLeaks) {
                             all6MapsBuiltOk = false;
                         }
                     }

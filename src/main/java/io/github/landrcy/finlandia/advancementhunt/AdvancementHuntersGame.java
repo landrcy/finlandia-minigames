@@ -396,6 +396,8 @@ public final class AdvancementHuntersGame implements FinlandiaGame {
 
         if (participants.isEmpty() && state != State.WAITING) {
             resetToWaiting(server, false);
+        } else if (state == State.WAITING && !participants.isEmpty()) {
+            evaluateAutoReadyAndStart(server);
         } else {
             updateBossBar(server);
         }
@@ -436,12 +438,30 @@ public final class AdvancementHuntersGame implements FinlandiaGame {
                 .append(Component.literal("(" + readyPlayers.size() + "/" + req + " needed)").withStyle(ChatFormatting.GRAY)));
         SoundHelper.play(player, SoundEvents.NOTE_BLOCK_PLING, 0.8f, nowReady ? 1.5f : 0.8f);
 
+        evaluateAutoReadyAndStart(server);
+        return true;
+    }
+
+    private void evaluateAutoReadyAndStart(MinecraftServer server) {
+        int total = participants.size();
+        if (state != State.WAITING || total == 0) {
+            return;
+        }
+        if (total >= 2 && readyPlayers.size() * 2 > total && readyPlayers.size() < total) {
+            readyPlayers.addAll(participants);
+            for (ServerPlayer sp : getOnlineParticipants(server)) {
+                HubItems.replaceHubItem(sp, HubItems.ID_START_GAME, 0, HubItems.createReadyStar(true));
+            }
+            broadcast(server, Component.literal("⚡ >50% Ready! Auto-readying everyone (" + total + "/" + total + ")!")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            SoundHelper.playAll(getOnlineParticipants(server), SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.4f);
+        }
+        int req = BedWarsSession.requiredReadyCount(total);
         if (readyPlayers.size() >= req) {
             startMatch(server);
         } else {
             updateBossBar(server);
         }
-        return true;
     }
 
     // --- Match Start, Target Rolling & Instant Advancement Detection ---

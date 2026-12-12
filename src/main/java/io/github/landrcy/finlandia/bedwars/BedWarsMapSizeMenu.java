@@ -168,8 +168,8 @@ public final class BedWarsMapSizeMenu extends ChestMenu {
                 default -> null;
             };
             if (chosen != null) {
-                viewer.closeContainer();
                 if (session.changeMapSize(viewer, chosen)) {
+                    populate();
                     if (arcade != null) {
                         arcade.syncHudToAll(server);
                     }

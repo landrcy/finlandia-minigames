@@ -164,8 +164,8 @@ public final class SkyWarsMapSizeMenu extends ChestMenu {
                 default -> null;
             };
             if (chosen != null) {
-                viewer.closeContainer();
                 if (game.changeMapSize(viewer, chosen, server)) {
+                    populate();
                     if (arcade != null) {
                         arcade.syncHudToAll(server);
                     }

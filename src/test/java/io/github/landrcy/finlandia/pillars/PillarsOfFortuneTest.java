@@ -54,10 +54,10 @@ class PillarsOfFortuneTest {
         assertEquals(2, PillarsOfFortuneGame.requiredReadyCount(2));
         assertEquals(2, PillarsOfFortuneGame.requiredReadyCount(3));
         assertEquals(3, PillarsOfFortuneGame.requiredReadyCount(4));
-        assertEquals(4, PillarsOfFortuneGame.requiredReadyCount(5));
+        assertEquals(3, PillarsOfFortuneGame.requiredReadyCount(5));
         assertEquals(4, PillarsOfFortuneGame.requiredReadyCount(6));
-        assertEquals(5, PillarsOfFortuneGame.requiredReadyCount(7));
-        assertEquals(6, PillarsOfFortuneGame.requiredReadyCount(8));
+        assertEquals(4, PillarsOfFortuneGame.requiredReadyCount(7));
+        assertEquals(5, PillarsOfFortuneGame.requiredReadyCount(8));
         assertEquals(1, PillarsOfFortuneGame.ITEM_INTERVAL_MIN_SECONDS);
         assertEquals(6, PillarsOfFortuneGame.ITEM_INTERVAL_MAX_SECONDS);
         assertEquals(20, PillarsOfFortuneGame.ITEM_INTERVAL_MIN_TICKS);

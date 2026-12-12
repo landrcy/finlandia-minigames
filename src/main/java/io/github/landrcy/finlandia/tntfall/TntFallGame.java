@@ -260,7 +260,7 @@ public final class TntFallGame implements FinlandiaGame {
 
     public static int requiredReadyCount(int totalPlayers) {
         if (totalPlayers <= 0) return 1;
-        return (2 * totalPlayers + 2) / 3;
+        return (totalPlayers / 2) + 1;
     }
 
     public State getState() {
@@ -473,17 +473,11 @@ public final class TntFallGame implements FinlandiaGame {
         if (readyPlayers.contains(id)) {
             readyPlayers.remove(id);
             SoundHelper.play(player, SoundEvents.UI_BUTTON_CLICK, 0.8f, 0.9f);
-            if (state == State.STARTING && readyPlayers.size() < requiredReadyCount(participants.size())) {
-                state = State.WAITING;
-                countdownSeconds = 5;
-                broadcast(server, Component.literal("[TNT Fall] ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
-                        .append(Component.literal("Countdown cancelled — waiting for players to ready up.").withStyle(ChatFormatting.YELLOW)));
-            }
         } else {
             readyPlayers.add(id);
             SoundHelper.play(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.35f);
         }
-        giveLobbyHotbar(player);
+        HubItems.replaceHubItem(player, HubItems.ID_START_GAME, 0, HubItems.createReadyStar(readyPlayers.contains(id)));
 
         int req = requiredReadyCount(participants.size());
         broadcast(server, Component.literal("[TNT Fall] ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
@@ -491,14 +485,41 @@ public final class TntFallGame implements FinlandiaGame {
                         .withStyle(readyPlayers.contains(id) ? ChatFormatting.GREEN : ChatFormatting.GRAY))
                 .append(Component.literal("(" + readyPlayers.size() + "/" + req + " needed)").withStyle(ChatFormatting.YELLOW)));
 
+        evaluateReadyCountdown(server);
+        updateBossBar();
+        return true;
+    }
+
+    private void evaluateReadyCountdown(MinecraftServer server) {
+        int total = participants.size();
+        if (total == 0 || (state != State.WAITING && state != State.STARTING)) {
+            return;
+        }
+        if (total >= 2 && readyPlayers.size() * 2 > total && readyPlayers.size() < total) {
+            readyPlayers.addAll(participants);
+            for (UUID pid : participants) {
+                ServerPlayer sp = server.getPlayerList().getPlayer(pid);
+                if (sp != null && !sp.isRemoved()) {
+                    HubItems.replaceHubItem(sp, HubItems.ID_START_GAME, 0, HubItems.createReadyStar(true));
+                    SoundHelper.play(sp, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.4f);
+                }
+            }
+            broadcast(server, Component.literal("[TNT Fall] ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                    .append(Component.literal("⚡ >50% Ready! Auto-readying everyone (" + total + "/" + total + ")!")
+                            .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+        }
+        int req = requiredReadyCount(total);
         if (state == State.WAITING && readyPlayers.size() >= req) {
             state = State.STARTING;
             countdownSeconds = 5;
             broadcast(server, Component.literal("[TNT Fall] ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
                     .append(Component.literal("Starting in 5 seconds on " + currentMapSize.getMapName() + "!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+        } else if (state == State.STARTING && readyPlayers.size() < req) {
+            state = State.WAITING;
+            countdownSeconds = 5;
+            broadcast(server, Component.literal("[TNT Fall] ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                    .append(Component.literal("Countdown cancelled — waiting for players to ready up.").withStyle(ChatFormatting.YELLOW)));
         }
-        updateBossBar();
-        return true;
     }
 
     public void selectMapSize(TntFallMapSize newSize, ServerPlayer actor, MinecraftServer server) {
@@ -520,8 +541,14 @@ public final class TntFallGame implements FinlandiaGame {
             for (UUID pid : participants) {
                 ServerPlayer sp = server.getPlayerList().getPlayer(pid);
                 if (sp != null && !sp.isRemoved()) {
-                    sp.teleportTo(level, lobby.x, lobby.y, lobby.z, Set.of(), 0.0f, 15.0f, true);
-                    giveLobbyHotbar(sp);
+                    boolean alreadyInLobby = sp.level() == level
+                            && Math.abs(sp.getY() - lobby.y) <= 4.0
+                            && Math.abs(sp.getX() - lobby.x) <= 9.0
+                            && Math.abs(sp.getZ() - lobby.z) <= 9.0;
+                    if (!alreadyInLobby) {
+                        sp.teleportTo(level, lobby.x, lobby.y, lobby.z, Set.of(), sp.getYRot(), sp.getXRot(), true);
+                    }
+                    HubItems.replaceHubItem(sp, HubItems.ID_GAME_CONFIG, 2, HubItems.createTntFallMapItem(currentMapSize));
                 }
             }
         }
@@ -582,6 +609,9 @@ public final class TntFallGame implements FinlandiaGame {
         if (participants.isEmpty() && state != State.WAITING) {
             resetToLobby(server);
         } else {
+            if (state == State.WAITING || state == State.STARTING) {
+                evaluateReadyCountdown(server);
+            }
             updateBossBar();
         }
         if (returnToHub && !player.hasDisconnected() && !player.isRemoved()) {

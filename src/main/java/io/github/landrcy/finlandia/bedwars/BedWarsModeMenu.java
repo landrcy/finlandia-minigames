@@ -157,8 +157,8 @@ public final class BedWarsModeMenu extends ChestMenu {
                 default -> null;
             };
             if (chosen != null) {
-                viewer.closeContainer();
                 if (session.changeGameMode(viewer, chosen)) {
+                    populate();
                     if (arcade != null) {
                         arcade.syncHudToAll(server);
                     }

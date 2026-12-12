@@ -191,8 +191,9 @@ class SkyWarsTest {
         assertEquals(2, SkyWarsGame.requiredReadyCount(2));
         assertEquals(2, SkyWarsGame.requiredReadyCount(3));
         assertEquals(3, SkyWarsGame.requiredReadyCount(4));
+        assertEquals(3, SkyWarsGame.requiredReadyCount(5));
         assertEquals(4, SkyWarsGame.requiredReadyCount(6));
-        assertEquals(6, SkyWarsGame.requiredReadyCount(8));
+        assertEquals(5, SkyWarsGame.requiredReadyCount(8));
     }
 
     @Test

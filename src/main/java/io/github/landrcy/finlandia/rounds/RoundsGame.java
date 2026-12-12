@@ -179,9 +179,10 @@ public final class RoundsGame implements FinlandiaGame {
     public static final class DuelistState {
         public final UUID uuid;
         public String name;
-        public final int side; // 0 = Side A (Cyan), 1 = Side B (Crimson)
+        public final int side; // 0=Cyan, 1=Rose, 2=Emerald, 3=Gold, 4+=cycle
         public int roundWins = 0;
         public int pointWins = 0;
+        public boolean eliminatedThisPoint = false;
         public final Map<RoundsPerk, Integer> pickedPerks = new LinkedHashMap<>();
         /** Per-slot Armor Forge upgrade level: [0]=Helmet, [1]=Chestplate, [2]=Leggings, [3]=Boots. */
         public final int[] armorTiers = new int[4];
@@ -210,6 +211,7 @@ public final class RoundsGame implements FinlandiaGame {
         }
 
         public void resetPointRuntimeState(int initialPhoenixRevives) {
+            this.eliminatedThisPoint = false;
             this.phoenixRevivesRemaining = Math.max(0, initialPhoenixRevives);
             this.phoenixRevivesUsed = 0;
             this.phoenixRebirthing = false;
@@ -264,6 +266,15 @@ public final class RoundsGame implements FinlandiaGame {
     public static final int ROUND_PAUSE_TICKS = 60; // 3.0s smooth celebration before Perk Draft!
     private static final int MATCH_END_TICKS = 6 * 20;
 
+    private static final ChatFormatting[] FIGHTER_CHAT_COLORS = {
+            ChatFormatting.AQUA,
+            ChatFormatting.RED,
+            ChatFormatting.GREEN,
+            ChatFormatting.GOLD,
+            ChatFormatting.LIGHT_PURPLE,
+            ChatFormatting.YELLOW
+    };
+
     private final PlayerStateStore sharedStates;
     private final RoundsSettings settings = new RoundsSettings();
     private final Set<UUID> participants = new LinkedHashSet<>();
@@ -287,12 +298,11 @@ public final class RoundsGame implements FinlandiaGame {
     private State state = State.LOBBY;
     private RoundsMap currentMap = RoundsMap.SAKURA_TORII;
     private RoundsArenaBuilder.BuiltArena builtArena = null;
-    private DuelistState duelistA = null;
-    private DuelistState duelistB = null;
+    private final List<DuelistState> duelists = new ArrayList<>();
     private boolean soloPractice = false;
     private boolean openingDraftPending = false;
     private boolean currentDraftIsOpening = false;
-    private UUID pendingDraftLoserId = null;
+    private UUID pendingRoundWinnerId = null;
     private String roundPauseWinnerName = "";
     private int currentRoundNumber = 1;
     private int phaseTicksRemaining = 0;
@@ -304,7 +314,7 @@ public final class RoundsGame implements FinlandiaGame {
     private UUID pendingCritVictimId = null;
 
     /**
-     * Returns true when {@code playerId} is an active ROUNDS duelist with the <b>Spider</b> upgrade
+     * Returns true when {@code playerId} is an active ROUNDS fighter with the <b>Spider</b> upgrade
      * (enabling wall-climbing and zero cobweb slowdown).
      */
     public boolean hasActiveSpider(UUID playerId) {
@@ -312,7 +322,7 @@ public final class RoundsGame implements FinlandiaGame {
             return false;
         }
         DuelistState d = getDuelist(playerId);
-        return d != null && d.pickedPerks.getOrDefault(RoundsPerk.SPIDER, 0) > 0;
+        return d != null && !d.eliminatedThisPoint && d.pickedPerks.getOrDefault(RoundsPerk.SPIDER, 0) > 0;
     }
 
     public RoundsGame(PlayerStateStore sharedStates) {
@@ -331,16 +341,16 @@ public final class RoundsGame implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "Roguelike 1v1 duels with stacked Perk Cards!";
+        return "Roguelike 1v1 & Unlimited-Player FFA with stacked Perk Cards!";
     }
 
     @Override
     public List<String> menuLore() {
         return List.of(
                 "First to " + settings.getRoundsToWin() + " rounds (" + settings.getPointsPerRound() + " pts/round)",
-                "6 Custom 1v1 Arenas — Random Map Every Round!",
-                "Draft Perk Cards between rounds (mouse-unlocked UI!)",
-                "Multiplicative stacking (TANK x2 = +125% HP & Slow II)"
+                "Unlimited Players! 6 Compact 1v1 + 6 Larger FFA Arenas",
+                "All Losers Draft Perk Cards between rounds (mouse-unlocked!)",
+                "Only ONE Champion wins — Random Map Every Round!"
         );
     }
 
@@ -357,7 +367,7 @@ public final class RoundsGame implements FinlandiaGame {
     @Override
     public String getStatusBadge() {
         return switch (state) {
-            case LOBBY -> "WAITING (" + participants.size() + "/2)";
+            case LOBBY -> "WAITING (" + participants.size() + "P)";
             case DRAFTING -> "CARD DRAFT";
             case POINT_COUNTDOWN, FIGHTING, POINT_PAUSE, ROUND_PAUSE -> "ROUND " + currentRoundNumber;
             case MATCH_END -> "FINISHING";
@@ -391,25 +401,35 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     public DuelistState getDuelistA() {
-        return duelistA;
+        return duelists.isEmpty() ? null : duelists.get(0);
     }
 
     public DuelistState getDuelistB() {
-        return duelistB;
+        return duelists.size() > 1 ? duelists.get(1) : null;
+    }
+
+    public List<DuelistState> getDuelists() {
+        return List.copyOf(duelists);
     }
 
     public DuelistState getDuelist(UUID uuid) {
         if (uuid == null) return null;
-        if (duelistA != null && uuid.equals(duelistA.uuid)) return duelistA;
-        if (duelistB != null && uuid.equals(duelistB.uuid)) return duelistB;
+        for (DuelistState d : duelists) {
+            if (uuid.equals(d.uuid)) return d;
+        }
         return null;
     }
 
     public DuelistState getOpponent(UUID uuid) {
         if (uuid == null) return null;
-        if (duelistA != null && uuid.equals(duelistA.uuid)) return duelistB;
-        if (duelistB != null && uuid.equals(duelistB.uuid)) return duelistA;
+        for (DuelistState d : duelists) {
+            if (!uuid.equals(d.uuid)) return d;
+        }
         return null;
+    }
+
+    private static ChatFormatting fighterColor(int side) {
+        return FIGHTER_CHAT_COLORS[Math.floorMod(side, FIGHTER_CHAT_COLORS.length)];
     }
 
     private ServerLevel resolveLevel(MinecraftServer server) {
@@ -427,12 +447,20 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     /**
-     * Shuffle-bag randomizer across all 6 arenas — guarantees every round plays on a random map
-     * and never repeats the immediately previous round's map!
+     * Shuffle-bag randomizer across the active pool (6 compact 1v1 arenas for &lt;=2P, or 6 larger FFA
+     * arenas for 3+P) — guarantees every round plays on a random map with zero back-to-back repeats!
      */
     public RoundsMap rollNextRandomMap(RoundsMap exclude) {
+        return rollNextRandomMap(exclude, duelists.size() > 2);
+    }
+
+    public RoundsMap rollNextRandomMap(RoundsMap exclude, boolean multiplayerPool) {
+        List<RoundsMap> pool = multiplayerPool ? RoundsMap.getMultiplayerMaps() : RoundsMap.getDuelMaps();
+        if (!mapBag.isEmpty() && mapBag.peekFirst().isMultiplayer() != multiplayerPool) {
+            mapBag.clear();
+        }
         if (mapBag.isEmpty()) {
-            List<RoundsMap> shuffled = new ArrayList<>(List.of(RoundsMap.values()));
+            List<RoundsMap> shuffled = new ArrayList<>(pool);
             Collections.shuffle(shuffled, rng);
             if (exclude != null && shuffled.size() > 1 && shuffled.get(0) == exclude) {
                 Collections.swap(shuffled, 0, shuffled.size() - 1);
@@ -445,7 +473,7 @@ public final class RoundsGame implements FinlandiaGame {
             mapBag.addLast(picked);
             picked = alt;
         }
-        return picked != null ? picked : RoundsMap.SAKURA_TORII;
+        return picked != null ? picked : pool.get(0);
     }
 
     private void switchRoundMap(ServerLevel level, MinecraftServer server, boolean announce) {
@@ -453,7 +481,8 @@ public final class RoundsGame implements FinlandiaGame {
         if (builtArena != null) {
             RoundsArenaBuilder.clearArenaEntities(level, builtArena);
         }
-        currentMap = rollNextRandomMap(currentMap);
+        boolean useLargerFfa = duelists.size() > 2;
+        currentMap = rollNextRandomMap(currentMap, useLargerFfa);
         builtArena = getOrBuildArena(level, currentMap);
         RoundsArenaBuilder.clearArenaEntities(level, builtArena);
 
@@ -482,11 +511,12 @@ public final class RoundsGame implements FinlandiaGame {
 
         if (state == State.LOBBY) {
             sendToLobbyPlatform(player, level);
+            String poolNote = participants.size() > 2 ? " • Larger FFA Arenas Active!" : "";
             broadcast(server, Component.literal("✦ ").withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(player.getName().getString()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                     .append(Component.literal(" joined ").withStyle(ChatFormatting.GRAY))
                     .append(Component.literal("ROUNDS").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
-                    .append(Component.literal(" (" + participants.size() + "/2)").withStyle(ChatFormatting.YELLOW)));
+                    .append(Component.literal(" (" + participants.size() + " Players" + poolNote + ")").withStyle(ChatFormatting.YELLOW)));
         } else {
             // Mid-match joiner watches from the elevated glass observation deck
             sharedStates.prepareClean(player, GameType.ADVENTURE);
@@ -515,7 +545,7 @@ public final class RoundsGame implements FinlandiaGame {
         SoundHelper.sendTitle(
                 player,
                 Component.literal("⚔ ROUNDS ⚔").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.literal("1v1 Roguelike Card Duels • Right-click ★ Star to Start!").withStyle(ChatFormatting.AQUA),
+                Component.literal("Unlimited-Player Roguelike Card Battles • Right-click ★ Star!").withStyle(ChatFormatting.AQUA),
                 5, 45, 10
         );
     }
@@ -537,17 +567,34 @@ public final class RoundsGame implements FinlandiaGame {
             sharedStates.restore(player, server);
         }
 
-        // If an active duelist left mid-match, declare the remaining duelist winner or stop cleanly
-        if (state != State.LOBBY && getDuelist(id) != null) {
-            DuelistState remaining = getOpponent(id);
-            if (remaining != null) {
-                broadcast(server, Component.literal("⚔ " + player.getName().getString() + " left the duel — ")
+        // Handle active fighter leaving mid-match (support N-player FFA continuation while >=2 fighters remain!)
+        DuelistState leaving = getDuelist(id);
+        if (state != State.LOBBY && leaving != null) {
+            duelists.remove(leaving);
+            if (duelists.isEmpty()) {
+                resetToLobby(server);
+            } else if (!soloPractice && duelists.size() == 1) {
+                DuelistState remaining = duelists.get(0);
+                broadcast(server, Component.literal("⚔ " + player.getName().getString() + " left the match — ")
                         .withStyle(ChatFormatting.RED)
                         .append(Component.literal(remaining.name + " wins the match!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+                resetToLobby(server);
+            } else {
+                broadcast(server, Component.literal("⚔ " + player.getName().getString() + " left ROUNDS (" + duelists.size() + " fighters remain).")
+                        .withStyle(ChatFormatting.YELLOW));
+                if (state == State.DRAFTING && allPicksDone()) {
+                    beginPointCountdown(server);
+                } else if (state == State.FIGHTING) {
+                    List<DuelistState> alive = getAliveDuelists();
+                    if (alive.size() == 1) {
+                        awardPoint(alive.get(0), leaving, server);
+                    }
+                }
             }
-            resetToLobby(server);
         }
         updateBossBar(server);
+        syncRoundsScoreHud(server);
+        FinlandiaMod.getArcadeManager().syncHudToAll(server);
     }
 
     @Override
@@ -989,40 +1036,33 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
 
-        ServerPlayer pA = ordered.get(0);
-        duelistA = new DuelistState(pA.getUUID(), pA.getName().getString(), 0);
-        if (ordered.size() >= 2) {
-            ServerPlayer pB = ordered.get(1);
-            duelistB = new DuelistState(pB.getUUID(), pB.getName().getString(), 1);
-            soloPractice = false;
-        } else {
-            duelistB = null;
-            soloPractice = true;
+        duelists.clear();
+        for (int i = 0; i < ordered.size(); i++) {
+            ServerPlayer sp = ordered.get(i);
+            duelists.add(new DuelistState(sp.getUUID(), sp.getName().getString(), i));
         }
+        soloPractice = duelists.size() <= 1;
 
         currentRoundNumber = 1;
         openingDraftPending = settings.isOpeningPerk();
+        pendingRoundWinnerId = null;
         mapBag.clear();
         switchRoundMap(level, server, false);
 
-        // Any 3rd+ players stay as spectators on the glass observation deck overlooking Round 1's map
-        for (int i = 2; i < ordered.size(); i++) {
-            ServerPlayer spec = ordered.get(i);
-            sharedStates.prepareClean(spec, GameType.ADVENTURE);
-            teleport(spec, level, builtArena.lobbySpawn(), 0.0f, 35.0f);
-            spec.getInventory().setItem(8, HubItems.createReturnHubBed());
-            spec.containerMenu.broadcastChanges();
+        String matchup;
+        if (soloPractice) {
+            matchup = duelists.get(0).name + " (Solo Practice)";
+        } else if (duelists.size() == 2) {
+            matchup = duelists.get(0).name + " vs " + duelists.get(1).name;
+        } else {
+            matchup = duelists.size() + "-Player FFA (" + duelists.stream().map(d -> d.name).collect(java.util.stream.Collectors.joining(", ")) + ")";
         }
-
-        String matchup = soloPractice
-                ? duelistA.name + " (Solo Practice)"
-                : duelistA.name + " vs " + duelistB.name;
         broadcast(server, Component.literal("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━").withStyle(ChatFormatting.DARK_GRAY));
         broadcast(server, Component.literal("⚔ ROUNDS MATCH STARTED! ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                 .append(Component.literal(matchup).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)));
         broadcast(server, Component.literal("First to " + settings.getRoundsToWin() + " rounds • "
-                + settings.getPointsPerRound() + " pts/round • " + settings.getDraftMode().getDisplayName()
-                + " • Random Map Every Round!")
+                + settings.getPointsPerRound() + " pts/round • "
+                + (duelists.size() > 2 ? "All Losers Draft • Larger FFA Arenas!" : settings.getDraftMode().getDisplayName() + " • Random Map Every Round!"))
                 .withStyle(ChatFormatting.GRAY));
         broadcast(server, Component.literal("🗺 Round 1 Arena: ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                 .append(Component.literal(currentMap.getDisplayName()).withStyle(currentMap.getColor(), ChatFormatting.BOLD))
@@ -1055,10 +1095,11 @@ public final class RoundsGame implements FinlandiaGame {
     /**
      * Enters the mouse-unlocked Perk Card Draft phase.
      *
-     * @param isOpening    true for the pre-Round-1 Opening Perk draft (both players always draft)
-     * @param roundLoserId UUID of the round loser (used when {@code draftMode == LOSER_ONLY})
+     * @param isOpening     true for the pre-Round-1 Opening Perk draft (all players always draft)
+     * @param roundWinnerId UUID of the round winner (in {@code LOSER_ONLY} mode, EVERY fighter except
+     *                      {@code roundWinnerId} drafts Upgrade Cards — all losers get perks!)
      */
-    private void beginDraftPhase(MinecraftServer server, boolean isOpening, UUID roundLoserId) {
+    private void beginDraftPhase(MinecraftServer server, boolean isOpening, UUID roundWinnerId) {
         state = State.DRAFTING;
         currentDraftIsOpening = isOpening;
         draftMaxTicks = settings.getDraftSeconds() > 0 ? settings.getDraftSeconds() * 20 : 0;
@@ -1067,7 +1108,7 @@ public final class RoundsGame implements FinlandiaGame {
 
         ServerLevel level = resolveLevel(server);
         clearPlacedRoundBlocks(level);
-        boolean bothDraft = isOpening || settings.getDraftMode() == RoundsSettings.DraftMode.BOTH_PLAYERS || soloPractice;
+        boolean everyoneDrafts = isOpening || settings.getDraftMode() == RoundsSettings.DraftMode.BOTH_PLAYERS || soloPractice;
 
         List<RoundsPerk> activePool = RoundsPerk.getActivePerks();
         if (activePool.isEmpty()) {
@@ -1076,7 +1117,8 @@ public final class RoundsGame implements FinlandiaGame {
         }
 
         for (DuelistState d : activeDuelists()) {
-            boolean drafts = bothDraft || (roundLoserId != null && roundLoserId.equals(d.uuid));
+            // In LOSER_ONLY mode, EVERY loser (anyone whose UUID != roundWinnerId) gets to draft perks!
+            boolean drafts = everyoneDrafts || (roundWinnerId == null || !roundWinnerId.equals(d.uuid));
             d.picksRemaining = drafts ? settings.getPerksPerDraft() : 0;
             d.currentOffer = drafts ? RoundsPerk.rollDistinctCards(settings.getCardsOffered(), rng) : List.of();
 
@@ -1091,8 +1133,10 @@ public final class RoundsGame implements FinlandiaGame {
                     sendChatCardFallback(sp, d);
                 } else {
                     sendCloseCardScreen(sp);
-                    sp.sendSystemMessage(Component.literal("⏳ Round winner! Waiting for your opponent to pick their comeback Upgrade...")
-                            .withStyle(ChatFormatting.GRAY));
+                    String waitMsg = duelists.size() > 2
+                            ? "⏳ Round winner! Waiting for the other fighters to pick their comeback Upgrades..."
+                            : "⏳ Round winner! Waiting for your opponent to pick their comeback Upgrade...";
+                    sp.sendSystemMessage(Component.literal(waitMsg).withStyle(ChatFormatting.GRAY));
                 }
             }
         }
@@ -1114,7 +1158,28 @@ public final class RoundsGame implements FinlandiaGame {
         }
         int remSec = draftMaxTicks > 0 ? Math.max(1, (int) Math.ceil(phaseTicksRemaining / 20.0)) : 0;
         int maxSec = draftMaxTicks > 0 ? Math.max(1, draftMaxTicks / 20) : 0;
-        DuelistState opp = getOpponent(d.uuid);
+        String oppLabel;
+        List<String> oppBadges;
+        if (duelists.size() <= 1) {
+            oppLabel = "Solo Practice";
+            oppBadges = List.of();
+        } else if (duelists.size() == 2) {
+            DuelistState opp = getOpponent(d.uuid);
+            oppLabel = opp != null ? opp.name : "Opponent";
+            oppBadges = opp != null ? opp.formatPerkBadges() : List.of();
+        } else {
+            oppLabel = "Opponents (" + (duelists.size() - 1) + ")";
+            List<String> combined = new ArrayList<>();
+            for (DuelistState other : duelists) {
+                if (other == d) continue;
+                List<String> ob = other.formatPerkBadges();
+                if (!ob.isEmpty()) {
+                    combined.add(other.name + ": " + String.join(", ", ob));
+                }
+            }
+            oppBadges = List.copyOf(combined);
+        }
+
         String header = isOpening
                 ? "OPENING UPGRADE DRAFT • ROUND 1"
                 : "CHOOSE AN UPGRADE • ROUND " + currentRoundNumber;
@@ -1133,8 +1198,8 @@ public final class RoundsGame implements FinlandiaGame {
                 maxSec,
                 entries,
                 d.formatPerkBadges(),
-                opp != null ? opp.name : "Solo Practice",
-                opp != null ? opp.formatPerkBadges() : List.of()
+                oppLabel,
+                oppBadges
         ));
     }
 
@@ -1199,7 +1264,7 @@ public final class RoundsGame implements FinlandiaGame {
 
         // Public announcement visible to EVERY player & spectator (no rarity tags!)
         Component pickMsg = Component.literal("✦ ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(d.name).withStyle(d.side == 0 ? ChatFormatting.RED : ChatFormatting.AQUA, ChatFormatting.BOLD))
+                .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
                 .append(Component.literal(autoPicked ? " auto-picked " : " picked ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(chosen.getDisplayName() + (stackCount > 1 ? " (x" + stackCount + ")" : ""))
                         .withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
@@ -1223,7 +1288,7 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
 
-        // Refresh the opponent's screen immediately so they see the newly picked card live!
+        // Refresh other drafting players' screens immediately so they see the newly picked card live!
         for (DuelistState other : activeDuelists()) {
             if (other != d && other.picksRemaining > 0 && !other.currentOffer.isEmpty()) {
                 ServerPlayer otherSp = server.getPlayerList().getPlayer(other.uuid);
@@ -1305,10 +1370,14 @@ public final class RoundsGame implements FinlandiaGame {
         RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
         d.resetPointRuntimeState(stats.phoenixRevives());
 
-        DuelistState opp = getOpponent(d.uuid);
-        RoundsPerk.ComputedStats oppStats = (opp != null)
-                ? RoundsPerk.computeStats(opp.pickedPerks, settings.getPerkStrengthPercent())
-                : null;
+        boolean anyOpponentHasShield = false;
+        boolean anyOpponentHasSpider = false;
+        for (DuelistState other : activeDuelists()) {
+            if (other == d) continue;
+            RoundsPerk.ComputedStats oStats = RoundsPerk.computeStats(other.pickedPerks, settings.getPerkStrengthPercent());
+            if (oStats.shieldStacks() > 0) anyOpponentHasShield = true;
+            if (oStats.spiderAbility()) anyOpponentHasSpider = true;
+        }
 
         // 1. Armor (Full Iron base — Bedwars removes Head & Chest; Birdy equips an unbreakable Elytra on Chest!)
         if (stats.bedwarsArmorOnly()) {
@@ -1420,8 +1489,7 @@ public final class RoundsGame implements FinlandiaGame {
             player.getInventory().setItem(8, new ItemStack(Items.ARROW, Math.min(64, arrowAmt)));
         }
 
-        // 7. Optional Executioner's Axe OR automatic Wooden Axe counter if opponent has vaulted Aegis Shield
-        boolean opponentHasVaultedShield = oppStats != null && oppStats.shieldStacks() > 0;
+        // 7. Optional Executioner's Axe OR automatic Wooden Axe counter if any opponent has vaulted Aegis Shield
         if (stats.axeStacks() > 0) {
             Item axeItem = switch (Math.min(3, stats.axeStacks())) {
                 case 1 -> Items.IRON_AXE;
@@ -1433,7 +1501,7 @@ public final class RoundsGame implements FinlandiaGame {
                 enchant(level, axe, Enchantments.SHARPNESS, stats.axeStacks() - 3);
             }
             slot = giveNextSlot(player, slot, axe);
-        } else if (opponentHasVaultedShield) {
+        } else if (anyOpponentHasShield) {
             slot = giveNextSlot(player, slot, makeUnbreakable(Items.WOODEN_AXE, 1));
         }
 
@@ -1511,7 +1579,14 @@ public final class RoundsGame implements FinlandiaGame {
             slot = giveNextSlot(player, slot, new ItemStack(Items.COBWEB, Math.min(64, stats.spiderCobwebs())));
         }
         if (stats.woolCount() > 0) {
-            Item woolItem = (d.side == 0) ? Items.WOOL.cyan() : Items.WOOL.red();
+            Item woolItem = switch (Math.floorMod(d.side, 6)) {
+                case 0 -> Items.WOOL.cyan();
+                case 1 -> Items.WOOL.red();
+                case 2 -> Items.WOOL.lime();
+                case 3 -> Items.WOOL.yellow();
+                case 4 -> Items.WOOL.purple();
+                default -> Items.WOOL.orange();
+            };
             int remaining = Math.min(128, stats.woolCount());
             while (remaining > 0) {
                 int stackAmt = Math.min(64, remaining);
@@ -1528,7 +1603,7 @@ public final class RoundsGame implements FinlandiaGame {
             }
             slot = giveNextSlot(player, slot, pearls);
         }
-        if (oppStats != null && oppStats.spiderAbility()) {
+        if (anyOpponentHasSpider) {
             ItemStack water = new ItemStack(Items.WATER_BUCKET, 1);
             water.set(DataComponents.CUSTOM_NAME,
                     Component.literal("Web Cleaner").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
@@ -1692,8 +1767,8 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     private void teleportDuelistToSpawn(ServerPlayer player, DuelistState d, ServerLevel level) {
-        Vec3 pos = (d.side == 0) ? builtArena.spawnA() : builtArena.spawnB();
-        float yaw = (d.side == 0) ? builtArena.yawA() : builtArena.yawB();
+        Vec3 pos = builtArena.spawnForIndex(d.side);
+        float yaw = builtArena.yawForIndex(d.side);
         teleport(player, level, pos, yaw, 0.0f);
     }
 
@@ -1890,7 +1965,7 @@ public final class RoundsGame implements FinlandiaGame {
             return false;
         }
         DuelistState loser = getDuelist(victim.getUUID());
-        if (loser == null) {
+        if (loser == null || loser.eliminatedThisPoint) {
             victim.setHealth(victim.getMaxHealth());
             return false;
         }
@@ -1904,18 +1979,52 @@ public final class RoundsGame implements FinlandiaGame {
             return false;
         }
 
-        MinecraftServer server = victim.level().getServer();
-        DuelistState winner = getOpponent(victim.getUUID());
-        spawnShatterVfxShards(victim.level(), victim, loser.side);
-        victim.setHealth(victim.getMaxHealth());
-        victim.clearFire();
-        victim.removeEffect(MobEffects.INVISIBILITY);
-        victim.setInvisible(false);
-        if (builtArena != null) {
-            teleport(victim, victim.level(), builtArena.lobbySpawn(), 0.0f, 35.0f);
-        }
-        awardPoint(winner != null ? winner : loser, loser, server);
+        handleFighterElimination(victim, loser, victim.level(), victim.level().getServer());
         return false; // Never show vanilla death screen in ROUNDS!
+    }
+
+    /**
+     * Eliminates {@code loser} from the current point (blasting them into VFX shards and sending them
+     * to the overhead glass deck). In 3+ player FFA, the fight continues until only ONE survivor remains!
+     */
+    private void handleFighterElimination(ServerPlayer victim, DuelistState loser, ServerLevel level, MinecraftServer server) {
+        if (loser == null || loser.eliminatedThisPoint || state != State.FIGHTING) {
+            return;
+        }
+        loser.eliminatedThisPoint = true;
+        spawnShatterVfxShards(level, victim, loser.side);
+        if (victim != null) {
+            victim.setHealth(victim.getMaxHealth());
+            victim.clearFire();
+            victim.removeEffect(MobEffects.INVISIBILITY);
+            victim.setInvisible(false);
+            victim.getAbilities().mayfly = false;
+            victim.getAbilities().flying = false;
+            victim.onUpdateAbilities();
+            victim.setGameMode(GameType.ADVENTURE);
+            if (builtArena != null) {
+                teleport(victim, level, builtArena.lobbySpawn(), 0.0f, 35.0f);
+            }
+        }
+
+        if (soloPractice) {
+            awardPoint(loser, loser, server);
+            return;
+        }
+
+        List<DuelistState> alive = getAliveDuelists();
+        if (alive.size() == 1) {
+            awardPoint(alive.get(0), loser, server);
+        } else if (alive.isEmpty()) {
+            awardPoint(loser, loser, server);
+        } else {
+            broadcast(server, Component.literal("☠ ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                    .append(Component.literal(loser.name).withStyle(fighterColor(loser.side), ChatFormatting.BOLD))
+                    .append(Component.literal(" shattered! ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal("(" + alive.size() + " fighters left)").withStyle(ChatFormatting.YELLOW)));
+            syncRoundsScoreHud(server);
+            FinlandiaMod.getArcadeManager().syncHudToAll(server);
+        }
     }
 
     /**
@@ -1959,8 +2068,8 @@ public final class RoundsGame implements FinlandiaGame {
             }
 
             // Smooth 3-second Round Win celebration before switching maps & opening the Perk Draft!
-            DuelistState roundLoser = (loser != null && loser != winner) ? loser : getOpponent(winner.uuid);
-            pendingDraftLoserId = (roundLoser != null && roundLoser != winner) ? roundLoser.uuid : null;
+            // In LOSER_ONLY mode, EVERY fighter except winner.uuid drafts Upgrade Cards!
+            pendingRoundWinnerId = winner.uuid;
             roundPauseWinnerName = winner.name;
             state = State.ROUND_PAUSE;
             phaseTicksRemaining = ROUND_PAUSE_TICKS;
@@ -1970,9 +2079,14 @@ public final class RoundsGame implements FinlandiaGame {
                 level.sendParticles(ParticleTypes.FIREWORK, winPlayer.getX(), winPlayer.getY() + 1.2, winPlayer.getZ(), 24, 0.6, 0.5, 0.6, 0.14);
             }
             playToAll(server, SoundEvents.PLAYER_LEVELUP, 0.85f, 1.15f);
-            String draftNote = (settings.getDraftMode() == RoundsSettings.DraftMode.LOSER_ONLY && roundLoser != null && roundLoser != winner)
-                    ? roundLoser.name + " drafts a Perk next..."
-                    : "Perk Draft next...";
+            String draftNote;
+            if (settings.getDraftMode() == RoundsSettings.DraftMode.LOSER_ONLY && !soloPractice) {
+                draftNote = duelists.size() > 2
+                        ? "All other fighters draft a Perk next..."
+                        : ((loser != null && loser != winner) ? loser.name : "Loser") + " drafts a Perk next...";
+            } else {
+                draftNote = "Perk Draft next...";
+            }
             broadcastScoreTitle(
                     server,
                     "★ " + winner.name + " WON ROUND " + currentRoundNumber + "! ★",
@@ -2003,7 +2117,7 @@ public final class RoundsGame implements FinlandiaGame {
     private void finishMatch(DuelistState champion, MinecraftServer server) {
         state = State.MATCH_END;
         phaseTicksRemaining = MATCH_END_TICKS;
-        pendingDraftLoserId = null;
+        pendingRoundWinnerId = null;
         roundPauseWinnerName = "";
         launchController.clearAll(server);
         ServerLevel level = resolveLevel(server);
@@ -2033,10 +2147,9 @@ public final class RoundsGame implements FinlandiaGame {
         launchController.clearAll(server);
         activeShards.clear();
         state = State.LOBBY;
-        duelistA = null;
-        duelistB = null;
+        duelists.clear();
         soloPractice = false;
-        pendingDraftLoserId = null;
+        pendingRoundWinnerId = null;
         roundPauseWinnerName = "";
         currentRoundNumber = 1;
         phaseTicksRemaining = 0;
@@ -2069,10 +2182,9 @@ public final class RoundsGame implements FinlandiaGame {
         }
         participants.clear();
         state = State.LOBBY;
-        duelistA = null;
-        duelistB = null;
+        duelists.clear();
         soloPractice = false;
-        pendingDraftLoserId = null;
+        pendingRoundWinnerId = null;
         roundPauseWinnerName = "";
         currentRoundNumber = 1;
         phaseTicksRemaining = 0;
@@ -2083,14 +2195,31 @@ public final class RoundsGame implements FinlandiaGame {
     public void spawnShatterVfxShards(ServerLevel level, ServerPlayer victim, int side) {
         if (level == null || victim == null) return;
         Vec3 center = victim.position().add(0.0, 1.0, 0.0);
-        BlockState primary = (side == 0)
-                ? Blocks.STAINED_GLASS.cyan().defaultBlockState()
-                : Blocks.STAINED_GLASS.red().defaultBlockState();
-        BlockState secondary = (side == 0)
-                ? Blocks.SEA_LANTERN.defaultBlockState()
-                : Blocks.AMETHYST_BLOCK.defaultBlockState();
-        int rgbA = (side == 0) ? 0x38BDF8 : 0xFB7185;
-        int rgbB = (side == 0) ? 0xE0F2FE : 0xFBBF24;
+        BlockState primary = switch (Math.floorMod(side, 6)) {
+            case 0 -> Blocks.STAINED_GLASS.cyan().defaultBlockState();
+            case 1 -> Blocks.STAINED_GLASS.red().defaultBlockState();
+            case 2 -> Blocks.STAINED_GLASS.lime().defaultBlockState();
+            case 3 -> Blocks.STAINED_GLASS.yellow().defaultBlockState();
+            case 4 -> Blocks.STAINED_GLASS.purple().defaultBlockState();
+            default -> Blocks.STAINED_GLASS.orange().defaultBlockState();
+        };
+        BlockState secondary = switch (Math.floorMod(side, 6)) {
+            case 0 -> Blocks.SEA_LANTERN.defaultBlockState();
+            case 1 -> Blocks.AMETHYST_BLOCK.defaultBlockState();
+            case 2 -> Blocks.EMERALD_BLOCK.defaultBlockState();
+            case 3 -> Blocks.GOLD_BLOCK.defaultBlockState();
+            case 4 -> Blocks.CRYING_OBSIDIAN.defaultBlockState();
+            default -> Blocks.SHROOMLIGHT.defaultBlockState();
+        };
+        int rgbA = switch (Math.floorMod(side, 6)) {
+            case 0 -> 0x38BDF8;
+            case 1 -> 0xFB7185;
+            case 2 -> 0x4ADE80;
+            case 3 -> 0xFACC15;
+            case 4 -> 0xC084FC;
+            default -> 0xFB923C;
+        };
+        int rgbB = (side % 2 == 0) ? 0xE0F2FE : 0xFBBF24;
 
         // Crisp crystal shatter burst: 3D glass/amethyst shards + end rod & firework sparkles (zero smoke clouds!)
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, primary), center.x, center.y, center.z, 65, 0.45, 0.65, 0.45, 0.35);
@@ -2194,12 +2323,12 @@ public final class RoundsGame implements FinlandiaGame {
                     updateBossBar(server);
                 }
                 if (phaseTicksRemaining <= 0) {
-                    UUID draftLoser = pendingDraftLoserId;
-                    pendingDraftLoserId = null;
+                    UUID roundWinner = pendingRoundWinnerId;
+                    pendingRoundWinnerId = null;
                     roundPauseWinnerName = "";
                     currentRoundNumber++;
                     switchRoundMap(level, server, true);
-                    beginDraftPhase(server, false, draftLoser);
+                    beginDraftPhase(server, false, roundWinner);
                 }
             }
             case MATCH_END -> {
@@ -2220,11 +2349,11 @@ public final class RoundsGame implements FinlandiaGame {
     private void tickDrafting(MinecraftServer server, ServerLevel level) {
         draftTicksElapsed++;
 
-        // Hold duelists gently at spawn during card picking
+        // Hold fighters gently at spawn during card picking
         for (DuelistState d : activeDuelists()) {
             ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
             if (sp != null) {
-                Vec3 anchor = (d.side == 0) ? builtArena.spawnA() : builtArena.spawnB();
+                Vec3 anchor = builtArena.spawnForIndex(d.side);
                 if (sp.position().distanceToSqr(anchor) > 4.0) {
                     teleportDuelistToSpawn(sp, d, level);
                 }
@@ -2277,7 +2406,7 @@ public final class RoundsGame implements FinlandiaGame {
         for (DuelistState d : activeDuelists()) {
             ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
             if (sp != null) {
-                Vec3 anchor = (d.side == 0) ? builtArena.spawnA() : builtArena.spawnB();
+                Vec3 anchor = builtArena.spawnForIndex(d.side);
                 if (sp.position().distanceToSqr(anchor) > 1.5) {
                     teleportDuelistToSpawn(sp, d, level);
                 }
@@ -2342,8 +2471,11 @@ public final class RoundsGame implements FinlandiaGame {
         }
 
         // 1. Tick Phoenix Rebirth, Void Knockouts, Randomizer, Birdy, Ghost, Double Jump, Bouncy Player & Berserker!
-        List<ServerPlayer> duelistPlayers = new ArrayList<>(2);
+        List<ServerPlayer> duelistPlayers = new ArrayList<>(duelists.size());
         for (DuelistState d : activeDuelists()) {
+            if (d.eliminatedThisPoint) {
+                continue;
+            }
             ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
             if (sp != null && !sp.hasDisconnected()) {
                 duelistPlayers.add(sp);
@@ -2356,20 +2488,13 @@ public final class RoundsGame implements FinlandiaGame {
                 if (sp.getY() < builtArena.voidDeathY()) {
                     launchController.cancel(sp);
                     if (d.phoenixRevivesRemaining > 0) {
-                        Vec3 safeSpawn = (d.side == 0) ? builtArena.spawnA() : builtArena.spawnB();
+                        Vec3 safeSpawn = builtArena.spawnForIndex(d.side);
                         startPhoenixRebirth(sp, d, safeSpawn, level, server);
                         continue;
                     }
-                    spawnShatterVfxShards(level, sp, d.side);
-                    sp.removeEffect(MobEffects.INVISIBILITY);
-                    sp.setInvisible(false);
-                    sp.getAbilities().mayfly = false;
-                    sp.getAbilities().flying = false;
-                    sp.onUpdateAbilities();
-                    teleport(sp, level, builtArena.lobbySpawn(), 0.0f, 35.0f);
-                    DuelistState opp = getOpponent(d.uuid);
-                    awardPoint(opp != null ? opp : d, d, server);
-                    return;
+                    handleFighterElimination(sp, d, level, server);
+                    if (state != State.FIGHTING) return;
+                    continue;
                 }
 
                 RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
@@ -2673,7 +2798,7 @@ public final class RoundsGame implements FinlandiaGame {
 
     private void syncRoundsScoreHud(MinecraftServer server) {
         if (server == null) return;
-        boolean show = (state != State.LOBBY && duelistA != null);
+        boolean show = (state != State.LOBBY && !duelists.isEmpty());
         for (ServerPlayer sp : getOnlineParticipants(server)) {
             if (!ServerPlayNetworking.canSend(sp, RoundsScoreHudPayload.TYPE)) {
                 continue;
@@ -2682,7 +2807,17 @@ public final class RoundsGame implements FinlandiaGame {
                 ServerPlayNetworking.send(sp, RoundsScoreHudPayload.hidePacket());
                 continue;
             }
-            boolean viewerIsA = duelistA.uuid.equals(sp.getUUID());
+            List<RoundsScoreHudPayload.PlayerScoreEntry> entries = new ArrayList<>(duelists.size());
+            for (DuelistState d : duelists) {
+                entries.add(new RoundsScoreHudPayload.PlayerScoreEntry(
+                        d.name,
+                        d.roundWins,
+                        d.pointWins,
+                        d.formatPerkBadges(),
+                        d.uuid.equals(sp.getUUID()),
+                        state == State.FIGHTING && d.eliminatedThisPoint
+                ));
+            }
             boolean viewerSpider = hasActiveSpider(sp.getUUID());
             ServerPlayNetworking.send(sp, new RoundsScoreHudPayload(
                     true,
@@ -2690,15 +2825,7 @@ public final class RoundsGame implements FinlandiaGame {
                     currentRoundNumber,
                     settings.getRoundsToWin(),
                     settings.getPointsPerRound(),
-                    duelistA.name,
-                    duelistA.roundWins,
-                    duelistA.pointWins,
-                    duelistA.formatPerkBadges(),
-                    duelistB != null ? duelistB.name : "",
-                    duelistB != null ? duelistB.roundWins : 0,
-                    duelistB != null ? duelistB.pointWins : 0,
-                    duelistB != null ? duelistB.formatPerkBadges() : List.of(),
-                    viewerIsA,
+                    List.copyOf(entries),
                     viewerSpider
             ));
         }
@@ -2713,7 +2840,7 @@ public final class RoundsGame implements FinlandiaGame {
     // --- Public Perk Inspection Command (/rounds perks) ---
 
     public void showPerksCommand(ServerPlayer viewer) {
-        if (state == State.LOBBY || duelistA == null) {
+        if (state == State.LOBBY || duelists.isEmpty()) {
             viewer.sendSystemMessage(Component.literal("No active ROUNDS match — join & start a match to draft Perk Cards!")
                     .withStyle(ChatFormatting.YELLOW));
             return;
@@ -2722,7 +2849,7 @@ public final class RoundsGame implements FinlandiaGame {
         for (DuelistState d : activeDuelists()) {
             RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
             viewer.sendSystemMessage(Component.literal("▸ " + d.name + " ")
-                    .withStyle(d.side == 0 ? ChatFormatting.RED : ChatFormatting.AQUA, ChatFormatting.BOLD)
+                    .withStyle(fighterColor(d.side), ChatFormatting.BOLD)
                     .append(Component.literal("(Rounds: " + d.roundWins + "/" + settings.getRoundsToWin()
                             + ", HP: " + String.format("%.1f", stats.effectiveMaxHealth())
                             + ", Reach: " + String.format("%.2f", stats.effectiveReach())
@@ -2740,27 +2867,31 @@ public final class RoundsGame implements FinlandiaGame {
         List<String> lines = new ArrayList<>();
         if (state == State.LOBBY) {
             lines.add("§6First to §e" + settings.getRoundsToWin() + " §6(" + settings.getPointsPerRound() + " pts/rd)");
-            lines.add("§dMaps: §f6 Random (New Every Round!)");
+            lines.add(participants.size() > 2
+                    ? "§dMaps: §f6 Larger FFA Arenas (3+P!)"
+                    : "§dMaps: §f6 Compact 1v1 / 6 Larger FFA");
             lines.add("§bStrength: §f" + settings.getPerkStrengthPercent() + "% §7• §bCards: §f" + settings.getCardsOffered());
             lines.add("§aMode: §f" + settings.getDraftMode().getDisplayName());
-            lines.add("§7Players: §e" + participants.size() + "/2 §7• §6★ Star to Start");
+            lines.add("§7Players: §e" + participants.size() + " §7(Unlimited!) • §6★ Star to Start");
         } else {
             lines.add("§dMap: §f" + currentMap.getDisplayName());
-            lines.add("§6Score: §f" + formatRoundScore() + " §7(FT" + settings.getRoundsToWin() + ")");
-            lines.add("§ePoints: §f" + formatPointScore() + " §7(of " + settings.getPointsPerRound() + ")");
+            lines.add("§6Score: §f" + truncate(formatRoundScore(), 30) + " §7(FT" + settings.getRoundsToWin() + ")");
+            lines.add("§ePoints: §f" + truncate(formatPointScore(), 28) + " §7(of " + settings.getPointsPerRound() + ")");
             DuelistState mine = getDuelist(viewer.getUUID());
-            DuelistState opp = getOpponent(viewer.getUUID());
             if (mine != null) {
                 lines.add("§aYour Perks: §f" + truncate(mine.formatCompactSummary(), 34));
-                if (opp != null) {
-                    lines.add("§b" + opp.name + ": §f" + truncate(opp.formatCompactSummary(), 32));
+                int shown = 0;
+                for (DuelistState other : duelists) {
+                    if (other == mine || shown >= 2) continue;
+                    lines.add("§b" + other.name + ": §f" + truncate(other.formatCompactSummary(), 30));
+                    shown++;
                 }
             } else {
-                if (duelistA != null) {
-                    lines.add("§c" + duelistA.name + ": §f" + truncate(duelistA.formatCompactSummary(), 32));
-                }
-                if (duelistB != null) {
-                    lines.add("§b" + duelistB.name + ": §f" + truncate(duelistB.formatCompactSummary(), 32));
+                int shown = 0;
+                for (DuelistState d : duelists) {
+                    if (shown >= 3) break;
+                    lines.add("§b" + d.name + ": §f" + truncate(d.formatCompactSummary(), 30));
+                    shown++;
                 }
             }
             lines.add("§7/rounds perks for full list");
@@ -2777,7 +2908,8 @@ public final class RoundsGame implements FinlandiaGame {
 
     private void updateBossBar(MinecraftServer server) {
         if (state == State.LOBBY) {
-            bossBar.setName(Component.literal("⚔ ROUNDS • Lobby (" + participants.size() + "/2) • 6 Random Arenas • FT"
+            String poolLabel = participants.size() > 2 ? "6 Larger FFA Arenas" : "12 Random Arenas";
+            bossBar.setName(Component.literal("⚔ ROUNDS • Lobby (" + participants.size() + "P) • " + poolLabel + " • FT"
                     + settings.getRoundsToWin() + " ⚔")
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             bossBar.setColor(BossEvent.BossBarColor.YELLOW);
@@ -2785,7 +2917,7 @@ public final class RoundsGame implements FinlandiaGame {
         } else if (state == State.ROUND_PAUSE) {
             int sec = Math.max(1, (int) Math.ceil(phaseTicksRemaining / 20.0));
             bossBar.setName(Component.literal("★ " + roundPauseWinnerName + " WON ROUND " + currentRoundNumber
-                    + " (" + formatRoundScore() + ") • Perk Draft in " + sec + "s ★")
+                    + " (" + truncate(formatRoundScore(), 32) + ") • Perk Draft in " + sec + "s ★")
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             bossBar.setColor(BossEvent.BossBarColor.YELLOW);
             bossBar.setProgress(Math.max(0.0f, Math.min(1.0f, phaseTicksRemaining / (float) ROUND_PAUSE_TICKS)));
@@ -2803,7 +2935,7 @@ public final class RoundsGame implements FinlandiaGame {
             bossBar.setColor(BossEvent.BossBarColor.PURPLE);
         } else {
             bossBar.setName(Component.literal("⚔ ROUNDS • " + currentMap.getDisplayName()
-                    + " • Rounds " + formatRoundScore() + " • Pts " + formatPointScore() + " ⚔")
+                    + " • Rounds " + truncate(formatRoundScore(), 32) + " • Pts " + truncate(formatPointScore(), 20) + " ⚔")
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             bossBar.setColor(BossEvent.BossBarColor.GREEN);
             bossBar.setProgress(1.0f);
@@ -2811,10 +2943,17 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     private List<DuelistState> activeDuelists() {
-        List<DuelistState> list = new ArrayList<>(2);
-        if (duelistA != null) list.add(duelistA);
-        if (duelistB != null) list.add(duelistB);
-        return list;
+        return List.copyOf(duelists);
+    }
+
+    private List<DuelistState> getAliveDuelists() {
+        List<DuelistState> alive = new ArrayList<>(duelists.size());
+        for (DuelistState d : duelists) {
+            if (!d.eliminatedThisPoint) {
+                alive.add(d);
+            }
+        }
+        return alive;
     }
 
     private List<ServerPlayer> getOnlineParticipants(MinecraftServer server) {
@@ -2829,15 +2968,29 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     private String formatRoundScore() {
-        if (duelistA == null) return "0 - 0";
-        if (duelistB == null) return duelistA.name + " " + duelistA.roundWins;
-        return duelistA.name + " " + duelistA.roundWins + " - " + duelistB.roundWins + " " + duelistB.name;
+        if (duelists.isEmpty()) return "0 - 0";
+        if (duelists.size() == 1) return duelists.get(0).name + " " + duelists.get(0).roundWins;
+        if (duelists.size() == 2) {
+            return duelists.get(0).name + " " + duelists.get(0).roundWins + " - " + duelists.get(1).roundWins + " " + duelists.get(1).name;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < duelists.size(); i++) {
+            if (i > 0) sb.append(" | ");
+            sb.append(duelists.get(i).name).append(" ").append(duelists.get(i).roundWins);
+        }
+        return sb.toString();
     }
 
     private String formatPointScore() {
-        if (duelistA == null) return "0 - 0";
-        if (duelistB == null) return duelistA.pointWins + "/" + settings.getPointsPerRound();
-        return duelistA.pointWins + " - " + duelistB.pointWins;
+        if (duelists.isEmpty()) return "0 - 0";
+        if (duelists.size() == 1) return duelists.get(0).pointWins + "/" + settings.getPointsPerRound();
+        if (duelists.size() == 2) return duelists.get(0).pointWins + " - " + duelists.get(1).pointWins;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < duelists.size(); i++) {
+            if (i > 0) sb.append(" / ");
+            sb.append(duelists.get(i).pointWins);
+        }
+        return sb.toString();
     }
 
     private void broadcast(MinecraftServer server, Component msg) {

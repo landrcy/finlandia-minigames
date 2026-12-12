@@ -153,12 +153,12 @@ public final class SkyWarsGame implements FinlandiaGame {
         return currentMapSize;
     }
 
-    /** Exact ceiling of two-thirds: 1->1 (Solo supported!), 2->2, 3->2, 4->3, 6->4, 8->6. */
+    /** Strictly more than 50%: 1->1 (Solo supported!), 2->2, 3->2, 4->3, 5->3, 6->4, 7->4, 8->5. */
     public static int requiredReadyCount(int totalPlayers) {
         if (totalPlayers <= 0) {
             return 1;
         }
-        return (2 * totalPlayers + 2) / 3;
+        return (totalPlayers / 2) + 1;
     }
 
     /**
@@ -422,10 +422,8 @@ public final class SkyWarsGame implements FinlandiaGame {
             return;
         }
 
-        if (state == State.STARTING && readyPlayers.size() < requiredReadyCount(participants.size())) {
-            state = State.WAITING;
-            broadcast(server, Component.literal("Countdown cancelled — waiting for players to ready up.")
-                    .withStyle(ChatFormatting.YELLOW));
+        if (state == State.WAITING || state == State.STARTING) {
+            evaluateReadyCountdown(server);
         } else if (wasAlive && (state == State.ACTIVE || state == State.CAGE_COUNTDOWN)) {
             broadcast(server, Component.literal(player.getName().getString()).withStyle(ChatFormatting.RED)
                     .append(Component.literal(" left the match!").withStyle(ChatFormatting.GRAY)));
@@ -476,6 +474,27 @@ public final class SkyWarsGame implements FinlandiaGame {
                     .append(Component.literal("(" + ready + "/" + req + ")").withStyle(ChatFormatting.GRAY)));
         }
 
+        evaluateReadyCountdown(server);
+        updateBossBar(server);
+        return true;
+    }
+
+    private void evaluateReadyCountdown(MinecraftServer server) {
+        int total = participants.size();
+        if (total == 0) {
+            return;
+        }
+        if (total >= 2 && readyPlayers.size() * 2 > total && readyPlayers.size() < total) {
+            readyPlayers.addAll(participants);
+            for (ServerPlayer sp : getOnlineParticipants(server)) {
+                HubItems.replaceHubItem(sp, HubItems.ID_START_GAME, 0, HubItems.createReadyStar(true));
+            }
+            broadcast(server, Component.literal("⚡ >50% Ready! Auto-readying everyone (" + total + "/" + total + ")!")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            SoundHelper.playAll(getOnlineParticipants(server), SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.4f);
+        }
+        int ready = readyPlayers.size();
+        int req = requiredReadyCount(total);
         if (state == State.WAITING && ready >= req) {
             state = State.STARTING;
             countdownSeconds = (total == 1 || ready >= total) ? 3 : 5;
@@ -488,8 +507,6 @@ public final class SkyWarsGame implements FinlandiaGame {
             broadcast(server, Component.literal("Countdown cancelled — need " + req + " ready players.")
                     .withStyle(ChatFormatting.YELLOW));
         }
-        updateBossBar(server);
-        return true;
     }
 
     @Override

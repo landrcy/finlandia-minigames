@@ -97,13 +97,11 @@ public final class TntFallMapSizeMenu extends ChestMenu {
             TntFallMapSize chosen = slotToMap.get(slotId);
             if (chosen != null) {
                 MinecraftServer server = viewer.level().getServer();
-                viewer.closeContainer();
                 SoundHelper.play(viewer, SoundEvents.UI_BUTTON_CLICK, 0.85f, 1.3f);
-                FinlandiaMod.scheduleNextTick(server, () -> {
-                    if (!viewer.hasDisconnected() && !viewer.isRemoved()) {
-                        game.selectMapSize(chosen, viewer, server);
-                    }
-                });
+                if (server != null && !viewer.hasDisconnected() && !viewer.isRemoved()) {
+                    game.selectMapSize(chosen, viewer, server);
+                    populate();
+                }
             }
             return;
         }

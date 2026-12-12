@@ -275,30 +275,30 @@ class BedWarsArenaProtectionTest {
     }
 
     @Test
-    void readyUpRequiresTwoThirdsOfPlayersRoundedUp() {
+    void readyUpRequiresMoreThanHalfOfPlayers() {
         int[][] expected = {
                 {1, 1},
                 {2, 2},
                 {3, 2},
                 {4, 3},
-                {5, 4},
+                {5, 3},
                 {6, 4},
-                {7, 5},
-                {8, 6},
-                {9, 6},
-                {10, 7},
-                {11, 8},
-                {12, 8},
-                {13, 9},
-                {14, 10},
-                {15, 10},
-                {16, 11}
+                {7, 4},
+                {8, 5},
+                {9, 5},
+                {10, 6},
+                {11, 6},
+                {12, 7},
+                {13, 7},
+                {14, 8},
+                {15, 8},
+                {16, 9}
         };
         for (int[] pair : expected) {
             int players = pair[0];
             int required = pair[1];
             assertEquals(required, BedWarsSession.requiredReadyCount(players),
-                    "ceil(2/3 * " + players + ") should be " + required);
+                    ">50% of " + players + " should be " + required);
         }
     }
 

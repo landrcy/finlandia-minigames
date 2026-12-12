@@ -10,15 +10,37 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * Renders the iconic <b>ROUNDS Left-Side Circle Scoreboard HUD</b> showing:
+ * Renders the iconic <b>ROUNDS Left-Side Circle Scoreboard HUD</b> for 1P, 2P, or Unlimited-Player FFA:
  * <ul>
  *   <li>Active Round number &amp; current arena name</li>
- *   <li>Both players' names with large filled/hollow <b>Round Circles</b> (First to N)</li>
- *   <li>Smaller golden <b>Point Circles</b> underneath for the current round's 2 points</li>
- *   <li>Compact public list of each player's picked perks</li>
+ *   <li>Every fighter's name with signature color, filled/hollow <b>Round Circles</b> (First to N),
+ *       and golden <b>Point Circles</b> for the active round</li>
+ *   <li>Compact public list of each fighter's picked perks (auto-compacts cleanly for 4+ players!)</li>
  * </ul>
  */
 public final class RoundsScoreHudRenderer {
+
+    private static final int[] PLAYER_FILL_COLORS = {
+            0xFF38BDF8, // Cyan (P1)
+            0xFFFB7185, // Rose (P2)
+            0xFF4ADE80, // Emerald (P3)
+            0xFFFACC15, // Gold (P4)
+            0xFFC084FC, // Purple (P5)
+            0xFFFB923C, // Orange (P6)
+            0xFF2DD4BF, // Teal (P7)
+            0xFFF472B6  // Pink (P8)
+    };
+
+    private static final int[] PLAYER_HOLLOW_COLORS = {
+            0xFF0E3A54,
+            0xFF4C1423,
+            0xFF123D22,
+            0xFF473A0B,
+            0xFF3A1A54,
+            0xFF4A250C,
+            0xFF0E3B35,
+            0xFF4A1632
+    };
 
     private static volatile RoundsScoreHudPayload current = RoundsScoreHudPayload.hidePacket();
 
@@ -34,7 +56,7 @@ public final class RoundsScoreHudRenderer {
 
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         RoundsScoreHudPayload data = current;
-        if (data == null || !data.active()) {
+        if (data == null || !data.active() || data.players().isEmpty()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -43,20 +65,24 @@ public final class RoundsScoreHudRenderer {
         }
 
         Font font = mc.font;
+        List<RoundsScoreHudPayload.PlayerScoreEntry> players = data.players();
+        int count = players.size();
+        boolean compact = count >= 4;
+
         int x = 10;
         int y = 10;
         int circles = Math.max(1, Math.min(10, data.roundsToWin()));
-        int circleDiam = 12;
-        int circleGap = 5;
+        int circleDiam = compact ? 9 : 12;
+        int circleGap = compact ? 4 : 5;
         int circlesRowW = circles * circleDiam + (circles - 1) * circleGap;
 
-        int panelW = Math.max(162, circlesRowW + 24);
-        boolean hasB = data.nameB() != null && !data.nameB().isBlank();
-        int rowHeight = 46;
+        int panelW = Math.max(166, circlesRowW + 46);
+        int rowHeight = compact ? 36 : 46;
+        int rowGap = compact ? 4 : 6;
         int headerH = 22;
-        int panelH = headerH + rowHeight + (hasB ? rowHeight + 6 : 0) + 8;
+        int panelH = headerH + count * rowHeight + Math.max(0, count - 1) * rowGap + 8;
 
-        // Sleek dark translucent card (borderless clean style with left accent bar)
+        // Sleek dark translucent card (borderless clean style with left gold accent bar)
         graphics.fillGradient(x, y, x + panelW, y + panelH, 0xCC070B14, 0xDC0F172A);
         graphics.fill(x, y, x + 3, y + panelH, 0xFFFBBF24);
 
@@ -69,26 +95,25 @@ public final class RoundsScoreHudRenderer {
         graphics.fill(x + 8, y + headerH - 2, x + panelW - 8, y + headerH - 1, 0x33FFFFFF);
 
         int curY = y + headerH + 4;
-        drawPlayerRow(
-                graphics, font, x + 9, curY, panelW - 18,
-                data.nameA() + (data.viewerIsA() ? " (YOU)" : ""),
-                data.roundsA(), circles,
-                data.pointsA(), data.pointsPerRound(),
-                0xFF38BDF8, 0xFF0E3A54,
-                data.perksA()
-        );
+        for (int i = 0; i < count; i++) {
+            if (i > 0) {
+                graphics.fill(x + 8, curY - (rowGap / 2) - 1, x + panelW - 8, curY - (rowGap / 2), 0x22FFFFFF);
+            }
+            RoundsScoreHudPayload.PlayerScoreEntry p = players.get(i);
+            int fillCol = PLAYER_FILL_COLORS[i % PLAYER_FILL_COLORS.length];
+            int hollowCol = PLAYER_HOLLOW_COLORS[i % PLAYER_HOLLOW_COLORS.length];
+            String displayName = (p.eliminated() ? "☠ " : "") + p.name() + (p.isViewer() ? " (YOU)" : "");
+            int nameColor = p.eliminated() ? 0xFF94A3B8 : fillCol;
 
-        if (hasB) {
-            curY += rowHeight + 4;
-            graphics.fill(x + 8, curY - 3, x + panelW - 8, curY - 2, 0x22FFFFFF);
             drawPlayerRow(
                     graphics, font, x + 9, curY, panelW - 18,
-                    data.nameB() + (!data.viewerIsA() ? " (YOU)" : ""),
-                    data.roundsB(), circles,
-                    data.pointsB(), data.pointsPerRound(),
-                    0xFFFB7185, 0xFF4C1423,
-                    data.perksB()
+                    displayName, nameColor,
+                    p.rounds(), circles, circleDiam, circleGap,
+                    p.points(), data.pointsPerRound(),
+                    fillCol, hollowCol,
+                    p.perks(), compact
             );
+            curY += rowHeight + rowGap;
         }
     }
 
@@ -99,39 +124,41 @@ public final class RoundsScoreHudRenderer {
             int y,
             int innerW,
             String name,
+            int nameColor,
             int roundsWon,
             int roundsToWin,
+            int diam,
+            int gap,
             int pointsWon,
             int pointsPerRound,
             int fillColor,
             int hollowBg,
-            List<String> perks
+            List<String> perks,
+            boolean compact
     ) {
-        // Player name + numeric score on right
         String scoreTxt = roundsWon + "/" + roundsToWin;
-        graphics.text(font, Component.literal(name), x, y, fillColor);
+        int maxNameW = innerW - font.width(scoreTxt) - 6;
+        String shownName = font.width(name) > maxNameW ? font.plainSubstrByWidth(name, Math.max(16, maxNameW - 6)) + "…" : name;
+        graphics.text(font, Component.literal(shownName), x, y, nameColor);
         graphics.text(font, Component.literal(scoreTxt), x + innerW - font.width(scoreTxt), y, 0xFFE2E8F0);
 
-        // Large ROUNDS Circles row!
-        int cy = y + 12;
-        int diam = 12;
-        int gap = 5;
+        // ROUNDS Circles row
+        int cy = y + (compact ? 11 : 12);
         for (int i = 0; i < roundsToWin; i++) {
             int cx = x + i * (diam + gap);
             boolean filled = i < roundsWon;
             drawCircle(graphics, cx, cy, diam, filled ? fillColor : hollowBg, fillColor, filled);
         }
 
-        // Current-round Point Dots on the right side of the circles (or below if many circles)
-        int ptDiam = 6;
+        // Current-round Point Dots on the right side of the circles
+        int ptDiam = compact ? 5 : 6;
         int ptGap = 3;
         int ptsTotalW = pointsPerRound * ptDiam + Math.max(0, pointsPerRound - 1) * ptGap;
         int ptsX = x + innerW - ptsTotalW;
-        int ptsY = cy + 3;
+        int ptsY = cy + Math.max(1, (diam - ptDiam) / 2);
         int circlesEnd = x + roundsToWin * (diam + gap);
-        if (ptsX < circlesEnd + 6) {
-            ptsX = x;
-            ptsY = cy + diam + 3;
+        if (ptsX < circlesEnd + 4) {
+            ptsX = circlesEnd + 4;
         }
         for (int p = 0; p < pointsPerRound; p++) {
             int px = ptsX + p * (ptDiam + ptGap);
@@ -144,12 +171,9 @@ public final class RoundsScoreHudRenderer {
         if (font.width(perkStr) > innerW) {
             perkStr = font.plainSubstrByWidth(perkStr, innerW - 8) + "…";
         }
-        graphics.text(font, Component.literal(perkStr), x, y + 29, perks.isEmpty() ? 0xFF64748B : 0xFFCBD5E1);
+        graphics.text(font, Component.literal(perkStr), x, y + (compact ? 23 : 29), perks.isEmpty() ? 0xFF64748B : 0xFFCBD5E1);
     }
 
-    /**
-     * Draws a crisp anti-aliased pixel circle using horizontal scanlines (filled or hollow ring).
-     */
     private static void drawCircle(
             GuiGraphicsExtractor graphics,
             int x,

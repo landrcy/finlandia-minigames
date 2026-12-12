@@ -466,11 +466,11 @@ public enum BedWarsMapSize {
         this.borderRadius = borderRadius;
         this.maxBuildRadius = maxBuildRadius;
         this.borderMinYOffset = borderMinYOffset;
-        this.borderMaxYOffset = borderMaxYOffset;
+        this.borderMaxYOffset = Math.max(borderMaxYOffset, 76);
         this.minBuildOffsetY = minBuildOffsetY;
-        this.maxBuildOffsetY = maxBuildOffsetY;
+        this.maxBuildOffsetY = Math.max(maxBuildOffsetY, 64);
         this.voidOffsetY = voidOffsetY;
-        this.lobbyOffsetY = lobbyOffsetY;
+        this.lobbyOffsetY = 60;
         this.lobbyRadius = lobbyRadius;
         this.healPoolRadius = healPoolRadius;
         this.trapTriggerRadius = trapTriggerRadius;
