@@ -1,11 +1,18 @@
-# • finlandia • Minigames Mod (`v5.8.11`)
+# • finlandia • Minigames Mod (`v5.8.12`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 45 Active Upgrades including 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 49 Active Upgrades including 39 Regular + 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.10` → **`5.8.11`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.11` → **`5.8.12`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.12`
+- **ROUNDS — 4 New Active Equal-Odds Upgrades (49 Total Active Upgrades: 39 Regular + 10 Super Rare) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  1. **Pyromancer** (`pyromancer`): Melee hits ignite enemies for **3 seconds** + **+2 Fireballs** every point — **Cursed Tradeoffs**: you **burn in water**, take **2× fire & lava damage**, and have **-1 ❤ Max HP**!
+  2. **Gust Knocker** (`gust_knocker`): Start with a **3-durability Knockback II Stick** (breaks after 3 hits) + **-15% knockback taken**.
+  3. **Decoy Clone** (`decoy_clone`): Start with a **1-use Mirror Orb** — right-click to turn **invisible for 1.5s** and launch a **sprinting animated decoy clone** wearing your armor & sword for 4s; **if an opponent attacks or shoots your decoy, it EXPLODES** dealing AoE blast damage & knockback!
+  4. **Gravity Well** (`gravity_well`): Start with **2 Vortex Charges** — throw one (hits a block/enemy or blooms mid-air over the void!) to spawn a **3-second swirling Black Hole** that **sucks enemy players inward** within 7.5 blocks!
 
 ## What's New in `v5.8.11`
 - **ROUNDS — Pack 3: 6 New Open-Void Knockback 1v1 Arenas (0 Walls • 0 Bounce Pads) ([`RoundsMap`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsMap.java), [`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java), [`RoundsTest`](src/test/java/io/github/landrcy/finlandia/rounds/RoundsTest.java))**:

@@ -232,6 +232,30 @@ public enum RoundsPerk {
             List.of("Instantly gives a 2nd copy of one of your cards", "Only offered once you own a card"),
             List.of()
     ),
+    PYROMANCER(
+            "pyromancer", "Pyromancer", false, Items.BLAZE_POWDER,
+            "Burn everything — just stay dry",
+            List.of("Melee hits ignite enemies for 3s", "+2 Fireballs every point"),
+            List.of("You BURN in water!", "You take 2× fire & lava damage", "-1 ❤ Max HP")
+    ),
+    GUST_KNOCKER(
+            "gust_knocker", "Gust Knocker", false, Items.BREEZE_ROD,
+            "Send them flying into the void",
+            List.of("3-durability Knockback II Stick", "-15% Knockback Taken"),
+            List.of()
+    ),
+    DECOY_CLONE(
+            "decoy_clone", "Decoy Clone", false, Items.ARMOR_STAND,
+            "Hit the fake, get blown away",
+            List.of("+1 Mirror Orb (spawns a 4s sprinting clone)", "1.5s Invis on cast • EXPLODES if enemy hits it!"),
+            List.of()
+    ),
+    GRAVITY_WELL(
+            "gravity_well", "Gravity Well", false, Items.DRAGON_BREATH,
+            "Pull them straight off the edge",
+            List.of("+2 Vortex Charges every point", "Creates a 3s Black Hole sucking enemies inward"),
+            List.of()
+    ),
 
     // === SUPER RARE CURSED UPGRADES (10 High-Risk / High-Reward — ~12% roll chance per slot + Animated Card VFX!) ===
     PEARLBOUND(
@@ -428,12 +452,6 @@ public enum RoundsPerk {
             List.of("+1 Ender Pearl every point", "+{20}% Move Speed"),
             List.of("-{15}% Max HP")
     ),
-    PYROMANCER(
-            "pyromancer", "Pyromancer", true, Items.FIRE_CHARGE,
-            "Set the arena ablaze",
-            List.of("Fire Aspect II Sword & Flame Bow", "Permanent Fire Resistance"),
-            List.of("-{10}% Max HP")
-    ),
     TITAN(
             "titan", "TITAN", true, Items.GOLDEN_CHESTPLATE,
             "Tower over the battlefield",
@@ -543,7 +561,11 @@ public enum RoundsPerk {
             boolean timeBomb,
             boolean pearlbound,
             boolean weepingAngel,
-            boolean gravityFlip
+            boolean gravityFlip,
+            boolean pyromancer,
+            int gustKnockerDurability,
+            int decoyClones,
+            int gravityWells
     ) {
         /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! Glass Titan caps at 2 hearts (4.0 HP). */
         public double effectiveMaxHealth() {
@@ -839,6 +861,10 @@ public enum RoundsPerk {
         boolean pearlbound = false;
         boolean weepingAngel = false;
         boolean gravityFlip = false;
+        boolean pyromancer = false;
+        int gustKnockerDur = 0;
+        int decoyClones = 0;
+        int gravityWells = 0;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -928,6 +954,17 @@ public enum RoundsPerk {
                     case VAMPIRE_KILLER, RAGE_QUIT, SNIPER_SHOT, RANDOMIZE, DUPLICATE -> {
                         // Event-driven / kit / instant cards handled in RoundsGame
                     }
+                    case PYROMANCER -> {
+                        pyromancer = true;
+                        fireballs += 2;
+                        flatMaxHp -= 2.0; // -1 heart
+                    }
+                    case GUST_KNOCKER -> {
+                        gustKnockerDur += 3;
+                        kbRes += 0.15;
+                    }
+                    case DECOY_CLONE -> decoyClones += 1;
+                    case GRAVITY_WELL -> gravityWells += 2;
                     case PEARLBOUND -> {
                         pearlbound = true;
                         noMovement = true;
@@ -1066,12 +1103,6 @@ public enum RoundsPerk {
                         moveSpeed *= (1.0 + 0.20 * s);
                         maxHp *= clampFactor(1.0 - 0.15 * s);
                     }
-                    case PYROMANCER -> {
-                        swordFire = true;
-                        bowFlame = true;
-                        fireRes = true;
-                        maxHp *= clampFactor(1.0 - 0.10 * s);
-                    }
                     case TITAN -> {
                         scale *= (1.0 + 0.35 * s);
                         reach *= (1.0 + 0.25 * s);
@@ -1118,7 +1149,8 @@ public enum RoundsPerk {
                 icy, lastBreath,
                 flatReachBonus, glassTitanCap, noMovement, noJump, zeroFallDamage,
                 berserkersDebt, juggernautTurret, onePunchMan, skybound,
-                blindFury, timeBomb, pearlbound, weepingAngel, gravityFlip
+                blindFury, timeBomb, pearlbound, weepingAngel, gravityFlip,
+                pyromancer, gustKnockerDur, decoyClones, gravityWells
         );
     }
 

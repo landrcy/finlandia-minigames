@@ -3837,8 +3837,45 @@ public final class SimulatedPlayerAudit {
                     double atkPt2 = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
                     boolean noSwapSwordDmgOk = atkPt1 >= 5.9 && atkPt2 >= 5.9;
 
+                    // 7g. Live-verify v5.8.12 upgrades: Pyromancer (2x fire dmg, -1 heart, +2 fireballs), Gust Knocker (3-dur KB II stick, 15% KB res), Decoy Clone (Mirror Orb -> decoy ArmorStand + 1.5s invis), Gravity Well (+2 Vortex Charges)!
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.PYROMANCER, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.GUST_KNOCKER, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.DECOY_CLONE, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.GRAVITY_WELL, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    float pyroFireScaled = rg.scaleIncomingDamage(simPlayer, rLvl.damageSources().onFire(), 2.0f);
+                    boolean hasGustStick = false;
+                    int decoySlot = -1;
+                    int vortexCount = 0;
+                    for (int s = 0; s < 36; s++) {
+                        ItemStack st = simPlayer.getInventory().getItem(s);
+                        String id = io.github.landrcy.finlandia.hub.HubItems.getItemId(st);
+                        if (io.github.landrcy.finlandia.rounds.RoundsGame.ITEM_GUST_KNOCKER.equals(id)
+                                && st.getMaxDamage() == 3) {
+                            hasGustStick = true;
+                        }
+                        if (io.github.landrcy.finlandia.rounds.RoundsGame.ITEM_DECOY_ORB.equals(id)) {
+                            decoySlot = s;
+                        }
+                        if (io.github.landrcy.finlandia.rounds.RoundsGame.ITEM_GRAVITY_WELL.equals(id)) {
+                            vortexCount += st.getCount();
+                        }
+                    }
+                    boolean decoySpawnedOk = false;
+                    if (decoySlot >= 0) {
+                        simPlayer.getInventory().setSelectedSlot(decoySlot);
+                        rg.onUseItem(simPlayer, InteractionHand.MAIN_HAND);
+                        decoySpawnedOk = simPlayer.hasEffect(MobEffects.INVISIBILITY) && duelist.ghostTicksRemaining >= 25;
+                    }
+                    boolean pack4PerksOk = Math.abs(simPlayer.getMaxHealth() - 18.0f) < 0.1f
+                            && Math.abs(pyroFireScaled - 4.0f) < 0.05f
+                            && simPlayer.getInventory().countItem(Items.FIRE_CHARGE) == 2
+                            && Math.abs(simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE) - 0.15) < 0.02
+                            && hasGustStick && decoySpawnedOk && vortexCount == 2;
+
                     boolean superRares10Ok = pearlboundOk && glassTitanOk && berserkersDebtOk
-                            && juggernautOk && gravityFlipOk && angelBombBlindSkyOk && onePunchOk && noSwapSwordDmgOk;
+                            && juggernautOk && gravityFlipOk && angelBombBlindSkyOk && onePunchOk && noSwapSwordDmgOk && pack4PerksOk;
 
                     duelist.pickedPerks.clear();
                     duelist.pickedPerks.putAll(origPerksSnapshot);
@@ -3854,14 +3891,14 @@ public final class SimulatedPlayerAudit {
                             && birdyEquipOk && birdyGroundPoisonOk && randomizerRolledOk && phoenixRevivedHalfHp
                             && minOneHeartOk && demoGiantBouncyOk && witchGhostBlinkSwapOk && merged10UpgradesOk && superRares10Ok;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(PlainIron+NoBow+ZeroSat)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), upgrades45(Perks!={},OldFaithful={},Sharp={},Bedwars={},Dash+0H={},DwarfScale={},LevelUp={},Bow+Prot3+Mace={},Spider={},Birdy={},Rand5s={},PhoenixHalfHP={},Min1Heart={},Demo+Giant2x+Bouncy={},Witch+Ghost+Blink+Swap={},Merged10={},SuperRares10={})={}, matchFT5={}",
+                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(PlainIron+NoBow+ZeroSat)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), upgrades49(Perks!={},OldFaithful={},Sharp={},Bedwars={},Dash+0H={},DwarfScale={},LevelUp={},Bow+Prot3+Mace={},Spider={},Birdy={},Rand5s={},PhoenixHalfHP={},Min1Heart={},Demo+Giant2x+Bouncy={},Witch+Ghost+Blink+Swap={},Merged10={},SuperRares10={},PyroGustDecoyVortex={})={}, matchFT5={}",
                             dimAndArenaOk, all6MapsBuiltOk,
                             round1Map.getId(), round2Map.getId(), round3Map.getId(), randomMapEveryRoundOk,
                             configWorks, openingDraftOk, baseKitOk,
                             midRoundPointOk, enteredRoundPause, round1DraftOk,
                             perksPackOk, oldFaithfulOk, sharpSwordsOk, bedwarsUpgradeOk, dashUpgradeOk,
                             dwarfOk, levelUpOk, sharpProtMaceOk, spiderOk, (birdyEquipOk && birdyGroundPoisonOk), randomizerRolledOk, phoenixRevivedHalfHp,
-                            minOneHeartOk, demoGiantBouncyOk, witchGhostBlinkSwapOk, merged10UpgradesOk, superRares10Ok,
+                            minOneHeartOk, demoGiantBouncyOk, witchGhostBlinkSwapOk, merged10UpgradesOk, superRares10Ok, pack4PerksOk,
                             all45UpgradesOk, matchWonOk);
                     if (!dimAndArenaOk || !all6MapsBuiltOk || !randomMapEveryRoundOk || !configWorks || !openingDraftOk || !baseKitOk
                             || !midRoundPointOk || !round1DraftOk || !all45UpgradesOk || !matchWonOk) {
