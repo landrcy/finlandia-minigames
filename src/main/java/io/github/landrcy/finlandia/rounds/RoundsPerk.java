@@ -261,7 +261,7 @@ public enum RoundsPerk {
     PEARLBOUND(
             "pearlbound", "Pearlbound", false, true, Items.ENDER_PEARL,
             "Rooted to the earth. Blink to survive.",
-            List.of("Infinite 0-Damage Ender Pearls (0.75s CD)", "+20% Melee Damage for 2s after blinking"),
+            List.of("Infinite Instant 0-Damage Ender Pearls (No Cooldown!)", "+20% Melee Damage for 2s after blinking"),
             List.of("You CANNOT walk, sprint, or jump at all!")
     ),
     WEEPING_ANGEL(

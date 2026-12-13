@@ -3736,19 +3736,41 @@ public final class SimulatedPlayerAudit {
                             && lavaImmuneOk
                             && lastBreathSaved;
 
-                    // 7e. Live-verify ALL 10 Super Rare cursed perks (v5.8.8)!
-                    // Pearlbound: 0 move speed, 0 jump, Pearlbound Pearl, 0 pearl dmg
+                    // 7e. Live-verify ALL 10 Super Rare cursed perks (v5.8.8 -> v5.8.15 instant Pearlbound)!
+                    // Pearlbound: 0 move speed, 0 jump, instant 0-CD Pearlbound Pearl, 0 pearl dmg
                     duelist.pickedPerks.clear();
                     duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.PEARLBOUND, 1);
                     rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
-                    boolean hasPearlboundItem = false;
+                    int pbSlot = -1;
+                    net.minecraft.world.item.ItemStack pbStack = net.minecraft.world.item.ItemStack.EMPTY;
                     for (int s = 0; s < simPlayer.getInventory().getContainerSize(); s++) {
-                        if (io.github.landrcy.finlandia.rounds.RoundsGame.isPearlboundPearl(simPlayer.getInventory().getItem(s))) {
-                            hasPearlboundItem = true;
+                        net.minecraft.world.item.ItemStack st = simPlayer.getInventory().getItem(s);
+                        if (io.github.landrcy.finlandia.rounds.RoundsGame.isPearlboundPearl(st)) {
+                            pbSlot = s;
+                            pbStack = st;
                             break;
                         }
                     }
-                    boolean pearlboundOk = hasPearlboundItem
+                    boolean pbInstantNoCd = false;
+                    if (pbSlot >= 0 && !pbStack.has(net.minecraft.core.component.DataComponents.USE_COOLDOWN)) {
+                        int prevSelected = simPlayer.getInventory().getSelectedSlot();
+                        if (pbSlot < 9) {
+                            simPlayer.getInventory().setSelectedSlot(pbSlot);
+                        } else {
+                            simPlayer.getInventory().setItem(0, pbStack);
+                            simPlayer.getInventory().setSelectedSlot(0);
+                        }
+                        var pbThrow1 = rg.onUseItem(simPlayer, net.minecraft.world.InteractionHand.MAIN_HAND);
+                        var pbThrow2 = rg.onUseItem(simPlayer, net.minecraft.world.InteractionHand.MAIN_HAND);
+                        net.minecraft.world.item.ItemStack heldAfter = simPlayer.getMainHandItem();
+                        pbInstantNoCd = pbThrow1 == net.minecraft.world.InteractionResult.SUCCESS
+                                && pbThrow2 == net.minecraft.world.InteractionResult.SUCCESS
+                                && io.github.landrcy.finlandia.rounds.RoundsGame.isPearlboundPearl(heldAfter)
+                                && !simPlayer.getCooldowns().isOnCooldown(heldAfter);
+                        simPlayer.getInventory().setSelectedSlot(prevSelected);
+                    }
+                    boolean pearlboundOk = pbSlot >= 0
+                            && pbInstantNoCd
                             && simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) < 0.001
                             && simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH) < 0.001
                             && !rg.onAllowDamage(simPlayer, rLvl.damageSources().enderPearl(), 5.0f);

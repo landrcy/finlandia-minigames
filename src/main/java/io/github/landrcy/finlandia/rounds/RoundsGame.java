@@ -338,7 +338,7 @@ public final class RoundsGame implements FinlandiaGame {
     private static final String ITEM_MACHINE_BOW = "rounds_machine_bow";
     private static final int TIME_BOMB_INITIAL_TICKS = 20 * 20;
     private static final int TIME_BOMB_KILL_RESET_TICKS = 15 * 20;
-    private static final int PEARLBOUND_COOLDOWN_TICKS = 15;
+    private static final int PEARLBOUND_COOLDOWN_TICKS = 0;
     private static final int MACHINE_BOW_COOLDOWN_TICKS = 6;
 
     private static final ChatFormatting[] FIGHTER_CHAT_COLORS = {
@@ -589,16 +589,19 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     private static ItemStack createPearlboundPearl() {
-        return HubItems.tagged(
+        ItemStack pearl = HubItems.tagged(
                 Items.ENDER_PEARL,
                 ITEM_PEARLBOUND_PEARL,
                 Component.literal("✦ Pearlbound Pearl ✦").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)),
                 List.of(
-                        Component.literal("Infinite • 0 Damage • 0.75s Cooldown").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN)),
+                        Component.literal("Infinite • 0 Damage • Instant (No Cooldown)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN)),
                         Component.literal("+20% Melee Dmg for 2s after blinking").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)),
                         Component.literal("You cannot walk, sprint, or jump!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED))
                 )
         );
+        // Strip vanilla 1.0s Ender Pearl UseCooldown component so both client & server allow instant throws!
+        pearl.remove(DataComponents.USE_COOLDOWN);
+        return pearl;
     }
 
     private static ItemStack createMachineBow(ServerLevel level) {
@@ -622,13 +625,14 @@ public final class RoundsGame implements FinlandiaGame {
         if (d == null || d.eliminatedThisPoint || pbStacks <= 0) {
             return InteractionResult.PASS;
         }
-        int cd = Math.max(6, PEARLBOUND_COOLDOWN_TICKS - 5 * (pbStacks - 1));
-        if (tickCount - d.lastPearlboundTick < cd) {
-            return InteractionResult.FAIL;
-        }
         d.lastPearlboundTick = tickCount;
         ItemStack held = player.getItemInHand(hand);
-        player.getCooldowns().addCooldown(held, cd);
+        // Zero cooldown & instant replenishment: clear any vanilla ender pearl cooldown and keep pearl in hand immediately!
+        player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(held));
+        if (!isPearlboundPearl(held) || held.getCount() < 1) {
+            player.setItemInHand(hand, createPearlboundPearl());
+            player.containerMenu.broadcastChanges();
+        }
         ServerLevel level = player.level();
         ThrownEnderpearl pearl = new ThrownEnderpearl(level, player, new ItemStack(Items.ENDER_PEARL));
         pearl.setPos(player.getX(), player.getEyeY() - 0.1, player.getZ());
@@ -3318,9 +3322,9 @@ public final class RoundsGame implements FinlandiaGame {
                 }
             }
 
-            // PEARLBOUND: Infinite Pearlbound Pearl in inventory + detect blink teleport for +20% melee buff
+            // PEARLBOUND: Infinite instant Pearlbound Pearl in inventory + detect blink teleport for +20% melee buff
             if (has(d, RoundsPerk.PEARLBOUND)) {
-                if (tickCount % 10L == 0L && !has(d, RoundsPerk.ONE_PUNCH_MAN)) {
+                if (!has(d, RoundsPerk.ONE_PUNCH_MAN)) {
                     boolean hasPearl = false;
                     for (int s = 0; s < sp.getInventory().getContainerSize(); s++) {
                         if (isPearlboundPearl(sp.getInventory().getItem(s))) {
@@ -3330,6 +3334,7 @@ public final class RoundsGame implements FinlandiaGame {
                     }
                     if (!hasPearl) {
                         giveNextSlot(sp, 1, createPearlboundPearl());
+                        sp.containerMenu.broadcastChanges();
                     }
                 }
                 if (d.lastTrackedPos != Vec3.ZERO && sp.position().distanceToSqr(d.lastTrackedPos) > 6.25) {

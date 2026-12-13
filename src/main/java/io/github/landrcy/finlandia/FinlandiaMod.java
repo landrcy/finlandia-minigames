@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.8.14 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.8.15 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.8.14");
+                .orElse("5.8.15");
     }
 
     public static Identifier id(String path) {
@@ -149,6 +149,9 @@ public final class FinlandiaMod implements ModInitializer {
         // 7. Block Placement Protection, Fireball Block-Click Intercept, Dungeon Doors & TNT Auto-Ignite
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
+                if (level.isClientSide() && io.github.landrcy.finlandia.rounds.RoundsGame.isPearlboundPearl(player.getItemInHand(hand))) {
+                    return InteractionResult.SUCCESS;
+                }
                 return InteractionResult.PASS;
             }
             return ARCADE.onUseBlock(sp, hand, hitResult);
@@ -157,6 +160,9 @@ public final class FinlandiaMod implements ModInitializer {
         // 8. Nether Star Selector, Lobby Start Star, Bed Wars Fireballs, and Bouncy Balls
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
+                if (level.isClientSide() && io.github.landrcy.finlandia.rounds.RoundsGame.isPearlboundPearl(player.getItemInHand(hand))) {
+                    return InteractionResult.SUCCESS;
+                }
                 return InteractionResult.PASS;
             }
             InteractionResult res = ARCADE.onUseItem(sp, hand);
