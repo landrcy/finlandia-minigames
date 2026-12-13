@@ -90,7 +90,7 @@ public record RoundsCardOfferPayload(
         String subtitle = buf.readUtf(128);
         int remainingSeconds = Math.max(0, buf.readVarInt());
         int maxSeconds = Math.max(0, buf.readVarInt());
-        int cardCount = Math.min(buf.readVarInt(), 8);
+        int cardCount = Math.min(buf.readVarInt(), 64);
         List<CardEntry> cards = new ArrayList<>(cardCount);
         for (int i = 0; i < cardCount; i++) {
             String id = buf.readUtf(48);

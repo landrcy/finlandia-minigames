@@ -36,9 +36,14 @@ public final class RoundsCardScreen extends Screen {
     private int cardWidth = 148;
     private int cardHeight = 204;
     private int cardGap = 14;
+    private int rowGap = 10;
+    private int cols = 3;
+    private int rows = 1;
     private int cardsStartX = 0;
     private int cardsTopY = 0;
     private long pickSentAtMs = 0L;
+    private String transientNotice = "";
+    private long transientNoticeUntilMs = 0L;
 
     private RoundsCardScreen(RoundsCardOfferPayload payload) {
         super(Component.literal(payload.headerTitle()));
@@ -72,6 +77,8 @@ public final class RoundsCardScreen extends Screen {
     private void updatePayload(RoundsCardOfferPayload next) {
         if (!next.cards().equals(this.payload.cards())) {
             this.pickSentAtMs = 0L;
+            this.transientNotice = "";
+            this.transientNoticeUntilMs = 0L;
         }
         this.payload = next;
         recomputeLayout();
@@ -89,14 +96,54 @@ public final class RoundsCardScreen extends Screen {
 
     private void recomputeLayout() {
         int n = Math.max(1, payload.cards().size());
-        this.cardGap = (n >= 5) ? 8 : (n == 4 ? 11 : 16);
-        int maxAllowedW = Math.max(92, (this.width - 28 - (n - 1) * cardGap) / n);
-        this.cardWidth = Math.min(164, maxAllowedW);
-        int availableH = Math.max(168, this.height - 96);
-        this.cardHeight = Math.min(228, availableH);
-        int totalW = n * cardWidth + (n - 1) * cardGap;
-        this.cardsStartX = (this.width - totalW) / 2;
-        this.cardsTopY = Math.max(40, (this.height - cardHeight - 40) / 2 + 8);
+        if (n <= 5) {
+            this.cols = n;
+            this.rows = 1;
+            this.cardGap = (n >= 5) ? 8 : (n == 4 ? 11 : 16);
+            this.rowGap = 10;
+            int maxAllowedW = Math.max(88, (this.width - 28 - (cols - 1) * cardGap) / cols);
+            this.cardWidth = Math.min(164, maxAllowedW);
+            int availableH = Math.max(168, this.height - 96);
+            this.cardHeight = Math.min(228, availableH);
+            int totalW = cols * cardWidth + (cols - 1) * cardGap;
+            this.cardsStartX = (this.width - totalW) / 2;
+            this.cardsTopY = Math.max(40, (this.height - cardHeight - 40) / 2 + 8);
+        } else {
+            // Multi-row sleek grid for Remove Upgrade picker (or 6+ cards)
+            this.cols = (n <= 8) ? 4 : (n <= 15 ? 5 : 6);
+            this.rows = (n + cols - 1) / cols;
+            this.cardGap = 8;
+            this.rowGap = 8;
+            int maxAllowedW = Math.max(76, (this.width - 28 - (cols - 1) * cardGap) / cols);
+            this.cardWidth = Math.min(138, maxAllowedW);
+            int usableH = Math.max(120, this.height - 92);
+            int maxRowH = Math.max(58, (usableH - (rows - 1) * rowGap) / rows);
+            this.cardHeight = Math.min(146, maxRowH);
+            int totalH = rows * cardHeight + (rows - 1) * rowGap;
+            this.cardsTopY = Math.max(40, 42 + (usableH - totalH) / 2);
+            int totalW = cols * cardWidth + (cols - 1) * cardGap;
+            this.cardsStartX = (this.width - totalW) / 2;
+        }
+    }
+
+    private int cardX(int index, int total) {
+        if (rows <= 1) {
+            return cardsStartX + index * (cardWidth + cardGap);
+        }
+        int row = index / cols;
+        int col = index % cols;
+        int itemsInRow = (row == rows - 1) ? (total - row * cols) : cols;
+        int rowW = itemsInRow * cardWidth + (itemsInRow - 1) * cardGap;
+        int rowStartX = (this.width - rowW) / 2;
+        return rowStartX + col * (cardWidth + cardGap);
+    }
+
+    private int cardY(int index) {
+        if (rows <= 1) {
+            return cardsTopY;
+        }
+        int row = index / cols;
+        return cardsTopY + row * (cardHeight + rowGap);
     }
 
     @Override
@@ -126,8 +173,10 @@ public final class RoundsCardScreen extends Screen {
         String header = payload.headerTitle();
         graphics.text(font, Component.literal(header), centerX - font.width(header) / 2, 10, 0xFFFFD166);
 
-        String sub = payload.subtitle();
-        graphics.text(font, Component.literal(sub), centerX - font.width(sub) / 2, 22, 0xFF94A3B8);
+        boolean showNotice = !transientNotice.isBlank() && System.currentTimeMillis() < transientNoticeUntilMs;
+        String sub = showNotice ? transientNotice : payload.subtitle();
+        int subColor = showNotice ? 0xFFF87171 : 0xFF94A3B8;
+        graphics.text(font, Component.literal(sub), centerX - font.width(sub) / 2, 22, subColor);
 
         if (payload.maxSeconds() > 0 && payload.remainingSeconds() > 0) {
             int barW = Math.min(300, this.width - 60);
@@ -141,14 +190,16 @@ public final class RoundsCardScreen extends Screen {
             graphics.text(font, Component.literal(timerTxt), barX + barW + 6, barY - 2, barColor);
         }
 
-        // 3. Render LARGE sleek borderless Perk Cards
+        // 3. Render LARGE sleek borderless Perk Cards (or compact grid for 6+ cards)
         List<RoundsCardOfferPayload.CardEntry> cards = payload.cards();
-        for (int i = 0; i < cards.size(); i++) {
+        int totalCards = cards.size();
+        for (int i = 0; i < totalCards; i++) {
             RoundsCardOfferPayload.CardEntry card = cards.get(i);
-            int cx = cardsStartX + i * (cardWidth + cardGap);
-            int cy = cardsTopY;
-            boolean hovered = isInside(mouseX, mouseY, cx, cy - 8, cardWidth, cardHeight + 8);
-            int drawY = hovered ? cy - 8 : cy;
+            int cx = cardX(i, totalCards);
+            int cy = cardY(i);
+            int hoverLift = (rows > 1) ? 4 : 8;
+            boolean hovered = isInside(mouseX, mouseY, cx, cy - hoverLift, cardWidth, cardHeight + hoverLift);
+            int drawY = hovered ? cy - hoverLift : cy;
             renderCard(graphics, font, card, i, cx, drawY, cardWidth, cardHeight, hovered);
         }
 
@@ -178,6 +229,12 @@ public final class RoundsCardScreen extends Screen {
             boolean hovered
     ) {
         boolean superRare = card.superRare();
+        String cid = card.id() == null ? "" : card.id();
+        boolean isRemoveMenuCard = "__remove_upgrade__".equals(cid);
+        boolean isRemoveTarget = cid.startsWith("__remove_target__:");
+        boolean isBackCard = "__back_to_draft__".equals(cid);
+        boolean compact = h < 155;
+
         double nowSec = System.currentTimeMillis() / 1000.0;
         double pulse = 0.5 + 0.5 * Math.sin(nowSec * 4.2 + index * 1.3);
 
@@ -187,10 +244,14 @@ public final class RoundsCardScreen extends Screen {
         int rarityGlow = (rarity & 0x00FFFFFF) | 0x3A000000;
         int bgTop = superRare
                 ? (hovered ? 0xFA3B1226 : 0xF5260B19)
-                : (hovered ? 0xFA1F2D45 : 0xF011192B);
+                : ((isRemoveMenuCard || isRemoveTarget)
+                        ? (hovered ? 0xFA331420 : 0xF0200D15)
+                        : (hovered ? 0xFA1F2D45 : 0xF011192B));
         int bgBot = superRare
                 ? (hovered ? 0xFA1B0714 : 0xF512050D)
-                : (hovered ? 0xFA111A2E : 0xF0090E1A);
+                : ((isRemoveMenuCard || isRemoveTarget)
+                        ? (hovered ? 0xFA1D0A12 : 0xF012070C)
+                        : (hovered ? 0xFA111A2E : 0xF0090E1A));
 
         // 1. Special Animated Outer Halo for SUPER RARE cards (pulsing multi-layer aura!)
         if (superRare) {
@@ -245,20 +306,24 @@ public final class RoundsCardScreen extends Screen {
         }
 
         // Top rarity accent ribbon
-        graphics.fill(x, y, x + w, y + 4, rarity);
-        graphics.fill(x, y + 4, x + w, y + 19, (rarity & 0x00FFFFFF) | (superRare ? 0x52000000 : (hovered ? 0x48000000 : 0x28000000)));
+        int ribbonH = compact ? 14 : 19;
+        graphics.fill(x, y, x + w, y + 3, rarity);
+        graphics.fill(x, y + 3, x + w, y + ribbonH, (rarity & 0x00FFFFFF) | (superRare ? 0x52000000 : (hovered ? 0x48000000 : 0x28000000)));
 
         // Rarity label centered in top ribbon
         String rLabel = card.rarityLabel();
+        if (font.width(rLabel) > w - 6) {
+            rLabel = font.plainSubstrByWidth(rLabel, w - 10) + "…";
+        }
         int labelColor = superRare ? lerpArgb(0xFFFFF3B0, 0xFFFFB703, (float) pulse) : rarity;
-        graphics.text(font, Component.literal(rLabel), x + (w - font.width(rLabel)) / 2, y + 8, labelColor);
+        graphics.text(font, Component.literal(rLabel), x + (w - font.width(rLabel)) / 2, y + (compact ? 5 : 8), labelColor);
 
-        // Large scaled Item Icon (3.0x when card is wide, 2.5x on compact widths!)
+        // Large scaled Item Icon (scales gracefully down in multi-row grids!)
         ItemStack iconStack = resolveItemStack(card.itemId());
-        float iconScale = (w >= 132) ? 3.0f : 2.5f;
+        float iconScale = compact ? (h < 100 ? 1.25f : 1.75f) : ((w >= 132) ? 3.0f : 2.5f);
         int iconPx = Math.round(16.0f * iconScale);
-        int iconBoxY = y + 26;
-        int pad = 4;
+        int iconBoxY = y + ribbonH + (compact ? 4 : 7);
+        int pad = compact ? 2 : 4;
         if (superRare) {
             int pedGlow = ((int) (0x44 + pulse * 0x38) << 24) | 0xFFB703;
             graphics.fill(
@@ -284,49 +349,72 @@ public final class RoundsCardScreen extends Screen {
         graphics.pose().popMatrix();
 
         // Bold Card Title
-        int textY = iconBoxY + iconPx + 10;
+        int textY = iconBoxY + iconPx + (compact ? 5 : 10);
         String name = card.name();
-        int titleColor = superRare ? 0xFFFFE599 : 0xFFFFFFFF;
+        if (font.width(name) > w - 8) {
+            name = font.plainSubstrByWidth(name, w - 12) + "…";
+        }
+        int titleColor = superRare ? 0xFFFFE599 : ((isRemoveMenuCard || isRemoveTarget) ? 0xFFFDA4AF : 0xFFFFFFFF);
         graphics.text(font, Component.literal(name), x + (w - font.width(name)) / 2, textY, titleColor);
-        textY += 13;
+        textY += compact ? 11 : 13;
 
-        // Tagline
-        int innerW = w - 14;
-        if (!card.tagline().isBlank()) {
+        // Tagline + Buffs/Tradeoffs (fit cleanly above action pill)
+        int btnH = compact ? 14 : 18;
+        int btnY = y + h - btnH - (compact ? 4 : 7);
+        int maxTextY = btnY - 4;
+        int innerW = w - 12;
+        if (!card.tagline().isBlank() && textY + 9 <= maxTextY) {
             Component tagComp = Component.literal(card.tagline());
-            graphics.textWithWordWrap(font, tagComp, x + 7, textY, innerW, superRare ? 0xFFFCA5A5 : 0xFF94A3B8);
-            textY += font.wordWrapHeight(tagComp, innerW) + 6;
+            graphics.textWithWordWrap(font, tagComp, x + 6, textY, innerW, superRare ? 0xFFFCA5A5 : 0xFF94A3B8);
+            textY += font.wordWrapHeight(tagComp, innerW) + (compact ? 3 : 6);
         }
 
-        // Subtle divider
-        graphics.fill(x + 10, textY, x + w - 10, textY + 1, superRare ? 0x66FFB703 : 0x2EFFFFFF);
-        textY += 6;
+        if (!compact && textY + 4 < maxTextY) {
+            graphics.fill(x + 10, textY, x + w - 10, textY + 1, superRare ? 0x66FFB703 : 0x2EFFFFFF);
+            textY += 6;
+        }
 
         // Green '+' Buff lines
-        int maxTextY = y + h - 28;
         for (String b : card.buffs()) {
-            if (textY >= maxTextY) break;
+            if (textY + 9 > maxTextY) break;
             Component c = Component.literal("+ " + b);
-            graphics.textWithWordWrap(font, c, x + 7, textY, innerW, 0xFF4ADE80);
-            textY += font.wordWrapHeight(c, innerW) + 3;
+            int cH = font.wordWrapHeight(c, innerW);
+            if (textY + cH > maxTextY) break;
+            graphics.textWithWordWrap(font, c, x + 6, textY, innerW, 0xFF4ADE80);
+            textY += cH + 3;
         }
 
         // Red '-' Trade-off lines
         for (String t : card.tradeoffs()) {
-            if (textY >= maxTextY) break;
+            if (textY + 9 > maxTextY) break;
             Component c = Component.literal("- " + t);
-            graphics.textWithWordWrap(font, c, x + 7, textY, innerW, 0xFFF87171);
-            textY += font.wordWrapHeight(c, innerW) + 3;
+            int cH = font.wordWrapHeight(c, innerW);
+            if (textY + cH > maxTextY) break;
+            graphics.textWithWordWrap(font, c, x + 6, textY, innerW, 0xFFF87171);
+            textY += cH + 3;
         }
 
-        // Large Bottom Action Button Pill
-        int btnH = 18;
-        int btnY = y + h - btnH - 7;
-        int btnBg = hovered ? rarity : (superRare ? 0xFF4A1328 : 0xFF1E293B);
+        // Bottom Action Button Pill
+        int btnBg = hovered ? rarity : (superRare ? 0xFF4A1328 : ((isRemoveMenuCard || isRemoveTarget) ? 0xFF4C1422 : 0xFF1E293B));
         int btnTxtColor = hovered ? 0xFF070B14 : (superRare ? 0xFFFFF3B0 : 0xFFF1F5F9);
-        graphics.fill(x + 8, btnY, x + w - 8, btnY + btnH, btnBg);
-        String btnTxt = superRare ? ("[" + (index + 1) + "] CLAIM CURSE") : ("[" + (index + 1) + "] SELECT CARD");
-        graphics.text(font, Component.literal(btnTxt), x + (w - font.width(btnTxt)) / 2, btnY + 5, btnTxtColor);
+        graphics.fill(x + 6, btnY, x + w - 6, btnY + btnH, btnBg);
+        String keyPrefix = (index < 9) ? ("[" + (index + 1) + "] ") : "";
+        String btnTxt;
+        if (isBackCard) {
+            btnTxt = "[ESC] BACK";
+        } else if (isRemoveMenuCard) {
+            btnTxt = keyPrefix + (payload.yourPerks().isEmpty() ? "NONE YET" : "REMOVE");
+        } else if (isRemoveTarget) {
+            btnTxt = keyPrefix + "REMOVE";
+        } else if (superRare) {
+            btnTxt = keyPrefix + "CLAIM CURSE";
+        } else {
+            btnTxt = keyPrefix + (compact ? "SELECT" : "SELECT CARD");
+        }
+        if (font.width(btnTxt) > w - 16) {
+            btnTxt = font.plainSubstrByWidth(btnTxt, w - 20) + "…";
+        }
+        graphics.text(font, Component.literal(btnTxt), x + (w - font.width(btnTxt)) / 2, btnY + (compact ? 3 : 5), btnTxtColor);
 
         // Orbiting glowing ember/star sparks around the perimeter of SUPER RARE cards!
         if (superRare) {
@@ -398,10 +486,11 @@ public final class RoundsCardScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
         if ((event.button() == 0 || event.button() == 1) && canClickNow()) {
             List<RoundsCardOfferPayload.CardEntry> cards = payload.cards();
-            for (int i = 0; i < cards.size(); i++) {
-                int cx = cardsStartX + i * (cardWidth + cardGap);
-                int cy = cardsTopY;
-                if (isInside(event.x(), event.y(), cx - 2, cy - 10, cardWidth + 4, cardHeight + 12)) {
+            int total = cards.size();
+            for (int i = 0; i < total; i++) {
+                int cx = cardX(i, total);
+                int cy = cardY(i);
+                if (isInside(event.x(), event.y(), cx - 2, cy - 8, cardWidth + 4, cardHeight + 10)) {
                     sendPick(i);
                     return true;
                 }
@@ -413,8 +502,16 @@ public final class RoundsCardScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        // GLFW keys '1' (49) through '5' (53)
-        if (canClickNow() && key >= 49 && key <= 53) {
+        // ESC (256) returns to normal draft if currently in Remove Upgrade picker!
+        if (canClickNow() && key == 256) {
+            List<RoundsCardOfferPayload.CardEntry> cards = payload.cards();
+            if (!cards.isEmpty() && "__back_to_draft__".equals(cards.get(cards.size() - 1).id())) {
+                sendPick(cards.size() - 1);
+                return true;
+            }
+        }
+        // GLFW keys '1' (49) through '9' (57)
+        if (canClickNow() && key >= 49 && key <= 57) {
             int idx = key - 49;
             if (idx < payload.cards().size()) {
                 sendPick(idx);
@@ -425,8 +522,20 @@ public final class RoundsCardScreen extends Screen {
     }
 
     private void sendPick(int index) {
-        pickSentAtMs = System.currentTimeMillis();
         Minecraft mc = Minecraft.getInstance();
+        if (index >= 0 && index < payload.cards().size()) {
+            RoundsCardOfferPayload.CardEntry chosen = payload.cards().get(index);
+            if ("__remove_upgrade__".equals(chosen.id()) && payload.yourPerks().isEmpty()) {
+                transientNotice = "You don't have any upgrades to remove yet — pick an upgrade first!";
+                transientNoticeUntilMs = System.currentTimeMillis() + 2200L;
+                try {
+                    mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.65f));
+                } catch (Exception ignored) {}
+                return;
+            }
+        }
+
+        pickSentAtMs = System.currentTimeMillis();
         try {
             boolean pickedSuperRare = index >= 0 && index < payload.cards().size() && payload.cards().get(index).superRare();
             if (pickedSuperRare) {

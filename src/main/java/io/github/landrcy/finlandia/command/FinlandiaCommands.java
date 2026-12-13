@@ -448,7 +448,7 @@ public final class FinlandiaCommands {
                     return Command.SINGLE_SUCCESS;
                 }))
                 .then(Commands.literal("pick")
-                        .then(Commands.argument("card", IntegerArgumentType.integer(1, 5))
+                        .then(Commands.argument("card", IntegerArgumentType.integer(1, 64))
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     int oneBased = IntegerArgumentType.getInteger(ctx, "card");

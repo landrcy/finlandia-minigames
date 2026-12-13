@@ -3573,6 +3573,28 @@ public final class SimulatedPlayerAudit {
                             io.github.landrcy.finlandia.rounds.RoundsPerk.PERKS_PACK,
                             io.github.landrcy.finlandia.rounds.RoundsPerk.OLD_FAITHFUL
                     ));
+                    // 7a. Live-verify always-available "Remove Upgrade" card (open -> Back -> open -> remove 1 stack)!
+                    duelist.recordPerk(io.github.landrcy.finlandia.rounds.RoundsPerk.PEARLBOUND);
+                    duelist.picksRemaining = 2;
+                    boolean enteredRemoveMode = rg.handleCardPick(simPlayer, 3)
+                            && duelist.removingUpgradeMode
+                            && duelist.removalOptions.contains(io.github.landrcy.finlandia.rounds.RoundsPerk.PEARLBOUND);
+                    boolean backedOutClean = rg.handleCardPick(simPlayer, duelist.removalOptions.size())
+                            && !duelist.removingUpgradeMode
+                            && duelist.picksRemaining == 2;
+                    boolean reenteredRemove = rg.handleCardPick(simPlayer, 3) && duelist.removingUpgradeMode;
+                    int pbIdx = duelist.removalOptions.indexOf(io.github.landrcy.finlandia.rounds.RoundsPerk.PEARLBOUND);
+                    boolean removedPearlbound = pbIdx >= 0
+                            && rg.handleCardPick(simPlayer, pbIdx)
+                            && !duelist.removingUpgradeMode
+                            && duelist.pickedPerks.getOrDefault(io.github.landrcy.finlandia.rounds.RoundsPerk.PEARLBOUND, 0) == 0
+                            && duelist.picksRemaining == 1;
+                    boolean removeUpgradeOk = enteredRemoveMode && backedOutClean && reenteredRemove && removedPearlbound;
+                    rg.setCurrentOfferForTest(simPlayer.getUUID(), List.of(
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.DASH,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.PERKS_PACK,
+                            io.github.landrcy.finlandia.rounds.RoundsPerk.OLD_FAITHFUL
+                    ));
                     boolean pickDash = rg.handleCardPick(simPlayer, 0);
                     ItemStack dashSpear = ItemStack.EMPTY;
                     for (int sIdx = 0; sIdx < simPlayer.getInventory().getContainerSize(); sIdx++) {
@@ -3587,7 +3609,7 @@ public final class SimulatedPlayerAudit {
                     simPlayer.getFoodData().setFoodLevel(20);
                     simPlayer.getFoodData().setSaturation(0.0f);
                     simPlayer.causeFoodExhaustion(12.0f);
-                    boolean dashUpgradeOk = pickDash
+                    boolean dashUpgradeOk = removeUpgradeOk && pickDash
                             && dashSpear.is(Items.NETHERITE_SPEAR)
                             && dashSpear.getMaxDamage() == 1
                             && dashSpear.getDamageValue() == 0
