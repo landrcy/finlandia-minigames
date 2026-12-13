@@ -1,11 +1,27 @@
-# • finlandia • Minigames Mod (`v5.8.7`)
+# • finlandia • Minigames Mod (`v5.8.8`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (18 Custom Arenas: 12 Compact 1v1 Duel Maps + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 35 Equal-Odds Upgrades!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (18 Custom Arenas: 12 Compact 1v1 Duel Maps + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 45 Active Upgrades including 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.6` → **`5.8.7`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.7` → **`5.8.8`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.8`
+- **ROUNDS — 10 Brand-New `✦ SUPER RARE ✦` High-Risk / High-Reward Cursed Abilities (`45` Active Upgrades Total!) + Animated Holographic Card VFX ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsCardScreen`](src/client/java/io/github/landrcy/finlandia/client/RoundsCardScreen.java))**:
+  - **Rare Drop Rate (~12% per card slot)**: The 35 regular upgrades remain equal-odds, while each card slot has a ~12% chance to reveal one of the **10 Super Rare cursed cards**!
+  - **Special Animated Card Effect**: Super Rare cards glow with a **pulsing multi-layer molten gold-crimson halo**, **deep obsidian-crimson gradient**, **sweeping diagonal holographic shimmer beam**, **animated shifting border + glowing corner diamonds**, **10 orbiting twinkling star/ember sparks**, and an **epic fanfare sound + chat broadcast** on pick!
+  - **The 10 Super Rare Abilities**:
+    1. **`Pearlbound`**: Infinite **0-damage Ender Pearls** (`0.75s` CD) + **`+20%` melee damage** for 2s after blinking — **CANNOT walk, sprint, or jump at all!**
+    2. **`Weeping Angel`**: **Speed IV**, **`+50%` melee damage**, and **`+4 ❤` Max HP** when unseen — **100% frozen in place** while any enemy looks at you *(you can still attack while frozen!)*.
+    3. **`Glass Titan`**: **`2×` size**, **`+2.5` reach**, **`2.5×` melee damage**, and **`100%` knockback immunity** — **locked to ONLY `2 ❤` (4 HP) max!**
+    4. **`Time Bomb`**: **`+75%` all damage**, **Speed III**, and **Jump Boost II** *(kills reset timer to 15s!)* — **20s countdown on your XP bar; hits 0 and YOU EXPLODE & DIE!**
+    5. **`Blind Fury`**: **`2×` all damage**, **Speed II**, **`+6 ❤` Max HP**, and **8-block enemy sonar glow** — **permanent Blindness & Darkness all fight!**
+    6. **`Skybound`**: Unbreakable **Elytra** + **infinite regenerating Wind Charges** + **`+40%` airborne damage** — **standing on ground `>1.5s` burns you for `2 ❤/sec` true damage!**
+    7. **`Berserker's Debt`**: **Sharpness V Netherite Sword** + **Full Protection II Diamond Armor** — **every swing costs `1.5 ❤` HP (even misses!) and ALL healing is blocked!**
+    8. **`Juggernaut Turret`**: **`3×` Max HP (`30 ❤`)**, **`100%` KB immunity**, and **Rapid-Fire Machine Bow** (3× fire rate, infinite arrows) — **permanent Slowness IV & CANNOT jump!**
+    9. **`Gravity Flip`**: **`0.25×` gravity**, **triple jump height**, **0 fall damage**, and **`+60%` airborne ranged damage** — **all incoming knockback launches you `4×` farther!**
+    10. **`One-Punch Man`**: Bare fist deals **`100` true damage (instant 1-shot kill!)** with sonic boom KB — **NO weapons/items, `-40%` HP, and ONLY 1 PUNCH: missing launches YOU sky-high into the clouds!**
 
 ## What's New in `v5.8.7`
 - **ROUNDS — 10 Merged Community Upgrades (`35` Active Equal-Odds Upgrades Total, `34` in 1v1 / `35` in 3+P FFA!) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:

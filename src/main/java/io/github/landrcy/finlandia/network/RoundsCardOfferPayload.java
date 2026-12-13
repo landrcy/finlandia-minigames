@@ -36,7 +36,8 @@ public record RoundsCardOfferPayload(
             String itemId,
             String tagline,
             List<String> buffs,
-            List<String> tradeoffs
+            List<String> tradeoffs,
+            boolean superRare
     ) {}
 
     public static RoundsCardOfferPayload closePacket() {
@@ -58,7 +59,7 @@ public record RoundsCardOfferPayload(
         for (CardEntry c : p.cards()) {
             buf.writeUtf(c.id(), 48);
             buf.writeUtf(c.name(), 48);
-            buf.writeUtf(c.rarityLabel(), 24);
+            buf.writeUtf(c.rarityLabel(), 32);
             buf.writeInt(c.rarityArgb());
             buf.writeUtf(c.itemId(), 64);
             buf.writeUtf(c.tagline(), 96);
@@ -70,6 +71,7 @@ public record RoundsCardOfferPayload(
             for (String t : c.tradeoffs()) {
                 buf.writeUtf(t, 96);
             }
+            buf.writeBoolean(c.superRare());
         }
         buf.writeVarInt(p.yourPerks().size());
         for (String yp : p.yourPerks()) {
@@ -93,7 +95,7 @@ public record RoundsCardOfferPayload(
         for (int i = 0; i < cardCount; i++) {
             String id = buf.readUtf(48);
             String name = buf.readUtf(48);
-            String rarityLabel = buf.readUtf(24);
+            String rarityLabel = buf.readUtf(32);
             int rarityArgb = buf.readInt();
             String itemId = buf.readUtf(64);
             String tagline = buf.readUtf(96);
@@ -107,7 +109,8 @@ public record RoundsCardOfferPayload(
             for (int t = 0; t < tradeCount; t++) {
                 tradeoffs.add(buf.readUtf(96));
             }
-            cards.add(new CardEntry(id, name, rarityLabel, rarityArgb, itemId, tagline, buffs, tradeoffs));
+            boolean superRare = buf.readBoolean();
+            cards.add(new CardEntry(id, name, rarityLabel, rarityArgb, itemId, tagline, buffs, tradeoffs, superRare));
         }
         int yourCount = Math.min(buf.readVarInt(), 32);
         List<String> yourPerks = new ArrayList<>(yourCount);

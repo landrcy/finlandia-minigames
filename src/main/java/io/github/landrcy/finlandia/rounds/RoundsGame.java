@@ -53,8 +53,10 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -68,6 +70,7 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -218,6 +221,18 @@ public final class RoundsGame implements FinlandiaGame {
         public String lastGrantNotice = null;
         public final Map<UUID, Long> biteLastTick = new HashMap<>();
 
+        // Super Rare per-point runtime state
+        public long lastPearlboundTick = -100L;
+        public long pearlboundBuffUntilTick = -1L;
+        public Vec3 lastTrackedPos = Vec3.ZERO;
+        public boolean weepingFrozen = false;
+        public int timeBombTicks = 0;
+        public int skyboundGroundTicks = 0;
+        public long lastBerserkerSwingTick = -100L;
+        public long lastMachineShotTick = -100L;
+        public boolean onePunchUsed = false;
+        public long onePunchHitTick = -100L;
+
         DuelistState(UUID uuid, String name, int side) {
             this.uuid = uuid;
             this.name = name;
@@ -243,6 +258,16 @@ public final class RoundsGame implements FinlandiaGame {
             this.sniperArrow = null;
             this.sniperArrowTick = 0L;
             this.biteLastTick.clear();
+            this.lastPearlboundTick = -100L;
+            this.pearlboundBuffUntilTick = -1L;
+            this.lastTrackedPos = Vec3.ZERO;
+            this.weepingFrozen = false;
+            this.timeBombTicks = TIME_BOMB_INITIAL_TICKS;
+            this.skyboundGroundTicks = 0;
+            this.lastBerserkerSwingTick = -100L;
+            this.lastMachineShotTick = -100L;
+            this.onePunchUsed = false;
+            this.onePunchHitTick = -100L;
         }
 
         public int totalPerkCount() {
@@ -294,6 +319,12 @@ public final class RoundsGame implements FinlandiaGame {
     private static final int LAST_BREATH_COOLDOWN_TICKS = 15 * 20;
     private static final int LAVA_FIRE_MAX = 48;
     private static final String ITEM_SNIPER_BOW = "rounds_sniper_bow";
+    private static final String ITEM_PEARLBOUND_PEARL = "rounds_pearlbound_pearl";
+    private static final String ITEM_MACHINE_BOW = "rounds_machine_bow";
+    private static final int TIME_BOMB_INITIAL_TICKS = 20 * 20;
+    private static final int TIME_BOMB_KILL_RESET_TICKS = 15 * 20;
+    private static final int PEARLBOUND_COOLDOWN_TICKS = 15;
+    private static final int MACHINE_BOW_COOLDOWN_TICKS = 6;
 
     private static final ChatFormatting[] FIGHTER_CHAT_COLORS = {
             ChatFormatting.AQUA,
@@ -365,8 +396,104 @@ public final class RoundsGame implements FinlandiaGame {
         return d != null && !d.eliminatedThisPoint && has(d, RoundsPerk.SHRINK_RAY);
     }
 
+    public double getIncomingKnockbackMultiplier(UUID playerId) {
+        if (playerId == null || state != State.FIGHTING) {
+            return 1.0;
+        }
+        DuelistState d = getDuelist(playerId);
+        if (d == null || d.eliminatedThisPoint) {
+            return 1.0;
+        }
+        double mult = 1.0;
+        if (has(d, RoundsPerk.SHRINK_RAY)) {
+            mult *= 3.0;
+        }
+        if (has(d, RoundsPerk.GRAVITY_FLIP)) {
+            mult *= 4.0;
+        }
+        return mult;
+    }
+
+    public boolean isHealingBlocked(UUID playerId) {
+        if (playerId == null || state != State.FIGHTING) {
+            return false;
+        }
+        DuelistState d = getDuelist(playerId);
+        return d != null && !d.eliminatedThisPoint && has(d, RoundsPerk.BERSERKERS_DEBT);
+    }
+
+    /**
+     * Called by {@link io.github.landrcy.finlandia.mixin.RoundsCombatActionMixin} when a player swings
+     * at thin air (missed punch):
+     * <ul>
+     *   <li><b>Berserker's Debt</b>: deducts 1.5 ❤ (3.0 HP) of your own health!</li>
+     *   <li><b>One-Punch Man</b>: consumes your single punch and launches YOU sky-high!</li>
+     * </ul>
+     */
+    public void onPlayerMissedSwing(ServerPlayer player) {
+        if (player == null || state != State.FIGHTING) return;
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || d.phoenixRebirthing) return;
+        ServerLevel level = player.level();
+        MinecraftServer server = level.getServer();
+
+        if (has(d, RoundsPerk.BERSERKERS_DEBT)) {
+            chargeBerserkersDebtSwing(player, d, level);
+            if (state != State.FIGHTING || d.eliminatedThisPoint) return;
+        }
+        if (has(d, RoundsPerk.ONE_PUNCH_MAN) && !d.onePunchUsed && d.onePunchHitTick != tickCount) {
+            d.onePunchUsed = true;
+            Vec3 cur = player.getDeltaMovement();
+            player.setDeltaMovement(cur.x * 1.4, 2.45, cur.z * 1.4);
+            player.syncVelocity = true;
+            if (player.connection != null) {
+                player.connection.send(new ClientboundSetEntityMotionPacket(player));
+            }
+            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, player.getX(), player.getY() + 0.4, player.getZ(), 1, 0, 0, 0, 0);
+            level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.5, player.getZ(), 28, 0.5, 0.4, 0.5, 0.15);
+            SoundHelper.play(player, SoundEvents.WIND_CHARGE_BURST.value(), 1.2f, 0.7f);
+            SoundHelper.play(player, SoundEvents.GENERIC_EXPLODE.value(), 0.7f, 1.3f);
+            SoundHelper.sendActionBar(player,
+                    Component.literal("🚀 WHIFFED ONE PUNCH — BLASTED INTO THE SKIES!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            if (server != null) {
+                broadcast(server, Component.literal("🚀 ").withStyle(ChatFormatting.GOLD)
+                        .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
+                        .append(Component.literal(" MISSED their One Punch and blasted off into the skies!").withStyle(ChatFormatting.RED)));
+            }
+        }
+    }
+
+    /**
+     * Called by {@link io.github.landrcy.finlandia.mixin.RoundsCombatActionMixin} when a player attacks an entity.
+     */
+    public void onPlayerAttackSwing(ServerPlayer player) {
+        if (player == null || state != State.FIGHTING) return;
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || d.phoenixRebirthing) return;
+        if (has(d, RoundsPerk.BERSERKERS_DEBT)) {
+            chargeBerserkersDebtSwing(player, d, player.level());
+        }
+    }
+
+    private void chargeBerserkersDebtSwing(ServerPlayer player, DuelistState d, ServerLevel level) {
+        if (tickCount - d.lastBerserkerSwingTick < 5L) return;
+        d.lastBerserkerSwingTick = tickCount;
+        level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY() + 1.2, player.getZ(), 4, 0.25, 0.3, 0.25, 0.05);
+        SoundHelper.sendActionBar(player,
+                Component.literal("🩸 Blood Debt: -1.5 ❤").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
+        applyTrueDamage(level, player, 3.0f, level.damageSources().magic());
+    }
+
     public static boolean isSniperBow(ItemStack stack) {
         return stack != null && !stack.isEmpty() && ITEM_SNIPER_BOW.equals(HubItems.getItemId(stack));
+    }
+
+    public static boolean isMachineBow(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && ITEM_MACHINE_BOW.equals(HubItems.getItemId(stack));
+    }
+
+    public static boolean isPearlboundPearl(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && ITEM_PEARLBOUND_PEARL.equals(HubItems.getItemId(stack));
     }
 
     private static ItemStack createSniperBow() {
@@ -382,6 +509,76 @@ public final class RoundsGame implements FinlandiaGame {
         );
         bow.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
         return bow;
+    }
+
+    private static ItemStack createPearlboundPearl() {
+        return HubItems.tagged(
+                Items.ENDER_PEARL,
+                ITEM_PEARLBOUND_PEARL,
+                Component.literal("✦ Pearlbound Pearl ✦").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)),
+                List.of(
+                        Component.literal("Infinite • 0 Damage • 0.75s Cooldown").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN)),
+                        Component.literal("+20% Melee Dmg for 2s after blinking").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)),
+                        Component.literal("You cannot walk, sprint, or jump!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED))
+                )
+        );
+    }
+
+    private static ItemStack createMachineBow(ServerLevel level) {
+        ItemStack bow = HubItems.tagged(
+                Items.BOW,
+                ITEM_MACHINE_BOW,
+                Component.literal("✦ Rapid-Fire Machine Bow ✦").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)),
+                List.of(
+                        Component.literal("Right-click to rapid-fire infinite arrows!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN)),
+                        Component.literal("3× Fire Rate • Juggernaut Turret").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                )
+        );
+        bow.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        enchant(level, bow, Enchantments.INFINITY, 1);
+        return bow;
+    }
+
+    private InteractionResult launchPearlboundPearl(ServerPlayer player, InteractionHand hand) {
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || !has(d, RoundsPerk.PEARLBOUND)) {
+            return InteractionResult.PASS;
+        }
+        if (tickCount - d.lastPearlboundTick < PEARLBOUND_COOLDOWN_TICKS) {
+            return InteractionResult.FAIL;
+        }
+        d.lastPearlboundTick = tickCount;
+        ItemStack held = player.getItemInHand(hand);
+        player.getCooldowns().addCooldown(held, PEARLBOUND_COOLDOWN_TICKS);
+        ServerLevel level = player.level();
+        ThrownEnderpearl pearl = new ThrownEnderpearl(level, player, new ItemStack(Items.ENDER_PEARL));
+        pearl.setPos(player.getX(), player.getEyeY() - 0.1, player.getZ());
+        pearl.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.65f, 0.8f);
+        pearl.addTag("rounds_pearlbound");
+        level.addFreshEntity(pearl);
+        SoundHelper.play(player, SoundEvents.ENDER_PEARL_THROW, 0.8f, 1.15f);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult fireMachineBow(ServerPlayer player, InteractionHand hand) {
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || !has(d, RoundsPerk.JUGGERNAUT_TURRET)) {
+            return InteractionResult.PASS;
+        }
+        if (tickCount - d.lastMachineShotTick < MACHINE_BOW_COOLDOWN_TICKS) {
+            return InteractionResult.FAIL;
+        }
+        d.lastMachineShotTick = tickCount;
+        ItemStack held = player.getItemInHand(hand);
+        player.getCooldowns().addCooldown(held, MACHINE_BOW_COOLDOWN_TICKS);
+        ServerLevel level = player.level();
+        Arrow arrow = new Arrow(level, player, new ItemStack(Items.ARROW), held);
+        arrow.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
+        arrow.setBaseDamage(2.0);
+        arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 2.65f, 1.5f);
+        level.addFreshEntity(arrow);
+        SoundHelper.play(player, SoundEvents.ARROW_SHOOT, 0.7f, 1.35f);
+        return InteractionResult.SUCCESS;
     }
 
     /**
@@ -687,6 +884,12 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
         if (state == State.FIGHTING && getDuelist(player.getUUID()) != null) {
+            if (ITEM_PEARLBOUND_PEARL.equals(tagId)) {
+                return launchPearlboundPearl(player, hand);
+            }
+            if (ITEM_MACHINE_BOW.equals(tagId)) {
+                return fireMachineBow(player, hand);
+            }
             if (held.is(Items.FIRE_CHARGE)) {
                 return launchRoundsFireball(player, hand);
             }
@@ -714,6 +917,12 @@ public final class RoundsGame implements FinlandiaGame {
         ItemStack held = player.getItemInHand(hand);
         String tagId = HubItems.getItemId(held);
         if (state == State.FIGHTING && getDuelist(player.getUUID()) != null) {
+            if (ITEM_PEARLBOUND_PEARL.equals(tagId)) {
+                return launchPearlboundPearl(player, hand);
+            }
+            if (ITEM_MACHINE_BOW.equals(tagId)) {
+                return fireMachineBow(player, hand);
+            }
             if (held.is(Items.FIRE_CHARGE)) {
                 return launchRoundsFireball(player, hand);
             }
@@ -1295,8 +1504,13 @@ public final class RoundsGame implements FinlandiaGame {
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         for (int i = 0; i < d.currentOffer.size(); i++) {
             RoundsPerk p = d.currentOffer.get(i);
+            Component prefix = p.isSuperRare()
+                    ? Component.literal("✦ SUPER RARE ✦ ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                    : Component.literal("");
             player.sendSystemMessage(Component.literal("  [" + (i + 1) + "] ").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
-                    .append(Component.literal(p.getDisplayName()).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
+                    .append(prefix)
+                    .append(Component.literal(p.getDisplayName())
+                            .withStyle(p.isSuperRare() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.WHITE, ChatFormatting.BOLD))
                     .append(Component.literal(" — " + p.getTagline()).withStyle(ChatFormatting.GRAY)));
         }
     }
@@ -1351,19 +1565,24 @@ public final class RoundsGame implements FinlandiaGame {
 
         notifyInstantGrant(player, d, pickedCard, chosen, via, stackCount);
 
-        // Public announcement visible to EVERY player & spectator (no rarity tags!)
-        Component pickMsg = Component.literal("✦ ").withStyle(ChatFormatting.GOLD)
+        boolean isSuperRare = chosen.isSuperRare();
+        Component pickMsg = Component.literal(isSuperRare ? "✦ SUPER RARE ✦ " : "✦ ")
+                .withStyle(isSuperRare ? ChatFormatting.GOLD : ChatFormatting.GOLD, ChatFormatting.BOLD)
                 .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
                 .append(Component.literal(autoPicked ? " auto-picked " : " picked ").withStyle(ChatFormatting.GRAY))
                 .append(pickedCard != chosen
                         ? Component.literal(pickedCard.getDisplayName() + " → ").withStyle(ChatFormatting.LIGHT_PURPLE)
                         : Component.literal(""))
                 .append(Component.literal(chosen.getDisplayName() + (stackCount > 1 ? " (x" + stackCount + ")" : ""))
-                        .withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
+                        .withStyle(isSuperRare ? ChatFormatting.RED : ChatFormatting.WHITE, ChatFormatting.BOLD))
                 .append(Component.literal("!").withStyle(ChatFormatting.GOLD));
         broadcast(server, pickMsg);
 
-        if (player != null) {
+        if (isSuperRare) {
+            for (ServerPlayer sp : getOnlineParticipants(server)) {
+                SoundHelper.play(sp, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.75f, 1.1f);
+            }
+        } else if (player != null) {
             SoundHelper.play(player, SoundEvents.PLAYER_LEVELUP, 0.8f, 1.35f);
         }
 
@@ -1408,7 +1627,7 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     public List<RoundsPerk> randomizePool(DuelistState d) {
-        List<RoundsPerk> pool = RoundsPerk.getActivePerks(duelists.size() >= 3);
+        List<RoundsPerk> pool = RoundsPerk.getRegularActivePerks(duelists.size() >= 3);
         pool.remove(RoundsPerk.RANDOMIZE);
         if (d.totalPerkCount() <= 0) {
             pool.remove(RoundsPerk.DUPLICATE);
@@ -1428,6 +1647,10 @@ public final class RoundsGame implements FinlandiaGame {
 
     private CardGrant resolveInstantCard(DuelistState d, RoundsPerk card) {
         if (card == RoundsPerk.RANDOMIZE) {
+            List<RoundsPerk> superRare = RoundsPerk.getSuperRarePerks();
+            if (!superRare.isEmpty() && rng.nextDouble() < RoundsPerk.SUPER_RARE_SLOT_CHANCE) {
+                return new CardGrant(superRare.get(rng.nextInt(superRare.size())), "Randomize");
+            }
             List<RoundsPerk> pool = randomizePool(d);
             RoundsPerk rolled = pool.get(rng.nextInt(pool.size()));
             if (rolled != RoundsPerk.DUPLICATE) {
@@ -1495,8 +1718,13 @@ public final class RoundsGame implements FinlandiaGame {
                 sendCloseCardScreen(sp);
                 equipDuelistForPoint(sp, d, level);
                 teleportDuelistToSpawn(sp, d, level);
+                d.lastTrackedPos = sp.position();
                 syncPlayerAttributesAndDimensions(sp, server);
-                pushLastBreathBar(sp, d);
+                if (has(d, RoundsPerk.TIME_BOMB)) {
+                    pushTimeBombBar(sp, d);
+                } else {
+                    pushLastBreathBar(sp, d);
+                }
             }
         }
 
@@ -1547,35 +1775,62 @@ public final class RoundsGame implements FinlandiaGame {
             if (oStats.spiderAbility()) anyOpponentHasSpider = true;
         }
 
-        // 1. Armor (Full Iron base — Bedwars removes Head & Chest; Birdy equips an unbreakable Elytra on Chest!)
-        if (stats.bedwarsArmorOnly()) {
-            player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
-            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        // 1. Armor (Full Iron base — Berserker's Debt gives Full Prot II Diamond; Bedwars removes Head & Chest; Birdy/Skybound equip Elytra!)
+        if (stats.berserkersDebt()) {
+            ItemStack dHelm = makeUnbreakable(Items.DIAMOND_HELMET, 1);
+            ItemStack dChest = makeUnbreakable(Items.DIAMOND_CHESTPLATE, 1);
+            ItemStack dLegs = makeUnbreakable(Items.DIAMOND_LEGGINGS, 1);
+            ItemStack dBoots = makeUnbreakable(Items.DIAMOND_BOOTS, 1);
+            enchant(level, dHelm, Enchantments.PROTECTION, 2);
+            enchant(level, dChest, Enchantments.PROTECTION, 2);
+            enchant(level, dLegs, Enchantments.PROTECTION, 2);
+            enchant(level, dBoots, Enchantments.PROTECTION, 2);
+            if (stats.blastProtBoots()) {
+                enchant(level, dBoots, Enchantments.BLAST_PROTECTION, 4);
+            }
+            player.setItemSlot(EquipmentSlot.HEAD, stats.bedwarsArmorOnly() ? ItemStack.EMPTY : dHelm);
+            player.setItemSlot(EquipmentSlot.CHEST, stats.bedwarsArmorOnly() ? ItemStack.EMPTY : dChest);
+            player.setItemSlot(EquipmentSlot.LEGS, dLegs);
+            player.setItemSlot(EquipmentSlot.FEET, dBoots);
         } else {
-            player.setItemSlot(EquipmentSlot.HEAD, buildArmorPiece(level, 0, d.armorTiers[0]));
-            player.setItemSlot(EquipmentSlot.CHEST, buildArmorPiece(level, 1, d.armorTiers[1]));
+            if (stats.bedwarsArmorOnly()) {
+                player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            } else {
+                player.setItemSlot(EquipmentSlot.HEAD, buildArmorPiece(level, 0, d.armorTiers[0]));
+                player.setItemSlot(EquipmentSlot.CHEST, buildArmorPiece(level, 1, d.armorTiers[1]));
+            }
+            player.setItemSlot(EquipmentSlot.LEGS, buildArmorPiece(level, 2, d.armorTiers[2]));
+            ItemStack boots = buildArmorPiece(level, 3, d.armorTiers[3]);
+            if (stats.blastProtBoots()) {
+                enchant(level, boots, Enchantments.BLAST_PROTECTION, 4);
+            }
+            player.setItemSlot(EquipmentSlot.FEET, boots);
         }
-        if (stats.birdyElytra()) {
+        if (stats.birdyElytra() || stats.skybound()) {
             ItemStack elytra = makeUnbreakable(Items.ELYTRA, 1);
+            String wingsName = stats.skybound() ? "✦ Skybound Wings ✦" : "Birdy Wings";
             elytra.set(DataComponents.CUSTOM_NAME,
-                    Component.literal("Birdy Wings").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+                    Component.literal(wingsName).withStyle(s -> s.withItalic(false)
+                            .withColor(stats.skybound() ? ChatFormatting.GOLD : ChatFormatting.AQUA).withBold(true)));
             player.setItemSlot(EquipmentSlot.CHEST, elytra);
         }
-        player.setItemSlot(EquipmentSlot.LEGS, buildArmorPiece(level, 2, d.armorTiers[2]));
-        ItemStack boots = buildArmorPiece(level, 3, d.armorTiers[3]);
-        if (stats.blastProtBoots()) {
-            enchant(level, boots, Enchantments.BLAST_PROTECTION, 4);
-        }
-        player.setItemSlot(EquipmentSlot.FEET, boots);
 
-        // 2. Sword (Plain unbreakable Iron Sword at start — Giant Sword makes it look 2x bigger, 2x dmg & 3x wind-up!)
-        Item swordItem = switch (Math.min(2, stats.swordUpgradeStacks())) {
-            case 0 -> Items.IRON_SWORD;
-            case 1 -> Items.DIAMOND_SWORD;
-            default -> Items.NETHERITE_SWORD;
-        };
+        // 2. Sword (Plain unbreakable Iron Sword at start — Berserker's Debt gives Sharp V Netherite; Giant Sword makes it 2x!)
+        Item swordItem = stats.berserkersDebt()
+                ? Items.NETHERITE_SWORD
+                : switch (Math.min(2, stats.swordUpgradeStacks())) {
+                    case 0 -> Items.IRON_SWORD;
+                    case 1 -> Items.DIAMOND_SWORD;
+                    default -> Items.NETHERITE_SWORD;
+                };
         ItemStack sword = makeUnbreakable(swordItem, 1);
         int totalSharp = stats.swordUpgradeStacks() + stats.swordSharpnessBonus();
+        if (stats.berserkersDebt()) {
+            totalSharp = Math.max(5, totalSharp);
+            sword.set(DataComponents.CUSTOM_NAME,
+                    Component.literal("✦ Blood-Debt Blade ✦").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)));
+        }
         if (totalSharp > 0) {
             enchant(level, sword, Enchantments.SHARPNESS, Math.min(5, totalSharp));
         }
@@ -1787,15 +2042,35 @@ public final class RoundsGame implements FinlandiaGame {
             slot = giveNextSlot(player, slot, createSniperBow());
             player.getInventory().add(new ItemStack(Items.ARROW, 3));
         }
+        if (stats.pearlbound()) {
+            slot = giveNextSlot(player, slot, createPearlboundPearl());
+        }
+        if (stats.juggernautTurret()) {
+            slot = giveNextSlot(player, slot, createMachineBow(level));
+            player.getInventory().add(new ItemStack(Items.ARROW, 1));
+        }
+        // ONE-PUNCH MAN: All weapons, bows & offensive items are locked out — bare fists ONLY!
+        if (stats.onePunchMan()) {
+            for (int invIdx = 0; invIdx < 36; invIdx++) {
+                player.getInventory().setItem(invIdx, ItemStack.EMPTY);
+            }
+            player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        }
 
         // 10. Apply multiplicative & flat attributes (including FIXED Attributes.SCALE!)
         setAttr(player, Attributes.MAX_HEALTH, stats.effectiveMaxHealth());
         setAttr(player, Attributes.ATTACK_SPEED, Math.max(1.2, Math.min(16.0, 4.0 * stats.attackSpeedMultiplier())));
-        setAttr(player, Attributes.MOVEMENT_SPEED, Math.max(0.04, Math.min(0.32, 0.10000000149011612 * stats.moveSpeedMultiplier())));
+        double baseMoveSpeed = stats.noMovement()
+                ? 0.0
+                : Math.max(0.04, Math.min(0.32, 0.10000000149011612 * stats.moveSpeedMultiplier()));
+        setAttr(player, Attributes.MOVEMENT_SPEED, baseMoveSpeed);
         setAttr(player, Attributes.ENTITY_INTERACTION_RANGE, stats.effectiveReach());
         setAttr(player, Attributes.SCALE, stats.effectiveScale());
         setAttr(player, Attributes.GRAVITY, stats.effectiveGravity());
-        setAttr(player, Attributes.JUMP_STRENGTH, Math.max(0.25, Math.min(0.95, 0.41999998688697815 * stats.jumpMultiplier())));
+        double baseJumpStrength = stats.noJump()
+                ? 0.0
+                : Math.max(0.25, Math.min(0.95, 0.41999998688697815 * stats.jumpMultiplier()));
+        setAttr(player, Attributes.JUMP_STRENGTH, baseJumpStrength);
         setAttr(player, Attributes.SAFE_FALL_DISTANCE, Math.max(3.0, 3.0 * stats.safeFallMultiplier()));
         setAttr(player, Attributes.KNOCKBACK_RESISTANCE, stats.knockbackResistance());
         setAttr(player, Attributes.ARMOR_TOUGHNESS, stats.armorToughnessBonus());
@@ -1806,6 +2081,7 @@ public final class RoundsGame implements FinlandiaGame {
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(0.0f);
         d.lastTrackedY = player.getY();
+        d.lastTrackedPos = player.position();
 
         // 11. Apply permanent perk potion effects
         applyPermanentEffects(player, stats);
@@ -1907,6 +2183,14 @@ public final class RoundsGame implements FinlandiaGame {
         if (stats.fireResistance()) {
             player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 20 * 600, 0, true, false, true));
         }
+        if (stats.timeBomb()) {
+            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 600, 2, true, false, true)); // Speed III
+        }
+        if (stats.blindFury()) {
+            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 600, 1, true, false, true)); // Speed II
+            player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20 * 600, 0, true, false, true));
+            player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 20 * 600, 0, true, false, true));
+        }
     }
 
     private static ItemStack buildArmorPiece(ServerLevel level, int slotIdx, int upgradeTier) {
@@ -1985,6 +2269,18 @@ public final class RoundsGame implements FinlandiaGame {
                     double rage = Math.max(0.0, Math.min(1.0, (1.0 - hpFrac) / 0.70));
                     dmgMult *= (1.0 + 0.40 * rage * atkStats.rageBerserkerStacks());
                 }
+                if (!isProjectile && atkStats.pearlbound() && tickCount <= atkState.pearlboundBuffUntilTick) {
+                    dmgMult *= 1.20; // Pearlbound: +20% melee dmg for 2s after blinking!
+                }
+                if (!isProjectile && atkStats.weepingAngel() && !atkState.weepingFrozen) {
+                    dmgMult *= 1.50; // Weeping Angel: +50% melee dmg while unseen!
+                }
+                if (atkStats.skybound() && !attacker.onGround()) {
+                    dmgMult *= 1.40; // Skybound: +40% dmg while airborne!
+                }
+                if (isProjectile && atkStats.gravityFlip() && !attacker.onGround()) {
+                    dmgMult *= 1.60; // Gravity Flip: +60% ranged dmg while airborne!
+                }
 
                 if (atkStats.critChance() > 0.0 && rng.nextDouble() < atkStats.critChance()) {
                     dmgMult *= atkStats.critMultiplier();
@@ -2032,15 +2328,59 @@ public final class RoundsGame implements FinlandiaGame {
                 if (atkState.eliminatedThisPoint && !atk.getUUID().equals(rageExploderId)) {
                     return false;
                 }
+                // ONE-PUNCH MAN: Bare fist deals 100 true damage (1-SHOT KILL!) with massive comic knockback — 1 punch per point!
+                boolean isDirectMelee = !(source.getDirectEntity() instanceof AbstractArrow);
+                if (isDirectMelee && !applyingExtraDamage && has(atkState, RoundsPerk.ONE_PUNCH_MAN)
+                        && atk.getMainHandItem().isEmpty()) {
+                    if (!atkState.onePunchUsed) {
+                        atkState.onePunchUsed = true;
+                        atkState.onePunchHitTick = tickCount;
+                        ServerLevel level = victim.level();
+                        Vec3 dir = victim.position().subtract(atk.position());
+                        double hLen = Math.hypot(dir.x, dir.z);
+                        double nx = hLen > 1e-4 ? dir.x / hLen : 0.0;
+                        double nz = hLen > 1e-4 ? dir.z / hLen : 0.0;
+                        double kbMult = getIncomingKnockbackMultiplier(victim.getUUID());
+                        victim.push(nx * 2.2 * kbMult, 1.05, nz * 2.2 * kbMult);
+                        victim.syncVelocity = true;
+                        if (victim.connection != null) {
+                            victim.connection.send(new ClientboundSetEntityMotionPacket(victim));
+                        }
+                        level.sendParticles(ParticleTypes.SONIC_BOOM, victim.getX(), victim.getY(0.5), victim.getZ(), 2, 0.2, 0.2, 0.2, 0.0);
+                        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, victim.getX(), victim.getY(0.5), victim.getZ(), 1, 0, 0, 0, 0);
+                        level.playSound(null, victim.getX(), victim.getY(), victim.getZ(),
+                                SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.2f, 1.15f);
+                        MinecraftServer srv = level.getServer();
+                        if (srv != null) {
+                            broadcast(srv, Component.literal("💥 ONE PUNCH!! ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                                    .append(Component.literal(atkState.name).withStyle(fighterColor(atkState.side), ChatFormatting.BOLD))
+                                    .append(Component.literal(" obliterated ").withStyle(ChatFormatting.RED))
+                                    .append(Component.literal(victimState.name).withStyle(fighterColor(victimState.side), ChatFormatting.BOLD))
+                                    .append(Component.literal("!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+                        }
+                        applyTrueDamage(level, victim, 100.0f, source);
+                        return false;
+                    } else {
+                        SoundHelper.sendActionBar(atk,
+                                Component.literal("👊 Your One Punch is already spent!").withStyle(ChatFormatting.GRAY));
+                    }
+                }
             }
         }
         RoundsPerk.ComputedStats vicStatsPre = RoundsPerk.computeStats(victimState.pickedPerks, settings.getPerkStrengthPercent());
         if (source.is(DamageTypes.FALL)
-                && (launchController.hasFallDamageImmunity(victim.getUUID(), tickCount) || vicStatsPre.bouncyPlayer())) {
+                && (launchController.hasFallDamageImmunity(victim.getUUID(), tickCount)
+                || vicStatsPre.bouncyPlayer()
+                || vicStatsPre.zeroFallDamage())) {
             return false;
         }
-        if (source.is(DamageTypes.ENDER_PEARL) && vicStatsPre.zeroDmgPearls() > 0) {
-            return false; // Blink: ZERO Ender Pearl teleport damage!
+        if (source.is(DamageTypes.ENDER_PEARL) && (vicStatsPre.zeroDmgPearls() > 0 || vicStatsPre.pearlbound())) {
+            if (vicStatsPre.pearlbound()) {
+                victimState.pearlboundBuffUntilTick = tickCount + 40L;
+                SoundHelper.sendActionBar(victim,
+                        Component.literal("⚡ Blink Strike: +20% Melee Dmg (2s)").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+            }
+            return false; // Blink & Pearlbound: ZERO Ender Pearl teleport damage!
         }
         if (source.is(DamageTypeTags.IS_FIRE) && has(victimState, RoundsPerk.LAVA_WALKER)) {
             victim.clearFire();
@@ -2114,7 +2454,7 @@ public final class RoundsGame implements FinlandiaGame {
                     double hLen = Math.hypot(away.x, away.z);
                     double nx = hLen > 1e-4 ? away.x / hLen : 0.0;
                     double nz = hLen > 1e-4 ? away.z / hLen : 0.0;
-                    double kbMult = hasShrinkKnockback(victim.getUUID()) ? 3.0 : 1.0;
+                    double kbMult = getIncomingKnockbackMultiplier(victim.getUUID());
                     victim.setDeltaMovement(nx * 0.55 * kbMult, 0.42, nz * 0.55 * kbMult);
                     victim.syncVelocity = true;
                     if (victim.connection != null) {
@@ -2317,17 +2657,35 @@ public final class RoundsGame implements FinlandiaGame {
         ));
     }
 
+    private void pushTimeBombBar(ServerPlayer player, DuelistState d) {
+        if (player == null || player.connection == null) return;
+        if (!has(d, RoundsPerk.TIME_BOMB)) return;
+        int rem = Math.max(0, d.timeBombTicks);
+        float progress = Math.max(0.0f, Math.min(1.0f, rem / (float) TIME_BOMB_INITIAL_TICKS));
+        int sec = (rem + 19) / 20;
+        player.connection.send(new ClientboundSetExperiencePacket(progress, 0, sec));
+    }
+
     private void creditKill(ServerPlayer killer) {
         if (state != State.FIGHTING || killer == null || !killer.isAlive()) return;
         DuelistState kd = getDuelist(killer.getUUID());
-        if (kd == null || kd.eliminatedThisPoint || !has(kd, RoundsPerk.VAMPIRE_KILLER)) return;
-        killer.heal(4.0f);
-        killer.addEffect(new MobEffectInstance(MobEffects.SPEED, 60, 1, true, true, true));
+        if (kd == null || kd.eliminatedThisPoint) return;
         ServerLevel level = killer.level();
-        level.sendParticles(ParticleTypes.HEART, killer.getX(), killer.getY() + 1.6, killer.getZ(), 8, 0.35, 0.3, 0.35, 0.0);
-        SoundHelper.play(killer, SoundEvents.PLAYER_LEVELUP, 0.5f, 1.6f);
-        SoundHelper.sendActionBar(killer,
-                Component.literal("🩸 Vampire feast! +2 ❤ & Speed II").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
+        if (has(kd, RoundsPerk.VAMPIRE_KILLER)) {
+            killer.heal(4.0f);
+            killer.addEffect(new MobEffectInstance(MobEffects.SPEED, 60, 1, true, true, true));
+            level.sendParticles(ParticleTypes.HEART, killer.getX(), killer.getY() + 1.6, killer.getZ(), 8, 0.35, 0.3, 0.35, 0.0);
+            SoundHelper.play(killer, SoundEvents.PLAYER_LEVELUP, 0.5f, 1.6f);
+            SoundHelper.sendActionBar(killer,
+                    Component.literal("🩸 Vampire feast! +2 ❤ & Speed II").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
+        }
+        if (has(kd, RoundsPerk.TIME_BOMB)) {
+            kd.timeBombTicks = Math.max(kd.timeBombTicks, TIME_BOMB_KILL_RESET_TICKS);
+            pushTimeBombBar(killer, kd);
+            SoundHelper.play(killer, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.5f);
+            SoundHelper.sendActionBar(killer,
+                    Component.literal("⏱ KILL! Time Bomb reset to 15s!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
     }
 
     private void rageQuitExplosion(ServerPlayer victim, DuelistState d, MinecraftServer server, Vec3 pos) {
@@ -2355,6 +2713,34 @@ public final class RoundsGame implements FinlandiaGame {
         applyTrueDamage(level, victim, victim.getHealth() + 1.0f, ds);
     }
 
+    /**
+     * Returns true if any other living opponent has an unobstructed line of sight within a ~38° cone
+     * aimed at {@code angel}. Used by the Super Rare <b>Weeping Angel</b> perk!
+     */
+    public boolean isObservedByAnyEnemy(ServerPlayer angel, DuelistState angelState, ServerLevel level, MinecraftServer server) {
+        if (angel == null || angelState == null || level == null || server == null) return false;
+        Vec3 angelEye = angel.getEyePosition();
+        for (DuelistState other : getAliveDuelists()) {
+            if (other == angelState || other.eliminatedThisPoint || other.phoenixRebirthing) continue;
+            ServerPlayer observer = server.getPlayerList().getPlayer(other.uuid);
+            if (observer == null || observer.hasDisconnected() || !observer.isAlive() || observer.level() != level) {
+                continue;
+            }
+            Vec3 obsEye = observer.getEyePosition();
+            Vec3 toAngel = angelEye.subtract(obsEye);
+            double distSq = toAngel.lengthSqr();
+            if (distSq < 1e-4 || distSq > 96.0 * 96.0) continue;
+            Vec3 dirToAngel = toAngel.normalize();
+            double dot = observer.getLookAngle().normalize().dot(dirToAngel);
+            if (dot < 0.78) continue; // ~38.7 deg half-angle field of view
+            HitResult hit = level.clip(new ClipContext(obsEye, angelEye, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, observer));
+            if (hit.getType() == HitResult.Type.MISS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean tickNewCards(MinecraftServer server, ServerLevel level) {
         if (!pendingThor.isEmpty()) {
             List<PendingThor> batch = new ArrayList<>(pendingThor);
@@ -2373,14 +2759,14 @@ public final class RoundsGame implements FinlandiaGame {
             ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
             if (d.eliminatedThisPoint || sp == null || sp.hasDisconnected()) continue;
 
-            // Last Breath cooldown recharge + XP bar sync
+            // Last Breath cooldown recharge + XP bar sync (yields XP bar to Time Bomb if both are owned)
             if (d.lastBreathCooldownTicks > 0) {
                 d.lastBreathCooldownTicks--;
                 if (d.lastBreathCooldownTicks == 0) {
                     SoundHelper.play(sp, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.4f);
                     SoundHelper.sendActionBar(sp, Component.literal("♥ Last Breath recharged").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
                 }
-                if (d.lastBreathCooldownTicks % 5 == 0) {
+                if (d.lastBreathCooldownTicks % 5 == 0 && !has(d, RoundsPerk.TIME_BOMB)) {
                     pushLastBreathBar(sp, d);
                 }
             }
@@ -2398,6 +2784,155 @@ public final class RoundsGame implements FinlandiaGame {
                 if (tickCount % 3L == 0L && sp.onGround()) {
                     placeLavaFire(level, sp.blockPosition());
                 }
+            }
+
+            // PEARLBOUND: Infinite Pearlbound Pearl in inventory + detect blink teleport for +20% melee buff
+            if (has(d, RoundsPerk.PEARLBOUND)) {
+                if (tickCount % 10L == 0L && !has(d, RoundsPerk.ONE_PUNCH_MAN)) {
+                    boolean hasPearl = false;
+                    for (int s = 0; s < sp.getInventory().getContainerSize(); s++) {
+                        if (isPearlboundPearl(sp.getInventory().getItem(s))) {
+                            hasPearl = true;
+                            break;
+                        }
+                    }
+                    if (!hasPearl) {
+                        giveNextSlot(sp, 1, createPearlboundPearl());
+                    }
+                }
+                if (d.lastTrackedPos != Vec3.ZERO && sp.position().distanceToSqr(d.lastTrackedPos) > 6.25) {
+                    d.pearlboundBuffUntilTick = tickCount + 40L;
+                    level.sendParticles(ParticleTypes.PORTAL, sp.getX(), sp.getY(0.5), sp.getZ(), 18, 0.35, 0.6, 0.35, 0.25);
+                }
+            }
+            d.lastTrackedPos = sp.position();
+
+            // WEEPING ANGEL: Freeze in place when observed by any enemy (STILL CAN ATTACK!), Speed IV & +50% dmg when unseen!
+            if (has(d, RoundsPerk.WEEPING_ANGEL)) {
+                boolean observed = isObservedByAnyEnemy(sp, d, level, server);
+                if (observed) {
+                    if (!d.weepingFrozen) {
+                        d.weepingFrozen = true;
+                        SoundHelper.play(sp, SoundEvents.STONE_PLACE, 0.9f, 0.7f);
+                        SoundHelper.sendActionBar(sp,
+                                Component.literal("🗿 OBSERVED — FROZEN! (You can still attack!)").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                    }
+                    setAttr(sp, Attributes.MOVEMENT_SPEED, 0.0);
+                    setAttr(sp, Attributes.JUMP_STRENGTH, 0.0);
+                    sp.removeEffect(MobEffects.SPEED);
+                    Vec3 dm = sp.getDeltaMovement();
+                    if (Math.abs(dm.x) > 0.001 || Math.abs(dm.z) > 0.001 || dm.y > 0.01) {
+                        sp.setDeltaMovement(0.0, Math.min(0.0, dm.y), 0.0);
+                        sp.syncVelocity = true;
+                        if (sp.connection != null) {
+                            sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                        }
+                    }
+                } else {
+                    if (d.weepingFrozen) {
+                        d.weepingFrozen = false;
+                        RoundsPerk.ComputedStats curStats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
+                        double moveSpd = curStats.noMovement()
+                                ? 0.0
+                                : Math.max(0.04, Math.min(0.32, 0.10000000149011612 * curStats.moveSpeedMultiplier()));
+                        double jumpStr = curStats.noJump()
+                                ? 0.0
+                                : Math.max(0.25, Math.min(0.95, 0.41999998688697815 * curStats.jumpMultiplier()));
+                        setAttr(sp, Attributes.MOVEMENT_SPEED, moveSpd);
+                        setAttr(sp, Attributes.JUMP_STRENGTH, jumpStr);
+                        SoundHelper.sendActionBar(sp,
+                                Component.literal("⚡ UNSEEN — Speed IV & +50% Melee Dmg!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                    }
+                    sp.addEffect(new MobEffectInstance(MobEffects.SPEED, 30, 3, true, false, true)); // Speed IV!
+                }
+            }
+
+            // TIME BOMB: 20s ticking countdown on XP bar — hits 0 and YOU EXPLODE & DIE!
+            if (has(d, RoundsPerk.TIME_BOMB)) {
+                d.timeBombTicks--;
+                if (d.timeBombTicks <= 100 || d.timeBombTicks % 5 == 0) {
+                    pushTimeBombBar(sp, d);
+                }
+                if (d.timeBombTicks > 0 && d.timeBombTicks <= 100) {
+                    int interval = d.timeBombTicks <= 40 ? 5 : 10;
+                    if (d.timeBombTicks % interval == 0) {
+                        float pitch = d.timeBombTicks <= 40 ? 1.8f : 1.3f;
+                        SoundHelper.play(sp, SoundEvents.NOTE_BLOCK_HAT.value(), 1.0f, pitch);
+                        String secStr = String.format(java.util.Locale.US, "%.1f", d.timeBombTicks / 20.0);
+                        SoundHelper.sendActionBar(sp,
+                                Component.literal("💣 TIME BOMB: " + secStr + "s!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                    }
+                }
+                if (d.timeBombTicks <= 0) {
+                    broadcast(server, Component.literal("💣 BOOM!! ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                            .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
+                            .append(Component.literal("'s Time Bomb detonated!").withStyle(ChatFormatting.GOLD)));
+                    level.explode(sp, sp.getX(), sp.getY() + 0.6, sp.getZ(), 4.5f, Level.ExplosionInteraction.NONE);
+                    handleFighterElimination(sp, d, level, server, null, sp.position());
+                    if (state != State.FIGHTING) return true;
+                    continue;
+                }
+            }
+
+            // BLIND FURY: Permanent Blindness + Darkness + Speed II + 8-block enemy sonar glow!
+            if (has(d, RoundsPerk.BLIND_FURY)) {
+                if (tickCount % 20L == 0L) {
+                    sp.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0, true, false, true));
+                    sp.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60, 0, true, false, true));
+                    sp.addEffect(new MobEffectInstance(MobEffects.SPEED, 60, 1, true, false, true));
+                }
+                if (tickCount % 10L == 0L) {
+                    double nearestDist = Double.MAX_VALUE;
+                    String nearestName = null;
+                    for (DuelistState other : getAliveDuelists()) {
+                        if (other == d || other.eliminatedThisPoint || other.phoenixRebirthing) continue;
+                        ServerPlayer enemy = server.getPlayerList().getPlayer(other.uuid);
+                        if (enemy == null || enemy.hasDisconnected() || enemy.level() != level) continue;
+                        double dist = enemy.distanceTo(sp);
+                        if (dist <= 8.0) {
+                            enemy.addEffect(new MobEffectInstance(MobEffects.GLOWING, 16, 0, true, false, false));
+                            if (dist < nearestDist) {
+                                nearestDist = dist;
+                                nearestName = other.name;
+                            }
+                        }
+                    }
+                    if (nearestName != null) {
+                        SoundHelper.play(sp, SoundEvents.WARDEN_HEARTBEAT, 0.9f, 1.15f);
+                        String dStr = String.format(java.util.Locale.US, "%.1f", nearestDist);
+                        SoundHelper.sendActionBar(sp,
+                                Component.literal("👁 SONAR: " + nearestName + " (" + dStr + "m)").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                    }
+                }
+            }
+
+            // SKYBOUND: Infinite regenerating Wind Charges (1 per 1.5s up to 4) + >1.5s grounded = 2 ❤/sec true fire burn!
+            if (has(d, RoundsPerk.SKYBOUND)) {
+                if (tickCount % 30L == 0L && !has(d, RoundsPerk.ONE_PUNCH_MAN)
+                        && sp.getInventory().countItem(Items.WIND_CHARGE) < 4) {
+                    sp.getInventory().add(new ItemStack(Items.WIND_CHARGE, 1));
+                }
+                if (sp.onGround()) {
+                    d.skyboundGroundTicks++;
+                    if (d.skyboundGroundTicks > 30 && (d.skyboundGroundTicks - 30) % 10 == 0) {
+                        level.sendParticles(ParticleTypes.FLAME, sp.getX(), sp.getY() + 0.2, sp.getZ(), 10, 0.35, 0.15, 0.35, 0.04);
+                        SoundHelper.play(sp, SoundEvents.GENERIC_BURN, 0.7f, 1.2f);
+                        SoundHelper.sendActionBar(sp,
+                                Component.literal("🔥 THE FLOOR IS LAVA! GET AIRBORNE!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                        applyTrueDamage(level, sp, 2.0f, level.damageSources().onFire());
+                        if (state != State.FIGHTING || d.eliminatedThisPoint) {
+                            if (state != State.FIGHTING) return true;
+                            continue;
+                        }
+                    }
+                } else {
+                    d.skyboundGroundTicks = 0;
+                }
+            }
+
+            // ONE-PUNCH MAN: Keep weapons/items locked out of hands!
+            if (has(d, RoundsPerk.ONE_PUNCH_MAN) && !sp.getMainHandItem().isEmpty()) {
+                sp.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
             }
 
             // Sniper: detect missed shot -> instant self-death!

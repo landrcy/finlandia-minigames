@@ -177,24 +177,81 @@ public final class RoundsCardScreen extends Screen {
             int h,
             boolean hovered
     ) {
-        int rarity = card.rarityArgb();
-        int rarityGlow = (rarity & 0x00FFFFFF) | 0x3A000000;
-        int bgTop = hovered ? 0xFA1F2D45 : 0xF011192B;
-        int bgBot = hovered ? 0xFA111A2E : 0xF0090E1A;
+        boolean superRare = card.superRare();
+        double nowSec = System.currentTimeMillis() / 1000.0;
+        double pulse = 0.5 + 0.5 * Math.sin(nowSec * 4.2 + index * 1.3);
 
-        // Soft hover aura (clean, borderless!)
-        if (hovered) {
+        int rarity = superRare
+                ? lerpArgb(0xFFFFB703, 0xFFFF2E63, (float) (0.5 + 0.5 * Math.sin(nowSec * 3.1 + index)))
+                : card.rarityArgb();
+        int rarityGlow = (rarity & 0x00FFFFFF) | 0x3A000000;
+        int bgTop = superRare
+                ? (hovered ? 0xFA3B1226 : 0xF5260B19)
+                : (hovered ? 0xFA1F2D45 : 0xF011192B);
+        int bgBot = superRare
+                ? (hovered ? 0xFA1B0714 : 0xF512050D)
+                : (hovered ? 0xFA111A2E : 0xF0090E1A);
+
+        // 1. Special Animated Outer Halo for SUPER RARE cards (pulsing multi-layer aura!)
+        if (superRare) {
+            int outerAlpha = (int) ((hovered ? 0x36 : 0x22) + pulse * 0x1E);
+            int midAlpha = (int) ((hovered ? 0x52 : 0x34) + pulse * 0x24);
+            int innerAlpha = (int) ((hovered ? 0x7A : 0x54) + pulse * 0x28);
+            int goldRgb = 0xFFB703;
+            int crimRgb = 0xFF2E63;
+            graphics.fill(x - 8, y - 8, x + w + 8, y + h + 8, (outerAlpha << 24) | crimRgb);
+            graphics.fill(x - 5, y - 5, x + w + 5, y + h + 5, (midAlpha << 24) | goldRgb);
+            graphics.fill(x - 2, y - 2, x + w + 2, y + h + 2, (innerAlpha << 24) | (rarity & 0x00FFFFFF));
+        } else if (hovered) {
+            // Soft hover aura for standard cards
             graphics.fill(x - 4, y - 4, x + w + 4, y + h + 4, rarityGlow);
         }
 
-        // Card body + top rarity accent ribbon
+        // 2. Card body + animated holographic sheen sweep for SUPER RARE
         graphics.fillGradient(x, y, x + w, y + h, bgTop, bgBot);
+        if (superRare) {
+            // Animated molten diagonal shimmer band sweeping across the card face every ~2.2s
+            double cycle = ((nowSec * 0.48 + index * 0.27) % 1.35) - 0.18;
+            int bands = 14;
+            int bandH = Math.max(1, h / bands);
+            for (int b = 0; b < bands; b++) {
+                int by0 = y + b * bandH;
+                int by1 = Math.min(y + h, by0 + bandH);
+                double diagOffset = (b / (double) bands) * 0.35;
+                int sx = x + (int) ((cycle - diagOffset) * (w + 64)) - 20;
+                int sw = 24;
+                int rx0 = Math.max(x, sx);
+                int rx1 = Math.min(x + w, sx + sw);
+                if (rx1 > rx0) {
+                    graphics.fill(rx0, by0, rx1, by1, 0x24FFE082);
+                    int core0 = Math.max(x, sx + 8);
+                    int core1 = Math.min(x + w, sx + 16);
+                    if (core1 > core0) {
+                        graphics.fill(core0, by0, core1, by1, 0x22FFFFFF);
+                    }
+                }
+            }
+            // Animated dual-tone frame border + pulsing corner gems
+            int frameColor = rarity;
+            graphics.fill(x, y, x + w, y + 2, frameColor);
+            graphics.fill(x, y + h - 2, x + w, y + h, frameColor);
+            graphics.fill(x, y, x + 2, y + h, frameColor);
+            graphics.fill(x + w - 2, y, x + w, y + h, frameColor);
+            int gem = 0xFFFFF3B0;
+            graphics.fill(x - 1, y - 1, x + 4, y + 4, gem);
+            graphics.fill(x + w - 4, y - 1, x + w + 1, y + 4, gem);
+            graphics.fill(x - 1, y + h - 4, x + 4, y + h + 1, gem);
+            graphics.fill(x + w - 4, y + h - 4, x + w + 1, y + h + 1, gem);
+        }
+
+        // Top rarity accent ribbon
         graphics.fill(x, y, x + w, y + 4, rarity);
-        graphics.fill(x, y + 4, x + w, y + 19, (rarity & 0x00FFFFFF) | (hovered ? 0x48000000 : 0x28000000));
+        graphics.fill(x, y + 4, x + w, y + 19, (rarity & 0x00FFFFFF) | (superRare ? 0x52000000 : (hovered ? 0x48000000 : 0x28000000)));
 
         // Rarity label centered in top ribbon
         String rLabel = card.rarityLabel();
-        graphics.text(font, Component.literal(rLabel), x + (w - font.width(rLabel)) / 2, y + 8, rarity);
+        int labelColor = superRare ? lerpArgb(0xFFFFF3B0, 0xFFFFB703, (float) pulse) : rarity;
+        graphics.text(font, Component.literal(rLabel), x + (w - font.width(rLabel)) / 2, y + 8, labelColor);
 
         // Large scaled Item Icon (3.0x when card is wide, 2.5x on compact widths!)
         ItemStack iconStack = resolveItemStack(card.itemId());
@@ -202,12 +259,22 @@ public final class RoundsCardScreen extends Screen {
         int iconPx = Math.round(16.0f * iconScale);
         int iconBoxY = y + 26;
         int pad = 4;
+        if (superRare) {
+            int pedGlow = ((int) (0x44 + pulse * 0x38) << 24) | 0xFFB703;
+            graphics.fill(
+                    x + (w - iconPx) / 2 - pad - 2,
+                    iconBoxY - pad - 2,
+                    x + (w + iconPx) / 2 + pad + 2,
+                    iconBoxY + iconPx + pad + 2,
+                    pedGlow
+            );
+        }
         graphics.fill(
                 x + (w - iconPx) / 2 - pad,
                 iconBoxY - pad,
                 x + (w + iconPx) / 2 + pad,
                 iconBoxY + iconPx + pad,
-                0x44000000
+                superRare ? 0x881A0610 : 0x44000000
         );
 
         graphics.pose().pushMatrix();
@@ -219,19 +286,20 @@ public final class RoundsCardScreen extends Screen {
         // Bold Card Title
         int textY = iconBoxY + iconPx + 10;
         String name = card.name();
-        graphics.text(font, Component.literal(name), x + (w - font.width(name)) / 2, textY, 0xFFFFFFFF);
+        int titleColor = superRare ? 0xFFFFE599 : 0xFFFFFFFF;
+        graphics.text(font, Component.literal(name), x + (w - font.width(name)) / 2, textY, titleColor);
         textY += 13;
 
         // Tagline
         int innerW = w - 14;
         if (!card.tagline().isBlank()) {
             Component tagComp = Component.literal(card.tagline());
-            graphics.textWithWordWrap(font, tagComp, x + 7, textY, innerW, 0xFF94A3B8);
+            graphics.textWithWordWrap(font, tagComp, x + 7, textY, innerW, superRare ? 0xFFFCA5A5 : 0xFF94A3B8);
             textY += font.wordWrapHeight(tagComp, innerW) + 6;
         }
 
         // Subtle divider
-        graphics.fill(x + 10, textY, x + w - 10, textY + 1, 0x2EFFFFFF);
+        graphics.fill(x + 10, textY, x + w - 10, textY + 1, superRare ? 0x66FFB703 : 0x2EFFFFFF);
         textY += 6;
 
         // Green '+' Buff lines
@@ -254,11 +322,53 @@ public final class RoundsCardScreen extends Screen {
         // Large Bottom Action Button Pill
         int btnH = 18;
         int btnY = y + h - btnH - 7;
-        int btnBg = hovered ? rarity : 0xFF1E293B;
-        int btnTxtColor = hovered ? 0xFF070B14 : 0xFFF1F5F9;
+        int btnBg = hovered ? rarity : (superRare ? 0xFF4A1328 : 0xFF1E293B);
+        int btnTxtColor = hovered ? 0xFF070B14 : (superRare ? 0xFFFFF3B0 : 0xFFF1F5F9);
         graphics.fill(x + 8, btnY, x + w - 8, btnY + btnH, btnBg);
-        String btnTxt = "[" + (index + 1) + "] SELECT CARD";
+        String btnTxt = superRare ? ("[" + (index + 1) + "] CLAIM CURSE") : ("[" + (index + 1) + "] SELECT CARD");
         graphics.text(font, Component.literal(btnTxt), x + (w - font.width(btnTxt)) / 2, btnY + 5, btnTxtColor);
+
+        // Orbiting glowing ember/star sparks around the perimeter of SUPER RARE cards!
+        if (superRare) {
+            int sparkCount = 10;
+            double perim = 2.0 * (w + h + 16);
+            for (int s = 0; s < sparkCount; s++) {
+                double dist = ((nowSec * 52.0 + s * (perim / sparkCount) + index * 37.0) % perim);
+                double sx;
+                double sy;
+                double topLen = w + 8;
+                double sideLen = h + 8;
+                if (dist < topLen) {
+                    sx = x - 4 + dist;
+                    sy = y - 4;
+                } else if (dist < topLen + sideLen) {
+                    sx = x + w + 4;
+                    sy = y - 4 + (dist - topLen);
+                } else if (dist < 2 * topLen + sideLen) {
+                    sx = x + w + 4 - (dist - topLen - sideLen);
+                    sy = y + h + 4;
+                } else {
+                    sx = x - 4;
+                    sy = y + h + 4 - (dist - 2 * topLen - sideLen);
+                }
+                double twinkle = 0.5 + 0.5 * Math.sin(nowSec * 9.0 + s * 2.1);
+                int alpha = (int) (0x80 + twinkle * 0x7F);
+                int sparkColor = (alpha << 24) | ((s % 2 == 0) ? 0xFFF3B0 : 0xFF4D6D);
+                int px = (int) Math.round(sx);
+                int py = (int) Math.round(sy);
+                int sz = twinkle > 0.65 ? 2 : 1;
+                graphics.fill(px - sz, py - sz, px + sz, py + sz, sparkColor);
+            }
+        }
+    }
+
+    private static int lerpArgb(int c1, int c2, float t) {
+        t = Math.max(0.0f, Math.min(1.0f, t));
+        int a = Math.round(((c1 >>> 24) & 0xFF) + (((c2 >>> 24) & 0xFF) - ((c1 >>> 24) & 0xFF)) * t);
+        int r = Math.round(((c1 >>> 16) & 0xFF) + (((c2 >>> 16) & 0xFF) - ((c1 >>> 16) & 0xFF)) * t);
+        int g = Math.round(((c1 >>> 8) & 0xFF) + (((c2 >>> 8) & 0xFF) - ((c1 >>> 8) & 0xFF)) * t);
+        int b = Math.round((c1 & 0xFF) + ((c2 & 0xFF) - (c1 & 0xFF)) * t);
+        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
     private static void renderBuildPanel(
@@ -318,7 +428,12 @@ public final class RoundsCardScreen extends Screen {
         pickSentAtMs = System.currentTimeMillis();
         Minecraft mc = Minecraft.getInstance();
         try {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.25f));
+            boolean pickedSuperRare = index >= 0 && index < payload.cards().size() && payload.cards().get(index).superRare();
+            if (pickedSuperRare) {
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.15f));
+            } else {
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.25f));
+            }
         } catch (Exception ignored) {}
 
         // Dual-path bulletproof dispatch: C2S custom packet OR direct /rounds pick command fallback!

@@ -3736,6 +3736,100 @@ public final class SimulatedPlayerAudit {
                             && lavaImmuneOk
                             && lastBreathSaved;
 
+                    // 7e. Live-verify ALL 10 Super Rare cursed perks (v5.8.8)!
+                    // Pearlbound: 0 move speed, 0 jump, Pearlbound Pearl, 0 pearl dmg
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.PEARLBOUND, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean hasPearlboundItem = false;
+                    for (int s = 0; s < simPlayer.getInventory().getContainerSize(); s++) {
+                        if (io.github.landrcy.finlandia.rounds.RoundsGame.isPearlboundPearl(simPlayer.getInventory().getItem(s))) {
+                            hasPearlboundItem = true;
+                            break;
+                        }
+                    }
+                    boolean pearlboundOk = hasPearlboundItem
+                            && simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) < 0.001
+                            && simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH) < 0.001
+                            && !rg.onAllowDamage(simPlayer, rLvl.damageSources().enderPearl(), 5.0f);
+
+                    // Glass Titan: 2x scale, 5.5 reach, 1.0 KB res, 4.0 HP max cap
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.GLASS_TITAN, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean glassTitanOk = Math.abs(simPlayer.getMaxHealth() - 4.0f) < 0.05f
+                            && Math.abs(simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE) - 2.0) < 0.05
+                            && Math.abs(simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE) - 5.5) < 0.05
+                            && Math.abs(simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE) - 1.0) < 0.05;
+
+                    // Berserker's Debt: Sharp V Netherite Sword, Prot II Diamond Armor, heal blocked, swing costs 1.5 hearts (3 HP)
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.BERSERKERS_DEBT, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    ItemStack bdSword = simPlayer.getInventory().getItem(0);
+                    int bdSharp = bdSword.getEnchantments().getLevel(enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS));
+                    float hpBeforeSwing = simPlayer.getHealth();
+                    rg.onPlayerMissedSwing(simPlayer);
+                    float hpAfterSwing = simPlayer.getHealth();
+                    simPlayer.heal(4.0f); // Should be blocked by RoundsNoHealMixin!
+                    boolean berserkersDebtOk = bdSword.is(Items.NETHERITE_SWORD)
+                            && bdSharp == 5
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE)
+                            && rg.isHealingBlocked(simPlayer.getUUID())
+                            && Math.abs((hpBeforeSwing - hpAfterSwing) - 3.0f) < 0.1f
+                            && Math.abs(simPlayer.getHealth() - hpAfterSwing) < 0.05f;
+
+                    // Juggernaut Turret: 60 HP, 0 jump, Machine Bow + Gravity Flip: 4x KB, 0 fall dmg, 0.02 gravity
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.JUGGERNAUT_TURRET, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean hasMachineBow = false;
+                    for (int s = 0; s < simPlayer.getInventory().getContainerSize(); s++) {
+                        if (io.github.landrcy.finlandia.rounds.RoundsGame.isMachineBow(simPlayer.getInventory().getItem(s))) {
+                            hasMachineBow = true;
+                            break;
+                        }
+                    }
+                    boolean juggernautOk = Math.abs(simPlayer.getMaxHealth() - 60.0f) < 0.1f
+                            && simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH) < 0.001
+                            && hasMachineBow;
+
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.GRAVITY_FLIP, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean gravityFlipOk = Math.abs(rg.getIncomingKnockbackMultiplier(simPlayer.getUUID()) - 4.0) < 0.01
+                            && !rg.onAllowDamage(simPlayer, rLvl.damageSources().fall(), 10.0f)
+                            && simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.GRAVITY) < 0.025;
+
+                    // Weeping Angel + Time Bomb + Blind Fury + Skybound
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.WEEPING_ANGEL, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.TIME_BOMB, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.BLIND_FURY, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.SKYBOUND, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean angelBombBlindSkyOk = Math.abs(simPlayer.getMaxHealth() - 40.0f) < 0.1f
+                            && simPlayer.hasEffect(MobEffects.BLINDNESS)
+                            && simPlayer.hasEffect(MobEffects.DARKNESS)
+                            && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)
+                            && simPlayer.getInventory().countItem(Items.WIND_CHARGE) == 4
+                            && duelist.timeBombTicks == 400;
+
+                    // One-Punch Man: empty hands (weapons locked out!), 12 HP, miss launches sky-high (vy > 2.0)!
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.ONE_PUNCH_MAN, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean bareHandsAtSpawn = simPlayer.getInventory().getItem(0).isEmpty();
+                    simPlayer.setDeltaMovement(0, 0, 0);
+                    rg.onPlayerMissedSwing(simPlayer);
+                    boolean onePunchOk = bareHandsAtSpawn
+                            && Math.abs(simPlayer.getMaxHealth() - 12.0f) < 0.1f
+                            && duelist.onePunchUsed
+                            && simPlayer.getDeltaMovement().y > 2.0;
+
+                    boolean superRares10Ok = pearlboundOk && glassTitanOk && berserkersDebtOk
+                            && juggernautOk && gravityFlipOk && angelBombBlindSkyOk && onePunchOk;
+
                     duelist.pickedPerks.clear();
                     duelist.pickedPerks.putAll(origPerksSnapshot);
 
@@ -3745,22 +3839,22 @@ public final class SimulatedPlayerAudit {
                     boolean matchWonOk = rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.MATCH_END
                             && duelist != null && duelist.roundWins == 5;
 
-                    boolean all35UpgradesOk = perksPackOk && oldFaithfulOk && sharpSwordsOk && bedwarsUpgradeOk && dashUpgradeOk
+                    boolean all45UpgradesOk = perksPackOk && oldFaithfulOk && sharpSwordsOk && bedwarsUpgradeOk && dashUpgradeOk
                             && dwarfOk && levelUpOk && sharpProtMaceOk && spiderOk
                             && birdyEquipOk && birdyGroundPoisonOk && randomizerRolledOk && phoenixRevivedHalfHp
-                            && minOneHeartOk && demoGiantBouncyOk && witchGhostBlinkSwapOk && merged10UpgradesOk;
+                            && minOneHeartOk && demoGiantBouncyOk && witchGhostBlinkSwapOk && merged10UpgradesOk && superRares10Ok;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(PlainIron+NoBow+ZeroSat)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), upgrades35(Perks!={},OldFaithful={},Sharp={},Bedwars={},Dash+0H={},DwarfScale={},LevelUp={},Bow+Prot3+Mace={},Spider={},Birdy={},Rand5s={},PhoenixHalfHP={},Min1Heart={},Demo+Giant2x+Bouncy={},Witch+Ghost+Blink+Swap={},Merged10={})={}, matchFT5={}",
+                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(PlainIron+NoBow+ZeroSat)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), upgrades45(Perks!={},OldFaithful={},Sharp={},Bedwars={},Dash+0H={},DwarfScale={},LevelUp={},Bow+Prot3+Mace={},Spider={},Birdy={},Rand5s={},PhoenixHalfHP={},Min1Heart={},Demo+Giant2x+Bouncy={},Witch+Ghost+Blink+Swap={},Merged10={},SuperRares10={})={}, matchFT5={}",
                             dimAndArenaOk, all6MapsBuiltOk,
                             round1Map.getId(), round2Map.getId(), round3Map.getId(), randomMapEveryRoundOk,
                             configWorks, openingDraftOk, baseKitOk,
                             midRoundPointOk, enteredRoundPause, round1DraftOk,
                             perksPackOk, oldFaithfulOk, sharpSwordsOk, bedwarsUpgradeOk, dashUpgradeOk,
                             dwarfOk, levelUpOk, sharpProtMaceOk, spiderOk, (birdyEquipOk && birdyGroundPoisonOk), randomizerRolledOk, phoenixRevivedHalfHp,
-                            minOneHeartOk, demoGiantBouncyOk, witchGhostBlinkSwapOk, merged10UpgradesOk,
-                            all35UpgradesOk, matchWonOk);
+                            minOneHeartOk, demoGiantBouncyOk, witchGhostBlinkSwapOk, merged10UpgradesOk, superRares10Ok,
+                            all45UpgradesOk, matchWonOk);
                     if (!dimAndArenaOk || !all6MapsBuiltOk || !randomMapEveryRoundOk || !configWorks || !openingDraftOk || !baseKitOk
-                            || !midRoundPointOk || !round1DraftOk || !all35UpgradesOk || !matchWonOk) {
+                            || !midRoundPointOk || !round1DraftOk || !all45UpgradesOk || !matchWonOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] ROUNDS LIVE verification failed!");
                         failedChecks++;
                     }

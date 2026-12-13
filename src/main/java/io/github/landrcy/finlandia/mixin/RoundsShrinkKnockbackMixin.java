@@ -8,7 +8,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
- * Applies 3× incoming knockback for ROUNDS players with the <b>Shrink Ray</b> card.
+ * Applies incoming knockback multipliers for ROUNDS players with <b>Shrink Ray</b> (3×)
+ * and/or <b>Gravity Flip</b> (4×).
  */
 @Mixin(LivingEntity.class)
 public abstract class RoundsShrinkKnockbackMixin {
@@ -19,11 +20,14 @@ public abstract class RoundsShrinkKnockbackMixin {
             argsOnly = true,
             ordinal = 0
     )
-    private double finlandia$shrinkRayKnockback(double strength) {
+    private double finlandia$roundsIncomingKnockback(double strength) {
         if ((Object) this instanceof ServerPlayer sp) {
             var arcade = FinlandiaMod.getArcadeManager();
-            if (arcade != null && arcade.getRoundsGame().hasShrinkKnockback(sp.getUUID())) {
-                return strength * 3.0;
+            if (arcade != null) {
+                double mult = arcade.getRoundsGame().getIncomingKnockbackMultiplier(sp.getUUID());
+                if (mult != 1.0) {
+                    return strength * mult;
+                }
             }
         }
         return strength;

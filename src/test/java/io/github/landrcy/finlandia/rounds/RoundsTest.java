@@ -23,66 +23,51 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas35ActiveAnd26VaultedPerksWithZeroRarities() {
-        assertEquals(61, RoundsPerk.values().length);
+    void deckHas45ActiveAnd26VaultedPerksWith10SuperRares() {
+        assertEquals(71, RoundsPerk.values().length);
         List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
+        List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(34, active2p.size(), "Exactly 34 active upgrades should be enabled in 2P duels");
-        assertEquals(35, activeFfa.size(), "Exactly 35 active upgrades should be enabled in 3+P FFA");
+        assertEquals(44, active2p.size(), "Exactly 44 active upgrades should be enabled in 2P duels (34 regular + 10 Super Rare)");
+        assertEquals(45, activeFfa.size(), "Exactly 45 active upgrades should be enabled in 3+P FFA (35 regular + 10 Super Rare)");
+        assertEquals(10, superRares.size(), "Exactly 10 Super Rare cursed upgrades should exist");
         assertEquals(26, vaulted.size(), "All 26 legacy upgrades should be vaulted");
         assertFalse(active2p.contains(RoundsPerk.RAGE_QUIT), "Rage Quit is FFA-only (3+ players)");
         assertTrue(activeFfa.contains(RoundsPerk.RAGE_QUIT), "Rage Quit must be active in 3+P FFA");
-        assertTrue(activeFfa.containsAll(List.of(
-                RoundsPerk.PERKS_PACK,
-                RoundsPerk.OLD_FAITHFUL,
-                RoundsPerk.SHARPENED_SWORDS,
-                RoundsPerk.BEDWARS,
-                RoundsPerk.DASH,
-                RoundsPerk.RANDOMIZER,
-                RoundsPerk.PHOENIX,
-                RoundsPerk.HARD_TO_KILL_DWARF,
-                RoundsPerk.SHARP_SHOOTER,
-                RoundsPerk.PROTECTOR,
-                RoundsPerk.THE_MACE,
-                RoundsPerk.SPIDER,
-                RoundsPerk.BIRDY,
-                RoundsPerk.LEVEL_UP,
-                RoundsPerk.DEMOLITIONIST,
-                RoundsPerk.CACTUS,
-                RoundsPerk.WITCHS_BREW,
-                RoundsPerk.RAGE_BERSERKER,
-                RoundsPerk.DOUBLE_JUMP,
-                RoundsPerk.GHOST,
-                RoundsPerk.BLINK,
-                RoundsPerk.SWAPPER,
-                RoundsPerk.THORS_HAMMER,
-                RoundsPerk.GIANT_SWORD,
-                RoundsPerk.BOUNCY,
-                RoundsPerk.ICY,
-                RoundsPerk.LAST_BREATH,
-                RoundsPerk.VAMPIRE_KILLER,
-                RoundsPerk.SHRINK_RAY,
-                RoundsPerk.LAVA_WALKER,
-                RoundsPerk.RAGE_QUIT,
-                RoundsPerk.SNIPER_SHOT,
-                RoundsPerk.VAMPIRE_BITE,
-                RoundsPerk.RANDOMIZE,
-                RoundsPerk.DUPLICATE
+        assertTrue(superRares.containsAll(List.of(
+                RoundsPerk.PEARLBOUND,
+                RoundsPerk.WEEPING_ANGEL,
+                RoundsPerk.GLASS_TITAN,
+                RoundsPerk.TIME_BOMB,
+                RoundsPerk.BLIND_FURY,
+                RoundsPerk.SKYBOUND,
+                RoundsPerk.BERSERKERS_DEBT,
+                RoundsPerk.JUGGERNAUT_TURRET,
+                RoundsPerk.GRAVITY_FLIP,
+                RoundsPerk.ONE_PUNCH_MAN
         )));
 
         Set<String> ids = new HashSet<>();
         for (RoundsPerk p : RoundsPerk.values()) {
             assertTrue(ids.add(p.getId()), "Duplicate perk id: " + p.getId());
             var entry = p.toCardEntry(100);
-            assertEquals("UPGRADE", entry.rarityLabel(), "No rarity tiers or levels should appear on cards");
-            assertEquals(RoundsPerk.UNIFORM_CARD_ARGB, entry.rarityArgb());
+            if (p.isSuperRare()) {
+                assertTrue(entry.superRare(), p.getId() + " should set superRare=true");
+                assertEquals("✦ SUPER RARE ✦", entry.rarityLabel());
+                assertEquals(RoundsPerk.SUPER_RARE_CARD_ARGB, entry.rarityArgb());
+                assertFalse(entry.tradeoffs().isEmpty(), p.getId() + " Super Rare card must have a huge negative");
+            } else {
+                assertFalse(entry.superRare(), p.getId() + " should set superRare=false");
+                assertEquals("UPGRADE", entry.rarityLabel(), "Regular upgrades should stay uniform");
+                assertEquals(RoundsPerk.UNIFORM_CARD_ARGB, entry.rarityArgb());
+            }
             assertFalse(entry.buffs().isEmpty(), p.getId() + " should list at least 1 buff");
         }
     }
 
     @Test
-    void allThirtyFiveActiveUpgradesAndOneHeartMinHpFloorWorkCleanly() {
+    void allFortyFiveActiveUpgradesIncluding10SuperRaresWorkCleanly() {
         // 1. Perks! -> +1 Golden Apple & +8 Wind Charges
         var perks = RoundsPerk.computeStats(Map.of(RoundsPerk.PERKS_PACK, 1), 100);
         assertEquals(1, perks.goldenApples());
@@ -170,7 +155,7 @@ class RoundsTest {
         assertEquals(16, bouncy.bouncyBalls());
         assertTrue(bouncy.bouncyPlayer());
 
-        // 26-35. Merged v5.8.7 upgrades: Icy, Last Breath, Vampire, Shrink Ray, Lava Walker, Rage Quit, Sniper, Vampire Bite, Randomize, Duplicate
+        // 26-35. Merged v5.8.7 upgrades
         assertTrue(RoundsPerk.computeStats(Map.of(RoundsPerk.ICY, 1), 100).icy());
         assertTrue(RoundsPerk.computeStats(Map.of(RoundsPerk.LAST_BREATH, 1), 100).lastBreath());
         assertEquals(0.50, RoundsPerk.computeStats(Map.of(RoundsPerk.SHRINK_RAY, 1), 100).effectiveScale(), 1e-6);
@@ -180,13 +165,66 @@ class RoundsTest {
         assertTrue(RoundsPerk.DUPLICATE.isInstantCard());
         assertFalse(RoundsPerk.SNIPER_SHOT.isInstantCard());
 
-        // Duplicate is never rolled when player owns 0 cards; Rage Quit never rolled in 2P
+        // 36-45. 10 Super Rare High-Risk / High-Reward Upgrades
+        var pb = RoundsPerk.computeStats(Map.of(RoundsPerk.PEARLBOUND, 1), 100);
+        assertTrue(pb.pearlbound() && pb.noMovement() && pb.noJump());
+
+        var wa = RoundsPerk.computeStats(Map.of(RoundsPerk.WEEPING_ANGEL, 1), 100);
+        assertTrue(wa.weepingAngel());
+        assertEquals(28.0, wa.effectiveMaxHealth(), 1e-6);
+
+        var gt = RoundsPerk.computeStats(Map.of(RoundsPerk.GLASS_TITAN, 1), 100);
+        assertEquals(4.0, gt.effectiveMaxHealth(), 1e-6);
+        assertEquals(2.0, gt.effectiveScale(), 1e-6);
+        assertEquals(5.5, gt.effectiveReach(), 1e-6);
+        assertEquals(2.5, gt.meleeDamageMultiplier(), 1e-6);
+        assertEquals(1.0, gt.knockbackResistance(), 1e-6);
+
+        var tb = RoundsPerk.computeStats(Map.of(RoundsPerk.TIME_BOMB, 1), 100);
+        assertTrue(tb.timeBomb());
+        assertEquals(1.75, tb.meleeDamageMultiplier(), 1e-6);
+        assertEquals(1.75, tb.bowDamageMultiplier(), 1e-6);
+
+        var bf = RoundsPerk.computeStats(Map.of(RoundsPerk.BLIND_FURY, 1), 100);
+        assertTrue(bf.blindFury());
+        assertEquals(2.0, bf.meleeDamageMultiplier(), 1e-6);
+        assertEquals(32.0, bf.effectiveMaxHealth(), 1e-6);
+
+        var sky = RoundsPerk.computeStats(Map.of(RoundsPerk.SKYBOUND, 1), 100);
+        assertTrue(sky.skybound());
+        assertEquals(4, sky.windCharges());
+
+        assertTrue(RoundsPerk.computeStats(Map.of(RoundsPerk.BERSERKERS_DEBT, 1), 100).berserkersDebt());
+
+        var jug = RoundsPerk.computeStats(Map.of(RoundsPerk.JUGGERNAUT_TURRET, 1), 100);
+        assertTrue(jug.juggernautTurret() && jug.noJump());
+        assertEquals(60.0, jug.effectiveMaxHealth(), 1e-6);
+        assertEquals(1.0, jug.knockbackResistance(), 1e-6);
+        assertEquals(4, jug.slownessLevels());
+
+        var gf = RoundsPerk.computeStats(Map.of(RoundsPerk.GRAVITY_FLIP, 1), 100);
+        assertTrue(gf.gravityFlip() && gf.zeroFallDamage());
+        assertEquals(0.02, gf.effectiveGravity(), 1e-6);
+
+        var opm = RoundsPerk.computeStats(Map.of(RoundsPerk.ONE_PUNCH_MAN, 1), 100);
+        assertTrue(opm.onePunchMan());
+        assertEquals(12.0, opm.effectiveMaxHealth(), 1e-6);
+
+        // Super Rare cards roll at ~12% per slot (genuinely rare, never 0% and never flooded!)
         Random rngGate = new Random(123L);
-        for (int i = 0; i < 60; i++) {
+        int srSeen = 0;
+        int totalSlots = 0;
+        for (int i = 0; i < 1000; i++) {
             List<RoundsPerk> hand = RoundsPerk.rollDistinctCards(3, rngGate, false, false);
             assertFalse(hand.contains(RoundsPerk.DUPLICATE), "Duplicate must not be offered before owning a card");
             assertFalse(hand.contains(RoundsPerk.RAGE_QUIT), "Rage Quit must not be offered in 2P duels");
+            for (RoundsPerk p : hand) {
+                totalSlots++;
+                if (p.isSuperRare()) srSeen++;
+            }
         }
+        double srRate = srSeen / (double) totalSlots;
+        assertTrue(srRate > 0.07 && srRate < 0.18, "Super Rare slot rate should be ~12%, got " + srRate);
 
         // Stacked health downs floor cleanly at 1 full heart (2.0 HP), never 0!
         var extremeHpDown = RoundsPerk.computeStats(Map.of(

@@ -233,6 +233,68 @@ public enum RoundsPerk {
             List.of()
     ),
 
+    // === SUPER RARE CURSED UPGRADES (10 High-Risk / High-Reward — ~12% roll chance per slot + Animated Card VFX!) ===
+    PEARLBOUND(
+            "pearlbound", "Pearlbound", false, true, Items.ENDER_PEARL,
+            "Rooted to the earth. Blink to survive.",
+            List.of("Infinite 0-Damage Ender Pearls (0.75s CD)", "+20% Melee Damage for 2s after blinking"),
+            List.of("You CANNOT walk, sprint, or jump at all!")
+    ),
+    WEEPING_ANGEL(
+            "weeping_angel", "Weeping Angel", false, true, Items.CHISELED_STONE_BRICKS,
+            "Don't blink. Strike from the shadows.",
+            List.of("Speed IV & +50% Melee Dmg when unseen", "+4 ❤ Max HP (still attacks when seen!)"),
+            List.of("100% FROZEN in place while an enemy looks at you!")
+    ),
+    GLASS_TITAN(
+            "glass_titan", "Glass Titan", false, true, Items.HEAVY_CORE,
+            "A towering colossus made of crystal",
+            List.of("2× Size, +2.5 Reach & 2.5× Melee Damage", "100% Immune to Knockback"),
+            List.of("Locked to ONLY 2 ❤ (4 HP) Max Health!")
+    ),
+    TIME_BOMB(
+            "time_bomb", "Time Bomb", false, true, Items.CLOCK,
+            "Win fast or detonate in glory",
+            List.of("+75% All Damage, Speed III & Jump Boost II", "Kills reset your bomb timer to 15s!"),
+            List.of("20s countdown — hits 0 and YOU EXPLODE & DIE!")
+    ),
+    BLIND_FURY(
+            "blind_fury", "Blind Fury", false, true, Items.SCULK_SENSOR,
+            "Hunt by heartbeat alone",
+            List.of("2× All Damage, Speed II & +6 ❤ Max HP", "Sonar Sense: enemies glow within 8 blocks"),
+            List.of("Permanent Darkness & Blindness all fight!")
+    ),
+    SKYBOUND(
+            "skybound", "Skybound", false, true, Items.FEATHER,
+            "The floor is molten lava",
+            List.of("Unbreakable Elytra + Infinite Wind Charges", "+40% Damage while airborne"),
+            List.of("On ground >1.5s burns you for 2 ❤/sec true dmg!")
+    ),
+    BERSERKERS_DEBT(
+            "berserkers_debt", "Berserker's Debt", false, true, Items.NETHERITE_SWORD,
+            "Godlike gear paid in your own blood",
+            List.of("Sharpness V Netherite Sword every point", "Full Protection II Diamond Armor"),
+            List.of("Every swing costs 1.5 ❤ HP (even misses!) & NO healing!")
+    ),
+    JUGGERNAUT_TURRET(
+            "juggernaut_turret", "Juggernaut Turret", false, true, Items.DISPENSER,
+            "Unstoppable rapid-fire walking bunker",
+            List.of("3× Max HP (30 ❤) & 100% KB Immunity", "Rapid-Fire Machine Bow (3× speed, infinite arrows)"),
+            List.of("Permanent Slowness IV & CANNOT jump!")
+    ),
+    GRAVITY_FLIP(
+            "gravity_flip", "Gravity Flip", false, true, Items.SHULKER_SHELL,
+            "Featherweight sky sniper",
+            List.of("0.25× Gravity, Triple Jump & 0 Fall Dmg", "+60% Ranged Damage while airborne"),
+            List.of("All incoming knockback launches you 4× farther!")
+    ),
+    ONE_PUNCH_MAN(
+            "one_punch_man", "One-Punch Man", false, true, Items.GOLD_BLOCK,
+            "One punch to end it all. Don't miss.",
+            List.of("Bare fist deals 100 True Dmg (1-SHOT KILL!)", "Massive sonic boom knockback on hit"),
+            List.of("NO weapons, -40% HP & ONLY 1 PUNCH — miss = SKY LAUNCH!")
+    ),
+
     // === VAULTED UPGRADES (26 legacy upgrades — vaulted) ===
     ARMOR_FORGE(
             "armor_forge", "Armor Forge", true, Items.DIAMOND_CHESTPLATE,
@@ -391,9 +453,13 @@ public enum RoundsPerk {
             List.of("-{15}% Max HP")
     );
 
-    /** Uniform sleek card accent color (no rarity tiers or levels!). */
+    /** Uniform sleek card accent color for standard equal-odds upgrades. */
     public static final int UNIFORM_CARD_ARGB = 0xFF38BDF8;
     public static final ChatFormatting UNIFORM_CHAT_COLOR = ChatFormatting.AQUA;
+
+    /** Molten gold-crimson accent color & ~12% per-slot drop rate for SUPER RARE cursed upgrades! */
+    public static final int SUPER_RARE_CARD_ARGB = 0xFFFFB703;
+    public static final double SUPER_RARE_SLOT_CHANCE = 0.12;
 
     /**
      * Aggregated multiplicative & additive combat stats computed from a player's picked perks
@@ -463,15 +529,30 @@ public enum RoundsPerk {
             int bouncyBalls,
             boolean bouncyPlayer,
             boolean icy,
-            boolean lastBreath
+            boolean lastBreath,
+            double flatReachBonus,
+            boolean glassTitanCap,
+            boolean noMovement,
+            boolean noJump,
+            boolean zeroFallDamage,
+            boolean berserkersDebt,
+            boolean juggernautTurret,
+            boolean onePunchMan,
+            boolean skybound,
+            boolean blindFury,
+            boolean timeBomb,
+            boolean pearlbound,
+            boolean weepingAngel,
+            boolean gravityFlip
     ) {
-        /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! */
+        /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! Glass Titan caps at 2 hearts (4.0 HP). */
         public double effectiveMaxHealth() {
-            return Math.max(2.0, Math.min(200.0, 20.0 * maxHealthMultiplier + flatMaxHealthBonus));
+            double raw = Math.max(2.0, Math.min(200.0, 20.0 * maxHealthMultiplier + flatMaxHealthBonus));
+            return glassTitanCap ? Math.min(4.0, raw) : raw;
         }
 
         public double effectiveReach() {
-            return Math.max(1.5, Math.min(8.0, 3.0 * reachMultiplier));
+            return Math.max(1.5, Math.min(8.0, 3.0 * reachMultiplier + flatReachBonus));
         }
 
         public double effectiveScale() {
@@ -479,13 +560,14 @@ public enum RoundsPerk {
         }
 
         public double effectiveGravity() {
-            return Math.max(0.025, Math.min(0.16, 0.08 * gravityMultiplier));
+            return Math.max(0.015, Math.min(0.16, 0.08 * gravityMultiplier));
         }
     }
 
     private final String id;
     private final String displayName;
     private final boolean vaulted;
+    private final boolean superRare;
     private final Item icon;
     private final String tagline;
     private final List<String> rawBuffs;
@@ -500,9 +582,23 @@ public enum RoundsPerk {
             List<String> rawBuffs,
             List<String> rawTradeoffs
     ) {
+        this(id, displayName, vaulted, false, icon, tagline, rawBuffs, rawTradeoffs);
+    }
+
+    RoundsPerk(
+            String id,
+            String displayName,
+            boolean vaulted,
+            boolean superRare,
+            Item icon,
+            String tagline,
+            List<String> rawBuffs,
+            List<String> rawTradeoffs
+    ) {
         this.id = id;
         this.displayName = displayName;
         this.vaulted = vaulted;
+        this.superRare = superRare;
         this.icon = icon;
         this.tagline = tagline;
         this.rawBuffs = rawBuffs;
@@ -519,6 +615,10 @@ public enum RoundsPerk {
 
     public boolean isVaulted() {
         return vaulted;
+    }
+
+    public boolean isSuperRare() {
+        return superRare;
     }
 
     public Item getIcon() {
@@ -551,6 +651,26 @@ public enum RoundsPerk {
         return active;
     }
 
+    public static List<RoundsPerk> getRegularActivePerks(boolean includeFfaOnly) {
+        List<RoundsPerk> list = new ArrayList<>();
+        for (RoundsPerk p : values()) {
+            if (!p.vaulted && !p.superRare && (includeFfaOnly || !p.isFfaOnly())) {
+                list.add(p);
+            }
+        }
+        return list;
+    }
+
+    public static List<RoundsPerk> getSuperRarePerks() {
+        List<RoundsPerk> list = new ArrayList<>();
+        for (RoundsPerk p : values()) {
+            if (!p.vaulted && p.superRare) {
+                list.add(p);
+            }
+        }
+        return list;
+    }
+
     public static List<RoundsPerk> getVaultedPerks() {
         List<RoundsPerk> v = new ArrayList<>();
         for (RoundsPerk p : values()) {
@@ -566,9 +686,11 @@ public enum RoundsPerk {
         List<String> buffs = rawBuffs.stream().map(line -> scaleLine(line, s)).toList();
         List<String> tradeoffs = rawTradeoffs.stream().map(line -> scaleLine(line, s)).toList();
         String itemId = BuiltInRegistries.ITEM.getKey(icon).toString();
+        String label = superRare ? "✦ SUPER RARE ✦" : "UPGRADE";
+        int argb = superRare ? SUPER_RARE_CARD_ARGB : UNIFORM_CARD_ARGB;
         return new RoundsCardOfferPayload.CardEntry(
-                id, displayName, "UPGRADE", UNIFORM_CARD_ARGB,
-                itemId, tagline, buffs, tradeoffs
+                id, displayName, label, argb,
+                itemId, tagline, buffs, tradeoffs, superRare
         );
     }
 
@@ -600,8 +722,9 @@ public enum RoundsPerk {
     }
 
     /**
-     * Draws {@code count} distinct active (non-vaulted) upgrades with <b>exact equal probability</b>
-     * for every upgrade (zero rarity weights, zero levels!).
+     * Draws {@code count} distinct active upgrades: regular upgrades are equal-odds among themselves,
+     * while each card slot has a {@link #SUPER_RARE_SLOT_CHANCE} (12%) chance to roll one of the
+     * 10 high-risk / high-reward <b>SUPER RARE</b> cards!
      */
     public static List<RoundsPerk> rollDistinctCards(int count, Random rng) {
         return rollDistinctCards(count, rng, false, false);
@@ -612,14 +735,17 @@ public enum RoundsPerk {
     }
 
     public static List<RoundsPerk> rollDistinctCards(int count, Random rng, boolean includeFfaOnly, boolean canDuplicate) {
-        List<RoundsPerk> pool = getActivePerks(includeFfaOnly);
+        List<RoundsPerk> regularPool = getRegularActivePerks(includeFfaOnly);
         if (!canDuplicate) {
-            pool.remove(DUPLICATE);
+            regularPool.remove(DUPLICATE);
         }
-        List<RoundsPerk> picked = new ArrayList<>(Math.min(count, pool.size()));
-        for (int k = 0; k < count && !pool.isEmpty(); k++) {
-            int idx = rng.nextInt(pool.size());
-            picked.add(pool.remove(idx));
+        List<RoundsPerk> superRarePool = getSuperRarePerks();
+        List<RoundsPerk> picked = new ArrayList<>(Math.min(count, regularPool.size() + superRarePool.size()));
+        for (int k = 0; k < count && (!regularPool.isEmpty() || !superRarePool.isEmpty()); k++) {
+            boolean wantSuperRare = !superRarePool.isEmpty() && (regularPool.isEmpty() || rng.nextDouble() < SUPER_RARE_SLOT_CHANCE);
+            List<RoundsPerk> chosenPool = wantSuperRare ? superRarePool : regularPool;
+            int idx = rng.nextInt(chosenPool.size());
+            picked.add(chosenPool.remove(idx));
         }
         return picked;
     }
@@ -699,6 +825,20 @@ public enum RoundsPerk {
         boolean bouncyPlayer = false;
         boolean icy = false;
         boolean lastBreath = false;
+        double flatReachBonus = 0.0;
+        boolean glassTitanCap = false;
+        boolean noMovement = false;
+        boolean noJump = false;
+        boolean zeroFallDamage = false;
+        boolean berserkersDebt = false;
+        boolean juggernautTurret = false;
+        boolean onePunchMan = false;
+        boolean skybound = false;
+        boolean blindFury = false;
+        boolean timeBomb = false;
+        boolean pearlbound = false;
+        boolean weepingAngel = false;
+        boolean gravityFlip = false;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -787,6 +927,58 @@ public enum RoundsPerk {
                     case VAMPIRE_BITE -> maxHp *= 0.50;
                     case VAMPIRE_KILLER, RAGE_QUIT, SNIPER_SHOT, RANDOMIZE, DUPLICATE -> {
                         // Event-driven / kit / instant cards handled in RoundsGame
+                    }
+                    case PEARLBOUND -> {
+                        pearlbound = true;
+                        noMovement = true;
+                        noJump = true;
+                    }
+                    case WEEPING_ANGEL -> {
+                        weepingAngel = true;
+                        flatMaxHp += 8.0;
+                    }
+                    case GLASS_TITAN -> {
+                        glassTitanCap = true;
+                        scale *= 2.0;
+                        flatReachBonus += 2.5;
+                        meleeDmg *= 2.5;
+                        kbRes = 1.0;
+                    }
+                    case TIME_BOMB -> {
+                        timeBomb = true;
+                        meleeDmg *= 1.75;
+                        bowDmg *= 1.75;
+                        jumpBoost += 2;
+                    }
+                    case BLIND_FURY -> {
+                        blindFury = true;
+                        meleeDmg *= 2.0;
+                        bowDmg *= 2.0;
+                        flatMaxHp += 12.0;
+                    }
+                    case SKYBOUND -> {
+                        skybound = true;
+                        windCharges += 4;
+                    }
+                    case BERSERKERS_DEBT -> berserkersDebt = true;
+                    case JUGGERNAUT_TURRET -> {
+                        juggernautTurret = true;
+                        maxHp *= 3.0;
+                        kbRes = 1.0;
+                        slowness += 4;
+                        noJump = true;
+                    }
+                    case GRAVITY_FLIP -> {
+                        gravityFlip = true;
+                        gravity *= 0.25;
+                        jump *= 1.85;
+                        jumpBoost += 2;
+                        safeFall *= 100.0;
+                        zeroFallDamage = true;
+                    }
+                    case ONE_PUNCH_MAN -> {
+                        onePunchMan = true;
+                        maxHp *= 0.60;
                     }
                     case ARMOR_FORGE -> armorForge++;
                     case BLADE_SMITH -> swordUpgrades++;
@@ -923,7 +1115,10 @@ public enum RoundsPerk {
                 instantTnt, blastProtBoots, witchsBrewSets, rageBerserkerStacks,
                 doubleJump, ghostVeils, zeroDmgPearls, swapperOrbs,
                 thorsHammerStacks, giantSwordStacks, bouncyBalls, bouncyPlayer,
-                icy, lastBreath
+                icy, lastBreath,
+                flatReachBonus, glassTitanCap, noMovement, noJump, zeroFallDamage,
+                berserkersDebt, juggernautTurret, onePunchMan, skybound,
+                blindFury, timeBomb, pearlbound, weepingAngel, gravityFlip
         );
     }
 
