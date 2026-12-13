@@ -1,11 +1,24 @@
-# • finlandia • Minigames Mod (`v5.8.8`)
+# • finlandia • Minigames Mod (`v5.8.9`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (18 Custom Arenas: 12 Compact 1v1 Duel Maps + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 45 Active Upgrades including 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.7` → **`5.8.8`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.8` → **`5.8.9`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.9`
+- **ROUNDS — Smooth Final-Level Stairs & 100% Unobstructed Tunnel Entrances Across All 18 Arenas ([`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java), [`RoundsTest`](src/test/java/io/github/landrcy/finlandia/rounds/RoundsTest.java))**:
+  - **Final-Level Stairs Fixed Everywhere**: Fixed `buildStairRamp`, `carveTunnelStair`, and `buildChessRook` so the **final top step** on every staircase across all 18 arenas (Mayan Ziggurat, Pharaoh's Tomb, Chessboard Hall, Space Station, Matrix Construct, Atlantis Sanctum, Canyon Trestle, Pirate Galleons, Glacial Canyon, Cyberpunk Rooftops, Steampunk Airship, and all underground tunnels!) is now a **real stair block** flush with the top platform — no more full-block wall forcing a jump at the top!
+  - **Removed Every Pillar / Obstruction Blocking Tunnel Entrances & Stairs**:
+    - **Pharaoh's Sunken Tomb**: Replaced center balcony pillars (`x = 0, z = ±12`) with symmetric flanking columns at `x = ±2`, opening both North & South catacomb entrances cleanly.
+    - **Obsidian Vaulted Cathedral**: Framed East & West crypt tunnel entrances at `z = ±2` instead of dropping a pillar dead-center at `z = 0`.
+    - **Sunken Atlantis Sanctum**: Shifted the 8 colonnade pillars onto the outer gallery rim (`radius 18.5`) so zero pillars obstruct any of the 4 gallery staircases.
+    - **Bioluminescent Spore Hollow**: Rotated perimeter amethyst/mushroom clusters by `15°` so zero clusters block the 4 cardinal root-tunnel entrances.
+    - **Sakura Torii Courtyard**: Shifted the 4 Sakura trees outward to `(±13, ±13)` cleanly clear of the `Z = ±9` culvert tunnel entrances.
+    - **Infernal Foundry Spire**: Shifted North/South smelter tunnel stairs to `X = -9..-2` / `9..2` clear of the radial iron bridges and relocated foundry anvils symmetrically to `X = ±13`.
+    - **Amethyst Crystal Cavern & Orbital Space Station**: Aligned tunnel stair top heights (`Y = 20` and `Y = 19`) flush with the surrounding terrain/spawn bays and cleared overhanging spikes.
+  - Added an **automated 18-map geometric unit test** proving **zero missing top stairs** and **zero obstructed stair steps, tunnel entrances, or underground corridors** across all 18 arenas!
 
 ## What's New in `v5.8.8`
 - **ROUNDS — 10 Brand-New `✦ SUPER RARE ✦` High-Risk / High-Reward Cursed Abilities (`45` Active Upgrades Total!) + Animated Holographic Card VFX ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsCardScreen`](src/client/java/io/github/landrcy/finlandia/client/RoundsCardScreen.java))**:

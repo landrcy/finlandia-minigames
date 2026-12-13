@@ -369,4 +369,43 @@ class RoundsTest {
         }
         assertEquals(6, seenFfa.size(), "All 6 larger multiplayer FFA ROUNDS arenas should appear in rotation");
     }
+
+    @Test
+    void allEighteenArenasHaveTopStairsAndUnobstructedTunnelEntrances() {
+        List<String> failures = new java.util.ArrayList<>();
+        for (RoundsMap map : RoundsMap.values()) {
+            RoundsArenaBuilder.Canvas c = RoundsArenaBuilder.buildCanvas(map);
+            for (int[] top : c.topStepChecks) {
+                int x = top[0], y = top[1], z = top[2], expectedShape = top[3];
+                int actualShape = c.getShape(x, y, z);
+                int blk = c.getB(x, y, z);
+                if (blk == 0 || actualShape != expectedShape) {
+                    failures.add(map.getId() + " topStep(" + x + "," + y + "," + z + "): blk=" + blk
+                            + " shape=" + actualShape + " expected=" + expectedShape);
+                }
+            }
+            Set<Long> stairCols = new HashSet<>();
+            for (int[] cl : c.stairClearances) {
+                int x = cl[0], y = cl[1], z = cl[2];
+                stairCols.add((((long) (x + 256)) << 16) | (z + 256));
+                for (int h = 1; h <= 3; h++) {
+                    int obs = c.getB(x, y + h, z);
+                    if (obs != 0) {
+                        failures.add(map.getId() + " obstructed stair/entrance at (" + x + "," + (y + h) + "," + z + "): blk=" + obs);
+                    }
+                }
+            }
+            for (int[] tc : c.tunnelClearances) {
+                int x = tc[0], y = tc[1], z = tc[2];
+                if (stairCols.contains((((long) (x + 256)) << 16) | (z + 256))) continue;
+                for (int h = 1; h <= 2; h++) {
+                    int obs = c.getB(x, y + h, z);
+                    if (obs != 0) {
+                        failures.add(map.getId() + " obstructed tunnel corridor at (" + x + "," + (y + h) + "," + z + "): blk=" + obs);
+                    }
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), "Found staircase/tunnel obstructions across 18 ROUNDS maps:\n" + String.join("\n", failures.stream().limit(40).toList()));
+    }
 }

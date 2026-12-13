@@ -183,12 +183,18 @@ public final class RoundsArenaBuilder {
      * In-memory voxel canvas matching the exact blueprint coordinates (X, Y=1..46, Z),
      * then flushed cleanly in a single pass with proper MC 26.3 states, fluid containment &amp; hanging lanterns!
      */
-    private static final class Canvas {
+    static final class Canvas {
         final BlockPos origin;
         final Map<Long, Integer> voxels = new HashMap<>(49_152);
         final List<ArenaLaunchPad> pads = new ArrayList<>();
         final List<Vec3> spawns = new ArrayList<>();
         final List<Float> spawnYaws = new ArrayList<>();
+        /** Recorded stair headroom points [x, stepY, z] verified to have 3-block open headroom (stepY+1..stepY+3). */
+        final List<int[]> stairClearances = new ArrayList<>();
+        /** Recorded underground tunnel floor points [x, floorY, z] verified to have 2-block open headroom (floorY+1..floorY+2). */
+        final List<int[]> tunnelClearances = new ArrayList<>();
+        /** Recorded top stair step coordinates [x, topStepY, z, expectedStairShape] verified to be a real stair block! */
+        final List<int[]> topStepChecks = new ArrayList<>();
         Vec3 spawnA = Vec3.ZERO;
         Vec3 spawnB = Vec3.ZERO;
         float yawA = -90.0f;
@@ -305,6 +311,7 @@ public final class RoundsArenaBuilder {
                     if (getB(tx, floorY - 1, tz) == AIR) setB(tx, floorY - 1, tz, pal.wall);
                     if (getB(tx, floorY + 4, tz) == AIR) setB(tx, floorY + 4, tz, pal.ceil);
                     for (int h = 1; h <= 3; h++) setB(tx, floorY + h, tz, AIR);
+                    tunnelClearances.add(new int[]{tx, floorY, tz});
                     if (i % 5 == 2) {
                         if (Math.abs(w) == 1) setB(tx, floorY + 3, tz, pal.rib, SH_SLAB_TOP);
                         else setB(tx, floorY + 3, tz, pal.light);
@@ -317,13 +324,26 @@ public final class RoundsArenaBuilder {
             int steps = Math.max(1, topY - floorY);
             int stShape = dirX > 0 ? SH_STAIR_W : (dirX < 0 ? SH_STAIR_E : (dirZ > 0 ? SH_STAIR_N : SH_STAIR_S));
             int rtX = -dirZ, rtZ = dirX;
+            // Clear entrance approach threshold (1 block outside the top step) so nothing blocks walking in!
+            for (int w = -1; w <= 1; w++) {
+                int ax = sx - dirX + rtX * w;
+                int az = sz - dirZ + rtZ * w;
+                for (int h = 1; h <= 4; h++) setB(ax, topY + h, az, AIR);
+                stairClearances.add(new int[]{ax, topY, az});
+            }
             for (int i = 0; i <= steps; i++) {
                 int cx = sx + dirX * i, cz = sz + dirZ * i, stepY = topY - i;
                 for (int w = -1; w <= 1; w++) {
                     int bx = cx + rtX * w, bz = cz + rtZ * w;
                     for (int h = 1; h <= 4; h++) setB(bx, stepY + h, bz, AIR);
                     setB(bx, stepY - 1, bz, wallBlk);
-                    setB(bx, stepY, bz, stairBlk, (i == 0 || i == steps) ? SH_FULL : stShape);
+                    // Top step (i == 0) MUST be a real stair flush with the surface; only bottom floor (i == steps) is full!
+                    int shape = (i == steps) ? SH_FULL : stShape;
+                    setB(bx, stepY, bz, stairBlk, shape);
+                    stairClearances.add(new int[]{bx, stepY, bz});
+                    if (i == 0) {
+                        topStepChecks.add(new int[]{bx, stepY, bz, stShape});
+                    }
                 }
             }
         }
@@ -337,11 +357,18 @@ public final class RoundsArenaBuilder {
             int rtX = -dirZ, rtZ = dirX;
             for (int i = 0; i <= steps; i++) {
                 int cx = x0 + dirX * i, cz = z0 + dirZ * i, sy = y0 + up * i;
+                boolean isBottomLanding = (up > 0) ? (i == 0) : (i == steps);
+                boolean isTopStep = (up > 0) ? (i == steps) : (i == 0);
                 for (int w = -halfW; w <= halfW; w++) {
                     int bx = cx + rtX * w, bz = cz + rtZ * w;
                     fillBox(bx, Math.min(y0, sy) - 1, bz, bx, sy - 1, bz, sideBlk);
-                    setB(bx, sy, bz, stairBlk, (i == 0 || i == steps) ? SH_FULL : stShape);
+                    // Every step above the bottom floor — INCLUDING the final top level — is a real stair block!
+                    setB(bx, sy, bz, stairBlk, isBottomLanding ? SH_FULL : stShape);
                     for (int h = 1; h <= 3; h++) setB(bx, sy + h, bz, AIR);
+                    stairClearances.add(new int[]{bx, sy, bz});
+                    if (isTopStep && steps > 0) {
+                        topStepChecks.add(new int[]{bx, sy, bz, stShape});
+                    }
                 }
             }
         }
@@ -661,6 +688,40 @@ public final class RoundsArenaBuilder {
 
     private RoundsArenaBuilder() {}
 
+    static Canvas buildCanvas(RoundsMap map) {
+        Canvas c = new Canvas(map.getOrigin());
+        switch (map) {
+            case SAKURA_TORII -> buildSakuraTorii(c);
+            case GOTHIC_CATHEDRAL -> buildGothicCathedral(c);
+            case SKY_BRIDGES -> buildSkyBridges(c);
+            case AMETHYST_CAVERN -> buildAmethystCavern(c);
+            case FOUNDRY_SPIRE -> buildFoundrySpire(c);
+            case VOID_SANCTUM -> buildVoidSanctum(c);
+            case PHARAOH_TOMB -> buildPharaohTomb(c);
+            case MAYAN_ZIGGURAT -> buildMayanZiggurat(c);
+            case SPORE_HOLLOW -> buildSporeHollow(c);
+            case CANYON_TRESTLE -> buildCanyonTrestle(c);
+            case PIRATE_GALLEONS -> buildPirateGalleons(c);
+            case CHESS_HALL -> buildChessHall(c);
+            case SPACE_STATION -> buildSpaceStation(c);
+            case MATRIX_CONSTRUCT -> buildMatrixConstruct(c);
+            case CYBERPUNK_ROOFTOPS -> buildCyberpunkRooftops(c);
+            case ATLANTIS_SANCTUM -> buildAtlantisSanctum(c);
+            case STEAMPUNK_AIRSHIP -> buildSteampunkAirship(c);
+            case GLACIAL_CANYON -> buildGlacialCanyon(c);
+        }
+        int sealBlk = switch (map) {
+            case AMETHYST_CAVERN -> CALCITE;
+            case FOUNDRY_SPIRE -> OBSIDIAN;
+            case ATLANTIS_SANCTUM -> DARK_PRISMARINE;
+            case MAYAN_ZIGGURAT -> MOSSY_STONE_BRICKS;
+            default -> STONE_BRICKS;
+        };
+        c.sealFluidLeaks(sealBlk);
+        c.sealFallingSand();
+        return c;
+    }
+
     public static BuiltArena buildMap(ServerLevel level, RoundsMap map) {
         BlockPos origin = map.getOrigin();
         int ox = origin.getX();
@@ -690,38 +751,7 @@ public final class RoundsArenaBuilder {
             }
         }
 
-        Canvas c = new Canvas(origin);
-        switch (map) {
-            case SAKURA_TORII -> buildSakuraTorii(c);
-            case GOTHIC_CATHEDRAL -> buildGothicCathedral(c);
-            case SKY_BRIDGES -> buildSkyBridges(c);
-            case AMETHYST_CAVERN -> buildAmethystCavern(c);
-            case FOUNDRY_SPIRE -> buildFoundrySpire(c);
-            case VOID_SANCTUM -> buildVoidSanctum(c);
-            case PHARAOH_TOMB -> buildPharaohTomb(c);
-            case MAYAN_ZIGGURAT -> buildMayanZiggurat(c);
-            case SPORE_HOLLOW -> buildSporeHollow(c);
-            case CANYON_TRESTLE -> buildCanyonTrestle(c);
-            case PIRATE_GALLEONS -> buildPirateGalleons(c);
-            case CHESS_HALL -> buildChessHall(c);
-            case SPACE_STATION -> buildSpaceStation(c);
-            case MATRIX_CONSTRUCT -> buildMatrixConstruct(c);
-            case CYBERPUNK_ROOFTOPS -> buildCyberpunkRooftops(c);
-            case ATLANTIS_SANCTUM -> buildAtlantisSanctum(c);
-            case STEAMPUNK_AIRSHIP -> buildSteampunkAirship(c);
-            case GLACIAL_CANYON -> buildGlacialCanyon(c);
-        }
-
-        // Automatic Water/Lava Containment + Gravity Sand Stability Pass across all 18 arenas!
-        int sealBlk = switch (map) {
-            case AMETHYST_CAVERN -> CALCITE;
-            case FOUNDRY_SPIRE -> OBSIDIAN;
-            case ATLANTIS_SANCTUM -> DARK_PRISMARINE;
-            case MAYAN_ZIGGURAT -> MOSSY_STONE_BRICKS;
-            default -> STONE_BRICKS;
-        };
-        c.sealFluidLeaks(sealBlk);
-        c.sealFallingSand();
+        Canvas c = buildCanvas(map);
 
         // Flush canvas voxels to ServerLevel (pass 1: solid/non-dependent blocks, pass 2: lanterns/lily pads/cacti bottom-to-top!)
         List<long[]> deferred = new ArrayList<>();
@@ -917,11 +947,11 @@ public final class RoundsArenaBuilder {
             c.setB(cx, h + 2, cz + Integer.signum(cz), TUFF_BRICKS, SH_SLAB_BOT);
         }
 
-        // 4 Lush Winding Sakura Trees (open borderless courtyard!)
-        c.buildSakuraTree(-12, c.getH(topMap, -12, -11), -11,  1,  1, 5);
-        c.buildSakuraTree( 12, c.getH(topMap,  12,  11),  11, -1, -1, 5);
-        c.buildSakuraTree(-12, c.getH(topMap, -12,  11),  11,  1, -1, 4);
-        c.buildSakuraTree( 12, c.getH(topMap,  12, -11), -11, -1,  1, 4);
+        // 4 Lush Winding Sakura Trees (clear of Z=±9 tunnel stair entrances!)
+        c.buildSakuraTree(-13, c.getH(topMap, -13, -13), -13,  1,  1, 5);
+        c.buildSakuraTree( 13, c.getH(topMap,  13,  13),  13, -1, -1, 5);
+        c.buildSakuraTree(-13, c.getH(topMap, -13,  13),  13,  1, -1, 4);
+        c.buildSakuraTree( 13, c.getH(topMap,  13, -13), -13, -1,  1, 4);
 
         c.placeDuelSpawns(-13, c.getH(topMap, -13, 0), 0, 13, c.getH(topMap, 13, 0), 0, POLISHED_BLACKSTONE);
     }
@@ -1009,11 +1039,16 @@ public final class RoundsArenaBuilder {
         for (int sx : new int[]{-1, 1}) {
             c.fillBox(sx * 9, 23, -10, sx * 13, 23, 10, DEEPSLATE_TILES);
             for (int z = -12; z <= 12; z += 4) {
-                for (int y = 19; y <= 28; y++) c.setB(sx * 9, y, z, y == 23 ? GILDED_BLACKSTONE : POLISHED_BLACKSTONE);
+                int yStart = (z == 0) ? 23 : 19; // Keep East/West crypt tunnel entrances (z=-1..1) 100% open!
+                for (int y = yStart; y <= 28; y++) c.setB(sx * 9, y, z, y == 23 ? GILDED_BLACKSTONE : POLISHED_BLACKSTONE);
                 if (z < 12) {
-                    c.setB(sx * 9, 22, z + 1, DEEPSLATE_BRICKS, SH_USTAIR_N);
-                    c.setB(sx * 9, 22, z + 3, DEEPSLATE_BRICKS, SH_USTAIR_S);
+                    if (z != 0) c.setB(sx * 9, 22, z + 1, DEEPSLATE_BRICKS, SH_USTAIR_N);
+                    if (z + 4 != 0) c.setB(sx * 9, 22, z + 3, DEEPSLATE_BRICKS, SH_USTAIR_S);
                 }
+            }
+            // Twin flanking pillars at z=±2 cleanly frame both East & West tunnel stair archways
+            for (int fz : new int[]{-2, 2}) {
+                for (int y = 19; y <= 22; y++) c.setB(sx * 9, y, fz, POLISHED_BLACKSTONE);
             }
             for (int z = -10; z <= 10; z++) {
                 if (Math.abs(z) % 4 != 0) c.setB(sx * 9, 24, z, DEEPSLATE_BRICKS, SH_WALL);
@@ -1171,14 +1206,14 @@ public final class RoundsArenaBuilder {
                 }
             }
         }
-        // Deep Crystal Fissure Cross-Tunnel (floorY=13, headroom Y=14..16, solid Y=17 ceiling; stairs end at ±5 strictly outside the pool!)
+        // Deep Crystal Fissure Cross-Tunnel (floorY=13, headroom Y=14..16, solid Y=17 ceiling; stairs start at ±12 Y=20!)
         TunnelPal tunPal = new TunnelPal(OBSIDIAN, AMETHYST_BLOCK, DEEPSLATE, CALCITE, AMETHYST_BLOCK, AMETHYST_GLOW);
         c.carveTunnel(-5, 0, 5, 0, 13, tunPal);
         c.carveTunnel(0, -5, 0, 5, 13, tunPal);
-        c.carveTunnelStair(-11, 0,  1, 0, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair( 11, 0, -1, 0, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair(0, -11, 0,  1, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
-        c.carveTunnelStair(0,  11, 0, -1, 19, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(-12, 0,  1, 0, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair( 12, 0, -1, 0, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(0, -12, 0,  1, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
+        c.carveTunnelStair(0,  12, 0, -1, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
 
         // Central subterranean glowing crystal pool + center stepping stone (re-sealed AFTER tunnels for 100% watertightness!)
         for (int dx = -4; dx <= 4; dx++) {
@@ -1201,10 +1236,10 @@ public final class RoundsArenaBuilder {
         c.buildCrystalSpike( 6, 19,  5, -0.42, 0.85, -0.32, 6.2, 1.35, AMETHYST_BLOCK, AMETHYST_GLOW);
         c.buildCrystalSpike(-5, 19,  6,  0.35, 0.88, -0.32, 5.4, 1.20, BUDDING_AMETHYST, AMETHYST_GLOW);
         c.buildCrystalSpike( 5, 19, -6, -0.35, 0.88,  0.32, 5.4, 1.20, BUDDING_AMETHYST, AMETHYST_GLOW);
-        c.buildCrystalSpike(-11, 23, -3,  0.75, 0.45,  0.20, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
-        c.buildCrystalSpike( 11, 23,  3, -0.75, 0.45, -0.20, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
-        c.buildCrystalSpike( -3, 23, 11,  0.20, 0.45, -0.75, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
-        c.buildCrystalSpike(  3, 23,-11, -0.20, 0.45,  0.75, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
+        c.buildCrystalSpike(-11, 25, -4,  0.75, 0.45,  0.20, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
+        c.buildCrystalSpike( 11, 25,  4, -0.75, 0.45, -0.20, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
+        c.buildCrystalSpike( -4, 25, 11,  0.20, 0.45, -0.75, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
+        c.buildCrystalSpike(  4, 25,-11, -0.20, 0.45,  0.75, 4.0, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
         c.buildCrystalSpike( 0, 32,  0,  0.00,-1.00,  0.00, 5.0, 1.15, BUDDING_AMETHYST, AMETHYST_GLOW);
         c.buildCrystalSpike(-5, 31,  3,  0.18,-0.95, -0.10, 4.2, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
         c.buildCrystalSpike( 5, 31, -3, -0.18,-0.95,  0.10, 4.2, 0.95, AMETHYST_BLOCK, AMETHYST_GLOW);
@@ -1258,9 +1293,9 @@ public final class RoundsArenaBuilder {
         c.carveTunnel(-12,  12, 12,  12, 12, tunPal);
         c.carveTunnel(-12, -12, -12, 12, 12, tunPal);
         c.carveTunnel( 12, -12,  12, 12, 12, tunPal);
-        // Tangential North & South stairs along z=±12 (every step stays at d >= 12.0, 100% clear of Lava & Bounce Pads!)
-        c.carveTunnelStair(-6, -12,  1, 0, 19, 12, DEEPSLATE_BRICKS, BLACKSTONE);
-        c.carveTunnelStair( 6,  12, -1, 0, 19, 12, DEEPSLATE_BRICKS, BLACKSTONE);
+        // Tangential North & South stairs along z=±12 (X=-9..-2 and X=9..2: 100% clear of Lava, Bridges & Bounce Pads!)
+        c.carveTunnelStair(-9, -12,  1, 0, 19, 12, DEEPSLATE_BRICKS, BLACKSTONE);
+        c.carveTunnelStair( 9,  12, -1, 0, 19, 12, DEEPSLATE_BRICKS, BLACKSTONE);
 
         // Tier 2: 4 Radial Iron-Grate & Gilded Bridges spanning Lava Crucible
         for (int k = -11; k <= 11; k++) {
@@ -1275,7 +1310,7 @@ public final class RoundsArenaBuilder {
             }
         }
         c.setB(0, 21, 0, ANVIL);
-        for (int[] p : new int[][]{{-13, -3}, {13, 3}, {-3, 13}, {3, -13}}) {
+        for (int[] p : new int[][]{{-13, -3}, {13, 3}, {-13, 3}, {13, -3}}) {
             int ax = p[0], az = p[1];
             c.setB(ax, 20, az, BASALT);
             c.setB(ax, 21, az, POLISHED_BLACKSTONE, SH_WALL);
@@ -1450,17 +1485,20 @@ public final class RoundsArenaBuilder {
         for (int k = -2; k <= 2; k++) {
             c.setB(-7, 19, k, QUARTZ_BRICKS, SH_STAIR_E); c.setB(7, 19, k, QUARTZ_BRICKS, SH_STAIR_W);
             c.setB(k, 19, -7, QUARTZ_BRICKS, SH_STAIR_S); c.setB(k, 19, 7, QUARTZ_BRICKS, SH_STAIR_N);
+        }
+        for (int k : new int[]{-5, -4, -3, -2, 2, 3, 4, 5}) {
             c.setB(-19, 19, k, QUARTZ_BRICKS, SH_STAIR_W); c.setB(19, 19, k, QUARTZ_BRICKS, SH_STAIR_E);
+            c.setB(k, 19, -19, QUARTZ_BRICKS, SH_STAIR_N); c.setB(k, 19, 19, QUARTZ_BRICKS, SH_STAIR_S);
         }
 
-        // 2) Sub-Deck Jefferies Maintenance Tunnels (Y=13..16)
+        // 2) Sub-Deck Jefferies Maintenance Tunnels (Y=13..16, flush with Y=19 raised bays at ±20!)
         TunnelPal tunPal = new TunnelPal(DEEPSLATE_TILES, LODESTONE, POLISHED_DEEPSLATE, IRON_BLOCK, QUARTZ_BRICKS, SEA_LANTERN);
         c.carveTunnel(-14, 0, 14, 0, 13, tunPal);
         c.carveTunnel(0, -14, 0, 14, 13, tunPal);
-        c.carveTunnelStair(-19, 0,  1, 0, 18, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
-        c.carveTunnelStair( 19, 0, -1, 0, 18, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
-        c.carveTunnelStair(0, -19, 0,  1, 18, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
-        c.carveTunnelStair(0,  19, 0, -1, 18, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
+        c.carveTunnelStair(-20, 0,  1, 0, 19, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
+        c.carveTunnelStair( 20, 0, -1, 0, 19, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
+        c.carveTunnelStair(0, -20, 0,  1, 19, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
+        c.carveTunnelStair(0,  20, 0, -1, 19, 13, QUARTZ_BRICKS, POLISHED_DEEPSLATE);
 
         // 3) Central Reactor Core Column with Containment Rings (Y=20..33)
         for (int y = 20; y <= 33; y++) {
@@ -1919,7 +1957,7 @@ public final class RoundsArenaBuilder {
         int[] coralTops = {MAGENTA_CONCRETE, LIGHT_BLUE_CONCRETE, YELLOW_CONCRETE};
         for (int a = 0; a < 8; a++) {
             double ang = (a + 0.5) * Math.PI / 4.0;
-            int px = (int) Math.round(Math.cos(ang) * 17.0), pz = (int) Math.round(Math.sin(ang) * 17.0);
+            int px = (int) Math.round(Math.cos(ang) * 18.5), pz = (int) Math.round(Math.sin(ang) * 18.5);
             for (int y = 20; y <= 28; y++) c.setB(px, y, pz, (y == 20 || y == 24 || y == 28) ? GOLD_BLOCK : QUARTZ_PILLAR);
             c.setB(px, 29, pz, SEA_LANTERN);
             int cx = (int) Math.round(Math.cos(ang) * 12.0), cz = (int) Math.round(Math.sin(ang) * 12.0);
@@ -2311,7 +2349,7 @@ public final class RoundsArenaBuilder {
                 c.setB(x, 24, sz * 11, goldPost ? GOLD_BLOCK : CHISELED_SANDSTONE, goldPost ? SH_FULL : SH_WALL);
                 if (Math.abs(x) == 3) c.setB(x, 25, sz * 11, LANTERN);
             }
-            for (int px : new int[]{-6, 0, 6}) c.fillBox(px, 19, sz * 12, px, 22, sz * 12, CHISELED_SANDSTONE);
+            for (int px : new int[]{-6, -2, 2, 6}) c.fillBox(px, 19, sz * 12, px, 22, sz * 12, CHISELED_SANDSTONE);
             c.buildStairRamp(-11, sz * 12,  1, 0, 18, 23, 1, CUT_SANDSTONE, SANDSTONE);
             c.buildStairRamp( 11, sz * 12, -1, 0, 18, 23, 1, CUT_SANDSTONE, SANDSTONE);
         }
@@ -2507,9 +2545,9 @@ public final class RoundsArenaBuilder {
         c.placeSlimeBouncePad(-10, 19, -3, -7, 26, -6, 30, AMETHYST_BLOCK, "Spore Canopy Pad", ChatFormatting.LIGHT_PURPLE);
         c.placeSlimeBouncePad( 10, 19,  3,  7, 26,  6, 30, AMETHYST_BLOCK, "Spore Canopy Pad", ChatFormatting.LIGHT_PURPLE);
 
-        // Glowing Amethyst & Mini Shroomlight Clusters around the clearing perimeter
+        // Glowing Amethyst & Mini Shroomlight Clusters around the clearing perimeter (rotated clear of cardinal tunnel entrances!)
         for (int a = 0; a < 12; a++) {
-            double ang = a * Math.PI / 6.0;
+            double ang = (a + 0.5) * Math.PI / 6.0;
             int px = (int) Math.round(Math.cos(ang) * 15.0), pz = (int) Math.round(Math.sin(ang) * 15.0);
             int h = c.getH(topMap, px, pz);
             c.setB(px, h + 1, pz, (a & 1) == 0 ? AMETHYST_BLOCK : CRIMSON_LACQUER);
@@ -2831,7 +2869,7 @@ public final class RoundsArenaBuilder {
         for (int step = 0; step < 4; step++) {
             int sx = cx + stairDirX * 2, sz = cz - 3 + step;
             c.fillBox(sx, 19, sz, sx, 19 + step, sz, trimBlk);
-            c.setB(sx, 19 + step, sz, mainBlk, step == 3 ? SH_FULL : SH_STAIR_S);
+            c.setB(sx, 19 + step, sz, mainBlk, SH_STAIR_S);
         }
     }
 
