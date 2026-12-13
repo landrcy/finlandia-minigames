@@ -221,6 +221,11 @@ public final class FinlandiaCommands {
         dispatcher.register(buildKitEvolutionTree("kitevolution", arcade, kitEvo));
         dispatcher.register(buildKitEvolutionTree("evolve", arcade, kitEvo));
         dispatcher.register(buildKitEvolutionTree("ke", arcade, kitEvo));
+
+        // /gungame & /gg commands (Gun Game Pistol FFA on Timberbasin Hollow!)
+        var gunGame = arcade.getGunGame();
+        dispatcher.register(buildGunGameTree("gungame", arcade, gunGame));
+        dispatcher.register(buildGunGameTree("gg", arcade, gunGame));
         dispatcher.register(Commands.literal("done")
                 .executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
@@ -276,6 +281,7 @@ public final class FinlandiaCommands {
                 .then(buildRoundsTree("rounds", arcade, roundsGame))
                 .then(buildKitEvolutionTree("kitevolution", arcade, kitEvo))
                 .then(buildKitEvolutionTree("evolve", arcade, kitEvo))
+                .then(buildGunGameTree("gungame", arcade, gunGame))
                 .then(buildFfaTree("ffa", buildContext, arcade, ffa))
                 .then(buildAdvancementHuntersTree("ah", arcade, advGame))
                 .then(buildManhuntTree("mh", arcade, manhuntGame)));
@@ -1222,5 +1228,52 @@ public final class FinlandiaCommands {
         source.sendSuccess(() -> Component.literal("  /leave").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(" - Exit your current minigame or real map cleanly").withStyle(ChatFormatting.GRAY)), false);
         source.sendSuccess(() -> Component.literal("  /finlandia star | /finlandia survival | /finlandia leave").withStyle(ChatFormatting.GOLD), false);
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildGunGameTree(
+            String literal,
+            FinlandiaArcadeManager arcade,
+            io.github.landrcy.finlandia.gungame.GunGame gunGame
+    ) {
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "gungame", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("join").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "gungame", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("ready").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    gunGame.toggleReady(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("start").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!gunGame.isParticipant(player.getUUID())) {
+                        arcade.joinGame(player, "gungame", ctx.getSource().getServer());
+                    }
+                    gunGame.startFromLobby(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("leave").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.leaveCurrentGame(player, ctx.getSource().getServer(), false);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("kills")
+                        .then(Commands.argument("target", IntegerArgumentType.integer(10, 30))
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    int target = IntegerArgumentType.getInteger(ctx, "target");
+                                    gunGame.setKillsToWinOption(target);
+                                    player.sendSystemMessage(Component.literal("🔫 Gun Game target set to "
+                                            + gunGame.getKillsToWin() + " kills (valid: 10, 15, 20, 30).")
+                                            .withStyle(ChatFormatting.GOLD));
+                                    return Command.SINGLE_SUCCESS;
+                                })));
     }
 }

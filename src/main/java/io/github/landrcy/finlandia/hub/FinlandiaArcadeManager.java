@@ -115,6 +115,8 @@ public final class FinlandiaArcadeManager {
             new io.github.landrcy.finlandia.rounds.RoundsGame(sharedStates);
     private final io.github.landrcy.finlandia.kitevolution.KitEvolutionGame kitEvolutionGame =
             new io.github.landrcy.finlandia.kitevolution.KitEvolutionGame(sharedStates);
+    private final io.github.landrcy.finlandia.gungame.GunGame gunGame =
+            new io.github.landrcy.finlandia.gungame.GunGame(sharedStates);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -136,6 +138,7 @@ public final class FinlandiaArcadeManager {
         registerGame(tntFallGame);
         registerGame(roundsGame);
         registerGame(kitEvolutionGame);
+        registerGame(gunGame);
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -184,6 +187,10 @@ public final class FinlandiaArcadeManager {
 
     public io.github.landrcy.finlandia.kitevolution.KitEvolutionGame getKitEvolutionGame() {
         return kitEvolutionGame;
+    }
+
+    public io.github.landrcy.finlandia.gungame.GunGame getGunGame() {
+        return gunGame;
     }
 
     public boolean shouldAllowNaturalDayNight() {
@@ -248,6 +255,13 @@ public final class FinlandiaArcadeManager {
             }
             return ok;
         }
+        if (gunGame.isParticipant(player.getUUID())) {
+            boolean ok = gunGame.toggleReady(player, server);
+            if (ok) {
+                syncHudToAll(server);
+            }
+            return ok;
+        }
         return bedWarsManager.toggleReady(player);
     }
 
@@ -273,6 +287,7 @@ public final class FinlandiaArcadeManager {
             case "tnt", "tnt_fall", "tf", "explosions", "boom" -> "tntfall";
             case "round", "1v1", "duel", "roguelike", "cards" -> "rounds";
             case "ke", "evolve", "evolution", "kit_evolution", "baseplate", "evolveffa" -> "kitevolution";
+            case "gg", "gun", "gun_game", "pistol", "pistolffa", "sa35" -> "gungame";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));

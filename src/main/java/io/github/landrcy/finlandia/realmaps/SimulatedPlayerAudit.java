@@ -202,6 +202,7 @@ public final class SimulatedPlayerAudit {
         TNT_FALL_JOIN,
         ROUNDS_JOIN,
         KIT_EVOLUTION_JOIN,
+        GUN_GAME_JOIN,
         SURVIVAL_JOIN,
         RETURN_HUB,
         DONE
@@ -382,9 +383,10 @@ public final class SimulatedPlayerAudit {
                     boolean tntFallRegistered = arcadeMgr.getGame("tntfall").isPresent();
                     boolean roundsRegistered = arcadeMgr.getGame("rounds").isPresent();
                     boolean kitEvoRegistered = arcadeMgr.getGame("kitevolution").isPresent();
-                    boolean twelveGamesOk = arcadeMgr.getGames().size() == 12;
+                    boolean gunGameRegistered = arcadeMgr.getGame("gungame").isPresent();
+                    boolean thirteenGamesOk = arcadeMgr.getGames().size() == 13;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, tntFallLive={}, roundsLive={}, kitEvoLive={}, totalGames={}, encodeErrs={}",
+                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, tntFallLive={}, roundsLive={}, kitEvoLive={}, gunGameLive={}, totalGames={}, encodeErrs={}",
                             simPlayer.level().dimension().identifier(),
                             String.format("%.1f", simPlayer.getX()),
                             String.format("%.1f", simPlayer.getY()),
@@ -404,12 +406,13 @@ public final class SimulatedPlayerAudit {
                             tntFallRegistered,
                             roundsRegistered,
                             kitEvoRegistered,
+                            gunGameRegistered,
                             arcadeMgr.getGames().size(),
                             conn.encodeErrors);
                     if (simPlayer.level() != vl || !hasSpeed || !hasJump || !bbsCured || !clearWeather
                             || !arbalistRegistered || !ffaRegistered || !pitRegistered
                             || !advHuntRegistered || !manhuntRegistered || !tntFallRegistered
-                            || !roundsRegistered || !kitEvoRegistered || !twelveGamesOk
+                            || !roundsRegistered || !kitEvoRegistered || !gunGameRegistered || !thirteenGamesOk
                             || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
@@ -4101,6 +4104,98 @@ public final class SimulatedPlayerAudit {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] KIT EVOLUTION FFA LIVE verification failed!");
                         failedChecks++;
                     }
+                    clickMenuSlot(server, "gungame", 24);
+                    transition(Stage.GUN_GAME_JOIN);
+                }
+            }
+            case GUN_GAME_JOIN -> {
+                ServerLevel ggLvl = FinlandiaWorlds.getDimensionLevel(server, FinlandiaWorlds.GUN_GAME_DIMENSION);
+                var gg = FinlandiaMod.getArcadeManager().getGunGame();
+                ChunkPos sp = chunkOf(new BlockPos(0, io.github.landrcy.finlandia.gungame.GunGameArenaBuilder.ORIGIN_Y + 20, 0));
+                if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("Gun Game (Timberbasin Hollow)", ggLvl, sp);
+                    int oy = io.github.landrcy.finlandia.gungame.GunGameArenaBuilder.ORIGIN_Y;
+                    boolean arenaOk = simPlayer.level() == ggLvl
+                            && gg.getState() == io.github.landrcy.finlandia.gungame.GunGame.State.LOBBY
+                            && !ggLvl.getBlockState(new BlockPos(0, oy + 20, 0)).isAir()
+                            && !ggLvl.getBlockState(new BlockPos(0, oy + 24, -7)).isAir()
+                            && ggLvl.getBlockState(new BlockPos(0, oy + 20, -29)).is(Blocks.EMERALD_BLOCK);
+
+                    // Start Pistol FFA & tick 3s countdown -> PLAYING with loaded SA-35 Hi-Power 9mm
+                    boolean started = gg.startFromLobby(simPlayer, server);
+                    for (int t = 0; t < 65; t++) {
+                        gg.tick(server);
+                    }
+                    ItemStack pistol = simPlayer.getInventory().getItem(0);
+                    var sa35 = io.github.landrcy.finlandia.gungame.FinlandiaItems.SA35_PISTOL;
+                    boolean equippedOk = started
+                            && gg.getState() == io.github.landrcy.finlandia.gungame.GunGame.State.PLAYING
+                            && pistol.is(sa35)
+                            && sa35.getAmmo(pistol) == io.github.landrcy.finlandia.gungame.Sa35PistolItem.MAX_AMMO;
+
+                    // Live Pistol Troubleshooting Audit: spawn test target 5 blocks straight ahead on bridge,
+                    // verify 2 rapid back-to-back body shots BOTH deal damage (zero vanilla 10-tick i-frame swallow!),
+                    // then verify headshot kills cleanly + tactical reload restores 15/15 mag!
+                    simPlayer.teleportTo(ggLvl, 0.5, oy + 21.02, -2.5, Set.of(), 0.0f, 0.0f, true);
+                    var dummy = EntityTypes.ZOMBIE.create(ggLvl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                    boolean rapidFireOk = false;
+                    boolean headshotKillOk = false;
+                    boolean reloadOk = false;
+                    if (dummy != null) {
+                        dummy.setPos(0.5, oy + 21.0, 2.5);
+                        dummy.setNoAi(true);
+                        dummy.setHealth(20.0f);
+                        boolean dummyAdded = ggLvl.addFreshEntity(dummy);
+
+                        // Aim at torso (+0.85m above feet, simPlayer eye is +1.62m -> slight pitch down ~8.8 deg)
+                        simPlayer.setYRot(0.0f);
+                        simPlayer.setXRot(8.8f);
+                        Vec3 dbgEye = simPlayer.getEyePosition();
+                        Vec3 dbgLook = simPlayer.getLookAngle();
+                        var dbgBlock = ggLvl.clip(new net.minecraft.world.level.ClipContext(
+                                dbgEye, dbgEye.add(dbgLook.scale(64.0)),
+                                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                                net.minecraft.world.level.ClipContext.Fluid.NONE, simPlayer));
+                        int dbgEnts = ggLvl.getEntities(simPlayer,
+                                simPlayer.getBoundingBox().expandTowards(dbgLook.scale(64.0)).inflate(1.0),
+                                e -> !e.isSpectator() && e.isPickable() && e != simPlayer && e.isAlive()).size();
+
+                        sa35.performServerShot(ggLvl, simPlayer, pistol, InteractionHand.MAIN_HAND);
+                        float hpAfter1 = dummy.getHealth();
+                        sa35.performServerShot(ggLvl, simPlayer, pistol, InteractionHand.MAIN_HAND);
+                        float hpAfter2 = dummy.getHealth();
+                        int ammoAfter2 = sa35.getAmmo(pistol);
+                        // Zombie has 2 innate armor (~5.52 dmg per 6.0 body shot -> ~14.48 then ~8.96 HP)
+                        rapidFireOk = (hpAfter1 <= 15.0f)
+                                && (hpAfter2 <= 9.5f)
+                                && (hpAfter2 < hpAfter1 - 4.0f)
+                                && ammoAfter2 == 13
+                                && io.github.landrcy.finlandia.gungame.FinlandiaGunItem.getShotSeq(pistol) == 2;
+
+                        // Aim at head (+1.68m above feet -> pitch ~ -0.7 deg) -> 10.0 headshot damage (~9.2 after armor) kills remaining ~8.96 HP!
+                        simPlayer.setXRot(-0.7f);
+                        sa35.performServerShot(ggLvl, simPlayer, pistol, InteractionHand.MAIN_HAND);
+                        headshotKillOk = !dummy.isAlive() && sa35.getAmmo(pistol) == 12;
+                        if (dummy.isAlive()) {
+                            dummy.discard();
+                        }
+
+                        // Tactical reload restores 15/15 and increments reload_seq
+                        sa35.performReload(ggLvl, simPlayer, pistol);
+                        reloadOk = sa35.getAmmo(pistol) == 15
+                                && simPlayer.getCooldowns().isOnCooldown(pistol)
+                                && io.github.landrcy.finlandia.gungame.FinlandiaGunItem.getReloadSeq(pistol) == 1;
+
+                        FinlandiaMod.LOGGER.info(
+                                "[VERIFY-SIM] GUN GAME LIVE (Timberbasin Hollow + SA-35) => arena={}, equipped15={}, rapidFireNoIframeDrop={}(hp1={},hp2={},ammo2={},added={},ents={},eye={},look={},blkHit={}:{}), headshotKill={}, reload={}",
+                                arenaOk, equippedOk, rapidFireOk, String.format("%.2f", hpAfter1), String.format("%.2f", hpAfter2),
+                                ammoAfter2, dummyAdded, dbgEnts, dbgEye, dbgLook, dbgBlock.getType(), dbgBlock.getLocation(),
+                                headshotKillOk, reloadOk);
+                    }
+                    if (!arenaOk || !equippedOk || !rapidFireOk || !headshotKillOk || !reloadOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] GUN GAME LIVE verification failed!");
+                        failedChecks++;
+                    }
                     clickMenuSlot(server, "survival", 47);
                     transition(Stage.SURVIVAL_JOIN);
                 }
@@ -4163,7 +4258,7 @@ public final class SimulatedPlayerAudit {
                     server.getPlayerList().remove(simPlayer);
                     if (channel != null) channel.close();
                     transition(Stage.DONE);
-                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 12-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt + TNT Fall + ROUNDS + Kit Evolution FFA) + Hub + Survival simulated-player audit! failedChecks={}",
+                    FinlandiaMod.LOGGER.info("[VERIFY-SIM] Completed full 13-game (Arbalist + Makers Wars II + Pillars + SkyWars + Bed Wars + FFA + The Pit + Advancement Hunters + Manhunt + TNT Fall + ROUNDS + Kit Evolution FFA + Gun Game) + Hub + Survival simulated-player audit! failedChecks={}",
                             failedChecks);
                 }
             }

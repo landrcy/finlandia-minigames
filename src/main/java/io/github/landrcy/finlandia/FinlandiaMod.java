@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.8.20 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.9.0 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.8.20");
+                .orElse("5.9.0");
     }
 
     public static Identifier id(String path) {
@@ -72,8 +72,9 @@ public final class FinlandiaMod implements ModInitializer {
         LOGGER.info("Initializing • {} • Minigames v{} ({} games)",
                 SERVER_NAME, getModVersion(), ARCADE.getGames().size());
 
-        // 0. Register Custom Blocks & Items (Nothing Block border + Lucky Block)
+        // 0. Register Custom Blocks & Items (Nothing Block, Lucky Block, Defense Blocks, & Gun Game Weapons)
         FinlandiaBlocks.register();
+        io.github.landrcy.finlandia.gungame.FinlandiaItems.register();
 
         // 1. Register Server <-> Client Networking Payloads (HUD Sync + ROUNDS Card Picker)
         PayloadTypeRegistry.clientboundPlay().register(ServerHudSyncPayload.TYPE, ServerHudSyncPayload.CODEC);
@@ -151,6 +152,11 @@ public final class FinlandiaMod implements ModInitializer {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
                 if (level.isClientSide() && io.github.landrcy.finlandia.rounds.RoundsGame.isPearlboundPearl(player.getItemInHand(hand))) {
                     return InteractionResult.SUCCESS;
+                }
+                if (level.isClientSide()
+                        && io.github.landrcy.finlandia.gungame.FinlandiaGunItem.isGun(player.getItemInHand(hand))
+                        && level.getBlockState(hitResult.getBlockPos()).is(net.minecraft.world.level.block.Blocks.BARREL)) {
+                    return player.getItemInHand(hand).getItem().use(level, player, hand);
                 }
                 return InteractionResult.PASS;
             }

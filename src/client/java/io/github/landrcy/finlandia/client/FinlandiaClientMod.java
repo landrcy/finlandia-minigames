@@ -44,9 +44,17 @@ public final class FinlandiaClientMod implements ClientModInitializer {
                 }
         );
 
+        // Wire 1st-person & 3rd-person firearm animation hooks (0ms local recoil/reload + remote sync)
+        io.github.landrcy.finlandia.gungame.FinlandiaGunItem.registerClientAnimationHooks(
+                GunClientState::triggerLocalShot,
+                GunClientState::triggerLocalReload
+        );
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(GunClientState::tick);
+
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientHudState.reset();
             RoundsScoreHudRenderer.reset();
+            GunClientState.reset();
             io.github.landrcy.finlandia.rounds.RoundsSpiderState.clearClient();
             client.execute(() -> RoundsCardScreen.closeIfOpen(client));
         });

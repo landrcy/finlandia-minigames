@@ -60,6 +60,7 @@ public final class PlayerStateStore {
         resetAttribute(player, Attributes.SAFE_FALL_DISTANCE, 3.0);
         resetAttribute(player, Attributes.STEP_HEIGHT, 0.6);
         resetAttribute(player, Attributes.ARMOR_TOUGHNESS, 0.0);
+        player.refreshDimensions();
         resyncEquipmentAttributes(player);
     }
 

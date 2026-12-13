@@ -1,11 +1,27 @@
-# • finlandia • Minigames Mod (`v5.8.20`)
+# • finlandia • Minigames Mod (`v5.9.0`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks, Always-Available Remove Upgrade Card & 51 Fully Stackable Upgrades including 41 Regular + 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **13 Active Minigames**, **NEW Gun Game (Pistol FFA on Timberbasin Hollow 75×75 Natural Mountain Valley with custom 3D SA-35 Hi-Power 9mm pistol + realistic 1st-person & 3rd-person two-handed holding, recoil, sprint low-ready & reload animations!)**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas + 51 Fully Stackable Upgrades)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.19` → **`5.8.20`**).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.19` → `5.8.20`).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.8.20` → **`5.9.0`**).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.9.0`
+- **NEW MINIGAME: Gun Game — Pistol FFA on Timberbasin Hollow (`13th` Active Minigame!) ([`GunGame`](src/main/java/io/github/landrcy/finlandia/gungame/GunGame.java), [`GunGameArenaBuilder`](src/main/java/io/github/landrcy/finlandia/gungame/GunGameArenaBuilder.java))**:
+  - Dedicated isolated void dimension (`finlandia:gun_game`) featuring a 1:1 procedural build of **Timberbasin Hollow** — a 75×75 circular mountain valley (`R = 37`, 100% vanilla blocks, 0 water leaks, 0 launch pads, persistent foliage) with a central mossy-stone arch bridge, climbable timber Ranger Watchtower (`Y=24`), North walk-through Ranger Log Cabin + Sniper Balcony, West hollow fallen giant redwood + Hunter's Blind, East Mossy Stone Ruin Outpost, South Woodland Tent Camp + campfire ring, 4-way under-brook mine cavern tunnels with 3-block headroom, and **8 equidistant natural-cover FFA spawns (`S1–S8`)**.
+  - Accessible via **Game Selector Menu (Slot 24 — 3D SA-35 Pistol icon)**, `/gungame` (`/gg`), and `/play gungame` (`gun`, `pistol`, `sa35`), with **>50% Auto-Ready**, configurable target score (`10 / 15 / 20 / 30` kills, default `15`), smart farthest-from-enemies instant respawn, 2s spawn protection (drops early when firing), headshot callouts, killstreak announcements, and kill momentum rewards (`+2 ❤` heal + `+5` rounds mag top-up).
+  - Built on an extensible firearm base class ([`FinlandiaGunItem`](src/main/java/io/github/landrcy/finlandia/gungame/FinlandiaGunItem.java)) ready for additional Gun Game weapons!
+- **SA-35 Hi-Power 9mm Pistol Integration & Troubleshooting ([`Sa35PistolItem`](src/main/java/io/github/landrcy/finlandia/gungame/Sa35PistolItem.java), [`FinlandiaItems`](src/main/java/io/github/landrcy/finlandia/gungame/FinlandiaItems.java))**:
+  - Integrated custom 3D model (`finlandia:sa35_pistol`, 36 elements, 128×128 satin texture): 15-round mag, 64-block hitscan, 4-tick semi-auto cadence, `6.0` body damage (`3 ❤`), `10.0` headshot damage (`5 ❤`), `26`-tick tactical reload (`Sneak + Right-Click` or empty-mag click), layered gunshot/hitmarker audio, muzzle flash, smoke tracers, and live ammo bar.
+  - **Troubleshot & Fixed**:
+    1. **MC 26.3 Rapid-Fire I-Frame Fix**: Reset `LivingEntity.damageCooldownTime = 0` before `hurtServer(...)` so rapid 4-tick semi-auto pistol shots never get swallowed by vanilla's 10-tick damage cooldown!
+    2. **Removed Vanilla Sword-Swing**: Returns `InteractionResult.CONSUME` + clamped pitch climb + zero-cooldown guard instead of playing vanilla's awkward downward item swing on every shot.
+    3. **Interactive Cover Fix**: Shooting near Timberbasin Hollow barrels fires cleanly instead of opening barrel GUIs; Gun Game weapons cannot be accidentally dropped (`Q`).
+    4. **Cross-Game Scale Dimension Fix**: Added `player.refreshDimensions()` to `PlayerStateStore.resetPlayerAttributes(...)` so leaving ROUNDS after size perks (`Ant`, `Dwarf`, `Grow Ray`) immediately restores full `1.62m` eye height and hitbox!
+- **Realistic 1st-Person & 3rd-Person Tactical Pistol Animations ([`GunFirstPersonRendererMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/GunFirstPersonRendererMixin.java), [`GunPlayerPoseMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/GunPlayerPoseMixin.java), [`GunClientState`](src/client/java/io/github/landrcy/finlandia/client/GunClientState.java))**:
+  - **3rd-Person (F5 & Multiplayer)**: Two-handed Weaver/Isosceles tactical pistol grip aligned straight along head pitch & yaw, refined palm/grip model alignment (`thirdperson_righthand`/`lefthand`), crouch brace, smooth sprint low-ready carry, visible recoil kick, and 3-phase magazine-swap reload arm choreography synced to all nearby players.
+  - **1st-Person**: Organic breathing sway, tactical crouch sight tightening, smooth sprint low-ready tilt, snappy FPS recoil kickback & muzzle climb, and 3-phase cant/mag-swap/slide-rack reload animation.
 
 ## What's New in `v5.8.20`
 - **ROUNDS — Shrink Ray Nerf + 2 New Size-Bending Upgrades (`51` Active Upgrades!) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:

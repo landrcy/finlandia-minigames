@@ -84,8 +84,9 @@ public final class ProtectedDropMixin {
             return true;
         }
 
-        // 3. FFA Kit-Builder Lobby & Elytra Sky-Drop block item dropping
-        if (arcade.getFfaGame().shouldBlockItemDrop(self.getUUID())) {
+        // 3. FFA Kit-Builder Lobby, Elytra Sky-Drop & Gun Game block item dropping
+        if (arcade.getFfaGame().shouldBlockItemDrop(self.getUUID())
+                || arcade.getGunGame().isParticipant(self.getUUID())) {
             return true;
         }
 
