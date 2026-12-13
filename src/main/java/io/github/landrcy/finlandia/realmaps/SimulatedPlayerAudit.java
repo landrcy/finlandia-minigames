@@ -3877,6 +3877,7 @@ public final class SimulatedPlayerAudit {
                     duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.SKYBOUND, 1);
                     rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
                     boolean angelBombBlindSkyOk = Math.abs(simPlayer.getMaxHealth() - 40.0f) < 0.1f
+                            && simPlayer.hasEffect(MobEffects.INVISIBILITY)
                             && simPlayer.hasEffect(MobEffects.BLINDNESS)
                             && simPlayer.hasEffect(MobEffects.DARKNESS)
                             && simPlayer.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)

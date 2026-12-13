@@ -29,12 +29,14 @@ class RoundsTest {
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(48, active2p.size(), "Exactly 48 active upgrades should be enabled in 2P duels (38 regular + 10 Super Rare)");
+        assertEquals(47, active2p.size(), "Exactly 47 active upgrades should be enabled in 2P duels (37 regular + 10 Super Rare)");
         assertEquals(49, activeFfa.size(), "Exactly 49 active upgrades should be enabled in 3+P FFA (39 regular + 10 Super Rare)");
         assertEquals(10, superRares.size(), "Exactly 10 Super Rare cursed upgrades should exist");
         assertEquals(25, vaulted.size(), "All 25 legacy upgrades should be vaulted");
         assertFalse(active2p.contains(RoundsPerk.RAGE_QUIT), "Rage Quit is FFA-only (3+ players)");
         assertTrue(activeFfa.contains(RoundsPerk.RAGE_QUIT), "Rage Quit must be active in 3+P FFA");
+        assertFalse(active2p.contains(RoundsPerk.VAMPIRE_KILLER), "Vampire is FFA-only (3+ players)");
+        assertTrue(activeFfa.contains(RoundsPerk.VAMPIRE_KILLER), "Vampire must be active in 3+P FFA");
         assertTrue(superRares.containsAll(List.of(
                 RoundsPerk.PEARLBOUND,
                 RoundsPerk.WEEPING_ANGEL,
@@ -235,6 +237,7 @@ class RoundsTest {
             List<RoundsPerk> hand = RoundsPerk.rollDistinctCards(3, rngGate, false, false);
             assertFalse(hand.contains(RoundsPerk.DUPLICATE), "Duplicate must not be offered before owning a card");
             assertFalse(hand.contains(RoundsPerk.RAGE_QUIT), "Rage Quit must not be offered in 2P duels");
+            assertFalse(hand.contains(RoundsPerk.VAMPIRE_KILLER), "Vampire must not be offered in 2P duels");
             for (RoundsPerk p : hand) {
                 totalSlots++;
                 if (p.isSuperRare()) srSeen++;

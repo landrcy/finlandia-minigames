@@ -1,11 +1,20 @@
-# • finlandia • Minigames Mod (`v5.8.18`)
+# • finlandia • Minigames Mod (`v5.8.19`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks, Always-Available Remove Upgrade Card & 49 Fully Stackable Upgrades including 39 Regular + 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.17` → **`5.8.18`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.18` → **`5.8.19`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.19`
+- **ROUNDS — Weeping Angel Rework & Vampire 1v1 Removal ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java))**:
+  - **Weeping Angel**:
+    - Now pulses **Darkness** onto all enemy players for **2 seconds** every **5 seconds** (with Warden heartbeat + Lights Out cue).
+    - While an enemy has **Darkness**, they cannot freeze the Angel — the Angel can move freely at Speed IV!
+    - If an enemy has **Blindness** and cannot see the Angel (beyond Blindness fog range `> 5` blocks, or looking away/obstructed), the Angel can also move freely!
+    - **Always Invisible** permanently throughout the round (armor masked via `InvisiblePlayerArmorMixin` while retaining full defense).
+  - **Vampire (Kill Heal)**: Removed from **1v1s** — now FFA-only (`3+ players`) alongside **Rage Quit**.
 
 ## What's New in `v5.8.18`
 - **ROUNDS — Authentic Player-Model Decoy Clone ([`MannequinAccessor`](src/main/java/io/github/landrcy/finlandia/mixin/MannequinAccessor.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:

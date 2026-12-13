@@ -187,7 +187,7 @@ public enum RoundsPerk {
     VAMPIRE_KILLER(
             "vampire_kill", "Vampire", false, Items.GHAST_TEAR,
             "Feast on every kill",
-            List.of("Each kill/elimination heals you 2 ❤ (4 HP)", "+3s of Speed II after every kill"),
+            List.of("Each kill/elimination heals you 2 ❤ (4 HP)", "+3s of Speed II after every kill", "Only offered in 3+ player matches"),
             List.of()
     ),
     SHRINK_RAY(
@@ -267,8 +267,8 @@ public enum RoundsPerk {
     WEEPING_ANGEL(
             "weeping_angel", "Weeping Angel", false, true, Items.CHISELED_STONE_BRICKS,
             "Don't blink. Strike from the shadows.",
-            List.of("Speed IV & +50% Melee Dmg when unseen", "+4 ❤ Max HP (still attacks when seen!)"),
-            List.of("100% FROZEN in place while an enemy looks at you!")
+            List.of("Always Invisible • Speed IV & +50% Dmg when unseen", "Pulses 2s Darkness on enemies every 5s (move freely!)", "+4 ❤ Max HP (still attacks when seen!)"),
+            List.of("FROZEN in place while an enemy can see you!")
     ),
     GLASS_TITAN(
             "glass_titan", "Glass Titan", false, true, Items.HEAVY_CORE,
@@ -656,7 +656,7 @@ public enum RoundsPerk {
     }
 
     public boolean isFfaOnly() {
-        return this == RAGE_QUIT;
+        return this == RAGE_QUIT || this == VAMPIRE_KILLER;
     }
 
     public static List<RoundsPerk> getActivePerks() {

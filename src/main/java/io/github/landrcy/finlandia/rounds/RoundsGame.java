@@ -3038,6 +3038,9 @@ public final class RoundsGame implements FinlandiaGame {
         if (stats.timeBomb()) {
             player.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 600, 2, true, false, true)); // Speed III
         }
+        if (stats.weepingAngel()) {
+            player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 20 * 600, 0, true, false, true));
+        }
         if (stats.blindFury()) {
             player.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 600, 1, true, false, true)); // Speed II
             player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20 * 600, 0, true, false, true));
@@ -3609,10 +3612,18 @@ public final class RoundsGame implements FinlandiaGame {
             if (observer == null || observer.hasDisconnected() || !observer.isAlive() || observer.level() != level) {
                 continue;
             }
+            // While an enemy has Darkness, they CANNOT freeze the Weeping Angel at all!
+            if (observer.hasEffect(MobEffects.DARKNESS)) {
+                continue;
+            }
             Vec3 obsEye = observer.getEyePosition();
             Vec3 toAngel = angelEye.subtract(obsEye);
             double distSq = toAngel.lengthSqr();
             if (distSq < 1e-4 || distSq > 96.0 * 96.0) continue;
+            // Blindness fog cuts vision down to ~5 blocks — if the blinded enemy can't see the Angel, it can move!
+            if (observer.hasEffect(MobEffects.BLINDNESS) && distSq > 25.0) {
+                continue;
+            }
             Vec3 dirToAngel = toAngel.normalize();
             double dot = observer.getLookAngle().normalize().dot(dirToAngel);
             if (dot < 0.78) continue; // ~38.7 deg half-angle field of view
@@ -3708,8 +3719,35 @@ public final class RoundsGame implements FinlandiaGame {
             }
             d.lastTrackedPos = sp.position();
 
-            // WEEPING ANGEL: Freeze in place when observed by any enemy (STILL CAN ATTACK!), Speed IV & +50% dmg when unseen!
+            // WEEPING ANGEL: Always Invisible + pulses 2s Darkness onto enemies every 5s + Freeze when observed (still attacks!), Speed IV & +50% dmg when unseen!
             if (has(d, RoundsPerk.WEEPING_ANGEL)) {
+                if (!sp.hasEffect(MobEffects.INVISIBILITY)) {
+                    sp.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 20 * 600, 0, true, false, true));
+                }
+                // Every 5 seconds (100 ticks), pulse 2 seconds (40 ticks, +0.5s/extra stack) of Darkness onto every living enemy!
+                if (fightElapsedTicks > 0 && fightElapsedTicks % 100 == 0) {
+                    int waStacks = Math.max(1, stacksOf(d, RoundsPerk.WEEPING_ANGEL));
+                    int darkTicks = 40 + 10 * (waStacks - 1);
+                    boolean pulsedAny = false;
+                    for (DuelistState other : getAliveDuelists()) {
+                        if (other == d || other.eliminatedThisPoint || other.phoenixRebirthing) continue;
+                        ServerPlayer enemy = server.getPlayerList().getPlayer(other.uuid);
+                        if (enemy != null && !enemy.hasDisconnected() && enemy.isAlive() && enemy.level() == level) {
+                            enemy.addEffect(new MobEffectInstance(MobEffects.DARKNESS, darkTicks, 0, false, false, true));
+                            SoundHelper.play(enemy, SoundEvents.WARDEN_HEARTBEAT, 0.9f, 0.8f);
+                            SoundHelper.sendActionBar(enemy,
+                                    Component.literal("🌑 LIGHTS OUT — THE ANGEL MOVES!").withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD));
+                            pulsedAny = true;
+                        }
+                    }
+                    if (pulsedAny) {
+                        SoundHelper.play(sp, SoundEvents.WARDEN_HEARTBEAT, 0.7f, 1.15f);
+                        SoundHelper.sendActionBar(sp,
+                                Component.literal("🌑 LIGHTS OUT (" + String.format(java.util.Locale.US, "%.1f", darkTicks / 20.0) + "s) — STRIKE NOW!")
+                                        .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+                    }
+                }
+
                 boolean observed = isObservedByAnyEnemy(sp, d, level, server);
                 if (observed) {
                     if (!d.weepingFrozen) {
