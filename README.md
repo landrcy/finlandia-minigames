@@ -1,11 +1,26 @@
-# • finlandia • Minigames Mod (`v5.8.6`)
+# • finlandia • Minigames Mod (`v5.8.7`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (18 Custom Arenas: 12 Compact 1v1 Duel Maps + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 25 Equal-Odds Upgrades!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (18 Custom Arenas: 12 Compact 1v1 Duel Maps + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 35 Equal-Odds Upgrades!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.5` → **`5.8.6`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.6` → **`5.8.7`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.7`
+- **ROUNDS — 10 Merged Community Upgrades (`35` Active Equal-Odds Upgrades Total, `34` in 1v1 / `35` in 3+P FFA!) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  - Merged all **10 new ROUNDS perks** + **3 new Mixins** (`RoundsIcyFrictionMixin`, `RoundsShrinkKnockbackMixin`, `RoundsSniperBowMixin`) cleanly into `v5.8.6` while preserving **all 18 ROUNDS arenas (12 1v1 + 6 FFA)**, `>50%` auto-ready, and stay-open map selectors:
+    1. **`Icy`**: Slippery ice movement friction on **every block** (client-synced!) + **12 Ice Blocks** every point (placed ice breaks cleanly with no water).
+    2. **`Last Breath`**: Survive a lethal hit or void fall at **½ ❤ (1 HP)**; **15s** recharge displayed live on your XP bar.
+    3. **`Vampire`**: Every kill heals **2 ❤** and grants **Speed II (3s)**.
+    4. **`Shrink Ray`**: Shrink to **50% size & hitbox** (`0.50×`), but take **3× knockback** from every hit!
+    5. **`Lava Walker`**: Full **fire & lava immunity** plus a short-lived **blazing fire trail** behind you (safely skips flammable blocks & ice).
+    6. **`Rage Quit`** *(3+ Player FFA Only)*: Detonate with **TNT-power explosion** on elimination (zero arena block griefing!).
+    7. **`Sniper`**: Unbreakable **Sniper Rifle** + **3 Arrows** — must draw to **100% charge**; hitting an opponent is an **instant true-damage kill**, missing **kills you instantly**!
+    8. **`Vampire Bite`**: Every melee or arrow hit heals **½ ❤ per stack** (10-tick per-target debounce), with **-50% Max HP**.
+    9. **`Randomize`** *(Instant Card)*: Immediately grants a **random active upgrade card**!
+    10. **`Duplicate`** *(Instant Card — offered once you own ≥1 card)*: Immediately grants a **2nd stack** of a random owned upgrade!
+  - **Thor's Hammer Improvement**: Lightning bonus damage now resolves cleanly on the next server tick via true damage (bypassing hit invulnerability frames) and properly scales knockback with `Shrink Ray`.
 
 ## What's New in `v5.8.6`
 - **ROUNDS — 6 Brand-New Pack 2 1v1 Duel Arenas (12 Total 1v1 Maps + 6 Larger FFA Maps = 18 Custom Arenas!) ([`RoundsMap`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsMap.java), [`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java))**:

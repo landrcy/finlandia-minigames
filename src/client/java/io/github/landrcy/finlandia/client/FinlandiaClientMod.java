@@ -37,6 +37,10 @@ public final class FinlandiaClientMod implements ClientModInitializer {
                             player != null ? player.getUUID() : null,
                             payload.active() && payload.viewerHasSpider()
                     );
+                    io.github.landrcy.finlandia.rounds.RoundsSpiderState.setClientLocalIcy(
+                            player != null ? player.getUUID() : null,
+                            payload.active() && payload.viewerHasIcy()
+                    );
                 }
         );
 

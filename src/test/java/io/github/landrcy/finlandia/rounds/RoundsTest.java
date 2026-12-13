@@ -23,13 +23,17 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas25ActiveAnd26VaultedPerksWithZeroRarities() {
-        assertEquals(51, RoundsPerk.values().length);
-        List<RoundsPerk> active = RoundsPerk.getActivePerks();
+    void deckHas35ActiveAnd26VaultedPerksWithZeroRarities() {
+        assertEquals(61, RoundsPerk.values().length);
+        List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
+        List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(25, active.size(), "Exactly 25 active upgrades should be enabled");
+        assertEquals(34, active2p.size(), "Exactly 34 active upgrades should be enabled in 2P duels");
+        assertEquals(35, activeFfa.size(), "Exactly 35 active upgrades should be enabled in 3+P FFA");
         assertEquals(26, vaulted.size(), "All 26 legacy upgrades should be vaulted");
-        assertTrue(active.containsAll(List.of(
+        assertFalse(active2p.contains(RoundsPerk.RAGE_QUIT), "Rage Quit is FFA-only (3+ players)");
+        assertTrue(activeFfa.contains(RoundsPerk.RAGE_QUIT), "Rage Quit must be active in 3+P FFA");
+        assertTrue(activeFfa.containsAll(List.of(
                 RoundsPerk.PERKS_PACK,
                 RoundsPerk.OLD_FAITHFUL,
                 RoundsPerk.SHARPENED_SWORDS,
@@ -54,7 +58,17 @@ class RoundsTest {
                 RoundsPerk.SWAPPER,
                 RoundsPerk.THORS_HAMMER,
                 RoundsPerk.GIANT_SWORD,
-                RoundsPerk.BOUNCY
+                RoundsPerk.BOUNCY,
+                RoundsPerk.ICY,
+                RoundsPerk.LAST_BREATH,
+                RoundsPerk.VAMPIRE_KILLER,
+                RoundsPerk.SHRINK_RAY,
+                RoundsPerk.LAVA_WALKER,
+                RoundsPerk.RAGE_QUIT,
+                RoundsPerk.SNIPER_SHOT,
+                RoundsPerk.VAMPIRE_BITE,
+                RoundsPerk.RANDOMIZE,
+                RoundsPerk.DUPLICATE
         )));
 
         Set<String> ids = new HashSet<>();
@@ -68,7 +82,7 @@ class RoundsTest {
     }
 
     @Test
-    void allTwentyFiveActiveUpgradesAndOneHeartMinHpFloorWorkCleanly() {
+    void allThirtyFiveActiveUpgradesAndOneHeartMinHpFloorWorkCleanly() {
         // 1. Perks! -> +1 Golden Apple & +8 Wind Charges
         var perks = RoundsPerk.computeStats(Map.of(RoundsPerk.PERKS_PACK, 1), 100);
         assertEquals(1, perks.goldenApples());
@@ -155,6 +169,24 @@ class RoundsTest {
         var bouncy = RoundsPerk.computeStats(Map.of(RoundsPerk.BOUNCY, 1), 100);
         assertEquals(16, bouncy.bouncyBalls());
         assertTrue(bouncy.bouncyPlayer());
+
+        // 26-35. Merged v5.8.7 upgrades: Icy, Last Breath, Vampire, Shrink Ray, Lava Walker, Rage Quit, Sniper, Vampire Bite, Randomize, Duplicate
+        assertTrue(RoundsPerk.computeStats(Map.of(RoundsPerk.ICY, 1), 100).icy());
+        assertTrue(RoundsPerk.computeStats(Map.of(RoundsPerk.LAST_BREATH, 1), 100).lastBreath());
+        assertEquals(0.50, RoundsPerk.computeStats(Map.of(RoundsPerk.SHRINK_RAY, 1), 100).effectiveScale(), 1e-6);
+        assertEquals(10.0, RoundsPerk.computeStats(Map.of(RoundsPerk.VAMPIRE_BITE, 1), 100).effectiveMaxHealth(), 1e-6);
+        assertTrue(RoundsPerk.RAGE_QUIT.isFfaOnly());
+        assertTrue(RoundsPerk.RANDOMIZE.isInstantCard());
+        assertTrue(RoundsPerk.DUPLICATE.isInstantCard());
+        assertFalse(RoundsPerk.SNIPER_SHOT.isInstantCard());
+
+        // Duplicate is never rolled when player owns 0 cards; Rage Quit never rolled in 2P
+        Random rngGate = new Random(123L);
+        for (int i = 0; i < 60; i++) {
+            List<RoundsPerk> hand = RoundsPerk.rollDistinctCards(3, rngGate, false, false);
+            assertFalse(hand.contains(RoundsPerk.DUPLICATE), "Duplicate must not be offered before owning a card");
+            assertFalse(hand.contains(RoundsPerk.RAGE_QUIT), "Rage Quit must not be offered in 2P duels");
+        }
 
         // Stacked health downs floor cleanly at 1 full heart (2.0 HP), never 0!
         var extremeHpDown = RoundsPerk.computeStats(Map.of(

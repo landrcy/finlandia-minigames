@@ -172,6 +172,66 @@ public enum RoundsPerk {
             List.of("+16 Pink Bouncy Balls (3 wall bounces!)", "YOU bounce on landing (zero fall damage!)"),
             List.of()
     ),
+    ICY(
+            "icy", "Icy", false, Items.PACKED_ICE,
+            "The whole arena turns to ice",
+            List.of("Every block is as slippery as ice for YOU", "+12 Ice Blocks every point"),
+            List.of()
+    ),
+    LAST_BREATH(
+            "last_breath", "Last Breath", false, Items.TOTEM_OF_UNDYING,
+            "Cheat death by a heartbeat",
+            List.of("Lethal hit? Survive at ½ ❤ (1 HP) instead", "Recharges every 15 seconds"),
+            List.of()
+    ),
+    VAMPIRE_KILLER(
+            "vampire_kill", "Vampire", false, Items.GHAST_TEAR,
+            "Feast on every kill",
+            List.of("Each kill/elimination heals you 2 ❤ (4 HP)", "+3s of Speed II after every kill"),
+            List.of()
+    ),
+    SHRINK_RAY(
+            "shrink_ray", "Shrink Ray", false, Items.END_ROD,
+            "Small, sneaky... and very bouncy",
+            List.of("You shrink to HALF size (smaller hitbox too)"),
+            List.of("You take 3× knockback")
+    ),
+    LAVA_WALKER(
+            "lava_walker", "Lava Walker", false, Items.LAVA_BUCKET,
+            "Walk through fire",
+            List.of("Immune to fire & lava damage", "Leaves a short-lived fire trail behind you"),
+            List.of()
+    ),
+    RAGE_QUIT(
+            "rage_quit", "Rage Quit", false, Items.GUNPOWDER,
+            "If you go down, everyone goes boom",
+            List.of("On death/elimination: EXPLODE (TNT power)", "Damages & launches nearby players, breaks no blocks", "Only offered in 3+ player matches"),
+            List.of()
+    ),
+    SNIPER_SHOT(
+            "sniper_shot", "Sniper", false, Items.SPYGLASS,
+            "One shot. One kill. Don't miss.",
+            List.of("Sniper Rifle: only fires at FULL charge", "A full-charge hit kills instantly (ignores armor)"),
+            List.of("A full-charge MISS kills YOU instantly")
+    ),
+    VAMPIRE_BITE(
+            "vampire_bite", "Vampire Bite", false, Items.SPIDER_EYE,
+            "Every bite drains a little life",
+            List.of("Every hit on a player heals you ½ ❤ (1 HP)", "Works for melee and arrows"),
+            List.of("-50% Max HP")
+    ),
+    RANDOMIZE(
+            "randomize", "Randomize", false, Items.ENDER_EYE,
+            "Roll the dice on a brand new card",
+            List.of("Instantly grants a RANDOM card", "Never gives Randomize"),
+            List.of()
+    ),
+    DUPLICATE(
+            "duplicate", "Duplicate", false, Items.ECHO_SHARD,
+            "Double up on something you already own",
+            List.of("Instantly gives a 2nd copy of one of your cards", "Only offered once you own a card"),
+            List.of()
+    ),
 
     // === VAULTED UPGRADES (26 legacy upgrades — vaulted) ===
     ARMOR_FORGE(
@@ -401,7 +461,9 @@ public enum RoundsPerk {
             int thorsHammerStacks,
             int giantSwordStacks,
             int bouncyBalls,
-            boolean bouncyPlayer
+            boolean bouncyPlayer,
+            boolean icy,
+            boolean lastBreath
     ) {
         /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! */
         public double effectiveMaxHealth() {
@@ -467,10 +529,22 @@ public enum RoundsPerk {
         return tagline;
     }
 
+    public boolean isInstantCard() {
+        return this == RANDOMIZE || this == DUPLICATE;
+    }
+
+    public boolean isFfaOnly() {
+        return this == RAGE_QUIT;
+    }
+
     public static List<RoundsPerk> getActivePerks() {
+        return getActivePerks(false);
+    }
+
+    public static List<RoundsPerk> getActivePerks(boolean includeFfaOnly) {
         List<RoundsPerk> active = new ArrayList<>();
         for (RoundsPerk p : values()) {
-            if (!p.vaulted) {
+            if (!p.vaulted && (includeFfaOnly || !p.isFfaOnly())) {
                 active.add(p);
             }
         }
@@ -530,7 +604,18 @@ public enum RoundsPerk {
      * for every upgrade (zero rarity weights, zero levels!).
      */
     public static List<RoundsPerk> rollDistinctCards(int count, Random rng) {
-        List<RoundsPerk> pool = getActivePerks();
+        return rollDistinctCards(count, rng, false, false);
+    }
+
+    public static List<RoundsPerk> rollDistinctCards(int count, Random rng, boolean includeFfaOnly) {
+        return rollDistinctCards(count, rng, includeFfaOnly, false);
+    }
+
+    public static List<RoundsPerk> rollDistinctCards(int count, Random rng, boolean includeFfaOnly, boolean canDuplicate) {
+        List<RoundsPerk> pool = getActivePerks(includeFfaOnly);
+        if (!canDuplicate) {
+            pool.remove(DUPLICATE);
+        }
         List<RoundsPerk> picked = new ArrayList<>(Math.min(count, pool.size()));
         for (int k = 0; k < count && !pool.isEmpty(); k++) {
             int idx = rng.nextInt(pool.size());
@@ -612,6 +697,8 @@ public enum RoundsPerk {
         int giantSwordStacks = 0;
         int bouncyBalls = 0;
         boolean bouncyPlayer = false;
+        boolean icy = false;
+        boolean lastBreath = false;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -692,6 +779,14 @@ public enum RoundsPerk {
                     case BOUNCY -> {
                         bouncyBalls += 16;
                         bouncyPlayer = true;
+                    }
+                    case ICY -> icy = true;
+                    case LAST_BREATH -> lastBreath = true;
+                    case SHRINK_RAY -> scale *= 0.50;
+                    case LAVA_WALKER -> fireRes = true;
+                    case VAMPIRE_BITE -> maxHp *= 0.50;
+                    case VAMPIRE_KILLER, RAGE_QUIT, SNIPER_SHOT, RANDOMIZE, DUPLICATE -> {
+                        // Event-driven / kit / instant cards handled in RoundsGame
                     }
                     case ARMOR_FORGE -> armorForge++;
                     case BLADE_SMITH -> swordUpgrades++;
@@ -827,7 +922,8 @@ public enum RoundsPerk {
                 spiderCobwebs, spiderAbility, birdyElytra, birdyFireworks,
                 instantTnt, blastProtBoots, witchsBrewSets, rageBerserkerStacks,
                 doubleJump, ghostVeils, zeroDmgPearls, swapperOrbs,
-                thorsHammerStacks, giantSwordStacks, bouncyBalls, bouncyPlayer
+                thorsHammerStacks, giantSwordStacks, bouncyBalls, bouncyPlayer,
+                icy, lastBreath
         );
     }
 

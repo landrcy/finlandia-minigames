@@ -17,6 +17,7 @@ import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -24,6 +25,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetExperiencePacket;
 import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -32,6 +34,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Unit;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
@@ -66,6 +69,7 @@ import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -80,6 +84,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -176,6 +181,10 @@ public final class RoundsGame implements FinlandiaGame {
         }
     }
 
+    private record CardGrant(RoundsPerk perk, String via) {}
+
+    private record PendingThor(UUID attacker, UUID victim, float amount) {}
+
     public static final class DuelistState {
         public final UUID uuid;
         public String name;
@@ -189,7 +198,7 @@ public final class RoundsGame implements FinlandiaGame {
         public List<RoundsPerk> currentOffer = List.of();
         public int picksRemaining = 0;
 
-        // Per-point runtime state for Phoenix, Randomizer, Birdy, Double Jump, Ghost, Thor's Hammer & Bouncy
+        // Per-point runtime state for Phoenix, Randomizer, Birdy, Double Jump, Ghost, Thor's Hammer, Bouncy & Pack 2 perks
         public int phoenixRevivesRemaining = 0;
         public int phoenixRevivesUsed = 0;
         public boolean phoenixRebirthing = false;
@@ -203,6 +212,11 @@ public final class RoundsGame implements FinlandiaGame {
         public boolean wasAirborne = false;
         public double lastTrackedVy = 0.0;
         public double lastTrackedY = 0.0;
+        public int lastBreathCooldownTicks = 0;
+        public AbstractArrow sniperArrow = null;
+        public long sniperArrowTick = 0L;
+        public String lastGrantNotice = null;
+        public final Map<UUID, Long> biteLastTick = new HashMap<>();
 
         DuelistState(UUID uuid, String name, int side) {
             this.uuid = uuid;
@@ -225,6 +239,18 @@ public final class RoundsGame implements FinlandiaGame {
             this.wasAirborne = false;
             this.lastTrackedVy = 0.0;
             this.lastTrackedY = 0.0;
+            this.lastBreathCooldownTicks = 0;
+            this.sniperArrow = null;
+            this.sniperArrowTick = 0L;
+            this.biteLastTick.clear();
+        }
+
+        public int totalPerkCount() {
+            int total = 0;
+            for (int c : pickedPerks.values()) {
+                total += c;
+            }
+            return total;
         }
 
         public void recordPerk(RoundsPerk perk) {
@@ -265,6 +291,9 @@ public final class RoundsGame implements FinlandiaGame {
     private static final int POINT_PAUSE_TICKS = 50; // 2.5s
     public static final int ROUND_PAUSE_TICKS = 60; // 3.0s smooth celebration before Perk Draft!
     private static final int MATCH_END_TICKS = 6 * 20;
+    private static final int LAST_BREATH_COOLDOWN_TICKS = 15 * 20;
+    private static final int LAVA_FIRE_MAX = 48;
+    private static final String ITEM_SNIPER_BOW = "rounds_sniper_bow";
 
     private static final ChatFormatting[] FIGHTER_CHAT_COLORS = {
             ChatFormatting.AQUA,
@@ -287,6 +316,8 @@ public final class RoundsGame implements FinlandiaGame {
     private final Set<BlockPos> placedWaterSources = new HashSet<>();
     private final Map<BlockPos, BlockState> brokenArenaBlocks = new LinkedHashMap<>();
     private final List<TrackedDemoTnt> activeDemoTnts = new ArrayList<>();
+    private final List<PendingThor> pendingThor = new ArrayList<>();
+    private final Map<BlockPos, Long> lavaFires = new LinkedHashMap<>();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
@@ -312,6 +343,46 @@ public final class RoundsGame implements FinlandiaGame {
     private long tickCount = 0L;
     private boolean applyingExtraDamage = false;
     private UUID pendingCritVictimId = null;
+    private UUID rageExploderId = null;
+
+    private boolean has(DuelistState d, RoundsPerk perk) {
+        return d != null && d.pickedPerks.getOrDefault(perk, 0) > 0;
+    }
+
+    public boolean hasActiveIcy(UUID playerId) {
+        if (playerId == null || (state != State.FIGHTING && state != State.POINT_COUNTDOWN)) {
+            return false;
+        }
+        DuelistState d = getDuelist(playerId);
+        return d != null && !d.eliminatedThisPoint && has(d, RoundsPerk.ICY);
+    }
+
+    public boolean hasShrinkKnockback(UUID playerId) {
+        if (playerId == null || state != State.FIGHTING) {
+            return false;
+        }
+        DuelistState d = getDuelist(playerId);
+        return d != null && !d.eliminatedThisPoint && has(d, RoundsPerk.SHRINK_RAY);
+    }
+
+    public static boolean isSniperBow(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && ITEM_SNIPER_BOW.equals(HubItems.getItemId(stack));
+    }
+
+    private static ItemStack createSniperBow() {
+        ItemStack bow = HubItems.tagged(
+                Items.BOW,
+                ITEM_SNIPER_BOW,
+                Component.literal("Sniper Rifle").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)),
+                List.of(
+                        Component.literal("Fires ONLY at full charge").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("Hit = instant kill").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN)),
+                        Component.literal("Miss = YOU die").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED))
+                )
+        );
+        bow.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        return bow;
+    }
 
     /**
      * Returns true when {@code playerId} is an active ROUNDS fighter with the <b>Spider</b> upgrade
@@ -563,6 +634,7 @@ public final class RoundsGame implements FinlandiaGame {
         }
 
         PlayerStateStore.resetPlayerAttributes(player);
+        resyncExperience(player);
         if (!silent) {
             sharedStates.restore(player, server);
         }
@@ -686,7 +758,13 @@ public final class RoundsGame implements FinlandiaGame {
         if (state != State.FIGHTING || getDuelist(player.getUUID()) == null) {
             return false;
         }
-        return placedRoundBlocks.remove(pos);
+        boolean removed = placedRoundBlocks.remove(pos);
+        if (removed && player.level().getBlockState(pos).is(Blocks.ICE)) {
+            player.level().setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            SoundHelper.play(player, SoundEvents.GLASS_BREAK, 0.6f, 1.3f);
+            return false;
+        }
+        return removed;
     }
 
     private void clearPlacedRoundBlocks(ServerLevel level) {
@@ -696,6 +774,8 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
         activeDemoTnts.clear();
+        clearLavaFires(level);
+        pendingThor.clear();
         if (level == null) {
             placedRoundBlocks.clear();
             placedWaterSources.clear();
@@ -1110,7 +1190,7 @@ public final class RoundsGame implements FinlandiaGame {
         clearPlacedRoundBlocks(level);
         boolean everyoneDrafts = isOpening || settings.getDraftMode() == RoundsSettings.DraftMode.BOTH_PLAYERS || soloPractice;
 
-        List<RoundsPerk> activePool = RoundsPerk.getActivePerks();
+        List<RoundsPerk> activePool = RoundsPerk.getActivePerks(duelists.size() >= 3);
         if (activePool.isEmpty()) {
             beginPointCountdown(server);
             return;
@@ -1120,7 +1200,7 @@ public final class RoundsGame implements FinlandiaGame {
             // In LOSER_ONLY mode, EVERY loser (anyone whose UUID != roundWinnerId) gets to draft perks!
             boolean drafts = everyoneDrafts || (roundWinnerId == null || !roundWinnerId.equals(d.uuid));
             d.picksRemaining = drafts ? settings.getPerksPerDraft() : 0;
-            d.currentOffer = drafts ? RoundsPerk.rollDistinctCards(settings.getCardsOffered(), rng) : List.of();
+            d.currentOffer = drafts ? rollOfferFor(d) : List.of();
 
             ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
             if (sp != null) {
@@ -1258,14 +1338,26 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     private void applyPerkSelection(ServerPlayer player, DuelistState d, RoundsPerk chosen, MinecraftServer server, boolean autoPicked) {
+        RoundsPerk pickedCard = chosen;
+        String via = null;
+        if (pickedCard.isInstantCard()) {
+            CardGrant grant = resolveInstantCard(d, pickedCard);
+            chosen = grant.perk();
+            via = grant.via();
+        }
         d.recordPerk(chosen);
         d.picksRemaining = Math.max(0, d.picksRemaining - 1);
         int stackCount = d.pickedPerks.getOrDefault(chosen, 1);
+
+        notifyInstantGrant(player, d, pickedCard, chosen, via, stackCount);
 
         // Public announcement visible to EVERY player & spectator (no rarity tags!)
         Component pickMsg = Component.literal("✦ ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
                 .append(Component.literal(autoPicked ? " auto-picked " : " picked ").withStyle(ChatFormatting.GRAY))
+                .append(pickedCard != chosen
+                        ? Component.literal(pickedCard.getDisplayName() + " → ").withStyle(ChatFormatting.LIGHT_PURPLE)
+                        : Component.literal(""))
                 .append(Component.literal(chosen.getDisplayName() + (stackCount > 1 ? " (x" + stackCount + ")" : ""))
                         .withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
                 .append(Component.literal("!").withStyle(ChatFormatting.GOLD));
@@ -1276,7 +1368,7 @@ public final class RoundsGame implements FinlandiaGame {
         }
 
         if (d.picksRemaining > 0) {
-            d.currentOffer = RoundsPerk.rollDistinctCards(settings.getCardsOffered(), rng);
+            d.currentOffer = rollOfferFor(d);
             if (player != null) {
                 sendCardOfferTo(player, d, false);
                 sendChatCardFallback(player, d);
@@ -1306,6 +1398,81 @@ public final class RoundsGame implements FinlandiaGame {
         }
     }
 
+    private List<RoundsPerk> rollOfferFor(DuelistState d) {
+        return RoundsPerk.rollDistinctCards(
+                settings.getCardsOffered(),
+                rng,
+                duelists.size() >= 3,
+                d.totalPerkCount() > 0
+        );
+    }
+
+    public List<RoundsPerk> randomizePool(DuelistState d) {
+        List<RoundsPerk> pool = RoundsPerk.getActivePerks(duelists.size() >= 3);
+        pool.remove(RoundsPerk.RANDOMIZE);
+        if (d.totalPerkCount() <= 0) {
+            pool.remove(RoundsPerk.DUPLICATE);
+        }
+        return pool;
+    }
+
+    private RoundsPerk pickToDuplicate(DuelistState d) {
+        List<RoundsPerk> owned = new ArrayList<>();
+        for (var entry : d.pickedPerks.entrySet()) {
+            if (entry.getValue() > 0 && !entry.getKey().isInstantCard()) {
+                owned.add(entry.getKey());
+            }
+        }
+        return owned.isEmpty() ? null : owned.get(rng.nextInt(owned.size()));
+    }
+
+    private CardGrant resolveInstantCard(DuelistState d, RoundsPerk card) {
+        if (card == RoundsPerk.RANDOMIZE) {
+            List<RoundsPerk> pool = randomizePool(d);
+            RoundsPerk rolled = pool.get(rng.nextInt(pool.size()));
+            if (rolled != RoundsPerk.DUPLICATE) {
+                return new CardGrant(rolled, "Randomize");
+            }
+            card = RoundsPerk.DUPLICATE;
+        }
+        RoundsPerk dup = pickToDuplicate(d);
+        if (dup != null) {
+            return new CardGrant(dup, "Duplicate");
+        }
+        List<RoundsPerk> fallback = randomizePool(d);
+        fallback.remove(RoundsPerk.DUPLICATE);
+        return new CardGrant(
+                fallback.get(rng.nextInt(fallback.size())),
+                "Duplicate (nothing to copy, random card instead)"
+        );
+    }
+
+    private void notifyInstantGrant(
+            ServerPlayer player,
+            DuelistState d,
+            RoundsPerk pickedCard,
+            RoundsPerk granted,
+            String via,
+            int stackCount
+    ) {
+        if (!pickedCard.isInstantCard()) return;
+        String suffix = stackCount > 1 ? " (x" + stackCount + ")" : "";
+        String notice = (pickedCard == RoundsPerk.RANDOMIZE ? "🎲 Randomize gave you: " : "➕ Duplicate copied: ")
+                + granted.getDisplayName() + suffix;
+        if (via != null && via.startsWith("Duplicate")) {
+            if (pickedCard == RoundsPerk.RANDOMIZE) {
+                notice = "🎲 Randomize → Duplicate copied: " + granted.getDisplayName() + " (x" + stackCount + ")";
+            } else if (via.length() > "Duplicate".length()) {
+                notice = "➕ Duplicate had nothing to copy — gave you: " + granted.getDisplayName();
+            }
+        }
+        d.lastGrantNotice = notice;
+        if (player != null) {
+            player.sendSystemMessage(Component.literal(notice).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+            SoundHelper.sendActionBar(player, Component.literal(notice).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+        }
+    }
+
     private boolean allPicksDone() {
         for (DuelistState d : activeDuelists()) {
             if (d.picksRemaining > 0) return false;
@@ -1329,6 +1496,7 @@ public final class RoundsGame implements FinlandiaGame {
                 equipDuelistForPoint(sp, d, level);
                 teleportDuelistToSpawn(sp, d, level);
                 syncPlayerAttributesAndDimensions(sp, server);
+                pushLastBreathBar(sp, d);
             }
         }
 
@@ -1609,6 +1777,16 @@ public final class RoundsGame implements FinlandiaGame {
                     Component.literal("Web Cleaner").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
             slot = giveNextSlot(player, slot, water);
         }
+        if (stats.icy()) {
+            ItemStack ice = new ItemStack(Items.ICE, 12);
+            ice.set(DataComponents.CUSTOM_NAME,
+                    Component.literal("Ice Block").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)));
+            slot = giveNextSlot(player, slot, ice);
+        }
+        if (has(d, RoundsPerk.SNIPER_SHOT)) {
+            slot = giveNextSlot(player, slot, createSniperBow());
+            player.getInventory().add(new ItemStack(Items.ARROW, 3));
+        }
 
         // 10. Apply multiplicative & flat attributes (including FIXED Attributes.SCALE!)
         setAttr(player, Attributes.MAX_HEALTH, stats.effectiveMaxHealth());
@@ -1830,13 +2008,30 @@ public final class RoundsGame implements FinlandiaGame {
             return false;
         }
         DuelistState victimState = getDuelist(victim.getUUID());
-        if (victimState == null || victimState.phoenixRebirthing) {
-            return false; // Spectators & Phoenix-rebirthing players cannot take damage
+        if (victimState == null || victimState.phoenixRebirthing || victimState.eliminatedThisPoint) {
+            return false; // Spectators, eliminated & Phoenix-rebirthing players cannot take damage
         }
-        if (source.getEntity() instanceof ServerPlayer atk) {
-            DuelistState atkState = getDuelist(atk.getUUID());
-            if (atkState != null && atkState.phoenixRebirthing) {
+        // SNIPER: Full-charge Sniper Rifle arrow kills instantly (ignores armor)!
+        if (source.getDirectEntity() instanceof AbstractArrow arrow
+                && arrow.entityTags().contains("rounds_sniper")
+                && arrow.getOwner() instanceof ServerPlayer shooter
+                && !shooter.getUUID().equals(victim.getUUID())) {
+            DuelistState shooterState = getDuelist(shooter.getUUID());
+            if (shooterState != null && !shooterState.eliminatedThisPoint
+                    && !shooterState.phoenixRebirthing && shooterState.sniperArrow == arrow) {
+                resolveSniperHit(shooter, shooterState, victim, arrow);
                 return false;
+            }
+        }
+        if (source.getEntity() instanceof ServerPlayer atk && !atk.getUUID().equals(victim.getUUID())) {
+            DuelistState atkState = getDuelist(atk.getUUID());
+            if (atkState != null) {
+                if (atkState.phoenixRebirthing) {
+                    return false;
+                }
+                if (atkState.eliminatedThisPoint && !atk.getUUID().equals(rageExploderId)) {
+                    return false;
+                }
             }
         }
         RoundsPerk.ComputedStats vicStatsPre = RoundsPerk.computeStats(victimState.pickedPerks, settings.getPerkStrengthPercent());
@@ -1846,6 +2041,10 @@ public final class RoundsGame implements FinlandiaGame {
         }
         if (source.is(DamageTypes.ENDER_PEARL) && vicStatsPre.zeroDmgPearls() > 0) {
             return false; // Blink: ZERO Ender Pearl teleport damage!
+        }
+        if (source.is(DamageTypeTags.IS_FIRE) && has(victimState, RoundsPerk.LAVA_WALKER)) {
+            victim.clearFire();
+            return false; // Lava Walker: 100% fire & lava immunity!
         }
         if (applyingExtraDamage || amount <= 0.0f) {
             return true;
@@ -1857,7 +2056,7 @@ public final class RoundsGame implements FinlandiaGame {
         Entity attackerEntity = source.getEntity();
         if (attackerEntity instanceof ServerPlayer attacker && !attacker.getUUID().equals(victim.getUUID())) {
             DuelistState atkState = getDuelist(attacker.getUUID());
-            if (atkState != null) {
+            if (atkState != null && !atkState.eliminatedThisPoint) {
                 // Ghost Veil breaks immediately when the ghost attacks!
                 if (atkState.ghostTicksRemaining > 0) {
                     breakGhostVeil(attacker, atkState);
@@ -1895,7 +2094,7 @@ public final class RoundsGame implements FinlandiaGame {
             SoundHelper.sendActionBar(attacker, Component.literal("✦ CRITICAL STRIKE!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         }
 
-        // Thor's Hammer: every 4th melee hit calls down a visual Lightning Bolt (+2 hearts bonus dmg & KB, zero arena fire!)
+        // Thor's Hammer: every 4th melee hit calls down a visual Lightning Bolt (+2 hearts true bonus dmg queued cleanly + KB!)
         if (!isProjectile && atkStats.thorsHammerStacks() > 0 && victim.isAlive()) {
             atkState.thorHitCounter++;
             if (atkState.thorHitCounter % 4 == 0) {
@@ -1909,18 +2108,14 @@ public final class RoundsGame implements FinlandiaGame {
                         SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 0.65f, 1.25f);
                 SoundHelper.sendActionBar(attacker, Component.literal("⚡ THOR'S LIGHTNING!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
                 float bonusDmg = 4.0f * atkStats.thorsHammerStacks();
-                applyingExtraDamage = true;
-                try {
-                    victim.hurtServer(level, level.damageSources().lightningBolt(), bonusDmg);
-                } finally {
-                    applyingExtraDamage = false;
-                }
+                pendingThor.add(new PendingThor(attacker.getUUID(), victim.getUUID(), bonusDmg));
                 if (state == State.FIGHTING && victim.isAlive()) {
                     Vec3 away = victim.position().subtract(attacker.position());
                     double hLen = Math.hypot(away.x, away.z);
                     double nx = hLen > 1e-4 ? away.x / hLen : 0.0;
                     double nz = hLen > 1e-4 ? away.z / hLen : 0.0;
-                    victim.setDeltaMovement(nx * 0.55, 0.42, nz * 0.55);
+                    double kbMult = hasShrinkKnockback(victim.getUUID()) ? 3.0 : 1.0;
+                    victim.setDeltaMovement(nx * 0.55 * kbMult, 0.42, nz * 0.55 * kbMult);
                     victim.syncVelocity = true;
                     if (victim.connection != null) {
                         victim.connection.send(new ClientboundSetEntityMotionPacket(victim));
@@ -1929,7 +2124,19 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
 
-        // Vampire lifesteal (melee)
+        // Vampire Bite: every hit (melee or arrow) heals ½ ❤ (1 HP) per stack (10-tick per-target debounce)
+        int biteStacks = atkState.pickedPerks.getOrDefault(RoundsPerk.VAMPIRE_BITE, 0);
+        if (biteStacks > 0 && !attacker.getUUID().equals(victim.getUUID())) {
+            Long lastTick = atkState.biteLastTick.get(victim.getUUID());
+            if (lastTick == null || tickCount - lastTick >= 10L) {
+                atkState.biteLastTick.put(victim.getUUID(), tickCount);
+                attacker.heal(1.0f * biteStacks);
+                level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, attacker.getX(), attacker.getY() + 1.4, attacker.getZ(), 1, 0.2, 0.1, 0.2, 0.0);
+                level.sendParticles(ParticleTypes.HEART, attacker.getX(), attacker.getY() + 1.7, attacker.getZ(), 1, 0.25, 0.2, 0.25, 0.0);
+            }
+        }
+
+        // Legacy Vampire lifesteal (melee)
         if (!isProjectile && atkStats.lifestealFraction() > 0.0) {
             float heal = (float) (dealtDamage * atkStats.lifestealFraction());
             if (heal > 0.05f) {
@@ -1973,13 +2180,21 @@ public final class RoundsGame implements FinlandiaGame {
             victim.setHealth(victim.getMaxHealth());
             return false;
         }
+        // LAST BREATH: Survive a lethal hit at ½ ❤ (1 HP) with a 15-second recharge!
+        if (has(loser, RoundsPerk.LAST_BREATH) && loser.lastBreathCooldownTicks <= 0) {
+            triggerLastBreath(victim, loser);
+            return false;
+        }
         // PHOENIX UPGRADE: Explode into blazing particles -> converge back together -> rebirth explosion at 50% less Max HP!
         if (loser.phoenixRevivesRemaining > 0) {
             startPhoenixRebirth(victim, loser, victim.position(), victim.level(), victim.level().getServer());
             return false;
         }
 
-        handleFighterElimination(victim, loser, victim.level(), victim.level().getServer());
+        ServerPlayer killer = (source.getEntity() instanceof ServerPlayer atk && !atk.getUUID().equals(victim.getUUID()))
+                ? atk
+                : null;
+        handleFighterElimination(victim, loser, victim.level(), victim.level().getServer(), killer, victim.position());
         return false; // Never show vanilla death screen in ROUNDS!
     }
 
@@ -1987,11 +2202,21 @@ public final class RoundsGame implements FinlandiaGame {
      * Eliminates {@code loser} from the current point (blasting them into VFX shards and sending them
      * to the overhead glass deck). In 3+ player FFA, the fight continues until only ONE survivor remains!
      */
-    private void handleFighterElimination(ServerPlayer victim, DuelistState loser, ServerLevel level, MinecraftServer server) {
+    private void handleFighterElimination(
+            ServerPlayer victim,
+            DuelistState loser,
+            ServerLevel level,
+            MinecraftServer server,
+            ServerPlayer killer,
+            Vec3 deathPos
+    ) {
         if (loser == null || loser.eliminatedThisPoint || state != State.FIGHTING) {
             return;
         }
         loser.eliminatedThisPoint = true;
+        if (killer != null) {
+            creditKill(killer);
+        }
         spawnShatterVfxShards(level, victim, loser.side);
         if (victim != null) {
             victim.setHealth(victim.getMaxHealth());
@@ -2002,8 +2227,17 @@ public final class RoundsGame implements FinlandiaGame {
             victim.getAbilities().flying = false;
             victim.onUpdateAbilities();
             victim.setGameMode(GameType.ADVENTURE);
+            resyncExperience(victim);
             if (builtArena != null) {
                 teleport(victim, level, builtArena.lobbySpawn(), 0.0f, 35.0f);
+            }
+        }
+
+        // RAGE QUIT (3+ player FFA only): explode at death position with TNT power (breaks no blocks)!
+        if (duelists.size() >= 3 && has(loser, RoundsPerk.RAGE_QUIT) && victim != null && deathPos != null) {
+            rageQuitExplosion(victim, loser, server, deathPos);
+            if (state != State.FIGHTING) {
+                return;
             }
         }
 
@@ -2025,6 +2259,212 @@ public final class RoundsGame implements FinlandiaGame {
             syncRoundsScoreHud(server);
             FinlandiaMod.getArcadeManager().syncHudToAll(server);
         }
+    }
+
+    private void applyTrueDamage(ServerLevel level, ServerPlayer victim, float amount, DamageSource source) {
+        if (state != State.FIGHTING || amount <= 0.0f || !victim.isAlive()) return;
+        DuelistState d = getDuelist(victim.getUUID());
+        if (d == null || d.eliminatedThisPoint || d.phoenixRebirthing) return;
+        level.broadcastEntityEvent(victim, (byte) 2);
+        float nextHp = victim.getHealth() - amount;
+        if (nextHp > 0.0f) {
+            victim.setHealth(nextHp);
+        } else {
+            victim.setHealth(0.5f);
+            onAllowDeath(victim, source, amount);
+        }
+    }
+
+    private void triggerLastBreath(ServerPlayer player, DuelistState d) {
+        d.lastBreathCooldownTicks = LAST_BREATH_COOLDOWN_TICKS;
+        player.setHealth(Math.min(1.0f, player.getMaxHealth()));
+        player.clearFire();
+        player.fallDistance = 0.0;
+        ServerLevel level = player.level();
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY(0.5), player.getZ(), 30, 0.4, 0.7, 0.4, 0.35);
+        level.sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.9, player.getZ(), 3, 0.25, 0.1, 0.25, 0.0);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.8f, 1.7f);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.2f, 0.9f);
+        SoundHelper.sendActionBar(player,
+                Component.literal("♥ LAST BREATH! You cling on at ½ ❤ — recharges in 15s").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+        MinecraftServer server = level.getServer();
+        if (server != null) {
+            broadcast(server, Component.literal("♥ ").withStyle(ChatFormatting.RED)
+                    .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
+                    .append(Component.literal(" cheated death with Last Breath!").withStyle(ChatFormatting.GRAY)));
+        }
+        pushLastBreathBar(player, d);
+    }
+
+    private void pushLastBreathBar(ServerPlayer player, DuelistState d) {
+        if (player == null || player.connection == null) return;
+        if (!has(d, RoundsPerk.LAST_BREATH)) {
+            resyncExperience(player);
+            return;
+        }
+        int cd = d.lastBreathCooldownTicks;
+        float progress = cd <= 0 ? 1.0f : Math.max(0.0f, Math.min(1.0f, 1.0f - (cd / (float) LAST_BREATH_COOLDOWN_TICKS)));
+        int sec = cd <= 0 ? 0 : (cd + 19) / 20;
+        player.connection.send(new ClientboundSetExperiencePacket(progress, 0, sec));
+    }
+
+    private void resyncExperience(ServerPlayer player) {
+        if (player == null || player.connection == null) return;
+        player.connection.send(new ClientboundSetExperiencePacket(
+                player.experienceProgress,
+                player.totalExperience,
+                player.experienceLevel
+        ));
+    }
+
+    private void creditKill(ServerPlayer killer) {
+        if (state != State.FIGHTING || killer == null || !killer.isAlive()) return;
+        DuelistState kd = getDuelist(killer.getUUID());
+        if (kd == null || kd.eliminatedThisPoint || !has(kd, RoundsPerk.VAMPIRE_KILLER)) return;
+        killer.heal(4.0f);
+        killer.addEffect(new MobEffectInstance(MobEffects.SPEED, 60, 1, true, true, true));
+        ServerLevel level = killer.level();
+        level.sendParticles(ParticleTypes.HEART, killer.getX(), killer.getY() + 1.6, killer.getZ(), 8, 0.35, 0.3, 0.35, 0.0);
+        SoundHelper.play(killer, SoundEvents.PLAYER_LEVELUP, 0.5f, 1.6f);
+        SoundHelper.sendActionBar(killer,
+                Component.literal("🩸 Vampire feast! +2 ❤ & Speed II").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
+    }
+
+    private void rageQuitExplosion(ServerPlayer victim, DuelistState d, MinecraftServer server, Vec3 pos) {
+        ServerLevel level = resolveLevel(server);
+        if (level == null) return;
+        broadcast(server, Component.literal("💥 ").withStyle(ChatFormatting.RED)
+                .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
+                .append(Component.literal(" RAGE QUIT!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
+        rageExploderId = victim.getUUID();
+        try {
+            level.explode(victim, pos.x, pos.y + 0.5, pos.z, 4.0f, Level.ExplosionInteraction.NONE);
+        } finally {
+            rageExploderId = null;
+        }
+    }
+
+    private void resolveSniperHit(ServerPlayer shooter, DuelistState shooterState, ServerPlayer victim, AbstractArrow arrow) {
+        shooterState.sniperArrow = null;
+        ServerLevel level = victim.level();
+        DamageSource ds = level.damageSources().arrow(arrow, shooter);
+        arrow.discard();
+        level.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY(0.5), victim.getZ(), 25, 0.3, 0.5, 0.3, 0.4);
+        SoundHelper.play(shooter, SoundEvents.PLAYER_LEVELUP, 0.7f, 2.0f);
+        SoundHelper.sendActionBar(shooter, Component.literal("🎯 SNIPED!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        applyTrueDamage(level, victim, victim.getHealth() + 1.0f, ds);
+    }
+
+    private boolean tickNewCards(MinecraftServer server, ServerLevel level) {
+        if (!pendingThor.isEmpty()) {
+            List<PendingThor> batch = new ArrayList<>(pendingThor);
+            pendingThor.clear();
+            for (PendingThor pt : batch) {
+                ServerPlayer atk = server.getPlayerList().getPlayer(pt.attacker());
+                ServerPlayer vic = server.getPlayerList().getPlayer(pt.victim());
+                if (atk != null && vic != null && state == State.FIGHTING) {
+                    applyTrueDamage(level, vic, pt.amount(), level.damageSources().playerAttack(atk));
+                }
+            }
+            if (state != State.FIGHTING) return true;
+        }
+
+        for (DuelistState d : new ArrayList<>(getAliveDuelists())) {
+            ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
+            if (d.eliminatedThisPoint || sp == null || sp.hasDisconnected()) continue;
+
+            // Last Breath cooldown recharge + XP bar sync
+            if (d.lastBreathCooldownTicks > 0) {
+                d.lastBreathCooldownTicks--;
+                if (d.lastBreathCooldownTicks == 0) {
+                    SoundHelper.play(sp, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.4f);
+                    SoundHelper.sendActionBar(sp, Component.literal("♥ Last Breath recharged").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+                }
+                if (d.lastBreathCooldownTicks % 5 == 0) {
+                    pushLastBreathBar(sp, d);
+                }
+            }
+
+            if (d.phoenixRebirthing) continue;
+
+            // Lava Walker: fire immunity + short-lived fire trail
+            if (has(d, RoundsPerk.LAVA_WALKER)) {
+                if (!sp.hasEffect(MobEffects.FIRE_RESISTANCE)) {
+                    sp.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 20 * 600, 0, true, false, true));
+                }
+                if (sp.isInLava() || sp.isOnFire()) {
+                    sp.clearFire();
+                }
+                if (tickCount % 3L == 0L && sp.onGround()) {
+                    placeLavaFire(level, sp.blockPosition());
+                }
+            }
+
+            // Sniper: detect missed shot -> instant self-death!
+            AbstractArrow sa = d.sniperArrow;
+            if (sa != null) {
+                boolean dead = sa.isRemoved() || !sa.isAlive();
+                boolean inGround = ((AbstractArrowAccessor) sa).finlandia$isInGround();
+                boolean inVoid = builtArena != null && sa.getY() < builtArena.voidDeathY();
+                boolean expired = (tickCount - d.sniperArrowTick) > 200L;
+                if (dead || inGround || inVoid || expired) {
+                    d.sniperArrow = null;
+                    if (!sa.isRemoved()) sa.discard();
+                    broadcast(server, Component.literal("🎯 ").withStyle(ChatFormatting.GOLD)
+                            .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
+                            .append(Component.literal(" missed their Sniper shot and paid with their life!").withStyle(ChatFormatting.GRAY)));
+                    handleFighterElimination(sp, d, level, server, null, sp.position());
+                    if (state != State.FIGHTING) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void placeLavaFire(ServerLevel level, BlockPos pos) {
+        if (lavaFires.size() >= LAVA_FIRE_MAX || builtArena == null || lavaFires.containsKey(pos)) return;
+        BlockState at = level.getBlockState(pos);
+        BlockState below = level.getBlockState(pos.below());
+        if (!at.isAir() || !below.isFaceSturdy(level, pos.below(), Direction.UP) || below.is(Blocks.ICE)) {
+            return;
+        }
+        // Never ignite flammable blocks (wool/wood/leaves) near the trail!
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 2; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (level.getBlockState(pos.offset(dx, dy, dz)).ignitedByLava()) {
+                        return;
+                    }
+                }
+            }
+        }
+        level.setBlock(pos, Blocks.FIRE.defaultBlockState(), Block.UPDATE_ALL);
+        lavaFires.put(pos.immutable(), tickCount + 50L + rng.nextInt(30));
+    }
+
+    private void tickLavaFires(ServerLevel level) {
+        if (lavaFires.isEmpty() || level == null) return;
+        Iterator<Map.Entry<BlockPos, Long>> it = lavaFires.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            if (!level.getBlockState(entry.getKey()).is(Blocks.FIRE)) {
+                it.remove();
+            } else if (tickCount >= entry.getValue()) {
+                level.setBlock(entry.getKey(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                it.remove();
+            }
+        }
+    }
+
+    private void clearLavaFires(ServerLevel level) {
+        if (level != null) {
+            for (BlockPos pos : lavaFires.keySet()) {
+                if (level.getBlockState(pos).is(Blocks.FIRE)) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+        }
+        lavaFires.clear();
     }
 
     /**
@@ -2162,6 +2602,7 @@ public final class RoundsGame implements FinlandiaGame {
         for (ServerPlayer sp : getOnlineParticipants(server)) {
             sendCloseCardScreen(sp);
             sendHideScoreHud(sp);
+            resyncExperience(sp);
             sendToLobbyPlatform(sp, level);
         }
         updateBossBar(server);
@@ -2176,6 +2617,7 @@ public final class RoundsGame implements FinlandiaGame {
         for (ServerPlayer sp : getOnlineParticipants(server)) {
             sendCloseCardScreen(sp);
             sendHideScoreHud(sp);
+            resyncExperience(sp);
             bossBar.removePlayer(sp);
             PlayerStateStore.resetPlayerAttributes(sp);
             sharedStates.restore(sp, server);
@@ -2286,8 +2728,9 @@ public final class RoundsGame implements FinlandiaGame {
             return;
         }
 
-        // Tick flying VFX shatter shards smoothly across all phases
+        // Tick flying VFX shatter shards and short-lived Lava Walker fire trails smoothly across all phases
         tickVfxShards(level);
+        tickLavaFires(level);
 
         // Prevent hunger drain in all ROUNDS phases AND clamp saturation to 0.0f so neither player
         // can EVER trigger rapid-saturation invincibility (Golden Apples still give real Regen II + Absorption!)
@@ -2470,6 +2913,11 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
 
+        // 0b. Tick PendingThor true damage, Last Breath cooldown, Lava Walker fire trail & Sniper miss detection
+        if (tickNewCards(server, level)) {
+            return;
+        }
+
         // 1. Tick Phoenix Rebirth, Void Knockouts, Randomizer, Birdy, Ghost, Double Jump, Bouncy Player & Berserker!
         List<ServerPlayer> duelistPlayers = new ArrayList<>(duelists.size());
         for (DuelistState d : activeDuelists()) {
@@ -2487,12 +2935,19 @@ public final class RoundsGame implements FinlandiaGame {
 
                 if (sp.getY() < builtArena.voidDeathY()) {
                     launchController.cancel(sp);
+                    if (has(d, RoundsPerk.LAST_BREATH) && d.lastBreathCooldownTicks <= 0) {
+                        triggerLastBreath(sp, d);
+                        teleportDuelistToSpawn(sp, d, level);
+                        sp.setDeltaMovement(Vec3.ZERO);
+                        sp.fallDistance = 0.0;
+                        continue;
+                    }
                     if (d.phoenixRevivesRemaining > 0) {
                         Vec3 safeSpawn = builtArena.spawnForIndex(d.side);
                         startPhoenixRebirth(sp, d, safeSpawn, level, server);
                         continue;
                     }
-                    handleFighterElimination(sp, d, level, server);
+                    handleFighterElimination(sp, d, level, server, null, sp.position());
                     if (state != State.FIGHTING) return;
                     continue;
                 }
@@ -2608,6 +3063,12 @@ public final class RoundsGame implements FinlandiaGame {
                 arrow.addTag("rounds_boosted");
                 if (arrow.getOwner() instanceof ServerPlayer shooter) {
                     DuelistState d = getDuelist(shooter.getUUID());
+                    if (d != null && has(d, RoundsPerk.SNIPER_SHOT) && !d.eliminatedThisPoint
+                            && (isSniperBow(shooter.getMainHandItem()) || isSniperBow(shooter.getOffhandItem()))) {
+                        arrow.addTag("rounds_sniper");
+                        d.sniperArrow = arrow;
+                        d.sniperArrowTick = tickCount;
+                    }
                     if (d != null) {
                         RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
                         if (Math.abs(stats.arrowSpeedMultiplier() - 1.0) > 0.02) {
@@ -2819,6 +3280,7 @@ public final class RoundsGame implements FinlandiaGame {
                 ));
             }
             boolean viewerSpider = hasActiveSpider(sp.getUUID());
+            boolean viewerIcy = hasActiveIcy(sp.getUUID());
             ServerPlayNetworking.send(sp, new RoundsScoreHudPayload(
                     true,
                     currentMap.getDisplayName(),
@@ -2826,7 +3288,8 @@ public final class RoundsGame implements FinlandiaGame {
                     settings.getRoundsToWin(),
                     settings.getPointsPerRound(),
                     List.copyOf(entries),
-                    viewerSpider
+                    viewerSpider,
+                    viewerIcy
             ));
         }
     }

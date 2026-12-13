@@ -3705,6 +3705,37 @@ public final class SimulatedPlayerAudit {
                             && simPlayer.getInventory().countItem(Items.SNOWBALL) == 1
                             && blinkZeroPearlDmg;
 
+                    // 7d. Live-verify merged v5.8.7 upgrades (Icy, Shrink Ray, Sniper, Vampire Bite, Lava Walker, Last Breath)
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.ICY, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.SHRINK_RAY, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.SNIPER_SHOT, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.VAMPIRE_BITE, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.LAVA_WALKER, 1);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.LAST_BREATH, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean hasSniperBow = false;
+                    for (int s = 0; s < simPlayer.getInventory().getContainerSize(); s++) {
+                        if (io.github.landrcy.finlandia.rounds.RoundsGame.isSniperBow(simPlayer.getInventory().getItem(s))) {
+                            hasSniperBow = true;
+                            break;
+                        }
+                    }
+                    double shrinkScale = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+                    boolean lavaImmuneOk = !rg.onAllowDamage(simPlayer, rLvl.damageSources().lava(), 4.0f);
+                    boolean lastBreathSaved = !rg.onAllowDeath(simPlayer, rLvl.damageSources().generic(), 99.0f)
+                            && Math.abs(simPlayer.getHealth() - 1.0f) < 0.05f
+                            && duelist.lastBreathCooldownTicks == 300;
+                    boolean merged10UpgradesOk = simPlayer.getInventory().countItem(Items.ICE) == 12
+                            && rg.hasActiveIcy(simPlayer.getUUID())
+                            && rg.hasShrinkKnockback(simPlayer.getUUID())
+                            && Math.abs(shrinkScale - 0.50) < 0.02
+                            && Math.abs(simPlayer.getMaxHealth() - 10.0f) < 0.05f
+                            && hasSniperBow
+                            && simPlayer.getInventory().countItem(Items.ARROW) == 3
+                            && lavaImmuneOk
+                            && lastBreathSaved;
+
                     duelist.pickedPerks.clear();
                     duelist.pickedPerks.putAll(origPerksSnapshot);
 
@@ -3714,22 +3745,22 @@ public final class SimulatedPlayerAudit {
                     boolean matchWonOk = rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.MATCH_END
                             && duelist != null && duelist.roundWins == 5;
 
-                    boolean all25UpgradesOk = perksPackOk && oldFaithfulOk && sharpSwordsOk && bedwarsUpgradeOk && dashUpgradeOk
+                    boolean all35UpgradesOk = perksPackOk && oldFaithfulOk && sharpSwordsOk && bedwarsUpgradeOk && dashUpgradeOk
                             && dwarfOk && levelUpOk && sharpProtMaceOk && spiderOk
                             && birdyEquipOk && birdyGroundPoisonOk && randomizerRolledOk && phoenixRevivedHalfHp
-                            && minOneHeartOk && demoGiantBouncyOk && witchGhostBlinkSwapOk;
+                            && minOneHeartOk && demoGiantBouncyOk && witchGhostBlinkSwapOk && merged10UpgradesOk;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(PlainIron+NoBow+ZeroSat)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), upgrades25(Perks!={},OldFaithful={},Sharp={},Bedwars={},Dash+0H={},DwarfScale={},LevelUp={},Bow+Prot3+Mace={},Spider={},Birdy={},Rand5s={},PhoenixHalfHP={},Min1Heart={},Demo+Giant2x+Bouncy={},Witch+Ghost+Blink+Swap={})={}, matchFT5={}",
+                            "[VERIFY-SIM] ROUNDS LIVE => dimAndArena={}, all6CustomMaps+8Pads={}, randomMapPerRound({}->{}=>{})={}, configMenu(loserOnly+unlim)={}, openingDraft+book={}, baseKit(PlainIron+NoBow+ZeroSat)={}, 2ptRound(mid={},roundPause3s={},rd1Draft={}), upgrades35(Perks!={},OldFaithful={},Sharp={},Bedwars={},Dash+0H={},DwarfScale={},LevelUp={},Bow+Prot3+Mace={},Spider={},Birdy={},Rand5s={},PhoenixHalfHP={},Min1Heart={},Demo+Giant2x+Bouncy={},Witch+Ghost+Blink+Swap={},Merged10={})={}, matchFT5={}",
                             dimAndArenaOk, all6MapsBuiltOk,
                             round1Map.getId(), round2Map.getId(), round3Map.getId(), randomMapEveryRoundOk,
                             configWorks, openingDraftOk, baseKitOk,
                             midRoundPointOk, enteredRoundPause, round1DraftOk,
                             perksPackOk, oldFaithfulOk, sharpSwordsOk, bedwarsUpgradeOk, dashUpgradeOk,
                             dwarfOk, levelUpOk, sharpProtMaceOk, spiderOk, (birdyEquipOk && birdyGroundPoisonOk), randomizerRolledOk, phoenixRevivedHalfHp,
-                            minOneHeartOk, demoGiantBouncyOk, witchGhostBlinkSwapOk,
-                            all25UpgradesOk, matchWonOk);
+                            minOneHeartOk, demoGiantBouncyOk, witchGhostBlinkSwapOk, merged10UpgradesOk,
+                            all35UpgradesOk, matchWonOk);
                     if (!dimAndArenaOk || !all6MapsBuiltOk || !randomMapEveryRoundOk || !configWorks || !openingDraftOk || !baseKitOk
-                            || !midRoundPointOk || !round1DraftOk || !all25UpgradesOk || !matchWonOk) {
+                            || !midRoundPointOk || !round1DraftOk || !all35UpgradesOk || !matchWonOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] ROUNDS LIVE verification failed!");
                         failedChecks++;
                     }

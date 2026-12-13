@@ -20,7 +20,8 @@ public record RoundsScoreHudPayload(
         int roundsToWin,
         int pointsPerRound,
         List<PlayerScoreEntry> players,
-        boolean viewerHasSpider
+        boolean viewerHasSpider,
+        boolean viewerHasIcy
 ) implements CustomPacketPayload {
 
     public record PlayerScoreEntry(
@@ -36,7 +37,7 @@ public record RoundsScoreHudPayload(
     public static final Type<RoundsScoreHudPayload> TYPE = new Type<>(ID);
 
     public static RoundsScoreHudPayload hidePacket() {
-        return new RoundsScoreHudPayload(false, "", 0, 5, 2, List.of(), false);
+        return new RoundsScoreHudPayload(false, "", 0, 5, 2, List.of(), false, false);
     }
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RoundsScoreHudPayload> CODEC = StreamCodec.of(
@@ -63,6 +64,7 @@ public record RoundsScoreHudPayload(
             buf.writeBoolean(e.eliminated());
         }
         buf.writeBoolean(p.viewerHasSpider());
+        buf.writeBoolean(p.viewerHasIcy());
     }
 
     private static RoundsScoreHudPayload read(RegistryFriendlyByteBuf buf) {
@@ -87,9 +89,10 @@ public record RoundsScoreHudPayload(
             players.add(new PlayerScoreEntry(name, rounds, points, List.copyOf(perks), isViewer, eliminated));
         }
         boolean viewerHasSpider = buf.readBoolean();
+        boolean viewerHasIcy = buf.readBoolean();
         return new RoundsScoreHudPayload(
                 active, mapName, roundNumber, roundsToWin, pointsPerRound,
-                List.copyOf(players), viewerHasSpider
+                List.copyOf(players), viewerHasSpider, viewerHasIcy
         );
     }
 
