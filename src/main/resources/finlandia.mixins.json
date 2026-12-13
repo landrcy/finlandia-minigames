@@ -25,6 +25,7 @@
     "EnchantCommandMixin",
     "EndPortalBlockMixin",
     "InvisiblePlayerArmorMixin",
+    "LivingEntityEquipmentAccessor",
     "LocationPredicateMixin",
     "MinecraftServerCreateLevelsMixin",
     "MinecraftServerLevelsAccessor",

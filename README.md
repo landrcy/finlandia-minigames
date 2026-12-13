@@ -1,11 +1,16 @@
-# • finlandia • Minigames Mod (`v5.8.9`)
+# • finlandia • Minigames Mod (`v5.8.10`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (18 Custom Arenas: 12 Compact 1v1 Duel Maps + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 45 Active Upgrades including 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.8` → **`5.8.9`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.9` → **`5.8.10`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.10`
+- **Critical Combat Fix — Zero-Damage Bug When Not Swapping Sword Between Points/Rounds ([`PlayerStateStore`](src/main/java/io/github/landrcy/finlandia/core/PlayerStateStore.java), [`LivingEntityEquipmentAccessor`](src/main/java/io/github/landrcy/finlandia/mixin/LivingEntityEquipmentAccessor.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  - Fixed a subtle vanilla Minecraft equipment-diff bug where resetting player attributes and re-equipping an identical unbreakable sword/armor into the same hotbar slot (`slot 0`) in the same server tick caused `LivingEntity#detectEquipmentUpdates()` to think nothing changed — silently leaving the sword's `+5.0 ATTACK_DAMAGE` and armor's `ARMOR_TOUGHNESS` modifiers stripped until the player swapped off their sword and back!
+  - `PlayerStateStore.resyncEquipmentAttributes(player)` now clears `LivingEntity#lastEquipmentItems` to `ItemStack.EMPTY` and invokes `detectEquipmentUpdates()` immediately on every kit reset & point start across **ROUNDS** and **all other minigames**, so swords and armor always deal & block full damage from tick 0 without ever needing to swap hotbar slots!
 
 ## What's New in `v5.8.9`
 - **ROUNDS — Smooth Final-Level Stairs & 100% Unobstructed Tunnel Entrances Across All 18 Arenas ([`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java), [`RoundsTest`](src/test/java/io/github/landrcy/finlandia/rounds/RoundsTest.java))**:

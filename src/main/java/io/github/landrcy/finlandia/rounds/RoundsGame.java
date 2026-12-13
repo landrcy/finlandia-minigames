@@ -2083,8 +2083,9 @@ public final class RoundsGame implements FinlandiaGame {
         d.lastTrackedY = player.getY();
         d.lastTrackedPos = player.position();
 
-        // 11. Apply permanent perk potion effects
+        // 11. Apply permanent perk potion effects & force immediate sword/armor attribute modifier resync!
         applyPermanentEffects(player, stats);
+        PlayerStateStore.resyncEquipmentAttributes(player);
 
         player.containerMenu.broadcastChanges();
     }

@@ -3827,8 +3827,18 @@ public final class SimulatedPlayerAudit {
                             && duelist.onePunchUsed
                             && simPlayer.getDeltaMovement().y > 2.0;
 
+                    // 7f. Live-verify sword ATTACK_DAMAGE stays full 6.0 across consecutive points WITHOUT swapping slot 0!
+                    duelist.pickedPerks.clear();
+                    simPlayer.getInventory().setSelectedSlot(0);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    double atkPt1 = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+                    // Re-equip identical Iron Sword into slot 0 without changing selected hotbar slot:
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    double atkPt2 = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+                    boolean noSwapSwordDmgOk = atkPt1 >= 5.9 && atkPt2 >= 5.9;
+
                     boolean superRares10Ok = pearlboundOk && glassTitanOk && berserkersDebtOk
-                            && juggernautOk && gravityFlipOk && angelBombBlindSkyOk && onePunchOk;
+                            && juggernautOk && gravityFlipOk && angelBombBlindSkyOk && onePunchOk && noSwapSwordDmgOk;
 
                     duelist.pickedPerks.clear();
                     duelist.pickedPerks.putAll(origPerksSnapshot);

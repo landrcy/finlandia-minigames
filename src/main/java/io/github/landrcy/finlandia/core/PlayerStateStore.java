@@ -1,10 +1,13 @@
 package io.github.landrcy.finlandia.core;
 
+import io.github.landrcy.finlandia.mixin.LivingEntityEquipmentAccessor;
 import net.minecraft.core.Holder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
 import java.util.HashMap;
@@ -36,8 +39,8 @@ public final class PlayerStateStore {
      * Resets all vanilla player attributes (including {@link Attributes#BLOCK_BREAK_SPEED},
      * {@link Attributes#MINING_EFFICIENCY}, {@link Attributes#ATTACK_SPEED}, {@link Attributes#MAX_HEALTH},
      * {@link Attributes#ENTITY_INTERACTION_RANGE}, etc.) back to exact vanilla defaults and clears
-     * leaked datapack/minigame modifiers. Automatically heals existing saves affected by Spleef's
-     * {@code block_break_speed = 999999}.
+     * leaked datapack/minigame modifiers. Automatically re-applies attribute modifiers from any
+     * currently equipped sword/armor so players never deal bare-fist damage without swapping slots!
      */
     public static void resetPlayerAttributes(ServerPlayer player) {
         resetAttribute(player, Attributes.BLOCK_BREAK_SPEED, 1.0);
@@ -57,6 +60,25 @@ public final class PlayerStateStore {
         resetAttribute(player, Attributes.SAFE_FALL_DISTANCE, 3.0);
         resetAttribute(player, Attributes.STEP_HEIGHT, 0.6);
         resetAttribute(player, Attributes.ARMOR_TOUGHNESS, 0.0);
+        resyncEquipmentAttributes(player);
+    }
+
+    /**
+     * Clears vanilla {@code LivingEntity#lastEquipmentItems} to {@link ItemStack#EMPTY} and immediately
+     * invokes {@code detectEquipmentUpdates()}, ensuring any held weapon (sword, axe, mace) or worn armor
+     * re-applies its {@code ATTACK_DAMAGE}, {@code ATTACK_SPEED}, {@code ARMOR}, and {@code ARMOR_TOUGHNESS}
+     * modifiers even when an identical item is placed into the exact same hotbar slot!
+     */
+    public static void resyncEquipmentAttributes(ServerPlayer player) {
+        if (player == null) return;
+        LivingEntityEquipmentAccessor acc = (LivingEntityEquipmentAccessor) player;
+        Map<EquipmentSlot, ItemStack> last = acc.finlandia$getLastEquipmentItems();
+        if (last != null) {
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                last.put(slot, ItemStack.EMPTY);
+            }
+        }
+        acc.finlandia$detectEquipmentUpdates();
     }
 
     private static void resetAttribute(ServerPlayer player, Holder<Attribute> attr, double defaultValue) {
@@ -69,8 +91,8 @@ public final class PlayerStateStore {
 
     public void prepareClean(ServerPlayer player, GameType mode) {
         player.removeAllEffects();
-        resetPlayerAttributes(player);
         player.getInventory().clearContent();
+        resetPlayerAttributes(player);
         player.setGameMode(mode);
         boolean allowFlight = (mode == GameType.CREATIVE || mode == GameType.SPECTATOR);
         player.getAbilities().mayfly = allowFlight;

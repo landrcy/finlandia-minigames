@@ -120,7 +120,6 @@ public final class PlayerSnapshot {
 
     public void restoreStateOnly(ServerPlayer player) {
         player.removeAllEffects();
-        PlayerStateStore.resetPlayerAttributes(player);
         Inventory inv = player.getInventory();
         inv.clearContent();
         int size = Math.min(inv.getContainerSize(), inventoryItems.size());
@@ -133,6 +132,7 @@ public final class PlayerSnapshot {
         for (int i = 0; i < eSize; i++) {
             eInv.setItem(i, enderChestItems.get(i).copy());
         }
+        PlayerStateStore.resetPlayerAttributes(player);
         player.setGameMode(gameMode);
         player.getAbilities().mayfly = mayfly;
         player.getAbilities().flying = flying;
