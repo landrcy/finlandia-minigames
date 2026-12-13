@@ -336,6 +336,8 @@ public final class RoundsGame implements FinlandiaGame {
     private static final String ITEM_SNIPER_BOW = "rounds_sniper_bow";
     private static final String ITEM_PEARLBOUND_PEARL = "rounds_pearlbound_pearl";
     private static final String ITEM_MACHINE_BOW = "rounds_machine_bow";
+    private static final String ITEM_OLD_FAITHFUL_CROSSBOW = "rounds_old_faithful_crossbow";
+    private static final String ITEM_OLD_FAITHFUL_AXE = "rounds_old_faithful_axe";
     private static final int TIME_BOMB_INITIAL_TICKS = 20 * 20;
     private static final int TIME_BOMB_KILL_RESET_TICKS = 15 * 20;
     private static final int PEARLBOUND_COOLDOWN_TICKS = 0;
@@ -571,6 +573,128 @@ public final class RoundsGame implements FinlandiaGame {
 
     public static boolean isPearlboundPearl(ItemStack stack) {
         return stack != null && !stack.isEmpty() && ITEM_PEARLBOUND_PEARL.equals(HubItems.getItemId(stack));
+    }
+
+    public static boolean isOldFaithfulCrossbow(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && ITEM_OLD_FAITHFUL_CROSSBOW.equals(HubItems.getItemId(stack));
+    }
+
+    public static boolean isOldFaithfulAxe(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && ITEM_OLD_FAITHFUL_AXE.equals(HubItems.getItemId(stack));
+    }
+
+    private static ItemStack createOldFaithfulCrossbow(ServerLevel level, int faithfulStacks) {
+        ItemStack crossbow = HubItems.tagged(
+                Items.CROSSBOW,
+                ITEM_OLD_FAITHFUL_CROSSBOW,
+                Component.literal("Old Faithful").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)),
+                List.of(
+                        Component.literal("1 Durability • Pre-loaded Crossbow").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                        Component.literal("Breaks → Swaps to 1-Dur Iron Axe (loops forever!)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                )
+        );
+        crossbow.set(DataComponents.MAX_DAMAGE, 1);
+        crossbow.set(DataComponents.DAMAGE, 0);
+        if (faithfulStacks >= 2) {
+            enchant(level, crossbow, Enchantments.PIERCING, Math.min(4, faithfulStacks - 1));
+        }
+        crossbow.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.ofNonEmpty(List.of(new ItemStack(Items.ARROW, 1))));
+        return crossbow;
+    }
+
+    private static ItemStack createOldFaithfulAxe(ServerLevel level, int faithfulStacks) {
+        ItemStack axe = HubItems.tagged(
+                Items.IRON_AXE,
+                ITEM_OLD_FAITHFUL_AXE,
+                Component.literal("Old Faithful Axe").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)),
+                List.of(
+                        Component.literal("1 Durability • Iron Axe").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                        Component.literal("Breaks → Swaps to Pre-loaded Crossbow (loops forever!)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                )
+        );
+        axe.set(DataComponents.MAX_DAMAGE, 1);
+        axe.set(DataComponents.DAMAGE, 0);
+        if (faithfulStacks >= 2) {
+            enchant(level, axe, Enchantments.SHARPNESS, Math.min(4, faithfulStacks - 1));
+        }
+        return axe;
+    }
+
+    /**
+     * Called from {@link io.github.landrcy.finlandia.mixin.RoundsOldFaithfulBreakMixin} whenever a player's
+     * equipped item breaks. Cycles Old Faithful's 1-durability Pre-loaded Crossbow ↔ 1-durability Iron Axe
+     * in the exact same hand/slot forever!
+     */
+    public void onEquippedItemBroken(ServerPlayer player, ItemStack brokenStack, EquipmentSlot slot) {
+        if (player == null || brokenStack == null || brokenStack.isEmpty()) {
+            return;
+        }
+        if (state != State.FIGHTING && state != State.POINT_COUNTDOWN) {
+            return;
+        }
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint) {
+            return;
+        }
+        int stacks = stacksOf(d, RoundsPerk.OLD_FAITHFUL);
+        if (stacks <= 0) {
+            return;
+        }
+        String id = HubItems.getItemId(brokenStack);
+        boolean wasCrossbow = ITEM_OLD_FAITHFUL_CROSSBOW.equals(id);
+        boolean wasAxe = ITEM_OLD_FAITHFUL_AXE.equals(id);
+        if (!wasCrossbow && !wasAxe) {
+            return;
+        }
+        ServerLevel level = player.level();
+        ItemStack replacement = wasCrossbow
+                ? createOldFaithfulAxe(level, stacks)
+                : createOldFaithfulCrossbow(level, stacks);
+        boolean isOffhand = slot == EquipmentSlot.OFFHAND;
+        int targetHotbarSlot = player.getInventory().getSelectedSlot();
+        if (isOffhand) {
+            player.setItemSlot(EquipmentSlot.OFFHAND, replacement);
+        } else {
+            player.getInventory().setItem(targetHotbarSlot, replacement);
+        }
+        player.containerMenu.broadcastChanges();
+
+        if (wasCrossbow) {
+            SoundHelper.play(player, SoundEvents.ARMOR_EQUIP_IRON.value(), 0.9f, 1.15f);
+            SoundHelper.sendActionBar(player,
+                    Component.literal("⚔ Old Faithful → 1-Dur Iron Axe!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        } else {
+            SoundHelper.play(player, SoundEvents.CROSSBOW_LOADING_END.value(), 0.9f, 1.15f);
+            SoundHelper.sendActionBar(player,
+                    Component.literal("🏹 Old Faithful → Pre-loaded Crossbow!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
+
+        // Same-tick safeguard: vanilla Player attack/interact paths sometimes clear the hand slot to EMPTY
+        // right after hurtAndBreak() returns (when checking the local broken stack reference). If that clears
+        // our slot, immediately restore the replacement on the same tick!
+        MinecraftServer server = level.getServer();
+        if (server != null) {
+            UUID playerId = player.getUUID();
+            int capturedRound = currentRoundNumber;
+            server.execute(() -> {
+                if ((state != State.FIGHTING && state != State.POINT_COUNTDOWN) || currentRoundNumber != capturedRound) return;
+                DuelistState curD = getDuelist(playerId);
+                if (curD == null || curD.eliminatedThisPoint) return;
+                ServerPlayer curPlayer = server.getPlayerList().getPlayer(playerId);
+                if (curPlayer == null || !curPlayer.isAlive()) return;
+                ItemStack curInSlot = isOffhand
+                        ? curPlayer.getOffhandItem()
+                        : curPlayer.getInventory().getItem(targetHotbarSlot);
+                if (curInSlot.isEmpty()) {
+                    if (isOffhand) {
+                        curPlayer.setItemSlot(EquipmentSlot.OFFHAND, replacement);
+                    } else {
+                        curPlayer.getInventory().setItem(targetHotbarSlot, replacement);
+                    }
+                    curPlayer.containerMenu.broadcastChanges();
+                }
+            });
+        }
     }
 
     private static ItemStack createSniperBow() {
@@ -2284,18 +2408,10 @@ public final class RoundsGame implements FinlandiaGame {
 
         int slot = 1;
 
-        // 3. Old Faithful: Pre-loaded Crossbow(s) — stacking upgrades Quick Charge & Piercing!
+        // 3. Old Faithful: 1-Dur Pre-loaded Crossbow ↔ 1-Dur Iron Axe infinite cycle (stacking adds Piercing/Sharpness!)
         int faithfulStacks = stats.loadedCrossbows();
         for (int i = 0; i < Math.min(4, faithfulStacks); i++) {
-            ItemStack crossbow = makeUnbreakable(Items.CROSSBOW, 1);
-            crossbow.set(DataComponents.CUSTOM_NAME,
-                    Component.literal("Old Faithful").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
-            if (faithfulStacks >= 2) {
-                enchant(level, crossbow, Enchantments.QUICK_CHARGE, Math.min(3, faithfulStacks - 1));
-                enchant(level, crossbow, Enchantments.PIERCING, Math.min(4, faithfulStacks - 1));
-            }
-            crossbow.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.ofNonEmpty(List.of(new ItemStack(Items.ARROW, 1))));
-            slot = giveNextSlot(player, slot, crossbow);
+            slot = giveNextSlot(player, slot, createOldFaithfulCrossbow(level, faithfulStacks));
         }
 
         // 4. Dash: 1-use Lunge Netherite Spear(s) — stacking boosts Lunge III -> IV -> V!

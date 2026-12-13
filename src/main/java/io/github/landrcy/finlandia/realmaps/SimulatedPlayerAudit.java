@@ -3491,9 +3491,33 @@ public final class SimulatedPlayerAudit {
                     boolean pickOldFaithful = rg.handleCardPick(simPlayer, 0);
                     ItemStack crossbowSlot = simPlayer.getInventory().getItem(1);
                     var chargedProj = crossbowSlot.get(DataComponents.CHARGED_PROJECTILES);
-                    boolean oldFaithfulOk = pickOldFaithful
+                    boolean ofInitOk = pickOldFaithful
                             && crossbowSlot.is(Items.CROSSBOW)
+                            && io.github.landrcy.finlandia.rounds.RoundsGame.isOldFaithfulCrossbow(crossbowSlot)
+                            && crossbowSlot.getMaxDamage() == 1
                             && chargedProj != null && !chargedProj.isEmpty();
+                    // Live break cycle test: 1-dur Crossbow -> 1-dur Iron Axe -> 1-dur Pre-loaded Crossbow -> 1-dur Iron Axe!
+                    int ofPrevSlot = simPlayer.getInventory().getSelectedSlot();
+                    simPlayer.getInventory().setSelectedSlot(1);
+                    crossbowSlot.hurtAndBreak(1, simPlayer, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+                    ItemStack afterCrossbowBreak = simPlayer.getInventory().getItem(1);
+                    boolean ofSwappedToAxe = afterCrossbowBreak.is(Items.IRON_AXE)
+                            && io.github.landrcy.finlandia.rounds.RoundsGame.isOldFaithfulAxe(afterCrossbowBreak)
+                            && afterCrossbowBreak.getMaxDamage() == 1;
+                    afterCrossbowBreak.hurtAndBreak(2, simPlayer, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+                    ItemStack afterAxeBreak = simPlayer.getInventory().getItem(1);
+                    var reloadedProj = afterAxeBreak.get(DataComponents.CHARGED_PROJECTILES);
+                    boolean ofSwappedBackToCrossbow = afterAxeBreak.is(Items.CROSSBOW)
+                            && io.github.landrcy.finlandia.rounds.RoundsGame.isOldFaithfulCrossbow(afterAxeBreak)
+                            && afterAxeBreak.getMaxDamage() == 1
+                            && reloadedProj != null && !reloadedProj.isEmpty();
+                    afterAxeBreak.hurtAndBreak(1, simPlayer, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+                    ItemStack afterSecondCrossbowBreak = simPlayer.getInventory().getItem(1);
+                    boolean ofLoopsForever = afterSecondCrossbowBreak.is(Items.IRON_AXE)
+                            && io.github.landrcy.finlandia.rounds.RoundsGame.isOldFaithfulAxe(afterSecondCrossbowBreak)
+                            && afterSecondCrossbowBreak.getMaxDamage() == 1;
+                    simPlayer.getInventory().setSelectedSlot(ofPrevSlot);
+                    boolean oldFaithfulOk = ofInitOk && ofSwappedToAxe && ofSwappedBackToCrossbow && ofLoopsForever;
 
                     // 5. Win Round 2 -> 3s ROUND_PAUSE -> Random Map #3 -> Pick Sharpened Swords -> Sharpness I Iron Sword!
                     rg.awardPoint(duelist, duelist, server);

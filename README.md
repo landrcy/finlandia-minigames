@@ -1,11 +1,18 @@
-# • finlandia • Minigames Mod (`v5.8.15`)
+# • finlandia • Minigames Mod (`v5.8.16`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 49 Fully Stackable Upgrades including 39 Regular + 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.14` → **`5.8.15`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.15` → **`5.8.16`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.16`
+- **ROUNDS — Old Faithful Infinite Weapon Cycle ([`RoundsOldFaithfulBreakMixin`](src/main/java/io/github/landrcy/finlandia/mixin/RoundsOldFaithfulBreakMixin.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java))**:
+  - **Old Faithful** now starts you with a **1-durability Pre-loaded Crossbow**.
+  - The instant you shoot and break it, it automatically transforms in the exact same hand/slot into a **1-durability Iron Axe**.
+  - The instant you break that Iron Axe (melee hit, shield break, or block break), it transforms right back into a fresh **1-durability Pre-loaded Crossbow** — looping infinitely!
+  - **Stacking**: Picking multiple copies of **Old Faithful** upgrades the Crossbow with **Piercing** (`I–IV`) and the Iron Axe with **Sharpness** (`I–IV`).
 
 ## What's New in `v5.8.15`
 - **ROUNDS — Instant Zero-Cooldown Pearlbound ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`FinlandiaMod`](src/main/java/io/github/landrcy/finlandia/FinlandiaMod.java), [`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java))**:

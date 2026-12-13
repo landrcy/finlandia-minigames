@@ -30,8 +30,8 @@ public enum RoundsPerk {
     ),
     OLD_FAITHFUL(
             "old_faithful", "Old Faithful", false, Items.CROSSBOW,
-            "Locked and loaded at spawn",
-            List.of("Start with a Loaded Crossbow"),
+            "Crossbow ↔ Iron Axe infinite cycle",
+            List.of("Start with a 1-Dur Pre-loaded Crossbow", "Breaks → 1-Dur Iron Axe → breaks → Pre-loaded Crossbow!"),
             List.of()
     ),
     SHARPENED_SWORDS(
