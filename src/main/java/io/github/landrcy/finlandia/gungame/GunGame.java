@@ -39,14 +39,12 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * <b>Gun Game</b> on <b>Timberbasin Hollow</b> featuring 4 custom 3D firearms with bespoke custom {@code .ogg} sound effects:
+ * <b>Gun Game</b> on <b>Timberbasin Hollow</b> featuring 10 custom 3D weapons &amp; 16 custom {@code .ogg} sound effects!
  * <ol>
- *   <li><b>SA-35 Hi-Power 9mm</b> (agile 15-round semi-auto)</li>
- *   <li><b>Desert Eagle .429 DE</b> (booming 7-round magnum hand cannon)</li>
- *   <li><b>M16A2 5.56mm Rifle</b> (rapid-fire 30-round military rifle)</li>
- *   <li><b>Barrett M82A1 .50 BMG</b> (thunderous 5-round anti-materiel sniper with crouch scope zoom)</li>
+ *   <li>SA-35 Hi-Power 9mm -&gt; 2. Desert Eagle .429 DE -&gt; 3. M16A2 5.56mm Rifle -&gt; 4. Barrett M82A1 .50 BMG</li>
+ *   <li>5. Electromagnetic Railgun -&gt; 6. Tactical Compound Bow</li>
+ *   <li>7. Honjo Katana -&gt; 8. Energy Plasma Sword -&gt; 9. Obsidian Greatsword -&gt; 10. Gravity Hammer (Final Kill!)</li>
  * </ol>
- * Supports full <b>Gun Game Weapon Ladder</b> progression (default) plus single-weapon FFA modes!
  */
 public final class GunGame implements FinlandiaGame {
 
@@ -62,11 +60,14 @@ public final class GunGame implements FinlandiaGame {
     }
 
     public enum GameMode {
-        LADDER("Gun Game Ladder", "SA-35 -> Deagle -> M16A2 -> Barrett .50"),
+        FULL_ARSENAL("Full Arsenal (10 Guns)", "SA-35 -> Deagle -> M16 -> Barrett -> Railgun -> Bow -> Melee -> Hammer"),
+        FIREARMS_ONLY("Firearms Ladder (5 Guns)", "SA-35 -> Deagle -> M16A2 -> Barrett .50 -> Railgun"),
+        MELEE_BRAWL("Melee Ladder (4 Blades)", "Katana -> Plasma Sword -> Greatsword -> Gravity Hammer"),
         PISTOL_FFA("SA-35 Pistol FFA", "SA-35 Hi-Power 9mm Only"),
         DEAGLE_FFA("Deagle .429 FFA", "Desert Eagle .429 DE Only"),
         M16_FFA("M16A2 Rifle FFA", "M16A2 5.56mm Rifle Only"),
-        BARRETT_FFA("Barrett .50 FFA", "Barrett M82A1 .50 BMG Sniper Only");
+        BARRETT_FFA("Barrett .50 FFA", "Barrett M82A1 .50 BMG Sniper Only"),
+        RAILGUN_FFA("Railgun FFA", "Electromagnetic Railgun Only");
 
         public final String displayName;
         public final String summary;
@@ -75,14 +76,18 @@ public final class GunGame implements FinlandiaGame {
             this.displayName = displayName;
             this.summary = summary;
         }
+
+        public boolean isLadder() {
+            return this == FULL_ARSENAL || this == FIREARMS_ONLY || this == MELEE_BRAWL;
+        }
     }
 
-    private static final int[] KILLS_PER_TIER_OPTIONS = {1, 2, 3, 5};
-    private static final int[] FFA_KILLS_TO_WIN_OPTIONS = {10, 15, 20, 30};
+    private static final int[] KILLS_PER_TIER_OPTIONS = {1, 2, 3};
+    private static final int[] FFA_KILLS_TO_WIN_OPTIONS = {10, 15, 20};
     private static final int COUNTDOWN_TICKS = 3 * 20;
     private static final int VICTORY_TICKS = 4 * 20;
     private static final int SPAWN_PROTECTION_TICKS = 40;
-    private static final float KILL_HEAL_AMOUNT = 4.0f; // +2 hearts on elimination
+    private static final float KILL_HEAL_AMOUNT = 4.0f;
 
     private record PendingShot(UUID shooterId, boolean headshot, String weaponLabel, long tick) {}
 
@@ -105,9 +110,9 @@ public final class GunGame implements FinlandiaGame {
     );
 
     private State state = State.LOBBY;
-    private GameMode gameMode = GameMode.LADDER;
+    private GameMode gameMode = GameMode.FULL_ARSENAL;
     private boolean arenaBuilt = false;
-    private int killsOptionIndex = 1; // Default: 2 kills/tier (= 8 kills across 4 guns) or 15 kills in single-gun FFA
+    private int killsOptionIndex = 0; // Default: 1 kill/weapon (= 10 kills across 10-weapon Full Arsenal!)
     private int phaseTicksRemaining = 0;
     private long tickCount = 0L;
     private UUID winnerId = null;
@@ -129,15 +134,15 @@ public final class GunGame implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "4-Weapon Gun Game & FFA on Timberbasin Hollow (SA-35, Deagle, M16A2, Barrett .50)!";
+        return "10-Weapon Custom 3D Arsenal & Gun Game on Timberbasin Hollow!";
     }
 
     @Override
     public List<String> menuLore() {
         return List.of(
                 "Map: Timberbasin Hollow (75×75 Mountain Valley)",
-                "4 Custom 3D Guns + Bespoke Gunshot & Reload Audio:",
-                "SA-35 9mm -> Desert Eagle .429 -> M16A2 -> Barrett .50 BMG",
+                "10 Custom 3D Weapons + 16 Bespoke OGG Sounds:",
+                "SA-35 -> Deagle -> M16 -> Barrett -> Railgun -> Bow -> Blades -> Hammer",
                 "Mode: " + gameMode.displayName + " • Target: " + getKillsToWin() + " Kills"
         );
     }
@@ -156,13 +161,26 @@ public final class GunGame implements FinlandiaGame {
         return gameMode;
     }
 
+    public List<Item> getActiveLadder() {
+        return switch (gameMode) {
+            case FULL_ARSENAL -> FinlandiaItems.getFullArsenalLadder();
+            case FIREARMS_ONLY -> FinlandiaItems.getFirearmsLadder();
+            case MELEE_BRAWL -> FinlandiaItems.getMeleeLadder();
+            case PISTOL_FFA -> List.of(FinlandiaItems.SA35_PISTOL);
+            case DEAGLE_FFA -> List.of(FinlandiaItems.DESERT_EAGLE_429);
+            case M16_FFA -> List.of(FinlandiaItems.M16A2_RIFLE);
+            case BARRETT_FFA -> List.of(FinlandiaItems.BARRETT_M82A1);
+            case RAILGUN_FFA -> List.of(FinlandiaItems.RAILGUN);
+        };
+    }
+
     public int getKillsPerTier() {
         return KILLS_PER_TIER_OPTIONS[killsOptionIndex];
     }
 
     public int getKillsToWin() {
-        if (gameMode == GameMode.LADDER) {
-            return FinlandiaItems.getGunGameLadder().size() * getKillsPerTier();
+        if (gameMode.isLadder()) {
+            return getActiveLadder().size() * getKillsPerTier();
         }
         return FFA_KILLS_TO_WIN_OPTIONS[killsOptionIndex];
     }
@@ -176,19 +194,17 @@ public final class GunGame implements FinlandiaGame {
     }
 
     public int getTierIndexForKills(int playerKills) {
-        List<FinlandiaGunItem> ladder = FinlandiaItems.getGunGameLadder();
+        List<Item> ladder = getActiveLadder();
         int idx = Math.max(0, playerKills) / Math.max(1, getKillsPerTier());
         return Math.min(ladder.size() - 1, idx);
     }
 
-    public FinlandiaGunItem getWeaponForPlayer(UUID playerId) {
-        return switch (gameMode) {
-            case LADDER -> FinlandiaItems.getGunGameLadder().get(getTierIndexForKills(kills.getOrDefault(playerId, 0)));
-            case PISTOL_FFA -> FinlandiaItems.SA35_PISTOL;
-            case DEAGLE_FFA -> FinlandiaItems.DESERT_EAGLE_429;
-            case M16_FFA -> FinlandiaItems.M16A2_RIFLE;
-            case BARRETT_FFA -> FinlandiaItems.BARRETT_M82A1;
-        };
+    public Item getWeaponForPlayer(UUID playerId) {
+        List<Item> ladder = getActiveLadder();
+        if (gameMode.isLadder()) {
+            return ladder.get(getTierIndexForKills(kills.getOrDefault(playerId, 0)));
+        }
+        return ladder.get(0);
     }
 
     @Override
@@ -264,7 +280,7 @@ public final class GunGame implements FinlandiaGame {
             giveLobbyKit(player);
             broadcast(server, Component.literal("🔫 " + player.getName().getString() + " joined Gun Game! (" + participants.size() + "P)")
                     .withStyle(ChatFormatting.GREEN));
-            player.sendSystemMessage(Component.literal("🔫 Mode: " + gameMode.displayName + " (" + gameMode.summary + ") — Click Ready Up or /ready!")
+            player.sendSystemMessage(Component.literal("🔫 Mode: " + gameMode.displayName + " — Click Ready Up or /ready!")
                     .withStyle(ChatFormatting.AQUA));
         }
         return true;
@@ -335,11 +351,14 @@ public final class GunGame implements FinlandiaGame {
         }
         String key = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
         GameMode next = switch (key) {
-            case "ladder", "gungame", "progression", "classic" -> GameMode.LADDER;
-            case "pistol", "sa35", "pistol_ffa" -> GameMode.PISTOL_FFA;
-            case "deagle", "deserteagle", "429", "deagle_ffa" -> GameMode.DEAGLE_FFA;
-            case "m16", "m16a2", "rifle", "m16_ffa" -> GameMode.M16_FFA;
-            case "barrett", "sniper", "m82", "m82a1", "50cal", "barrett_ffa" -> GameMode.BARRETT_FFA;
+            case "full", "arsenal", "ladder", "all", "gungame" -> GameMode.FULL_ARSENAL;
+            case "firearms", "guns", "guns_only" -> GameMode.FIREARMS_ONLY;
+            case "melee", "blades", "swords" -> GameMode.MELEE_BRAWL;
+            case "pistol", "sa35" -> GameMode.PISTOL_FFA;
+            case "deagle", "deserteagle", "429" -> GameMode.DEAGLE_FFA;
+            case "m16", "m16a2", "rifle" -> GameMode.M16_FFA;
+            case "barrett", "sniper", "m82", "50cal" -> GameMode.BARRETT_FFA;
+            case "railgun", "rail" -> GameMode.RAILGUN_FFA;
             default -> null;
         };
         if (next == null) {
@@ -376,7 +395,7 @@ public final class GunGame implements FinlandiaGame {
     }
 
     public void setKillsToWinOption(int value) {
-        int[] arr = (gameMode == GameMode.LADDER) ? KILLS_PER_TIER_OPTIONS : FFA_KILLS_TO_WIN_OPTIONS;
+        int[] arr = gameMode.isLadder() ? KILLS_PER_TIER_OPTIONS : FFA_KILLS_TO_WIN_OPTIONS;
         for (int i = 0; i < arr.length; i++) {
             if (arr[i] == value) {
                 killsOptionIndex = i;
@@ -464,6 +483,8 @@ public final class GunGame implements FinlandiaGame {
         state = State.PLAYING;
         phaseTicksRemaining = 0;
         List<GunGameArenaBuilder.SpawnPoint> spawns = GunGameArenaBuilder.getSpawns();
+        List<Item> ladder = getActiveLadder();
+        String firstWeapon = FinlandiaItems.getWeaponShortLabel(ladder.get(0));
         int idx = 0;
         for (UUID id : participants) {
             ServerPlayer sp = server.getPlayerList().getPlayer(id);
@@ -474,8 +495,8 @@ public final class GunGame implements FinlandiaGame {
                 SoundHelper.play(sp, SoundEvents.ENDER_DRAGON_GROWL, 0.35f, 1.7f);
                 SoundHelper.sendTitle(sp,
                         Component.literal("🔫 " + gameMode.displayName.toUpperCase(Locale.ROOT) + "!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                        Component.literal(gameMode == GameMode.LADDER
-                                ? "Tier 1/4: SA-35 9mm • " + getKillsPerTier() + " kills per weapon!"
+                        Component.literal(gameMode.isLadder()
+                                ? "Tier 1/" + ladder.size() + ": " + firstWeapon + " • " + getKillsPerTier() + " kill(s) per tier!"
                                 : "First to " + getKillsToWin() + " kills wins!").withStyle(ChatFormatting.YELLOW),
                         5, 38, 10);
             }
@@ -494,8 +515,8 @@ public final class GunGame implements FinlandiaGame {
         SoundHelper.play(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.3f);
         MinecraftServer server = player.level().getServer();
         if (server != null) {
-            String desc = gameMode == GameMode.LADDER
-                    ? getKillsPerTier() + " Kills/Weapon (" + getKillsToWin() + " Total)"
+            String desc = gameMode.isLadder()
+                    ? getKillsPerTier() + " Kill(s)/Weapon (" + getKillsToWin() + " Total)"
                     : getKillsToWin() + " Kills to Win";
             broadcast(server, Component.literal("⚙ Gun Game Target set to ")
                     .withStyle(ChatFormatting.AQUA)
@@ -640,7 +661,7 @@ public final class GunGame implements FinlandiaGame {
         UUID leader = getLeaderId();
         int topKills = leader != null ? kills.getOrDefault(leader, 0) : 0;
         String leaderName = leader != null ? knownNames.getOrDefault(leader, "Player") : "None";
-        String leaderGun = leader != null ? getWeaponForPlayer(leader).getShortLabel() : "SA-35";
+        String leaderGun = leader != null ? FinlandiaItems.getWeaponShortLabel(getWeaponForPlayer(leader)) : "SA-35";
         bossBar.setName(Component.literal("🔫 " + gameMode.displayName.toUpperCase(Locale.ROOT)
                 + " • Leader: " + leaderName + " [" + leaderGun + "] (" + topKills + "/" + getKillsToWin() + ")")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -696,7 +717,7 @@ public final class GunGame implements FinlandiaGame {
 
         UUID killerId = null;
         boolean headshot = false;
-        String weaponLabel = "Gun";
+        String weaponLabel = "Weapon";
         PendingShot shot = lastHitBy.remove(victimId);
         if (shot != null && (tickCount - shot.tick) <= 60L && !shot.shooterId.equals(victimId)) {
             killerId = shot.shooterId;
@@ -704,7 +725,7 @@ public final class GunGame implements FinlandiaGame {
             weaponLabel = shot.weaponLabel;
         } else if (source.getEntity() instanceof ServerPlayer attacker && !attacker.getUUID().equals(victimId)) {
             killerId = attacker.getUUID();
-            weaponLabel = getWeaponForPlayer(killerId).getShortLabel();
+            weaponLabel = FinlandiaItems.getWeaponShortLabel(getWeaponForPlayer(killerId));
         }
 
         if (victim.level() instanceof ServerLevel sl) {
@@ -746,9 +767,8 @@ public final class GunGame implements FinlandiaGame {
                 return false;
             }
 
-            // Weapon Ladder Tier Promotion (or ammo top-up if staying on the same weapon!)
             int newTier = getTierIndexForKills(newKills);
-            if (gameMode == GameMode.LADDER && newTier > oldTier) {
+            if (gameMode.isLadder() && newTier > oldTier) {
                 promoteWeapon(killer, newTier, server);
             } else {
                 topUpCurrentGunAmmo(killer);
@@ -766,28 +786,28 @@ public final class GunGame implements FinlandiaGame {
         return false;
     }
 
-    /**
-     * Promotes {@code player} to the next Gun Game ladder weapon cleanly (fresh loaded mag in slot 0!).
-     */
     public void promoteWeapon(ServerPlayer player, int newTierIndex, MinecraftServer server) {
-        List<FinlandiaGunItem> ladder = FinlandiaItems.getGunGameLadder();
+        List<Item> ladder = getActiveLadder();
         int clamped = Math.max(0, Math.min(ladder.size() - 1, newTierIndex));
-        FinlandiaGunItem nextGun = ladder.get(clamped);
+        Item nextWeapon = ladder.get(clamped);
+        String label = FinlandiaItems.getWeaponShortLabel(nextWeapon);
 
-        player.getInventory().setItem(0, nextGun.createLoadedGunStack());
+        player.getInventory().setItem(0, FinlandiaItems.createWeaponStack(nextWeapon));
         player.getInventory().setSelectedSlot(0);
-        clearGunCooldowns(player);
+        clearWeaponCooldowns(player);
         player.containerMenu.broadcastChanges();
 
         SoundHelper.play(player, SoundEvents.PLAYER_LEVELUP, 0.85f, 1.3f);
+        boolean isFinal = (clamped == ladder.size() - 1);
         SoundHelper.sendTitle(player,
-                Component.literal("⬆ TIER " + (clamped + 1) + "/" + ladder.size()).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
-                Component.literal(nextGun.getShortLabel() + " Unlocked!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                Component.literal(isFinal ? "⚡ FINAL TIER!" : "⬆ TIER " + (clamped + 1) + "/" + ladder.size())
+                        .withStyle(isFinal ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GREEN, ChatFormatting.BOLD),
+                Component.literal(label + " Unlocked!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                 3, 30, 8);
-        broadcast(server, Component.literal("⬆ " + player.getName().getString() + " advanced to Tier "
+        broadcast(server, Component.literal((isFinal ? "⚡ " : "⬆ ") + player.getName().getString() + " reached Tier "
                 + (clamped + 1) + "/" + ladder.size() + ": ")
-                .withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(nextGun.getShortLabel()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+                .withStyle(isFinal ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.AQUA)
+                .append(Component.literal(label).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
     }
 
     private void topUpCurrentGunAmmo(ServerPlayer player) {
@@ -801,11 +821,17 @@ public final class GunGame implements FinlandiaGame {
         }
     }
 
-    private void clearGunCooldowns(ServerPlayer player) {
+    private void clearWeaponCooldowns(ServerPlayer player) {
         player.getCooldowns().removeCooldown(FinlandiaItems.SA35_PISTOL_ID);
         player.getCooldowns().removeCooldown(FinlandiaItems.DESERT_EAGLE_429_ID);
         player.getCooldowns().removeCooldown(FinlandiaItems.M16A2_RIFLE_ID);
         player.getCooldowns().removeCooldown(FinlandiaItems.BARRETT_M82A1_ID);
+        player.getCooldowns().removeCooldown(FinlandiaItems.RAILGUN_ID);
+        player.getCooldowns().removeCooldown(FinlandiaItems.COMPOUND_BOW_ID);
+        player.getCooldowns().removeCooldown(FinlandiaItems.KATANA_ID);
+        player.getCooldowns().removeCooldown(FinlandiaItems.PLASMA_SWORD_ID);
+        player.getCooldowns().removeCooldown(FinlandiaItems.GREATSWORD_ID);
+        player.getCooldowns().removeCooldown(FinlandiaItems.GRAVITY_HAMMER_ID);
     }
 
     private void triggerVictory(ServerPlayer champion, MinecraftServer server) {
@@ -904,10 +930,10 @@ public final class GunGame implements FinlandiaGame {
         player.removeAllEffects();
         player.clearFire();
 
-        FinlandiaGunItem gun = getWeaponForPlayer(player.getUUID());
-        player.getInventory().setItem(0, gun.createLoadedGunStack());
+        Item weapon = getWeaponForPlayer(player.getUUID());
+        player.getInventory().setItem(0, FinlandiaItems.createWeaponStack(weapon));
         player.getInventory().setSelectedSlot(0);
-        clearGunCooldowns(player);
+        clearWeaponCooldowns(player);
         player.containerMenu.broadcastChanges();
     }
 
@@ -931,27 +957,27 @@ public final class GunGame implements FinlandiaGame {
         player.getInventory().setItem(0, readyBtn);
 
         ItemStack modeBtn = HubItems.tagged(
-                FinlandiaItems.M16A2_RIFLE != null ? FinlandiaItems.M16A2_RIFLE : Items.CROSSBOW,
+                FinlandiaItems.RAILGUN != null ? FinlandiaItems.RAILGUN : Items.CROSSBOW,
                 ITEM_MODE_CYCLE,
                 Component.literal("🔫 Mode: " + gameMode.displayName + " (Click to Cycle)")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)),
                 List.of(
                         Component.literal(gameMode.summary).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
-                        Component.literal("Cycles: 4-Gun Ladder, SA-35, Deagle, M16A2, Barrett .50")
+                        Component.literal("Cycles: 10-Weapon Full Arsenal, 5-Gun Firearms, Melee Brawl, or Single-Gun FFA")
                                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
                 )
         );
         player.getInventory().setItem(2, modeBtn);
 
-        String targetLabel = gameMode == GameMode.LADDER
-                ? getKillsPerTier() + " Kills/Gun (" + getKillsToWin() + " Total)"
+        String targetLabel = gameMode.isLadder()
+                ? getKillsPerTier() + " Kill(s)/Tier (" + getKillsToWin() + " Total)"
                 : getKillsToWin() + " Kills";
         ItemStack configBtn = HubItems.tagged(
                 Items.COMPARATOR,
                 ITEM_KILLS_CYCLE,
                 Component.literal("⚙ Target: " + targetLabel + " (Click to Cycle)")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
-                List.of(Component.literal("Cycles kills per weapon (1/2/3/5) or FFA target (10/15/20/30).")
+                List.of(Component.literal("Cycles kills per weapon (1/2/3) or FFA target (10/15/20).")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
         );
         player.getInventory().setItem(4, configBtn);
@@ -990,7 +1016,7 @@ public final class GunGame implements FinlandiaGame {
     @Override
     public InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
         ItemStack stack = player.getItemInHand(hand);
-        if (FinlandiaGunItem.isGun(stack)) {
+        if (FinlandiaGunItem.isGun(stack) || FinlandiaMeleeWeaponItem.isCustomMelee(stack)) {
             if (state == State.PLAYING && player.level() instanceof ServerLevel sl) {
                 return stack.getItem().use(sl, player, hand);
             }
@@ -1001,7 +1027,21 @@ public final class GunGame implements FinlandiaGame {
 
     @Override
     public InteractionResult onAttackEntity(ServerPlayer player, net.minecraft.world.entity.Entity target) {
-        if (state != State.PLAYING || target instanceof ServerPlayer) {
+        if (state != State.PLAYING) {
+            return InteractionResult.FAIL;
+        }
+        // Allow melee strikes when wielding a custom Gun Game melee weapon (Katana, Plasma Sword, Greatsword, Gravity Hammer)!
+        ItemStack held = player.getMainHandItem();
+        if (FinlandiaMeleeWeaponItem.isCustomMelee(held)) {
+            spawnProtectedUntil.remove(player.getUUID());
+            if (target instanceof ServerPlayer victimSp) {
+                String lbl = ((FinlandiaMeleeWeaponItem) held.getItem()).getShortLabel();
+                notePendingShot(player.getUUID(), victimSp.getUUID(), false, lbl);
+            }
+            return InteractionResult.PASS;
+        }
+        // Disallow bare-fist/gun melee punching during firearm tiers
+        if (target instanceof ServerPlayer) {
             return InteractionResult.FAIL;
         }
         return InteractionResult.PASS;
@@ -1023,12 +1063,12 @@ public final class GunGame implements FinlandiaGame {
             lines.add("§7Auto-Start at >50% Ready");
         } else {
             int myKills = kills.getOrDefault(viewer.getUUID(), 0);
-            FinlandiaGunItem myGun = getWeaponForPlayer(viewer.getUUID());
-            if (gameMode == GameMode.LADDER) {
+            String myGun = FinlandiaItems.getWeaponShortLabel(getWeaponForPlayer(viewer.getUUID()));
+            if (gameMode.isLadder()) {
                 int tier = getTierIndexForKills(myKills) + 1;
-                lines.add("§6Gun: §f" + myGun.getShortLabel() + " §7(T" + tier + "/" + FinlandiaItems.getGunGameLadder().size() + ")");
+                lines.add("§6Weapon: §f" + myGun + " §7(T" + tier + "/" + getActiveLadder().size() + ")");
             } else {
-                lines.add("§6Gun: §f" + myGun.getShortLabel());
+                lines.add("§6Weapon: §f" + myGun);
             }
             lines.add("§aKills: §f" + myKills + "/" + getKillsToWin()
                     + " §7• §cD: §f" + deaths.getOrDefault(viewer.getUUID(), 0)

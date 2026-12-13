@@ -7,5 +7,11 @@
   "item.finlandia.sa35_pistol": "SA-35 Hi-Power 9mm",
   "item.finlandia.desert_eagle_429": "Desert Eagle .429 DE",
   "item.finlandia.m16a2_rifle": "M16A2 5.56mm Rifle",
-  "item.finlandia.barrett_m82a1": "Barrett M82A1 .50 BMG"
+  "item.finlandia.barrett_m82a1": "Barrett M82A1 .50 BMG",
+  "item.finlandia.railgun": "Electromagnetic Railgun",
+  "item.finlandia.compound_bow": "Tactical Compound Bow",
+  "item.finlandia.katana": "Honjo Katana",
+  "item.finlandia.plasma_sword": "Energy Plasma Sword",
+  "item.finlandia.greatsword": "Obsidian Greatsword",
+  "item.finlandia.gravity_hammer": "Gravity Hammer"
 }

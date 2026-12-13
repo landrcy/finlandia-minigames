@@ -9,8 +9,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Provides clean tactical crouch-to-ADS scope zoom (~2.4x) in first person when holding
- * a {@link FinlandiaGunItem.HoldStyle#SNIPER_RIFLE} (such as the Barrett M82A1 .50 BMG).
+ * Provides clean tactical crouch-to-ADS scope zoom in first person when holding
+ * a {@link FinlandiaGunItem.HoldStyle#SNIPER_RIFLE} (Barrett M82A1 .50 BMG ~2.4x)
+ * or {@link FinlandiaGunItem.HoldStyle#RAILGUN} (Electromagnetic Railgun ~1.8x).
  */
 @Mixin(AbstractClientPlayer.class)
 public final class GunSniperZoomMixin {
@@ -25,9 +26,12 @@ public final class GunSniperZoomMixin {
             return;
         }
         ItemStack held = self.getMainHandItem();
-        if (held.getItem() instanceof FinlandiaGunItem gun
-                && gun.getHoldStyle() == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE) {
-            cir.setReturnValue(cir.getReturnValue() * 0.42f);
+        if (held.getItem() instanceof FinlandiaGunItem gun) {
+            if (gun.getHoldStyle() == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE) {
+                cir.setReturnValue(cir.getReturnValue() * 0.42f);
+            } else if (gun.getHoldStyle() == FinlandiaGunItem.HoldStyle.RAILGUN) {
+                cir.setReturnValue(cir.getReturnValue() * 0.56f);
+            }
         }
     }
 }

@@ -1270,7 +1270,7 @@ public final class FinlandiaCommands {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     String raw = StringArgumentType.getString(ctx, "mode");
                                     if (!gunGame.setGameModeByName(raw, player)) {
-                                        player.sendSystemMessage(Component.literal("Modes: ladder, pistol, deagle, m16, barrett")
+                                        player.sendSystemMessage(Component.literal("Modes: full, firearms, melee, pistol, deagle, m16, barrett, railgun")
                                                 .withStyle(ChatFormatting.YELLOW));
                                         return 0;
                                     }

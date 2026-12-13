@@ -7,8 +7,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * Registers bespoke custom {@code .ogg} sound events for all Finlandia Gun Game firearms
- * (each gun has its own tailored gunshot detonation and mechanical reload audio in {@code assets/finlandia/sounds/gun/}).
+ * Registers all 16 bespoke custom {@code .ogg} sound events for Finlandia Gun Game's
+ * 10-weapon arsenal (firearms, railgun, compound bow, and melee weapons).
  */
 public final class FinlandiaSounds {
 
@@ -24,12 +24,22 @@ public final class FinlandiaSounds {
     public static final SoundEvent BARRETT_FIRE = register("gun.barrett.fire");
     public static final SoundEvent BARRETT_RELOAD = register("gun.barrett.reload");
 
+    public static final SoundEvent RAILGUN_FIRE = register("gun.railgun.fire");
+    public static final SoundEvent RAILGUN_RELOAD = register("gun.railgun.reload");
+
+    public static final SoundEvent COMPOUND_BOW_FIRE = register("gun.compound_bow.fire");
+    public static final SoundEvent COMPOUND_BOW_RELOAD = register("gun.compound_bow.reload");
+
+    public static final SoundEvent KATANA_SLASH = register("weapon.katana.slash");
+    public static final SoundEvent PLASMA_SLASH = register("weapon.plasma.slash");
+    public static final SoundEvent GREATSWORD_CLEAVE = register("weapon.greatsword.cleave");
+    public static final SoundEvent GRAVITY_HAMMER_SLAM = register("weapon.gravity_hammer.slam");
+
     private static boolean initialized = false;
 
     private FinlandiaSounds() {}
 
     public static void registerAll() {
-        // Static initializer registers every SoundEvent cleanly once on mod init
         initialized = true;
     }
 

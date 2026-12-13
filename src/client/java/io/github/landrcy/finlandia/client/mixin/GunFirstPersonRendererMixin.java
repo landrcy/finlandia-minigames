@@ -14,21 +14,35 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Adds weapon-class-specific FPS first-person animations to all {@link FinlandiaGunItem} weapons:
+ * Adds realistic FPS first-person animations AND visible skinned two-handed player arms/hands
+ * holding every {@link FinlandiaGunItem} (pistols, rifles, sniper, railgun, compound bow)!
  * <ul>
- *   <li><b>SA-35 (Pistol)</b>: nimble ready stance, snappy 9mm kickback</li>
- *   <li><b>Desert Eagle .429 (Heavy Pistol)</b>: dramatic magnum muzzle-flip &amp; slide slam</li>
- *   <li><b>M16A2 (Assault Rifle)</b>: tight shouldered recoil, tactical cheek-weld ADS when crouching</li>
- *   <li><b>Barrett M82A1 (Sniper Rifle)</b>: heavy cannon kickback, scope-centered ADS alignment when crouching</li>
+ *   <li>Renders the player's actual skinned trigger hand gripping the handle + support hand cupped beneath
+ *       pistol grips or reaching forward onto rifle/railgun handguards!</li>
+ *   <li>Support hand dynamically detaches during reload to grab a fresh magazine, seat it, and rack the slide/bolt!</li>
+ *   <li>Tailored recoil kickback, sprint low-ready carry, and crouch ADS sight alignment per weapon class.</li>
  * </ul>
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
-public final class GunFirstPersonRendererMixin {
+public abstract class GunFirstPersonRendererMixin {
+
+    @Shadow
+    private void renderPlayerHand(
+            PoseStack poseStack,
+            SubmitNodeCollector submitCollector,
+            int packedLight,
+            HumanoidArm arm,
+            PlayerRenderState playerRenderState
+    ) {
+        throw new AssertionError();
+    }
 
     @Inject(
             method = "submitArmWithItem",
@@ -37,7 +51,7 @@ public final class GunFirstPersonRendererMixin {
                     target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"
             )
     )
-    private void finlandia$applyFirstPersonGunAnimations(
+    private void finlandia$applyFirstPersonGunAnimationsAndVisibleHands(
             PlayerRenderState playerRenderState,
             FirstPersonHandsAndItemsRenderState handsState,
             float partialTick,
@@ -71,62 +85,66 @@ public final class GunFirstPersonRendererMixin {
         float reloadP = GunClientState.getReloadProgress(entityId, partialTick);
         boolean reloading = GunClientState.isReloading(entityId);
 
-        // 1. Subtle breathing & crouch ADS sight alignment (extra-tight scope centering for Barrett .50!)
+        // 1. Subtle breathing & crouch ADS sight alignment
         float crouchTighten = avatar.isCrouching ? 0.35f : 1.0f;
-        float breathY = Mth.sin(age * 0.085f) * 0.0045f * crouchTighten;
-        float breathX = Mth.cos(age * 0.0425f) * 0.0025f * crouchTighten;
+        float breathY = Mth.sin(age * 0.085f) * 0.0040f * crouchTighten;
+        float breathX = Mth.cos(age * 0.0425f) * 0.0022f * crouchTighten;
         if (avatar.isCrouching && !reloading) {
             switch (style) {
-                case SNIPER_RIFLE -> poseStack.translate(-side * 0.14f, 0.045f, 0.04f);
-                case ASSAULT_RIFLE -> poseStack.translate(-side * 0.09f, 0.042f, -0.02f);
-                case PISTOL, HEAVY_PISTOL -> poseStack.translate(-side * 0.055f, 0.035f, -0.025f);
+                case SNIPER_RIFLE, RAILGUN -> poseStack.translate(-side * 0.13f, 0.042f, 0.03f);
+                case ASSAULT_RIFLE -> poseStack.translate(-side * 0.085f, 0.040f, -0.02f);
+                case COMPOUND_BOW -> poseStack.translate(-side * 0.07f, 0.025f, -0.02f);
+                case PISTOL, HEAVY_PISTOL -> poseStack.translate(-side * 0.065f, 0.032f, -0.02f);
             }
         }
         poseStack.translate(breathX, breathY, 0.0f);
 
-        // 2. Smooth tactical sprint low-ready pose (rifles sweep further across chest!)
+        // 2. Smooth tactical sprint low-ready pose
         if (sprint > 0.001f) {
-            boolean isLongGun = (style == FinlandiaGunItem.HoldStyle.ASSAULT_RIFLE || style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE);
-            float runBob = Mth.sin(avatar.walkAnimationPos * 0.9f) * avatar.walkAnimationSpeed * 0.025f * sprint;
-            float yawSweep = isLongGun ? 38.0f : 26.0f;
-            float pitchDip = isLongGun ? -18.0f : -15.0f;
-            poseStack.translate(-side * (isLongGun ? 0.10f : 0.07f) * sprint, -0.085f * sprint + Math.abs(runBob), 0.03f * sprint);
+            boolean isLongGun = (style == FinlandiaGunItem.HoldStyle.ASSAULT_RIFLE
+                    || style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE
+                    || style == FinlandiaGunItem.HoldStyle.RAILGUN);
+            float runBob = Mth.sin(avatar.walkAnimationPos * 0.9f) * avatar.walkAnimationSpeed * 0.022f * sprint;
+            float yawSweep = isLongGun ? 36.0f : 24.0f;
+            float pitchDip = isLongGun ? -18.0f : -14.0f;
+            poseStack.translate(-side * (isLongGun ? 0.09f : 0.06f) * sprint, -0.08f * sprint + Math.abs(runBob), 0.03f * sprint);
             poseStack.rotateDegrees(Axis.YP, side * yawSweep * sprint);
             poseStack.rotateDegrees(Axis.XP, pitchDip * sprint);
-            poseStack.rotateDegrees(Axis.ZP, side * -12.0f * sprint);
+            poseStack.rotateDegrees(Axis.ZP, side * -11.0f * sprint);
         }
 
-        // 3. Weapon-class-tuned FPS recoil kickback + muzzle climb + rotational snap
+        // 3. Weapon-class-tuned FPS recoil kickback + muzzle climb
         if (recoil > 0.001f) {
             float kick = Math.min(2.5f, recoil);
             switch (style) {
                 case PISTOL -> {
-                    poseStack.translate(0.0f, 0.026f * kick, 0.135f * kick);
-                    poseStack.rotateDegrees(Axis.XP, 12.5f * kick);
-                    poseStack.rotateDegrees(Axis.ZP, side * -3.2f * kick);
+                    poseStack.translate(0.0f, 0.022f * kick, 0.115f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 11.5f * kick);
+                    poseStack.rotateDegrees(Axis.ZP, side * -2.8f * kick);
                 }
                 case HEAVY_PISTOL -> {
-                    // Dramatic Desert Eagle .429 magnum upward muzzle-flip & wrist snap!
-                    poseStack.translate(0.0f, 0.045f * kick, 0.165f * kick);
-                    poseStack.rotateDegrees(Axis.XP, 20.5f * kick);
-                    poseStack.rotateDegrees(Axis.ZP, side * -5.5f * kick);
+                    poseStack.translate(0.0f, 0.042f * kick, 0.155f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 19.5f * kick);
+                    poseStack.rotateDegrees(Axis.ZP, side * -5.0f * kick);
                 }
                 case ASSAULT_RIFLE -> {
-                    // Crisp horizontal shouldered recoil straight back into cheek-weld
-                    poseStack.translate(0.0f, 0.015f * kick, 0.125f * kick);
-                    poseStack.rotateDegrees(Axis.XP, 7.2f * kick);
-                    poseStack.rotateDegrees(Axis.ZP, side * -2.0f * kick);
+                    poseStack.translate(0.0f, 0.014f * kick, 0.115f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 6.8f * kick);
+                    poseStack.rotateDegrees(Axis.ZP, side * -1.8f * kick);
                 }
-                case SNIPER_RIFLE -> {
-                    // Massive Barrett .50 BMG linear recoil-buffer slam + cannon muzzle lift!
-                    poseStack.translate(0.0f, 0.042f * kick, 0.24f * kick);
-                    poseStack.rotateDegrees(Axis.XP, 16.0f * kick);
-                    poseStack.rotateDegrees(Axis.ZP, side * -4.0f * kick);
+                case SNIPER_RIFLE, RAILGUN -> {
+                    poseStack.translate(0.0f, 0.038f * kick, 0.22f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 15.0f * kick);
+                    poseStack.rotateDegrees(Axis.ZP, side * -3.8f * kick);
+                }
+                case COMPOUND_BOW -> {
+                    poseStack.translate(0.0f, -0.010f * kick, 0.065f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 4.5f * kick);
                 }
             }
         }
 
-        // 4. 3-phase tactical reload animation (cant -> mag drop & firm seat -> bolt/slide rack)
+        // 4. 3-phase tactical reload tilt on weapon
         if (reloading && reloadP > 0.0f && reloadP < 1.0f) {
             float env = 1.0f;
             if (reloadP < 0.16f) {
@@ -134,24 +152,191 @@ public final class GunFirstPersonRendererMixin {
             } else if (reloadP > 0.84f) {
                 env = smoothstep((1.0f - reloadP) / 0.16f);
             }
-            boolean heavy = (style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE || style == FinlandiaGunItem.HoldStyle.HEAVY_PISTOL);
-            float magDrop = (heavy ? -0.095f : -0.075f) * bell(reloadP, 0.30f, 0.14f);
-            float magSeat = (heavy ? 0.072f : 0.055f) * bell(reloadP, 0.58f, 0.08f);
-            float slideRackZ = (heavy ? 0.090f : 0.065f) * bell(reloadP, 0.78f, 0.07f);
-            float slideRackPitch = (heavy ? 8.5f : 6.5f) * bell(reloadP, 0.78f, 0.07f);
+            boolean heavy = (style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE
+                    || style == FinlandiaGunItem.HoldStyle.RAILGUN
+                    || style == FinlandiaGunItem.HoldStyle.HEAVY_PISTOL);
+            float magDrop = (heavy ? -0.085f : -0.065f) * bell(reloadP, 0.30f, 0.14f);
+            float magSeat = (heavy ? 0.065f : 0.050f) * bell(reloadP, 0.58f, 0.08f);
+            float slideRackZ = (heavy ? 0.080f : 0.058f) * bell(reloadP, 0.78f, 0.07f);
+            float slideRackPitch = (heavy ? 8.0f : 6.0f) * bell(reloadP, 0.78f, 0.07f);
 
-            poseStack.translate(-side * 0.065f * env, -0.065f * env + magDrop + magSeat, 0.045f * env + slideRackZ);
-            poseStack.rotateDegrees(Axis.ZP, side * 36.0f * env);
-            poseStack.rotateDegrees(Axis.XP, -18.0f * env + slideRackPitch);
-            poseStack.rotateDegrees(Axis.YP, side * 15.0f * env);
+            poseStack.translate(-side * 0.055f * env, -0.055f * env + magDrop + magSeat, 0.040f * env + slideRackZ);
+            poseStack.rotateDegrees(Axis.ZP, side * 34.0f * env);
+            poseStack.rotateDegrees(Axis.XP, -16.0f * env + slideRackPitch);
+            poseStack.rotateDegrees(Axis.YP, side * 14.0f * env);
+        }
+
+        // 5. Render visible 1st-person skinned player hands gripping the weapon!
+        if (!avatar.isInvisible) {
+            boolean showSupportHand = mainHand && handsState.offHandItem.isEmpty();
+            finlandia$renderSkinnedWeaponHands(
+                    poseStack, submitCollector, packedLight, arm, playerRenderState,
+                    style, showSupportHand, reloading, reloadP
+            );
         }
     }
 
+    /**
+     * Renders the player's actual Minecraft skin arm(s) holding the weapon in 1st-person view.
+     * <p>
+     * Uses exact {@code PlayerModel} arm geometry (pivot at {@code (-side*0.3125, +0.125, 0)}, fist at
+     * {@code (-side*0.375, +0.72, 0)} with {@code YP(180 + yaw)} + {@code XP(pitch)} so the forearm extends
+     * cleanly from the bottom-corner shoulder straight onto the weapon grip/handguard).
+     */
+    @Unique
+    private void finlandia$renderSkinnedWeaponHands(
+            PoseStack poseStack,
+            SubmitNodeCollector submitCollector,
+            int packedLight,
+            HumanoidArm primaryArm,
+            PlayerRenderState playerRenderState,
+            FinlandiaGunItem.HoldStyle style,
+            boolean showSupportHand,
+            boolean reloading,
+            float reloadP
+    ) {
+        float side = (primaryArm == HumanoidArm.RIGHT) ? 1.0f : -1.0f;
+        boolean isLongGun = (style == FinlandiaGunItem.HoldStyle.ASSAULT_RIFLE
+                || style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE
+                || style == FinlandiaGunItem.HoldStyle.RAILGUN);
+
+        // --- A. Primary (Trigger / Grip) Hand ---
+        // Exact item-space coordinates of each weapon's grip derived from its model elements + firstperson display transform
+        float gripX = switch (style) {
+            case COMPOUND_BOW -> side * 0.02f;
+            default -> -side * 0.065f;
+        };
+        float gripY = switch (style) {
+            case PISTOL, HEAVY_PISTOL -> 0.09f;
+            case ASSAULT_RIFLE -> 0.07f;
+            case SNIPER_RIFLE -> 0.05f;
+            case RAILGUN -> 0.12f;
+            case COMPOUND_BOW -> 0.10f;
+        };
+        float gripZ = switch (style) {
+            case PISTOL -> 0.12f;
+            case HEAVY_PISTOL -> 0.14f;
+            case ASSAULT_RIFLE -> 0.18f;
+            case SNIPER_RIFLE -> 0.20f;
+            case RAILGUN -> 0.18f;
+            case COMPOUND_BOW -> -0.06f;
+        };
+
+        finlandia$placeFistAtAnchor(
+                poseStack, submitCollector, packedLight, primaryArm, playerRenderState,
+                gripX, gripY, gripZ,
+                0.76f,
+                side * 16.0f,
+                66.0f,
+                side * -12.0f
+        );
+
+        // --- B. Support (Off) Hand ---
+        if (showSupportHand) {
+            HumanoidArm supportArm = primaryArm.getOpposite();
+            float supSide = -side;
+
+            // Cupped under/beside pistol grip, forward cradling rifle/railgun handguard, or drawing bow string
+            float supX = switch (style) {
+                case PISTOL, HEAVY_PISTOL -> -side * 0.11f;
+                case COMPOUND_BOW -> -side * 0.04f;
+                default -> -side * 0.10f;
+            };
+            float supY = switch (style) {
+                case PISTOL, HEAVY_PISTOL -> 0.05f;
+                case ASSAULT_RIFLE -> 0.13f;
+                case SNIPER_RIFLE -> 0.12f;
+                case RAILGUN -> 0.16f;
+                case COMPOUND_BOW -> 0.12f;
+            };
+            float supZ = switch (style) {
+                case PISTOL -> 0.10f;
+                case HEAVY_PISTOL -> 0.12f;
+                case ASSAULT_RIFLE -> -0.22f;
+                case SNIPER_RIFLE -> -0.26f;
+                case RAILGUN -> -0.24f;
+                case COMPOUND_BOW -> 0.16f;
+            };
+
+            // Dynamic 1st-person reload support-hand animation: drop for mag -> seat into grip -> rack slide/bolt!
+            if (reloading && reloadP > 0.0f && reloadP < 1.0f) {
+                if (reloadP < 0.40f) {
+                    float t = smoothstep(reloadP / 0.40f);
+                    supY -= 0.40f * t;
+                    supZ += 0.12f * t;
+                } else if (reloadP < 0.68f) {
+                    float t = smoothstep((reloadP - 0.40f) / 0.28f);
+                    supX = Mth.lerp(t, supX, gripX - side * 0.03f);
+                    supY = Mth.lerp(t, supY - 0.40f, gripY - 0.04f);
+                    supZ = Mth.lerp(t, supZ + 0.12f, gripZ - 0.01f);
+                } else if (reloadP < 0.86f) {
+                    float t = smoothstep((reloadP - 0.68f) / 0.18f);
+                    float rackPull = Mth.sin(t * (float) Math.PI) * 0.12f;
+                    supX = gripX - side * 0.03f;
+                    supY = gripY + 0.14f;
+                    supZ = gripZ - 0.08f + rackPull;
+                } else {
+                    float t = smoothstep((reloadP - 0.86f) / 0.14f);
+                    supX = Mth.lerp(t, gripX - side * 0.03f, supX);
+                    supY = Mth.lerp(t, gripY + 0.14f, supY);
+                    supZ = Mth.lerp(t, gripZ - 0.08f, supZ);
+                }
+            }
+
+            float supYaw = supSide * (isLongGun ? 30.0f : 42.0f);
+            float supPitch = isLongGun ? 74.0f : 62.0f;
+            float supRoll = supSide * (isLongGun ? -18.0f : -22.0f);
+
+            finlandia$placeFistAtAnchor(
+                    poseStack, submitCollector, packedLight, supportArm, playerRenderState,
+                    supX, supY, supZ,
+                    0.76f,
+                    supYaw,
+                    supPitch,
+                    supRoll
+            );
+        }
+    }
+
+    /**
+     * Places the player's skinned fist directly at {@code (anchorX, anchorY, anchorZ)} in item space,
+     * with the forearm extending cleanly back toward the player's shoulder along {@code (yaw, pitch, roll)}.
+     */
+    @Unique
+    private void finlandia$placeFistAtAnchor(
+            PoseStack poseStack,
+            SubmitNodeCollector submitCollector,
+            int packedLight,
+            HumanoidArm arm,
+            PlayerRenderState playerRenderState,
+            float anchorX,
+            float anchorY,
+            float anchorZ,
+            float scale,
+            float yawFromBack,
+            float pitchForward,
+            float rollDeg
+    ) {
+        float armSide = (arm == HumanoidArm.RIGHT) ? 1.0f : -1.0f;
+        poseStack.pushPose();
+        poseStack.translate(anchorX, anchorY, anchorZ);
+        poseStack.scale(scale, scale, scale);
+        poseStack.rotateDegrees(Axis.YP, 180.0f + yawFromBack);
+        poseStack.rotateDegrees(Axis.XP, pitchForward);
+        poseStack.rotateDegrees(Axis.ZP, rollDeg);
+        // Compensate ModelPart pivot (-armSide*0.3125, +0.125, 0) + zRot(±0.1rad) + fist tip (+0.72)
+        poseStack.translate(armSide * 0.43f, -0.715f, 0.0f);
+        this.renderPlayerHand(poseStack, submitCollector, packedLight, arm, playerRenderState);
+        poseStack.popPose();
+    }
+
+    @Unique
     private static float smoothstep(float t) {
         float x = Mth.clamp(t, 0.0f, 1.0f);
         return x * x * (3.0f - 2.0f * x);
     }
 
+    @Unique
     private static float bell(float p, float center, float halfWidth) {
         float d = Math.abs(p - center) / halfWidth;
         if (d >= 1.0f) {

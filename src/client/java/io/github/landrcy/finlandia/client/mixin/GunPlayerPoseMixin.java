@@ -15,13 +15,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Adds authentic 3rd-person two-handed firearm stances to {@link PlayerModel} for all {@link FinlandiaGunItem}
- * classes (visible in F5 AND to all other players in multiplayer):
- * <ul>
- *   <li><b>Pistols (SA-35, Desert Eagle .429)</b>: Weaver/Isosceles two-handed pistol stance</li>
- *   <li><b>Assault Rifle (M16A2)</b>: Shouldered military rifle hold with support hand extended onto handguard</li>
- *   <li><b>Sniper Rifle (Barrett M82A1 .50 BMG)</b>: Heavy braced shoulder hold with massive recoil kick</li>
- * </ul>
+ * Adds authentic 3rd-person two-handed stances to {@link PlayerModel} for all {@link FinlandiaGunItem}
+ * classes (Pistols, Heavy Magnum, Assault Rifle, Sniper Rifle, Electromagnetic Railgun, and Compound Bow).
  */
 @Mixin(PlayerModel.class)
 public abstract class GunPlayerPoseMixin extends HumanoidModel<AvatarRenderState> {
@@ -66,22 +61,25 @@ public abstract class GunPlayerPoseMixin extends HumanoidModel<AvatarRenderState
         float breath = Mth.sin(state.ageInTicks * 0.09f) * (state.isCrouching ? 0.011f : 0.022f);
         float strideBob = Mth.cos(state.walkAnimationPos * 0.6662f) * state.walkAnimationSpeed * 0.08f;
 
-        // Weapon-class-tailored shoulder/grip angles and recoil intensity
-        boolean isRifle = (style == FinlandiaGunItem.HoldStyle.ASSAULT_RIFLE || style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE);
-        float basePrimaryPitch = isRifle ? -1.44f : -1.52f;
-        float basePrimaryYaw = isRifle ? (-sign * 0.20f) : (-sign * 0.14f);
-        float baseSupportPitch = (style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE) ? -1.34f
-                : (style == FinlandiaGunItem.HoldStyle.ASSAULT_RIFLE ? -1.38f : -1.44f);
-        float baseSupportYaw = isRifle ? (sign * 0.66f) : (sign * 0.52f);
+        boolean isRifle = (style == FinlandiaGunItem.HoldStyle.ASSAULT_RIFLE
+                || style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE
+                || style == FinlandiaGunItem.HoldStyle.RAILGUN);
+        boolean isBow = (style == FinlandiaGunItem.HoldStyle.COMPOUND_BOW);
+
+        float basePrimaryPitch = isRifle ? -1.44f : (isBow ? -1.56f : -1.52f);
+        float basePrimaryYaw = isRifle ? (-sign * 0.20f) : (isBow ? (-sign * 0.08f) : (-sign * 0.14f));
+        float baseSupportPitch = (style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE || style == FinlandiaGunItem.HoldStyle.RAILGUN) ? -1.34f
+                : (style == FinlandiaGunItem.HoldStyle.ASSAULT_RIFLE ? -1.38f : (isBow ? -1.50f : -1.44f));
+        float baseSupportYaw = isRifle ? (sign * 0.66f) : (isBow ? (sign * 0.72f) : (sign * 0.52f));
         float recoilScale = switch (style) {
-            case PISTOL -> 0.26f;
+            case PISTOL, COMPOUND_BOW -> 0.24f;
             case HEAVY_PISTOL -> 0.34f;
             case ASSAULT_RIFLE -> 0.19f;
-            case SNIPER_RIFLE -> 0.32f;
+            case SNIPER_RIFLE, RAILGUN -> 0.32f;
         };
 
         float recoilKick = Math.min(2.2f, recoil) * recoilScale;
-        float sprintPitchDip = (isRifle ? 0.60f : 0.52f) * sprint + strideBob * sprint;
+        float sprintPitchDip = (isRifle ? 0.60f : 0.50f) * sprint + strideBob * sprint;
         float sprintYawIn = -sign * (isRifle ? 0.42f : 0.26f) * sprint;
 
         primary.xRot = basePrimaryPitch + headPitch + breath - recoilKick + sprintPitchDip;
@@ -94,7 +92,6 @@ public abstract class GunPlayerPoseMixin extends HumanoidModel<AvatarRenderState
             support.zRot = (sign * (isRifle ? 0.18f : 0.14f)) - (sign * 0.05f * sprint);
         }
 
-        // 3-phase 3rd-person reload choreography (cant weapon -> grab mag -> seat mag -> rack bolt/slide)
         if (reloading && reloadP > 0.0f && reloadP < 1.0f) {
             float env = reloadP < 0.15f ? (reloadP / 0.15f)
                     : (reloadP > 0.85f ? ((1.0f - reloadP) / 0.15f) : 1.0f);

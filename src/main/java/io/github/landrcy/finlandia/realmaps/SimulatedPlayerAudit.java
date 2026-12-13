@@ -4186,7 +4186,7 @@ public final class SimulatedPlayerAudit {
                                 && simPlayer.getCooldowns().isOnCooldown(pistol)
                                 && io.github.landrcy.finlandia.gungame.FinlandiaGunItem.getReloadSeq(pistol) == 1;
 
-                        // Verify all 3 new weapons (Desert Eagle .429, M16A2 Rifle, Barrett M82A1 .50 BMG) + ladder promotion!
+                        // Verify all 10 weapons on the Full Arsenal ladder (including Railgun, Compound Bow, Katana, Plasma Sword, Greatsword, Gravity Hammer!)
                         gg.promoteWeapon(simPlayer, 1, server);
                         boolean deaglePromoteOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.DESERT_EAGLE_429);
                         gg.promoteWeapon(simPlayer, 2, server);
@@ -4213,14 +4213,36 @@ public final class SimulatedPlayerAudit {
                             }
                         }
 
-                        boolean allFourGunsOk = deaglePromoteOk && m16PromoteOk && barrettPromoteOk && barrettOneTapOk
+                        // Promote through Railgun (4), Compound Bow (5), Katana (6), Plasma Sword (7), Greatsword (8), Gravity Hammer (9)
+                        gg.promoteWeapon(simPlayer, 4, server);
+                        ItemStack railStack = simPlayer.getInventory().getItem(0);
+                        boolean railgunOk = railStack.is(io.github.landrcy.finlandia.gungame.FinlandiaItems.RAILGUN);
+                        io.github.landrcy.finlandia.gungame.FinlandiaItems.RAILGUN.performServerShot(ggLvl, simPlayer, railStack, InteractionHand.MAIN_HAND);
+                        railgunOk = railgunOk && io.github.landrcy.finlandia.gungame.FinlandiaItems.RAILGUN.getAmmo(railStack) == 3;
+
+                        gg.promoteWeapon(simPlayer, 5, server);
+                        boolean bowOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.COMPOUND_BOW);
+                        gg.promoteWeapon(simPlayer, 6, server);
+                        boolean katanaOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.KATANA);
+                        gg.promoteWeapon(simPlayer, 7, server);
+                        boolean plasmaOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.PLASMA_SWORD);
+                        gg.promoteWeapon(simPlayer, 8, server);
+                        boolean greatswordOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.GREATSWORD);
+                        gg.promoteWeapon(simPlayer, 9, server);
+                        ItemStack hammerStack = simPlayer.getInventory().getItem(0);
+                        boolean hammerOk = hammerStack.is(io.github.landrcy.finlandia.gungame.FinlandiaItems.GRAVITY_HAMMER);
+                        hammerStack.getItem().use(ggLvl, simPlayer, InteractionHand.MAIN_HAND);
+
+                        boolean allTenWeaponsOk = deaglePromoteOk && m16PromoteOk && barrettPromoteOk && barrettOneTapOk
+                                && railgunOk && bowOk && katanaOk && plasmaOk && greatswordOk && hammerOk
                                 && io.github.landrcy.finlandia.gungame.FinlandiaSounds.isInitialized();
 
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] GUN GAME LIVE (Timberbasin Hollow + 4 Guns) => arena={}, equipped15={}, rapidFireNoIframeDrop={}(hp1={},hp2={},ammo2={}), headshotKill={}, reload={}, ladder4Guns(deagle={},m16={},barrett={},barrett1TapHS={})={}",
+                                "[VERIFY-SIM] GUN GAME LIVE (Timberbasin Hollow + 10 Weapons) => arena={}, equipped15={}, rapidFireNoIframeDrop={}(hp1={},hp2={},ammo2={}), headshotKill={}, reload={}, arsenal10(deagle={},m16={},barrett1Tap={},railgun={},bow={},melee4={})={}",
                                 arenaOk, equippedOk, rapidFireOk, String.format("%.2f", hpAfter1), String.format("%.2f", hpAfter2),
-                                ammoAfter2, headshotKillOk, reloadOk, deaglePromoteOk, m16PromoteOk, barrettPromoteOk, barrettOneTapOk, allFourGunsOk);
-                        if (!allFourGunsOk) {
+                                ammoAfter2, headshotKillOk, reloadOk, deaglePromoteOk, m16PromoteOk, barrettOneTapOk, railgunOk, bowOk,
+                                (katanaOk && plasmaOk && greatswordOk && hammerOk), allTenWeaponsOk);
+                        if (!allTenWeaponsOk) {
                             rapidFireOk = false;
                         }
                     }

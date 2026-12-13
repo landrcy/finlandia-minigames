@@ -71,5 +71,79 @@
         "volume": 0.92
       }
     ]
+  },
+  "gun.railgun.fire": {
+    "subtitle": "Railgun discharges",
+    "sounds": [
+      {
+        "name": "finlandia:gun/railgun_fire",
+        "volume": 1.0,
+        "attenuation_distance": 44
+      }
+    ]
+  },
+  "gun.railgun.reload": {
+    "subtitle": "Railgun recharges",
+    "sounds": [
+      {
+        "name": "finlandia:gun/railgun_reload",
+        "volume": 0.9
+      }
+    ]
+  },
+  "gun.compound_bow.fire": {
+    "subtitle": "Compound bow fires",
+    "sounds": [
+      {
+        "name": "finlandia:gun/compound_bow_fire",
+        "volume": 0.92
+      }
+    ]
+  },
+  "gun.compound_bow.reload": {
+    "subtitle": "Compound bow restocks",
+    "sounds": [
+      {
+        "name": "finlandia:gun/compound_bow_reload",
+        "volume": 0.82
+      }
+    ]
+  },
+  "weapon.katana.slash": {
+    "subtitle": "Katana slashes",
+    "sounds": [
+      {
+        "name": "finlandia:gun/katana_slash",
+        "volume": 0.92
+      }
+    ]
+  },
+  "weapon.plasma.slash": {
+    "subtitle": "Plasma sword slashes",
+    "sounds": [
+      {
+        "name": "finlandia:gun/plasma_sword_slash",
+        "volume": 0.95
+      }
+    ]
+  },
+  "weapon.greatsword.cleave": {
+    "subtitle": "Greatsword cleaves",
+    "sounds": [
+      {
+        "name": "finlandia:gun/greatsword_cleave",
+        "volume": 0.95
+      }
+    ]
+  },
+  "weapon.gravity_hammer.slam": {
+    "subtitle": "Gravity hammer slams",
+    "sounds": [
+      {
+        "name": "finlandia:gun/gravity_hammer_slam",
+        "volume": 1.0,
+        "attenuation_distance": 36
+      }
+    ]
   }
 }
