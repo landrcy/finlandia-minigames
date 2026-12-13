@@ -111,6 +111,8 @@ public final class GunGame implements FinlandiaGame {
 
     private State state = State.LOBBY;
     private GameMode gameMode = GameMode.FULL_ARSENAL;
+    private List<Item> matchLadder = List.of();
+    private final java.util.Random ladderRng = new java.util.Random();
     private boolean arenaBuilt = false;
     private int killsOptionIndex = 0; // Default: 1 kill/weapon (= 10 kills across 10-weapon Full Arsenal!)
     private int phaseTicksRemaining = 0;
@@ -134,15 +136,15 @@ public final class GunGame implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "10-Weapon Custom 3D Arsenal & Gun Game on Timberbasin Hollow!";
+        return "Randomized 10-Weapon FPS Gun Game with Real Bullets & ADS on Timberbasin Hollow!";
     }
 
     @Override
     public List<String> menuLore() {
         return List.of(
                 "Map: Timberbasin Hollow (75×75 Mountain Valley)",
-                "10 Custom 3D Weapons + 16 Bespoke OGG Sounds:",
-                "SA-35 -> Deagle -> M16 -> Barrett -> Railgun -> Bow -> Blades -> Hammer",
+                "10 Unique Weapons • Real Physical Bullets • Real Recorded SFX",
+                "Randomized Order Every Match • LMB Shoot | RMB ADS | R Reload",
                 "Mode: " + gameMode.displayName + " • Target: " + getKillsToWin() + " Kills"
         );
     }
@@ -161,8 +163,8 @@ public final class GunGame implements FinlandiaGame {
         return gameMode;
     }
 
-    public List<Item> getActiveLadder() {
-        return switch (gameMode) {
+    public List<Item> getBaseLadderForMode(GameMode mode) {
+        return switch (mode) {
             case FULL_ARSENAL -> FinlandiaItems.getFullArsenalLadder();
             case FIREARMS_ONLY -> FinlandiaItems.getFirearmsLadder();
             case MELEE_BRAWL -> FinlandiaItems.getMeleeLadder();
@@ -172,6 +174,23 @@ public final class GunGame implements FinlandiaGame {
             case BARRETT_FFA -> List.of(FinlandiaItems.BARRETT_M82A1);
             case RAILGUN_FFA -> List.of(FinlandiaItems.RAILGUN);
         };
+    }
+
+    /** Shuffles a fresh randomized weapon progression ladder for the upcoming match! */
+    public List<Item> rollRandomizedMatchLadder() {
+        List<Item> pool = new ArrayList<>(getBaseLadderForMode(gameMode));
+        if (gameMode.isLadder() && pool.size() > 1) {
+            java.util.Collections.shuffle(pool, ladderRng);
+        }
+        this.matchLadder = List.copyOf(pool);
+        return this.matchLadder;
+    }
+
+    public List<Item> getActiveLadder() {
+        if (!matchLadder.isEmpty() && state != State.LOBBY) {
+            return matchLadder;
+        }
+        return getBaseLadderForMode(gameMode);
     }
 
     public int getKillsPerTier() {
@@ -454,6 +473,7 @@ public final class GunGame implements FinlandiaGame {
         killstreaks.clear();
         spawnProtectedUntil.clear();
         lastHitBy.clear();
+        List<Item> rolled = rollRandomizedMatchLadder();
 
         List<GunGameArenaBuilder.SpawnPoint> spawns = GunGameArenaBuilder.getSpawns();
         int idx = 0;
@@ -477,11 +497,22 @@ public final class GunGame implements FinlandiaGame {
 
         broadcast(server, Component.literal("🔫 GUN GAME (" + gameMode.displayName + ") starting on Timberbasin Hollow! First to "
                 + getKillsToWin() + " kills wins!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        if (gameMode.isLadder() && rolled.size() > 1) {
+            String orderPreview = rolled.stream()
+                    .map(FinlandiaItems::getWeaponShortLabel)
+                    .collect(java.util.stream.Collectors.joining(" → "));
+            broadcast(server, Component.literal("🎲 Randomized Order: ")
+                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                    .append(Component.literal(orderPreview).withStyle(ChatFormatting.WHITE)));
+        }
     }
 
     private void beginPlaying(MinecraftServer server) {
         state = State.PLAYING;
         phaseTicksRemaining = 0;
+        if (matchLadder.isEmpty()) {
+            rollRandomizedMatchLadder();
+        }
         List<GunGameArenaBuilder.SpawnPoint> spawns = GunGameArenaBuilder.getSpawns();
         List<Item> ladder = getActiveLadder();
         String firstWeapon = FinlandiaItems.getWeaponShortLabel(ladder.get(0));
@@ -496,9 +527,9 @@ public final class GunGame implements FinlandiaGame {
                 SoundHelper.sendTitle(sp,
                         Component.literal("🔫 " + gameMode.displayName.toUpperCase(Locale.ROOT) + "!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                         Component.literal(gameMode.isLadder()
-                                ? "Tier 1/" + ladder.size() + ": " + firstWeapon + " • " + getKillsPerTier() + " kill(s) per tier!"
-                                : "First to " + getKillsToWin() + " kills wins!").withStyle(ChatFormatting.YELLOW),
-                        5, 38, 10);
+                                ? "Tier 1/" + ladder.size() + ": " + firstWeapon + " • LMB Shoot | RMB ADS | R Reload"
+                                : "LMB Shoot | RMB ADS | R Reload • First to " + getKillsToWin() + " kills!").withStyle(ChatFormatting.YELLOW),
+                        5, 42, 10);
             }
             idx++;
         }

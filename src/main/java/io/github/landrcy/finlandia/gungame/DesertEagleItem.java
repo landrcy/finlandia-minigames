@@ -9,22 +9,17 @@ import net.minecraft.world.item.component.ItemLore;
 import java.util.List;
 
 /**
- * <b>Desert Eagle .429 DE</b> — Tier 2 heavy magnum hand cannon!
- * <ul>
- *   <li>7-round magazine, 72-block range, 9-tick heavy semi-auto cadence</li>
- *   <li>10.0 body damage (5 ❤ — 2-shot body!), 16.0 headshot damage (8 ❤!)</li>
- *   <li>Big magnum muzzle climb &amp; booming .429 magnum custom audio</li>
- * </ul>
+ * <b>Desert Eagle .429 DE</b> — Heavy magnum hand cannon with stagger punch &amp; glass-shattering slugs!
  */
 public final class DesertEagleItem extends FinlandiaGunItem {
 
     public static final int MAX_AMMO = 7;
-    public static final double RANGE = 72.0;
-    public static final int FIRE_COOLDOWN_TICKS = 9;
+    public static final double RANGE = 74.0;
+    public static final int FIRE_COOLDOWN_TICKS = 10;
     public static final int RELOAD_COOLDOWN_TICKS = 30;
     public static final float BODY_DAMAGE = 10.0f;
-    public static final float HEADSHOT_DAMAGE = 16.0f;
-    public static final float RECOIL_PITCH_DEG = 3.2f;
+    public static final float HEADSHOT_DAMAGE = 18.0f;
+    public static final float RECOIL_PITCH_DEG = 4.2f;
     public static final float RECOIL_VISUAL_STRENGTH = 1.95f;
 
     public DesertEagleItem(Properties properties) {
@@ -42,7 +37,7 @@ public final class DesertEagleItem extends FinlandiaGunItem {
                 RECOIL_VISUAL_STRENGTH,
                 () -> FinlandiaSounds.DEAGLE_FIRE,
                 () -> FinlandiaSounds.DEAGLE_RELOAD,
-                1.35f
+                1.45f
         );
     }
 
@@ -57,10 +52,10 @@ public final class DesertEagleItem extends FinlandiaGunItem {
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Desert Eagle .429 DE")
                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Heavy .429 Magnum Hand Cannon • 7-Round Mag")
+                Component.literal("Heavy .429 Magnum • Heavy Knockback + Stagger + Glass Shatter")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("Right-Click to Fire • Sneak + Right-Click to Reload")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD))
+                Component.literal("Left-Click: Shoot • Right-Click Hold: ADS • R: Reload")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
         )));
         return stack;
     }

@@ -44,12 +44,20 @@ public final class FinlandiaClientMod implements ClientModInitializer {
                 }
         );
 
-        // Wire 1st-person & 3rd-person firearm animation hooks (0ms local recoil/reload + remote sync)
+        // Wire true FPS gun controls (LMB shoot, RMB hold ADS, R reload) + 1st/3rd-person animations + 3D bullet renderer!
+        GunClientControls.register();
         io.github.landrcy.finlandia.gungame.FinlandiaGunItem.registerClientAnimationHooks(
                 GunClientState::triggerLocalShot,
                 GunClientState::triggerLocalReload
         );
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(GunClientState::tick);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            GunClientControls.tick(mc);
+            GunClientState.tick(mc);
+        });
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
+                io.github.landrcy.finlandia.gungame.FinlandiaEntities.BULLET,
+                FinlandiaBulletRenderer::new
+        );
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientHudState.reset();
@@ -58,6 +66,12 @@ public final class FinlandiaClientMod implements ClientModInitializer {
             io.github.landrcy.finlandia.rounds.RoundsSpiderState.clearClient();
             client.execute(() -> RoundsCardScreen.closeIfOpen(client));
         });
+
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.CHAT,
+                FinlandiaMod.id("gun_scope_overlay"),
+                GunScopeHudRenderer::render
+        );
 
         HudElementRegistry.attachElementBefore(
                 VanillaHudElements.CHAT,

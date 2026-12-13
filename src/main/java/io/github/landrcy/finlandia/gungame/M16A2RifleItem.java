@@ -9,19 +9,14 @@ import net.minecraft.world.item.component.ItemLore;
 import java.util.List;
 
 /**
- * <b>M16A2 5.56mm Rifle</b> — Tier 3 fast-firing shouldered military rifle!
- * <ul>
- *   <li>30-round STANAG magazine, 84-block range, blazing 3-tick rapid-fire cadence (~6.7 shots/sec!)</li>
- *   <li>5.0 body damage (2.5 ❤), 8.5 headshot damage (4.25 ❤)</li>
- *   <li>Sharp 5.56mm supersonic rifle crack + AR buffer spring thump + STANAG bolt-slap reload</li>
- * </ul>
+ * <b>M16A2 5.56mm Rifle</b> — True Hold-Left-Click FULL-AUTO Assault Rifle (600 RPM)!
  */
 public final class M16A2RifleItem extends FinlandiaGunItem {
 
     public static final int MAX_AMMO = 30;
-    public static final double RANGE = 84.0;
-    public static final int FIRE_COOLDOWN_TICKS = 3;
-    public static final int RELOAD_COOLDOWN_TICKS = 34;
+    public static final double RANGE = 86.0;
+    public static final int FIRE_COOLDOWN_TICKS = 2; // 600 RPM full-auto when holding Left-Click!
+    public static final int RELOAD_COOLDOWN_TICKS = 32;
     public static final float BODY_DAMAGE = 5.0f;
     public static final float HEADSHOT_DAMAGE = 8.5f;
     public static final float RECOIL_PITCH_DEG = 1.05f;
@@ -30,7 +25,7 @@ public final class M16A2RifleItem extends FinlandiaGunItem {
     public M16A2RifleItem(Properties properties) {
         super(
                 properties,
-                "M16A2",
+                "M16A2 5.56",
                 HoldStyle.ASSAULT_RIFLE,
                 MAX_AMMO,
                 RANGE,
@@ -42,7 +37,7 @@ public final class M16A2RifleItem extends FinlandiaGunItem {
                 RECOIL_VISUAL_STRENGTH,
                 () -> FinlandiaSounds.M16A2_FIRE,
                 () -> FinlandiaSounds.M16A2_RELOAD,
-                1.20f
+                1.25f
         );
     }
 
@@ -57,9 +52,9 @@ public final class M16A2RifleItem extends FinlandiaGunItem {
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("M16A2 5.56mm Rifle")
                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Tactical 5.56mm Assault Rifle • 30-Round Mag")
+                Component.literal("FULL-AUTO 5.56mm Assault Rifle • 30-Round STANAG Mag")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("Right-Click to Fire • Sneak + Right-Click to Reload")
+                Component.literal("Hold Left-Click: Full-Auto • Right-Click Hold: ADS • R: Reload")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
         )));
         return stack;

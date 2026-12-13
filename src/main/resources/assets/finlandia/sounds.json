@@ -145,5 +145,41 @@
         "attenuation_distance": 36
       }
     ]
+  },
+  "gun.bullet.ricochet": {
+    "subtitle": "Bullet ricochets",
+    "sounds": [
+      {
+        "name": "finlandia:gun/bullet_ricochet",
+        "volume": 0.85
+      }
+    ]
+  },
+  "gun.bullet.hit_flesh": {
+    "subtitle": "Bullet hits target",
+    "sounds": [
+      {
+        "name": "finlandia:gun/bullet_hit_flesh",
+        "volume": 0.90
+      }
+    ]
+  },
+  "gun.bullet.impact_stone": {
+    "subtitle": "Bullet strikes stone",
+    "sounds": [
+      {
+        "name": "finlandia:gun/bullet_impact_stone",
+        "volume": 0.82
+      }
+    ]
+  },
+  "gun.bullet.impact_wood": {
+    "subtitle": "Bullet strikes wood",
+    "sounds": [
+      {
+        "name": "finlandia:gun/bullet_impact_wood",
+        "volume": 0.82
+      }
+    ]
   }
 }

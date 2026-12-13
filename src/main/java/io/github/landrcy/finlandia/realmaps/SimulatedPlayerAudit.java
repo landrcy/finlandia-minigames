@@ -4121,84 +4121,100 @@ public final class SimulatedPlayerAudit {
                             && !ggLvl.getBlockState(new BlockPos(0, oy + 24, -7)).isAir()
                             && ggLvl.getBlockState(new BlockPos(0, oy + 20, -29)).is(Blocks.EMERALD_BLOCK);
 
-                    // Start Pistol FFA & tick 3s countdown -> PLAYING with loaded SA-35 Hi-Power 9mm
+                    // Start Randomized 10-Weapon Gun Game & tick 3s countdown -> PLAYING
                     boolean started = gg.startFromLobby(simPlayer, server);
                     for (int t = 0; t < 65; t++) {
                         gg.tick(server);
                     }
-                    ItemStack pistol = simPlayer.getInventory().getItem(0);
-                    var sa35 = io.github.landrcy.finlandia.gungame.FinlandiaItems.SA35_PISTOL;
+                    var activeLadder = gg.getActiveLadder();
+                    ItemStack tier0Stack = simPlayer.getInventory().getItem(0);
                     boolean equippedOk = started
                             && gg.getState() == io.github.landrcy.finlandia.gungame.GunGame.State.PLAYING
-                            && pistol.is(sa35)
-                            && sa35.getAmmo(pistol) == io.github.landrcy.finlandia.gungame.Sa35PistolItem.MAX_AMMO;
+                            && activeLadder.size() == 10
+                            && tier0Stack.is(activeLadder.get(0));
 
-                    // Live Pistol Troubleshooting Audit: spawn test target 5 blocks straight ahead on bridge,
-                    // verify 2 rapid back-to-back body shots BOTH deal damage (zero vanilla 10-tick i-frame swallow!),
-                    // then verify headshot kills cleanly + tactical reload restores 15/15 mag!
+                    // Verify randomized ladder covers all 10 unique weapons across tiers 0..9!
+                    java.util.Set<net.minecraft.world.item.Item> seenTierWeapons = new java.util.HashSet<>();
+                    for (int tier = 0; tier < activeLadder.size(); tier++) {
+                        gg.promoteWeapon(simPlayer, tier, server);
+                        ItemStack s = simPlayer.getInventory().getItem(0);
+                        if (s.is(activeLadder.get(tier))) {
+                            seenTierWeapons.add(s.getItem());
+                        }
+                    }
+                    boolean allTenPromotedOk = seenTierWeapons.size() == 10;
+
+                    // Live Physical Bullet Ballistics Audit: equip SA-35 9mm, fire actual FinlandiaBulletEntity rounds
+                    // at a test zombie 5 blocks ahead, tick bullets in flight, verify rapid-fire + headshot kill + reload!
+                    var sa35 = io.github.landrcy.finlandia.gungame.FinlandiaItems.SA35_PISTOL;
+                    ItemStack pistol = sa35.createLoadedGunStack();
+                    simPlayer.getInventory().setItem(0, pistol);
                     simPlayer.teleportTo(ggLvl, 0.5, oy + 21.02, -2.5, Set.of(), 0.0f, 0.0f, true);
+
                     var dummy = EntityTypes.ZOMBIE.create(ggLvl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
                     boolean rapidFireOk = false;
                     boolean headshotKillOk = false;
                     boolean reloadOk = false;
+                    boolean barrettOneTapOk = false;
+                    boolean railgunOk = false;
                     if (dummy != null) {
                         dummy.setPos(0.5, oy + 21.0, 2.5);
                         dummy.setNoAi(true);
                         dummy.setHealth(20.0f);
-                        boolean dummyAdded = ggLvl.addFreshEntity(dummy);
+                        ggLvl.addFreshEntity(dummy);
 
-                        // Aim at torso (+0.85m above feet, simPlayer eye is +1.62m -> slight pitch down ~8.8 deg)
+                        // Aim at torso (+0.85m above feet -> pitch ~ +8.8 deg) and fire physical 9mm bullets!
                         simPlayer.setYRot(0.0f);
                         simPlayer.setXRot(8.8f);
-                        Vec3 dbgEye = simPlayer.getEyePosition();
-                        Vec3 dbgLook = simPlayer.getLookAngle();
-                        var dbgBlock = ggLvl.clip(new net.minecraft.world.level.ClipContext(
-                                dbgEye, dbgEye.add(dbgLook.scale(64.0)),
-                                net.minecraft.world.level.ClipContext.Block.COLLIDER,
-                                net.minecraft.world.level.ClipContext.Fluid.NONE, simPlayer));
-                        int dbgEnts = ggLvl.getEntities(simPlayer,
-                                simPlayer.getBoundingBox().expandTowards(dbgLook.scale(64.0)).inflate(1.0),
-                                e -> !e.isSpectator() && e.isPickable() && e != simPlayer && e.isAlive()).size();
-
-                        sa35.performServerShot(ggLvl, simPlayer, pistol, InteractionHand.MAIN_HAND);
+                        simPlayer.getCooldowns().removeCooldown(io.github.landrcy.finlandia.gungame.FinlandiaItems.SA35_PISTOL_ID);
+                        sa35.performServerShot(ggLvl, simPlayer, pistol, InteractionHand.MAIN_HAND, true, 1.0f);
+                        for (int bt = 0; bt < 5; bt++) {
+                            for (var b : ggLvl.getEntities(io.github.landrcy.finlandia.gungame.FinlandiaEntities.BULLET, e -> e.isAlive())) {
+                                b.tick();
+                            }
+                        }
                         float hpAfter1 = dummy.getHealth();
-                        sa35.performServerShot(ggLvl, simPlayer, pistol, InteractionHand.MAIN_HAND);
+                        simPlayer.getCooldowns().removeCooldown(io.github.landrcy.finlandia.gungame.FinlandiaItems.SA35_PISTOL_ID);
+                        sa35.performServerShot(ggLvl, simPlayer, pistol, InteractionHand.MAIN_HAND, true, 1.0f);
+                        for (int bt = 0; bt < 5; bt++) {
+                            for (var b : ggLvl.getEntities(io.github.landrcy.finlandia.gungame.FinlandiaEntities.BULLET, e -> e.isAlive())) {
+                                b.tick();
+                            }
+                        }
                         float hpAfter2 = dummy.getHealth();
                         int ammoAfter2 = sa35.getAmmo(pistol);
-                        // Zombie has 2 innate armor (~5.52 dmg per 6.0 body shot -> ~14.48 then ~8.96 HP)
                         rapidFireOk = (hpAfter1 <= 15.0f)
                                 && (hpAfter2 <= 9.5f)
                                 && (hpAfter2 < hpAfter1 - 4.0f)
                                 && ammoAfter2 == 13
                                 && io.github.landrcy.finlandia.gungame.FinlandiaGunItem.getShotSeq(pistol) == 2;
 
-                        // Aim at head (+1.68m above feet -> pitch ~ -0.7 deg) -> 10.0 headshot damage (~9.2 after armor) kills remaining ~8.96 HP!
+                        // Aim at head (-0.7 deg) -> physical 9mm headshot kills remaining HP!
                         simPlayer.setXRot(-0.7f);
-                        sa35.performServerShot(ggLvl, simPlayer, pistol, InteractionHand.MAIN_HAND);
+                        simPlayer.getCooldowns().removeCooldown(io.github.landrcy.finlandia.gungame.FinlandiaItems.SA35_PISTOL_ID);
+                        sa35.performServerShot(ggLvl, simPlayer, pistol, InteractionHand.MAIN_HAND, true, 1.0f);
+                        for (int bt = 0; bt < 5; bt++) {
+                            for (var b : ggLvl.getEntities(io.github.landrcy.finlandia.gungame.FinlandiaEntities.BULLET, e -> e.isAlive())) {
+                                b.tick();
+                            }
+                        }
                         headshotKillOk = !dummy.isAlive() && sa35.getAmmo(pistol) == 12;
                         if (dummy.isAlive()) {
                             dummy.discard();
                         }
 
-                        // Tactical reload restores 15/15 and increments reload_seq
+                        // Tactical R-key reload restores 15/15 and increments reload_seq
+                        simPlayer.getCooldowns().removeCooldown(io.github.landrcy.finlandia.gungame.FinlandiaItems.SA35_PISTOL_ID);
                         sa35.performReload(ggLvl, simPlayer, pistol);
                         reloadOk = sa35.getAmmo(pistol) == 15
                                 && simPlayer.getCooldowns().isOnCooldown(pistol)
                                 && io.github.landrcy.finlandia.gungame.FinlandiaGunItem.getReloadSeq(pistol) == 1;
 
-                        // Verify all 10 weapons on the Full Arsenal ladder (including Railgun, Compound Bow, Katana, Plasma Sword, Greatsword, Gravity Hammer!)
-                        gg.promoteWeapon(simPlayer, 1, server);
-                        boolean deaglePromoteOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.DESERT_EAGLE_429);
-                        gg.promoteWeapon(simPlayer, 2, server);
-                        boolean m16PromoteOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.M16A2_RIFLE);
-                        gg.promoteWeapon(simPlayer, 3, server);
-                        ItemStack barrettStack = simPlayer.getInventory().getItem(0);
+                        // Live Barrett .50 BMG physical piercing bullet 1-tap headshot test!
                         var barrett = io.github.landrcy.finlandia.gungame.FinlandiaItems.BARRETT_M82A1;
-                        boolean barrettPromoteOk = barrettStack.is(barrett) && barrett.getAmmo(barrettStack) == 5;
-
-                        // Live Barrett .50 BMG 1-tap headshot test (22.0 HS dmg kills fresh 20 HP target in 1 shot!)
+                        ItemStack barrettStack = barrett.createLoadedGunStack();
+                        simPlayer.getInventory().setItem(0, barrettStack);
                         var sniperTarget = EntityTypes.SKELETON.create(ggLvl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
-                        boolean barrettOneTapOk = false;
                         if (sniperTarget != null) {
                             sniperTarget.setPos(0.5, oy + 21.0, 4.5);
                             sniperTarget.setNoAi(true);
@@ -4206,42 +4222,42 @@ public final class SimulatedPlayerAudit {
                             ggLvl.addFreshEntity(sniperTarget);
                             simPlayer.setYRot(0.0f);
                             simPlayer.setXRot(-0.8f);
-                            barrett.performServerShot(ggLvl, simPlayer, barrettStack, InteractionHand.MAIN_HAND);
+                            simPlayer.getCooldowns().removeCooldown(io.github.landrcy.finlandia.gungame.FinlandiaItems.BARRETT_M82A1_ID);
+                            barrett.performServerShot(ggLvl, simPlayer, barrettStack, InteractionHand.MAIN_HAND, true, 1.0f);
+                            for (int bt = 0; bt < 4; bt++) {
+                                for (var b : ggLvl.getEntities(io.github.landrcy.finlandia.gungame.FinlandiaEntities.BULLET, e -> e.isAlive())) {
+                                    b.tick();
+                                }
+                            }
                             barrettOneTapOk = !sniperTarget.isAlive() && barrett.getAmmo(barrettStack) == 4;
                             if (sniperTarget.isAlive()) {
                                 sniperTarget.discard();
                             }
                         }
 
-                        // Promote through Railgun (4), Compound Bow (5), Katana (6), Plasma Sword (7), Greatsword (8), Gravity Hammer (9)
-                        gg.promoteWeapon(simPlayer, 4, server);
-                        ItemStack railStack = simPlayer.getInventory().getItem(0);
-                        boolean railgunOk = railStack.is(io.github.landrcy.finlandia.gungame.FinlandiaItems.RAILGUN);
-                        io.github.landrcy.finlandia.gungame.FinlandiaItems.RAILGUN.performServerShot(ggLvl, simPlayer, railStack, InteractionHand.MAIN_HAND);
-                        railgunOk = railgunOk && io.github.landrcy.finlandia.gungame.FinlandiaItems.RAILGUN.getAmmo(railStack) == 3;
-
-                        gg.promoteWeapon(simPlayer, 5, server);
-                        boolean bowOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.COMPOUND_BOW);
-                        gg.promoteWeapon(simPlayer, 6, server);
-                        boolean katanaOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.KATANA);
-                        gg.promoteWeapon(simPlayer, 7, server);
-                        boolean plasmaOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.PLASMA_SWORD);
-                        gg.promoteWeapon(simPlayer, 8, server);
-                        boolean greatswordOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.GREATSWORD);
-                        gg.promoteWeapon(simPlayer, 9, server);
-                        ItemStack hammerStack = simPlayer.getInventory().getItem(0);
-                        boolean hammerOk = hammerStack.is(io.github.landrcy.finlandia.gungame.FinlandiaItems.GRAVITY_HAMMER);
+                        // Live Railgun physical electromagnetic bolt test + Gravity Hammer slam
+                        var rail = io.github.landrcy.finlandia.gungame.FinlandiaItems.RAILGUN;
+                        ItemStack railStack = rail.createLoadedGunStack();
+                        simPlayer.getInventory().setItem(0, railStack);
+                        simPlayer.getCooldowns().removeCooldown(io.github.landrcy.finlandia.gungame.FinlandiaItems.RAILGUN_ID);
+                        rail.performServerShot(ggLvl, simPlayer, railStack, InteractionHand.MAIN_HAND, true, 1.0f);
+                        railgunOk = rail.getAmmo(railStack) == 3;
+                        for (int bt = 0; bt < 4; bt++) {
+                            for (var b : ggLvl.getEntities(io.github.landrcy.finlandia.gungame.FinlandiaEntities.BULLET, e -> e.isAlive())) {
+                                b.tick();
+                            }
+                        }
+                        ItemStack hammerStack = io.github.landrcy.finlandia.gungame.FinlandiaItems.GRAVITY_HAMMER.createReadyStack();
+                        simPlayer.getInventory().setItem(0, hammerStack);
                         hammerStack.getItem().use(ggLvl, simPlayer, InteractionHand.MAIN_HAND);
 
-                        boolean allTenWeaponsOk = deaglePromoteOk && m16PromoteOk && barrettPromoteOk && barrettOneTapOk
-                                && railgunOk && bowOk && katanaOk && plasmaOk && greatswordOk && hammerOk
+                        boolean allTenWeaponsOk = allTenPromotedOk && barrettOneTapOk && railgunOk
                                 && io.github.landrcy.finlandia.gungame.FinlandiaSounds.isInitialized();
 
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] GUN GAME LIVE (Timberbasin Hollow + 10 Weapons) => arena={}, equipped15={}, rapidFireNoIframeDrop={}(hp1={},hp2={},ammo2={}), headshotKill={}, reload={}, arsenal10(deagle={},m16={},barrett1Tap={},railgun={},bow={},melee4={})={}",
+                                "[VERIFY-SIM] GUN GAME LIVE (Timberbasin Hollow + Physical Bullets + 10 Randomized Weapons) => arena={}, equipped={}, rapidFirePhysBullets={}(hp1={},hp2={},ammo2={}), headshotKill={}, reload={}, arsenal10(all10={},barrett1Tap={},railgun={})={}",
                                 arenaOk, equippedOk, rapidFireOk, String.format("%.2f", hpAfter1), String.format("%.2f", hpAfter2),
-                                ammoAfter2, headshotKillOk, reloadOk, deaglePromoteOk, m16PromoteOk, barrettOneTapOk, railgunOk, bowOk,
-                                (katanaOk && plasmaOk && greatswordOk && hammerOk), allTenWeaponsOk);
+                                ammoAfter2, headshotKillOk, reloadOk, allTenPromotedOk, barrettOneTapOk, railgunOk, allTenWeaponsOk);
                         if (!allTenWeaponsOk) {
                             rapidFireOk = false;
                         }

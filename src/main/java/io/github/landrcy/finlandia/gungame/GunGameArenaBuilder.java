@@ -117,32 +117,30 @@ public final class GunGameArenaBuilder {
         Blueprint bp = getBlueprint();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
+        int fastFlags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
-        // Clear any leftover blocks (e.g., previously leaked tunnel water or old stair tops) in existing worlds!
-        for (int x = -RADIUS - 1; x <= RADIUS + 1; x++) {
-            for (int z = -RADIUS - 1; z <= RADIUS + 1; z++) {
-                if (x * x + z * z > (RADIUS + 2) * (RADIUS + 2)) {
-                    continue;
-                }
-                for (int y = 8; y <= 36; y++) {
+        // Fast-drain any previously leaked water inside the underground mine tunnel volume (Y=12..16) on existing worlds!
+        for (int x = -18; x <= 18; x++) {
+            for (int z = -18; z <= 18; z++) {
+                for (int y = 12; y <= 16; y++) {
                     if (bp.isAir(x, y, z)) {
                         cursor.set(x, ORIGIN_Y + y, z);
                         if (!level.getBlockState(cursor).isAir()) {
-                            level.setBlock(cursor, air, Block.UPDATE_CLIENTS);
+                            level.setBlock(cursor, air, fastFlags);
                         }
                     }
                 }
             }
         }
 
-        // Stamp all blueprint blocks cleanly
+        // Stamp all blueprint blocks cleanly with fastFlags (zero neighbor-update cascade lag!)
         for (Map.Entry<Long, BlockState> entry : bp.rawBlocks().entrySet()) {
             long k = entry.getKey();
             int x = Blueprint.unpackX(k);
             int y = Blueprint.unpackY(k);
             int z = Blueprint.unpackZ(k);
             cursor.set(x, ORIGIN_Y + y, z);
-            level.setBlock(cursor, entry.getValue(), Block.UPDATE_CLIENTS);
+            level.setBlock(cursor, entry.getValue(), fastFlags);
         }
     }
 

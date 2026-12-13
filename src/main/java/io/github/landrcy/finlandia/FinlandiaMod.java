@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common/Server entrypoint for • finlandia • Minigames v5.9.4 (Minecraft 26.3 Fabric).
+ * Common/Server entrypoint for • finlandia • Minigames v5.9.5 (Minecraft 26.3 Fabric).
  */
 public final class FinlandiaMod implements ModInitializer {
 
@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.9.4");
+                .orElse("5.9.5");
     }
 
     public static Identifier id(String path) {
@@ -72,11 +72,12 @@ public final class FinlandiaMod implements ModInitializer {
         LOGGER.info("Initializing • {} • Minigames v{} ({} games)",
                 SERVER_NAME, getModVersion(), ARCADE.getGames().size());
 
-        // 0. Register Custom Blocks & Items (Nothing Block, Lucky Block, Defense Blocks, & Gun Game Weapons)
+        // 0. Register Custom Blocks, Items & Physical Ballistic Entities
         FinlandiaBlocks.register();
         io.github.landrcy.finlandia.gungame.FinlandiaItems.register();
+        io.github.landrcy.finlandia.gungame.FinlandiaEntities.register();
 
-        // 1. Register Server <-> Client Networking Payloads (HUD Sync + ROUNDS Card Picker)
+        // 1. Register Server <-> Client Networking Payloads (HUD Sync, ROUNDS Card Picker, FPS Gun Controls)
         PayloadTypeRegistry.clientboundPlay().register(ServerHudSyncPayload.TYPE, ServerHudSyncPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
                 io.github.landrcy.finlandia.network.RoundsCardOfferPayload.TYPE,
@@ -90,10 +91,36 @@ public final class FinlandiaMod implements ModInitializer {
                 io.github.landrcy.finlandia.network.RoundsCardPickPayload.TYPE,
                 io.github.landrcy.finlandia.network.RoundsCardPickPayload.CODEC
         );
+        PayloadTypeRegistry.serverboundPlay().register(
+                io.github.landrcy.finlandia.network.GunActionPayload.TYPE,
+                io.github.landrcy.finlandia.network.GunActionPayload.CODEC
+        );
         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(
                 io.github.landrcy.finlandia.network.RoundsCardPickPayload.TYPE,
                 (payload, context) -> context.server().execute(() ->
                         ARCADE.getRoundsGame().handleCardPick(context.player(), payload.cardIndex()))
+        );
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(
+                io.github.landrcy.finlandia.network.GunActionPayload.TYPE,
+                (payload, context) -> context.server().execute(() -> {
+                    ServerPlayer sp = context.player();
+                    if (sp == null || sp.isRemoved() || !sp.isAlive() || sp.isSpectator()) {
+                        return;
+                    }
+                    net.minecraft.world.item.ItemStack held = sp.getMainHandItem();
+                    if (!(held.getItem() instanceof io.github.landrcy.finlandia.gungame.FinlandiaGunItem gun)) {
+                        return;
+                    }
+                    if (!(sp.level() instanceof net.minecraft.server.level.ServerLevel sl)) {
+                        return;
+                    }
+                    if (payload.action() == io.github.landrcy.finlandia.network.GunActionPayload.ACTION_SHOOT) {
+                        gun.performServerShot(sl, sp, held, net.minecraft.world.InteractionHand.MAIN_HAND,
+                                payload.adsActive(), payload.charge());
+                    } else if (payload.action() == io.github.landrcy.finlandia.network.GunActionPayload.ACTION_RELOAD) {
+                        gun.performReload(sl, sp, held);
+                    }
+                })
         );
 
         // 2. Register Brigadier Commands (/hub, /lobby, /survival, /menu, /play, /leave, /bw, /ffa, /ench, /finlandia)

@@ -5,6 +5,7 @@
   "client": [
     "GuiGraphicsExtractorCostBadgeMixin",
     "GunFirstPersonRendererMixin",
+    "GunInputMixin",
     "GunPlayerPoseMixin",
     "GunSniperZoomMixin",
     "InvisiblePlayerArmorLayerMixin",

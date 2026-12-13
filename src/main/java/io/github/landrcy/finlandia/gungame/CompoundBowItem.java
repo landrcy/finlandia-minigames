@@ -9,23 +9,18 @@ import net.minecraft.world.item.component.ItemLore;
 import java.util.List;
 
 /**
- * <b>Tactical Compound Bow</b> — Tier 6 high-velocity carbon cam bow!
- * <ul>
- *   <li>12-arrow tactical quiver, 78-block flat-trajectory range, crisp 12-tick draw cadence</li>
- *   <li>9.0 body damage (4.5 ❤), 15.0 headshot damage (7.5 ❤)</li>
- *   <li>Custom carbon bowstring twang + arrow wind-zip audio!</li>
- * </ul>
+ * <b>Tactical Compound Bow</b> — Silent draw-charge carbon cam bow firing physical sticky broadhead arrows!
  */
 public final class CompoundBowItem extends FinlandiaGunItem {
 
     public static final int MAX_AMMO = 12;
     public static final double RANGE = 78.0;
-    public static final int FIRE_COOLDOWN_TICKS = 12;
+    public static final int FIRE_COOLDOWN_TICKS = 11;
     public static final int RELOAD_COOLDOWN_TICKS = 28;
-    public static final float BODY_DAMAGE = 9.0f;
-    public static final float HEADSHOT_DAMAGE = 15.0f;
-    public static final float RECOIL_PITCH_DEG = 1.2f;
-    public static final float RECOIL_VISUAL_STRENGTH = 0.85f;
+    public static final float BODY_DAMAGE = 10.0f;
+    public static final float HEADSHOT_DAMAGE = 17.0f;
+    public static final float RECOIL_PITCH_DEG = 1.0f;
+    public static final float RECOIL_VISUAL_STRENGTH = 0.75f;
 
     public CompoundBowItem(Properties properties) {
         super(
@@ -42,7 +37,7 @@ public final class CompoundBowItem extends FinlandiaGunItem {
                 RECOIL_VISUAL_STRENGTH,
                 () -> FinlandiaSounds.COMPOUND_BOW_FIRE,
                 () -> FinlandiaSounds.COMPOUND_BOW_RELOAD,
-                1.05f
+                0.72f
         );
     }
 
@@ -57,9 +52,9 @@ public final class CompoundBowItem extends FinlandiaGunItem {
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Tactical Compound Bow")
                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("High-Velocity Carbon Cam Bow • 12-Arrow Quiver")
+                Component.literal("Silent Draw-Charge Carbon Bow • Sticky Broadhead Arrows")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("Right-Click to Shoot • Sneak + Right-Click to Restock")
+                Component.literal("Right-Click Hold: Draw Power • Left-Click: Release • R: Restock")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
         )));
         return stack;

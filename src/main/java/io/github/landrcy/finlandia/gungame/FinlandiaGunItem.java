@@ -3,7 +3,6 @@ package io.github.landrcy.finlandia.gungame;
 import io.github.landrcy.finlandia.FinlandiaMod;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -11,34 +10,29 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
- * Shared base class for all Finlandia Gun Game ranged weapons (pistols, rifles, sniper, railgun, compound bow).
- * Features realistic supersonic micro-tracers, ejecting brass shell casings, material-authentic block debris
- * impacts ({@link BlockParticleOption}), MC 26.3 {@code damageCooldownTime}-safe rapid-fire hitscan,
- * headshot multipliers, bespoke custom {@code .ogg} audio, and 1st/3rd-person visible-hands animation hooks.
+ * Shared base class for all Finlandia Gun Game ranged weapons.
+ * <ul>
+ *   <li><b>Left-Click</b> = Shoot (hold Left-Click for true Full-Auto on the M16A2 Rifle!)</li>
+ *   <li><b>Right-Click Hold</b> = Aim Down Sights (ADS) with smooth sight alignment, FOV zoom, pinpoint accuracy,
+ *       mil-dot Sniper Scope on Barrett .50, cyan Holo-Optic on Railgun, and draw-charge on Compound Bow!</li>
+ *   <li><b>{@code R} Key</b> = Tactical Reload (plus auto-reload when clicking empty!)</li>
+ *   <li>Fires actual physical {@link FinlandiaBulletEntity} projectiles with caliber-unique speed, drop, piercing,
+ *       EMP arcs, glass shattering, deflection, and real recorded mono {@code .ogg} SFX!</li>
+ * </ul>
  */
 public abstract class FinlandiaGunItem extends Item {
 
@@ -55,16 +49,9 @@ public abstract class FinlandiaGunItem extends Item {
     public static final String TAG_SHOT_SEQ = "gun_shot_seq";
     public static final String TAG_RELOAD_SEQ = "gun_reload_seq";
 
-    // Crisp realistic ballistic dust particle palettes (razor-thin streaks, NOT puffy smoke!)
-    private static final DustParticleOptions TRACER_HOT_CORE = new DustParticleOptions(0xFFD060, 0.34f);
-    private static final DustParticleOptions TRACER_SUPERSONIC_WAKE = new DustParticleOptions(0xE8EFF5, 0.25f);
-    private static final DustParticleOptions TRACER_BARRETT_CORE = new DustParticleOptions(0xFFE89E, 0.44f);
-    private static final DustParticleOptions TRACER_BARRETT_WAKE = new DustParticleOptions(0xF0F6FA, 0.34f);
     private static final DustParticleOptions TRACER_RAIL_CORE = new DustParticleOptions(0x30E8FF, 0.48f);
-    private static final DustParticleOptions TRACER_RAIL_OUTER = new DustParticleOptions(0xB8F8FF, 0.32f);
     private static final DustParticleOptions TRACER_ARROW_WAKE = new DustParticleOptions(0xD8E4EC, 0.24f);
     private static final DustParticleOptions BRASS_CASING = new DustParticleOptions(0xE8B93A, 0.36f);
-    private static final DustParticleOptions HIT_BLOOD_MIST = new DustParticleOptions(0xC81E1E, 0.44f);
 
     private static volatile BiConsumer<Integer, Float> clientShotHook = null;
     private static volatile BiConsumer<Integer, Integer> clientReloadHook = null;
@@ -123,6 +110,20 @@ public abstract class FinlandiaGunItem extends Item {
         clientReloadHook = onReload;
     }
 
+    public static void notifyLocalShot(int entityId, float strength) {
+        BiConsumer<Integer, Float> hook = clientShotHook;
+        if (hook != null) {
+            hook.accept(entityId, strength);
+        }
+    }
+
+    public static void notifyLocalReload(int entityId, int durationTicks) {
+        BiConsumer<Integer, Integer> hook = clientReloadHook;
+        if (hook != null) {
+            hook.accept(entityId, durationTicks);
+        }
+    }
+
     public String getShortLabel() {
         return shortLabel;
     }
@@ -169,6 +170,56 @@ public abstract class FinlandiaGunItem extends Item {
 
     public SoundEvent getReloadSound() {
         return reloadSound.get();
+    }
+
+    /** True for automatic rifles (M16A2 holds Left-Click to fire continuously!). */
+    public boolean isFullAuto() {
+        return holdStyle == HoldStyle.ASSAULT_RIFLE;
+    }
+
+    /** True for scoped optics that render a full-screen reticle overlay at full ADS. */
+    public boolean hasScopeOverlay() {
+        return holdStyle == HoldStyle.SNIPER_RIFLE || holdStyle == HoldStyle.RAILGUN;
+    }
+
+    /** True for draw-charged bows (holding Right-Click ADS draws power 0 -> 1). */
+    public boolean isDrawCharged() {
+        return holdStyle == HoldStyle.COMPOUND_BOW;
+    }
+
+    /** FOV zoom multiplier when fully Aiming Down Sights (lower = stronger zoom). */
+    public float getAdsFovMultiplier() {
+        return switch (holdStyle) {
+            case SNIPER_RIFLE -> 0.31f;  // ~3.2x Barrett .50 sniper scope!
+            case RAILGUN -> 0.48f;       // ~2.1x holographic rail optic!
+            case ASSAULT_RIFLE -> 0.74f; // ~1.35x iron-sight / ACOG!
+            case COMPOUND_BOW -> 0.76f;  // ~1.32x archer draw focus!
+            case PISTOL, HEAVY_PISTOL -> 0.86f; // ~1.16x crisp sidearm ADS!
+        };
+    }
+
+    /** Physical bullet style fired by this weapon. */
+    public FinlandiaBulletEntity.BulletStyle getBulletStyle() {
+        return switch (holdStyle) {
+            case PISTOL -> FinlandiaBulletEntity.BulletStyle.BULLET_9MM;
+            case HEAVY_PISTOL -> FinlandiaBulletEntity.BulletStyle.MAGNUM_429;
+            case ASSAULT_RIFLE -> FinlandiaBulletEntity.BulletStyle.RIFLE_556;
+            case SNIPER_RIFLE -> FinlandiaBulletEntity.BulletStyle.SNIPER_50BMG;
+            case RAILGUN -> FinlandiaBulletEntity.BulletStyle.RAILGUN_SLUG;
+            case COMPOUND_BOW -> FinlandiaBulletEntity.BulletStyle.CARBON_ARROW;
+        };
+    }
+
+    /** Hip-fire angular spread (radians) — drops to near-zero pinpoint laser accuracy while holding Right-Click ADS! */
+    public double getHipfireSpread() {
+        return switch (holdStyle) {
+            case PISTOL -> 0.016;
+            case HEAVY_PISTOL -> 0.022;
+            case ASSAULT_RIFLE -> 0.028;
+            case SNIPER_RIFLE -> 0.048; // Must ADS for pinpoint sniper precision!
+            case RAILGUN -> 0.012;
+            case COMPOUND_BOW -> 0.014;
+        };
     }
 
     public abstract ItemStack createLoadedGunStack();
@@ -224,45 +275,26 @@ public abstract class FinlandiaGunItem extends Item {
         }
     }
 
+    /**
+     * Right-Click is now dedicated to <b>Hold-to-ADS</b> (handled smoothly on the client with zero walk-freeze
+     * and synced to the server via {@link io.github.landrcy.finlandia.network.GunActionPayload}).
+     * Returning {@link InteractionResult#CONSUME} prevents accidentally opening doors/buttons while aiming!
+     */
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
-
-        if (player.getCooldowns().isOnCooldown(stack)) {
-            return InteractionResult.PASS;
-        }
-
-        int ammo = getAmmo(stack);
-
-        // Sneak is ADS scope zoom on Sniper & Railgun; for all others Sneak+RClick reloads manually!
-        boolean isScopedClass = (holdStyle == HoldStyle.SNIPER_RIFLE || holdStyle == HoldStyle.RAILGUN);
-        boolean wantsManualReload = !isScopedClass && player.isShiftKeyDown() && ammo < maxAmmo;
-
-        if (ammo <= 0 || wantsManualReload) {
-            if (level.isClientSide()) {
-                BiConsumer<Integer, Integer> hook = clientReloadHook;
-                if (hook != null) {
-                    hook.accept(player.getId(), reloadCooldownTicks);
-                }
-                return InteractionResult.CONSUME;
-            }
-            return performReload((ServerLevel) level, player, stack);
-        }
-
-        if (level.isClientSide()) {
-            float crouchRecoilMult = player.isShiftKeyDown() ? 0.72f : 1.0f;
-            player.setXRot(Math.max(-90.0f, player.getXRot() - recoilPitchDeg * crouchRecoilMult));
-            BiConsumer<Integer, Float> hook = clientShotHook;
-            if (hook != null) {
-                hook.accept(player.getId(), recoilVisualStrength * crouchRecoilMult);
-            }
-            return InteractionResult.CONSUME;
-        }
-
-        return performServerShot((ServerLevel) level, player, stack, hand);
+        return InteractionResult.CONSUME;
     }
 
     public InteractionResult performReload(ServerLevel serverLevel, Player player, ItemStack stack) {
+        if (player.getCooldowns().isOnCooldown(stack)) {
+            return InteractionResult.PASS;
+        }
+        int ammo = getAmmo(stack);
+        if (ammo >= maxAmmo) {
+            sendActionBar(player, Component.literal(shortLabel + "  [ FULL " + maxAmmo + " / " + maxAmmo + " ]")
+                    .withStyle(ChatFormatting.GREEN));
+            return InteractionResult.PASS;
+        }
         setAmmo(stack, maxAmmo);
         bumpIntTag(stack, TAG_RELOAD_SEQ);
         player.getCooldowns().addCooldown(stack, reloadCooldownTicks);
@@ -274,7 +306,22 @@ public abstract class FinlandiaGunItem extends Item {
         return InteractionResult.CONSUME;
     }
 
+    /** Backwards-compatible overload used by automated audits/tests (defaults to ADS=true, full charge=1.0). */
     public InteractionResult performServerShot(ServerLevel serverLevel, Player player, ItemStack stack, InteractionHand hand) {
+        return performServerShot(serverLevel, player, stack, hand, true, 1.0f);
+    }
+
+    /**
+     * Fires an actual physical {@link FinlandiaBulletEntity} projectile on the server!
+     * Called on Left-Click press / hold via {@link io.github.landrcy.finlandia.network.GunActionPayload}.
+     */
+    public InteractionResult performServerShot(
+            ServerLevel serverLevel, Player player, ItemStack stack, InteractionHand hand, boolean adsActive, float charge
+    ) {
+        if (player.getCooldowns().isOnCooldown(stack)) {
+            return InteractionResult.PASS;
+        }
+
         int ammo = getAmmo(stack);
         if (ammo <= 0) {
             return performReload(serverLevel, player, stack);
@@ -295,184 +342,59 @@ public abstract class FinlandiaGunItem extends Item {
         playFireSounds(serverLevel, player);
 
         Vec3 eyePos = player.getEyePosition();
-        Vec3 look = player.getLookAngle();
-        Vec3 maxEnd = eyePos.add(look.scale(range));
+        Vec3 look = player.getLookAngle().normalize();
 
         Vec3 rightRaw = look.cross(new Vec3(0.0, 1.0, 0.0));
         Vec3 right = rightRaw.lengthSqr() > 1.0e-6 ? rightRaw.normalize() : new Vec3(1.0, 0.0, 0.0);
         Vec3 up = right.cross(look).normalize();
         double handSign = (hand == InteractionHand.MAIN_HAND) ? 1.0 : -1.0;
+
+        // When ADS, bullet spawns straight from center optic sightline; from hip, slight side muzzle offset!
         double barrelForward = switch (holdStyle) {
-            case SNIPER_RIFLE, RAILGUN -> 1.38;
-            case ASSAULT_RIFLE -> 1.12;
-            case COMPOUND_BOW -> 0.85;
-            case PISTOL, HEAVY_PISTOL -> 0.80;
+            case SNIPER_RIFLE, RAILGUN -> 1.15;
+            case ASSAULT_RIFLE -> 0.95;
+            case COMPOUND_BOW -> 0.72;
+            case PISTOL, HEAVY_PISTOL -> 0.68;
         };
-        Vec3 muzzlePos = eyePos
-                .add(look.scale(barrelForward))
-                .add(right.scale(0.16 * handSign))
-                .add(up.scale(-0.08));
+        Vec3 muzzlePos = adsActive
+                ? eyePos.add(look.scale(barrelForward)).add(up.scale(-0.04))
+                : eyePos.add(look.scale(barrelForward)).add(right.scale(0.14 * handSign)).add(up.scale(-0.07));
 
         spawnMuzzleAndCasingVfx(serverLevel, eyePos, look, muzzlePos, right, up, handSign);
 
-        // Block raycast (COLLIDER passes cleanly through grass/ferns/flowers)
-        BlockHitResult blockHit = serverLevel.clip(new ClipContext(
-                eyePos, maxEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player
-        ));
-        Vec3 blockEnd = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation() : maxEnd;
+        // Pinpoint laser accuracy while ADS; realistic hip-fire spread when firing from the hip!
+        double spread = adsActive ? 0.0015 : getHipfireSpread();
+        var rng = serverLevel.getRandom();
+        double sx = (rng.nextDouble() - 0.5) * 2.0 * spread;
+        double sy = (rng.nextDouble() - 0.5) * 2.0 * spread;
+        Vec3 shotDir = look.add(right.scale(sx)).add(up.scale(sy)).normalize();
 
-        // Entity hitscan along [eyePos -> blockEnd]
-        AABB searchBox = player.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0);
-        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
+        // Compound Bow scales speed & damage smoothly with Right-Click ADS draw charge (0.45 -> 1.0)!
+        float effectiveCharge = isDrawCharged() ? Math.max(0.45f, Math.min(1.0f, adsActive ? Math.max(0.55f, charge) : 0.60f)) : 1.0f;
+        float shotBodyDmg = bodyDamage * effectiveCharge;
+        float shotHeadDmg = headshotDamage * effectiveCharge;
+
+        FinlandiaBulletEntity.launch(
+                serverLevel,
                 player,
-                eyePos,
-                blockEnd,
-                searchBox,
-                e -> !e.isSpectator() && e.isPickable() && e != player && e.isAlive(),
-                eyePos.distanceToSqr(blockEnd)
+                muzzlePos,
+                shotDir,
+                getBulletStyle(),
+                shotBodyDmg,
+                shotHeadDmg,
+                shortLabel,
+                effectiveCharge
         );
-
-        Vec3 impactPos = blockEnd;
-        boolean headshot = false;
-        boolean hitEntity = false;
-
-        if (entityHit != null) {
-            Entity hit = entityHit.getEntity();
-            impactPos = entityHit.getLocation();
-            if (hit instanceof LivingEntity living && living.isAlive()) {
-                headshot = impactPos.y >= hit.getY() + hit.getBbHeight() * 0.72;
-                float damage = headshot ? headshotDamage : bodyDamage;
-
-                if (player instanceof ServerPlayer sp && living instanceof ServerPlayer victimSp) {
-                    FinlandiaMod.getArcadeManager().getGunGame().notePendingShot(sp.getUUID(), victimSp.getUUID(), headshot, shortLabel);
-                }
-                Vec3 prevVel = living.getDeltaMovement();
-                living.damageCooldownTime = 0;
-                living.setInvulnerableTime(0);
-                boolean damaged = living.hurtServer(serverLevel, serverLevel.damageSources().playerAttack(player), damage);
-                if (damaged) {
-                    hitEntity = true;
-                    double flinchStrength = switch (holdStyle) {
-                        case PISTOL, ASSAULT_RIFLE, COMPOUND_BOW -> 0.10;
-                        case HEAVY_PISTOL -> 0.18;
-                        case SNIPER_RIFLE, RAILGUN -> 0.30;
-                    };
-                    Vec3 flinch = new Vec3(look.x, 0.0, look.z);
-                    if (flinch.lengthSqr() > 1.0e-6) {
-                        flinch = flinch.normalize().scale(flinchStrength);
-                    }
-                    living.setDeltaMovement(prevVel.x * 0.6 + flinch.x, Math.min(prevVel.y + 0.05, 0.28), prevVel.z * 0.6 + flinch.z);
-                    living.syncVelocity = true;
-
-                    if (holdStyle == HoldStyle.RAILGUN) {
-                        serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, impactPos.x, impactPos.y, impactPos.z, 18, 0.22, 0.22, 0.22, 0.22);
-                    }
-                    if (headshot) {
-                        serverLevel.sendParticles(ParticleTypes.CRIT, impactPos.x, impactPos.y, impactPos.z,
-                                (holdStyle == HoldStyle.SNIPER_RIFLE || holdStyle == HoldStyle.RAILGUN) ? 18 : 10, 0.16, 0.16, 0.16, 0.16);
-                        serverLevel.sendParticles(HIT_BLOOD_MIST, impactPos.x, impactPos.y, impactPos.z, 8, 0.12, 0.12, 0.12, 0.06);
-                        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                                SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6f, 1.9f);
-                    } else {
-                        serverLevel.sendParticles(HIT_BLOOD_MIST, impactPos.x, impactPos.y, impactPos.z, 5, 0.10, 0.10, 0.10, 0.05);
-                        serverLevel.sendParticles(ParticleTypes.DAMAGE_INDICATOR, impactPos.x, impactPos.y, impactPos.z, 2, 0.08, 0.08, 0.08, 0.04);
-                        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                                SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 0.45f, 1.45f);
-                    }
-                }
-            }
-        } else if (blockHit.getType() != HitResult.Type.MISS) {
-            spawnRealisticBlockImpact(serverLevel, blockHit, impactPos);
-        }
-
-        // Realistic razor-thin supersonic tracer / plasma rail beam!
-        spawnRealisticBulletTrail(serverLevel, muzzlePos, impactPos);
 
         ChatFormatting ammoColor = newAmmo == 0 ? ChatFormatting.RED
                 : (newAmmo <= Math.max(1, maxAmmo / 4) ? ChatFormatting.GOLD : ChatFormatting.WHITE);
-        String suffix = newAmmo == 0 ? "  [EMPTY - Click to Reload]"
-                : (hitEntity && headshot ? "  ✦ HEADSHOT!" : "");
+        String suffix = newAmmo == 0 ? "  [EMPTY - Press R to Reload]"
+                : (adsActive ? "  [ADS]" : "");
         Component bar = Component.literal(shortLabel + "  [ " + newAmmo + " / " + maxAmmo + " ]" + suffix)
-                .withStyle(hitEntity && headshot ? ChatFormatting.GOLD : ammoColor);
+                .withStyle(ammoColor);
         sendActionBar(player, bar);
 
         return InteractionResult.CONSUME;
-    }
-
-    /**
-     * Spawns material-authentic block chips/splinters ({@link BlockParticleOption}) + hot ricochet sparks
-     * right at the exact bullet impact surface.
-     */
-    private void spawnRealisticBlockImpact(ServerLevel level, BlockHitResult blockHit, Vec3 impactPos) {
-        BlockState hitState = level.getBlockState(blockHit.getBlockPos());
-        Vec3 normal = Vec3.atLowerCornerOf(blockHit.getDirection().getUnitVec3i());
-        Vec3 outPos = impactPos.add(normal.scale(0.05));
-
-        if (!hitState.isAir()) {
-            BlockParticleOption debris = new BlockParticleOption(ParticleTypes.BLOCK, hitState);
-            int chipCount = (holdStyle == HoldStyle.SNIPER_RIFLE || holdStyle == HoldStyle.RAILGUN) ? 16
-                    : (holdStyle == HoldStyle.HEAVY_PISTOL ? 11 : 7);
-            level.sendParticles(debris, outPos.x, outPos.y, outPos.z, chipCount, 0.08, 0.08, 0.08, 0.14);
-        }
-
-        if (holdStyle == HoldStyle.RAILGUN) {
-            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, outPos.x, outPos.y, outPos.z, 16, 0.16, 0.16, 0.16, 0.22);
-            level.sendParticles(TRACER_RAIL_CORE, outPos.x, outPos.y, outPos.z, 8, 0.14, 0.14, 0.14, 0.04);
-        } else if (holdStyle == HoldStyle.COMPOUND_BOW) {
-            level.sendParticles(ParticleTypes.CRIT, outPos.x, outPos.y, outPos.z, 3, 0.05, 0.05, 0.05, 0.05);
-        } else {
-            // Crisp bullet ricochet sparks + tiny dust puff
-            int sparks = (holdStyle == HoldStyle.SNIPER_RIFLE) ? 10 : (holdStyle == HoldStyle.HEAVY_PISTOL ? 6 : 4);
-            level.sendParticles(ParticleTypes.CRIT, outPos.x, outPos.y, outPos.z, sparks, 0.06, 0.06, 0.06, 0.10);
-            level.sendParticles(ParticleTypes.SMOKE, outPos.x, outPos.y, outPos.z, 2, 0.04, 0.04, 0.04, 0.02);
-        }
-    }
-
-    /**
-     * Spawns a razor-thin realistic supersonic bullet trajectory (tiny glowing brass-gold tracer core near muzzle
-     * fading into a tight supersonic air-wake streak — replacing cloudy Minecraft smoke puffs!).
-     */
-    private void spawnRealisticBulletTrail(ServerLevel level, Vec3 muzzlePos, Vec3 impactPos) {
-        double dist = muzzlePos.distanceTo(impactPos);
-        if (dist < 0.4) {
-            return;
-        }
-        double spacing = switch (holdStyle) {
-            case RAILGUN -> 0.45;
-            case SNIPER_RIFLE -> 0.65;
-            case HEAVY_PISTOL -> 0.85;
-            default -> 0.95;
-        };
-        int maxSteps = (holdStyle == HoldStyle.RAILGUN || holdStyle == HoldStyle.SNIPER_RIFLE) ? 72 : 44;
-        int steps = Math.min(maxSteps, Math.max(3, (int) (dist / spacing)));
-
-        for (int i = 1; i < steps; i++) {
-            double t = (double) i / steps;
-            Vec3 p = muzzlePos.lerp(impactPos, t);
-            switch (holdStyle) {
-                case RAILGUN -> {
-                    level.sendParticles(TRACER_RAIL_CORE, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
-                    if (i % 3 == 0) {
-                        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 1, 0.03, 0.03, 0.03, 0.02);
-                    } else if (i % 2 == 0) {
-                        level.sendParticles(TRACER_RAIL_OUTER, p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0.0);
-                    }
-                }
-                case SNIPER_RIFLE -> {
-                    DustParticleOptions opt = (t < 0.35) ? TRACER_BARRETT_CORE : TRACER_BARRETT_WAKE;
-                    level.sendParticles(opt, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
-                    if (i % 5 == 0) {
-                        level.sendParticles(ParticleTypes.CRIT, p.x, p.y, p.z, 1, 0.01, 0.01, 0.01, 0.0);
-                    }
-                }
-                case COMPOUND_BOW -> level.sendParticles(TRACER_ARROW_WAKE, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
-                default -> {
-                    // Crisp glowing hot bullet core near muzzle fading into razor-thin supersonic wake!
-                    DustParticleOptions opt = (t < 0.28) ? TRACER_HOT_CORE : TRACER_SUPERSONIC_WAKE;
-                    level.sendParticles(opt, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
-                }
-            }
-        }
     }
 
     protected void spawnMuzzleAndCasingVfx(
@@ -485,7 +407,7 @@ public abstract class FinlandiaGunItem extends Item {
                 spawnBrassCasing(level, eyePos, look, right, up, handSign);
             }
             case HEAVY_PISTOL -> {
-                level.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 4, 0.04, 0.04, 0.04, 0.035);
+                level.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 5, 0.045, 0.045, 0.045, 0.04);
                 level.sendParticles(ParticleTypes.SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 4, 0.05, 0.05, 0.05, 0.03);
                 spawnBrassCasing(level, eyePos, look, right, up, handSign);
             }
@@ -495,19 +417,18 @@ public abstract class FinlandiaGunItem extends Item {
                 spawnBrassCasing(level, eyePos, look, right, up, handSign);
             }
             case SNIPER_RIFLE -> {
-                level.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 7, 0.07, 0.07, 0.07, 0.05);
+                level.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 8, 0.07, 0.07, 0.07, 0.055);
                 Vec3 leftVent = muzzlePos.subtract(right.scale(0.35));
                 Vec3 rightVent = muzzlePos.add(right.scale(0.35));
-                level.sendParticles(ParticleTypes.SMOKE, leftVent.x, leftVent.y, leftVent.z, 4, 0.06, 0.04, 0.06, 0.04);
-                level.sendParticles(ParticleTypes.SMOKE, rightVent.x, rightVent.y, rightVent.z, 4, 0.06, 0.04, 0.06, 0.04);
+                level.sendParticles(ParticleTypes.SMOKE, leftVent.x, leftVent.y, leftVent.z, 5, 0.06, 0.04, 0.06, 0.04);
+                level.sendParticles(ParticleTypes.SMOKE, rightVent.x, rightVent.y, rightVent.z, 5, 0.06, 0.04, 0.06, 0.04);
                 spawnBrassCasing(level, eyePos, look, right, up, handSign);
             }
             case RAILGUN -> {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, muzzlePos.x, muzzlePos.y, muzzlePos.z, 12, 0.12, 0.12, 0.12, 0.18);
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, muzzlePos.x, muzzlePos.y, muzzlePos.z, 14, 0.12, 0.12, 0.12, 0.20);
                 level.sendParticles(TRACER_RAIL_CORE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 6, 0.08, 0.08, 0.08, 0.04);
             }
             case COMPOUND_BOW -> {
-                // Clean bowstring release — no firearm muzzle flash!
                 level.sendParticles(TRACER_ARROW_WAKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.02, 0.02, 0.02, 0.01);
             }
         }
@@ -515,7 +436,6 @@ public abstract class FinlandiaGunItem extends Item {
 
     private void spawnBrassCasing(ServerLevel level, Vec3 eyePos, Vec3 look, Vec3 right, Vec3 up, double handSign) {
         Vec3 breech = eyePos.add(look.scale(0.50)).add(right.scale(0.24 * handSign)).add(up.scale(-0.08));
-        // Brief gleaming brass shell arc out to the right-up of the ejection port
         for (int k = 0; k < 3; k++) {
             double s = 0.08 * k;
             Vec3 cp = breech.add(right.scale((0.12 + s) * handSign)).add(up.scale(0.06 - s * 0.45));
@@ -524,14 +444,14 @@ public abstract class FinlandiaGunItem extends Item {
     }
 
     protected void playFireSounds(ServerLevel serverLevel, Player player) {
-        float pitchJitter = 0.97f + (serverLevel.getRandom().nextFloat() * 0.06f);
+        float pitchJitter = 0.96f + (serverLevel.getRandom().nextFloat() * 0.08f);
         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
                 fireSound.get(), SoundSource.PLAYERS, fireSoundVolume, pitchJitter);
     }
 
     protected void playReloadSounds(ServerLevel serverLevel, Player player) {
         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                reloadSound.get(), SoundSource.PLAYERS, 0.90f, 1.0f);
+                reloadSound.get(), SoundSource.PLAYERS, 0.95f, 1.0f);
     }
 
     @Override

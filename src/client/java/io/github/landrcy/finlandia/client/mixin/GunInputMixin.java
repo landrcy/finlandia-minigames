@@ -1,0 +1,42 @@
+package io.github.landrcy.finlandia.client.mixin;
+
+import io.github.landrcy.finlandia.client.GunClientControls;
+import io.github.landrcy.finlandia.gungame.FinlandiaGunItem;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * Intercepts Left-Click ({@code startAttack} &amp; {@code continueAttack}) when holding any
+ * {@link FinlandiaGunItem} so Left-Click fires your gun cleanly (and holds full-auto on M16A2!)
+ * without ever punching entities or cracking blocks!
+ */
+@Mixin(Minecraft.class)
+public abstract class GunInputMixin {
+
+    @Shadow
+    public LocalPlayer player;
+
+    @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
+    private void finlandia$interceptLeftClickShoot(CallbackInfoReturnable<Boolean> cir) {
+        if (this.player != null && FinlandiaGunItem.isGun(this.player.getMainHandItem())) {
+            GunClientControls.onLeftClickPress((Minecraft) (Object) this);
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
+    private void finlandia$interceptLeftClickHoldFullAuto(boolean leftClick, CallbackInfo ci) {
+        if (this.player != null && FinlandiaGunItem.isGun(this.player.getMainHandItem())) {
+            if (leftClick) {
+                GunClientControls.onLeftClickHold((Minecraft) (Object) this);
+            }
+            ci.cancel();
+        }
+    }
+}

@@ -82,19 +82,32 @@ public abstract class GunFirstPersonRendererMixin {
         float age = avatar.ageInTicks;
         float recoil = GunClientState.getRecoil(entityId, partialTick);
         float sprint = GunClientState.getSprintBlend(entityId, partialTick);
+        float ads = GunClientState.getAdsBlend(entityId, partialTick);
+        float drawCharge = GunClientState.getDrawCharge(entityId, partialTick);
         float reloadP = GunClientState.getReloadProgress(entityId, partialTick);
         boolean reloading = GunClientState.isReloading(entityId);
 
-        // 1. Subtle breathing & crouch ADS sight alignment
-        float crouchTighten = avatar.isCrouching ? 0.35f : 1.0f;
-        float breathY = Mth.sin(age * 0.085f) * 0.0040f * crouchTighten;
-        float breathX = Mth.cos(age * 0.0425f) * 0.0022f * crouchTighten;
-        if (avatar.isCrouching && !reloading) {
+        // When zoomed fully into Barrett .50 BMG or Railgun full-screen scope overlay, hide 1st-person gun & hands!
+        if (gun.hasScopeOverlay() && ads >= 0.68f && !reloading) {
+            poseStack.scale(0.0f, 0.0f, 0.0f);
+            return;
+        }
+
+        // 1. Subtle breathing & true center-screen Right-Click Hold ADS iron-sight alignment!
+        float swayMult = Mth.lerp(ads, avatar.isCrouching ? 0.55f : 1.0f, 0.14f);
+        float breathY = Mth.sin(age * 0.085f) * 0.0040f * swayMult;
+        float breathX = Mth.cos(age * 0.0425f) * 0.0022f * swayMult;
+        if (ads > 0.001f && !reloading) {
+            float s = smoothstep(ads);
             switch (style) {
-                case SNIPER_RIFLE, RAILGUN -> poseStack.translate(-side * 0.13f, 0.042f, 0.03f);
-                case ASSAULT_RIFLE -> poseStack.translate(-side * 0.085f, 0.040f, -0.02f);
-                case COMPOUND_BOW -> poseStack.translate(-side * 0.07f, 0.025f, -0.02f);
-                case PISTOL, HEAVY_PISTOL -> poseStack.translate(-side * 0.065f, 0.032f, -0.02f);
+                case PISTOL -> poseStack.translate(-side * 0.485f * s, 0.145f * s, 0.06f * s);
+                case HEAVY_PISTOL -> poseStack.translate(-side * 0.480f * s, 0.135f * s, 0.08f * s);
+                case ASSAULT_RIFLE -> poseStack.translate(-side * 0.485f * s, 0.125f * s, 0.12f * s);
+                case SNIPER_RIFLE, RAILGUN -> poseStack.translate(-side * 0.495f * s, 0.115f * s, 0.16f * s);
+                case COMPOUND_BOW -> {
+                    poseStack.translate(-side * 0.34f * s, 0.085f * s, 0.05f * s + drawCharge * 0.12f);
+                    poseStack.rotateDegrees(Axis.ZP, side * -6.0f * s);
+                }
             }
         }
         poseStack.translate(breathX, breathY, 0.0f);
@@ -113,14 +126,15 @@ public abstract class GunFirstPersonRendererMixin {
             poseStack.rotateDegrees(Axis.ZP, side * -11.0f * sprint);
         }
 
-        // 3. Weapon-class-tuned FPS recoil kickback + muzzle climb
+        // 3. Weapon-class-tuned FPS recoil kickback + muzzle climb (tightened cleanly while ADS!)
         if (recoil > 0.001f) {
-            float kick = Math.min(2.5f, recoil);
+            float adsDamp = Mth.lerp(ads, 1.0f, 0.55f);
+            float kick = Math.min(2.5f, recoil) * adsDamp;
             switch (style) {
                 case PISTOL -> {
-                    poseStack.translate(0.0f, 0.022f * kick, 0.115f * kick);
-                    poseStack.rotateDegrees(Axis.XP, 11.5f * kick);
-                    poseStack.rotateDegrees(Axis.ZP, side * -2.8f * kick);
+                    poseStack.translate(0.0f, 0.020f * kick, 0.105f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 10.5f * kick);
+                    poseStack.rotateDegrees(Axis.ZP, side * -2.4f * kick);
                 }
                 case HEAVY_PISTOL -> {
                     poseStack.translate(0.0f, 0.042f * kick, 0.155f * kick);
@@ -128,9 +142,9 @@ public abstract class GunFirstPersonRendererMixin {
                     poseStack.rotateDegrees(Axis.ZP, side * -5.0f * kick);
                 }
                 case ASSAULT_RIFLE -> {
-                    poseStack.translate(0.0f, 0.014f * kick, 0.115f * kick);
-                    poseStack.rotateDegrees(Axis.XP, 6.8f * kick);
-                    poseStack.rotateDegrees(Axis.ZP, side * -1.8f * kick);
+                    poseStack.translate(0.0f, 0.012f * kick, 0.095f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 5.8f * kick);
+                    poseStack.rotateDegrees(Axis.ZP, side * -1.4f * kick);
                 }
                 case SNIPER_RIFLE, RAILGUN -> {
                     poseStack.translate(0.0f, 0.038f * kick, 0.22f * kick);

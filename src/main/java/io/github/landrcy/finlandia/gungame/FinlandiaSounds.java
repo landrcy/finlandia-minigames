@@ -35,6 +35,11 @@ public final class FinlandiaSounds {
     public static final SoundEvent GREATSWORD_CLEAVE = register("weapon.greatsword.cleave");
     public static final SoundEvent GRAVITY_HAMMER_SLAM = register("weapon.gravity_hammer.slam");
 
+    public static final SoundEvent BULLET_RICOCHET = register("gun.bullet.ricochet");
+    public static final SoundEvent BULLET_HIT_FLESH = register("gun.bullet.hit_flesh");
+    public static final SoundEvent BULLET_IMPACT_STONE = register("gun.bullet.impact_stone");
+    public static final SoundEvent BULLET_IMPACT_WOOD = register("gun.bullet.impact_wood");
+
     private static boolean initialized = false;
 
     private FinlandiaSounds() {}

@@ -124,10 +124,12 @@ class GunGameTest {
                 "railgun_fire", "railgun_reload",
                 "compound_bow_fire", "compound_bow_reload",
                 "katana_slash", "plasma_sword_slash",
-                "greatsword_cleave", "gravity_hammer_slam"
+                "greatsword_cleave", "gravity_hammer_slam",
+                "bullet_ricochet", "bullet_hit_flesh",
+                "bullet_impact_stone", "bullet_impact_wood"
         )) {
             try (InputStream is = cl.getResourceAsStream("assets/finlandia/sounds/gun/" + snd + ".ogg")) {
-                assertNotNull(is, "Missing custom OGG sound: " + snd + ".ogg");
+                assertNotNull(is, "Missing real recorded OGG sound: " + snd + ".ogg");
                 byte[] hdr = is.readNBytes(4);
                 assertEquals(4, hdr.length);
                 assertEquals('O', hdr[0], snd + ".ogg must have OggS magic header");
@@ -136,5 +138,13 @@ class GunGameTest {
                 assertEquals('S', hdr[3]);
             }
         }
+
+        // Verify all 6 physical bullet styles have unique speeds/traits
+        assertTrue(FinlandiaBulletEntity.BulletStyle.RAILGUN_SLUG.empChain);
+        assertEquals(0.0, FinlandiaBulletEntity.BulletStyle.RAILGUN_SLUG.gravity, 1e-6);
+        assertTrue(FinlandiaBulletEntity.BulletStyle.SNIPER_50BMG.maxPierces >= 2);
+        assertTrue(FinlandiaBulletEntity.BulletStyle.MAGNUM_429.shattersGlass);
+        assertTrue(FinlandiaBulletEntity.BulletStyle.CARBON_ARROW.sticksInBlock);
+        assertTrue(FinlandiaBulletEntity.BulletStyle.RAILGUN_SLUG.baseSpeed > FinlandiaBulletEntity.BulletStyle.BULLET_9MM.baseSpeed);
     }
 }

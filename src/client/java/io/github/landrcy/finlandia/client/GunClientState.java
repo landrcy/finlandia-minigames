@@ -12,8 +12,8 @@ import java.util.Map;
 
 /**
  * Client-side per-player firearm animation state driving realistic 1st-person &amp; 3rd-person
- * tactical pistol holding, crisp recoil kickback, sprint low-ready transitions, and 3-phase
- * magazine-swap reload animations for both the local player AND all remote players in multiplayer!
+ * aiming down sights (Right-Click Hold ADS), Compound Bow draw charge, recoil kickback,
+ * sprint low-ready transitions, and 3-phase magazine-swap reload animations!
  */
 public final class GunClientState {
 
@@ -22,6 +22,10 @@ public final class GunClientState {
         float recoil = 0.0f;
         float prevSprint = 0.0f;
         float sprint = 0.0f;
+        float prevAds = 0.0f;
+        float ads = 0.0f;
+        float prevDrawCharge = 0.0f;
+        float drawCharge = 0.0f;
         int reloadDuration = 0;
         int prevReloadRemaining = 0;
         int reloadRemaining = 0;
@@ -33,19 +37,41 @@ public final class GunClientState {
     }
 
     private static final Map<Integer, AnimState> STATES = new HashMap<>();
+    private static boolean localAdsHeld = false;
+    private static int localDrawTicks = 0;
 
     private GunClientState() {}
 
     public static void reset() {
         STATES.clear();
+        localAdsHeld = false;
+        localDrawTicks = 0;
     }
 
-    /**
-     * Triggered immediately (0ms latency) when the local player fires a gun on the client.
-     */
+    public static boolean isLocalAdsHeld() {
+        return localAdsHeld;
+    }
+
+    public static float getLocalDrawCharge() {
+        return Mth.clamp(localDrawTicks / 11.0f, 0.0f, 1.0f);
+    }
+
+    public static void setLocalAdsInput(boolean held, boolean isDrawChargedWeapon) {
+        localAdsHeld = held;
+        if (held && isDrawChargedWeapon) {
+            localDrawTicks = Math.min(11, localDrawTicks + 1);
+        } else {
+            localDrawTicks = 0;
+        }
+    }
+
+    public static void resetLocalDrawCharge() {
+        localDrawTicks = 0;
+    }
+
     public static void triggerLocalShot(int entityId, float strength) {
         AnimState s = STATES.computeIfAbsent(entityId, k -> new AnimState());
-        s.recoil = Math.min(2.6f, Math.max(s.recoil * 0.42f, 0.0f) + Math.max(0.5f, strength));
+        s.recoil = Math.min(2.6f, Math.max(s.recoil * 0.42f, 0.0f) + Math.max(0.45f, strength));
         s.prevRecoil = Math.max(s.prevRecoil, s.recoil * 0.35f);
         s.reloadRemaining = 0;
         s.prevReloadRemaining = 0;
@@ -53,9 +79,6 @@ public final class GunClientState {
         s.staleTicks = 0;
     }
 
-    /**
-     * Triggered immediately (0ms latency) when the local player starts a reload on the client.
-     */
     public static void triggerLocalReload(int entityId, int durationTicks) {
         AnimState s = STATES.computeIfAbsent(entityId, k -> new AnimState());
         s.reloadDuration = Math.max(1, durationTicks);
@@ -65,13 +88,9 @@ public final class GunClientState {
         s.staleTicks = 0;
     }
 
-    /**
-     * Called once every client tick to decay recoil/reload timers smoothly, track sprint low-ready
-     * blend, and detect remote players' shots &amp; reloads from their synced held ItemStack NBT.
-     */
     public static void tick(Minecraft client) {
         if (client == null || client.level == null) {
-            STATES.clear();
+            reset();
             return;
         }
 
@@ -92,6 +111,10 @@ public final class GunClientState {
                     existing.recoil *= 0.45f;
                     existing.prevSprint = existing.sprint;
                     existing.sprint *= 0.6f;
+                    existing.prevAds = existing.ads;
+                    existing.ads *= 0.5f;
+                    existing.prevDrawCharge = existing.drawCharge;
+                    existing.drawCharge = 0.0f;
                     existing.prevReloadRemaining = existing.reloadRemaining;
                     existing.reloadRemaining = Math.max(0, existing.reloadRemaining - 1);
                     existing.lastShotSeq = -1;
@@ -105,7 +128,7 @@ public final class GunClientState {
             s.staleTicks = 0;
 
             s.prevRecoil = s.recoil;
-            s.recoil *= 0.56f;
+            s.recoil *= 0.54f;
             if (s.recoil < 0.005f) {
                 s.recoil = 0.0f;
             }
@@ -137,9 +160,23 @@ public final class GunClientState {
             }
             s.lastReloadSeq = reloadSeq;
 
-            // Smooth tactical sprint low-ready blend (suppressed while actively firing or reloading)
+            // Smooth Right-Click Hold ADS blend (0 -> 1 in ~4 ticks; suppressed while reloading)
+            s.prevAds = s.ads;
+            boolean wantAds = (id == localId) && localAdsHeld && s.reloadRemaining <= 0;
+            float targetAds = wantAds ? 1.0f : 0.0f;
+            float adsRate = (gun.getHoldStyle() == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE) ? 0.30f : 0.42f;
+            s.ads = Mth.lerp(adsRate, s.ads, targetAds);
+            if (Math.abs(s.ads - targetAds) < 0.004f) {
+                s.ads = targetAds;
+            }
+
+            // Smooth Compound Bow draw charge
+            s.prevDrawCharge = s.drawCharge;
+            s.drawCharge = (id == localId && gun.isDrawCharged() && wantAds) ? getLocalDrawCharge() : 0.0f;
+
+            // Smooth tactical sprint low-ready blend (suppressed while ADS, firing, or reloading)
             s.prevSprint = s.sprint;
-            boolean wantSprintPose = player.isSprinting() && s.recoil < 0.08f && s.reloadRemaining <= 0;
+            boolean wantSprintPose = player.isSprinting() && s.ads < 0.12f && s.recoil < 0.08f && s.reloadRemaining <= 0;
             float targetSprint = wantSprintPose ? 1.0f : 0.0f;
             s.sprint = Mth.lerp(0.28f, s.sprint, targetSprint);
             if (Math.abs(s.sprint - targetSprint) < 0.004f) {
@@ -169,23 +206,24 @@ public final class GunClientState {
 
     public static float getRecoil(int entityId, float partialTick) {
         AnimState s = STATES.get(entityId);
-        if (s == null) {
-            return 0.0f;
-        }
-        return Mth.lerp(partialTick, s.prevRecoil, s.recoil);
+        return s == null ? 0.0f : Mth.lerp(partialTick, s.prevRecoil, s.recoil);
     }
 
     public static float getSprintBlend(int entityId, float partialTick) {
         AnimState s = STATES.get(entityId);
-        if (s == null) {
-            return 0.0f;
-        }
-        return Mth.lerp(partialTick, s.prevSprint, s.sprint);
+        return s == null ? 0.0f : Mth.lerp(partialTick, s.prevSprint, s.sprint);
     }
 
-    /**
-     * Returns reload progress in {@code [0, 1]} while actively reloading, or {@code 0.0f} when idle.
-     */
+    public static float getAdsBlend(int entityId, float partialTick) {
+        AnimState s = STATES.get(entityId);
+        return s == null ? 0.0f : Mth.lerp(partialTick, s.prevAds, s.ads);
+    }
+
+    public static float getDrawCharge(int entityId, float partialTick) {
+        AnimState s = STATES.get(entityId);
+        return s == null ? 0.0f : Mth.lerp(partialTick, s.prevDrawCharge, s.drawCharge);
+    }
+
     public static float getReloadProgress(int entityId, float partialTick) {
         AnimState s = STATES.get(entityId);
         if (s == null || s.reloadDuration <= 0 || (s.reloadRemaining <= 0 && s.prevReloadRemaining <= 0)) {

@@ -13,5 +13,7 @@
   "item.finlandia.katana": "Honjo Katana",
   "item.finlandia.plasma_sword": "Energy Plasma Sword",
   "item.finlandia.greatsword": "Obsidian Greatsword",
-  "item.finlandia.gravity_hammer": "Gravity Hammer"
+  "item.finlandia.gravity_hammer": "Gravity Hammer",
+  "entity.finlandia.bullet": "Bullet",
+  "key.finlandia.reload": "Reload Weapon (Gun Game)"
 }

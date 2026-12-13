@@ -9,12 +9,7 @@ import net.minecraft.world.item.component.ItemLore;
 import java.util.List;
 
 /**
- * <b>Barrett M82A1 .50 BMG</b> — Tier 4 Anti-Materiel Sniper Cannon!
- * <ul>
- *   <li>5-round box magazine, 120-block range, 24-tick (1.2s) heavy recoil cycle</li>
- *   <li>15.0 body damage (7.5 ❤), 22.0 headshot damage (11 ❤ — instant 1-tap headshot!)</li>
- *   <li>Hold Sneak for tactical scope zoom • Dual muzzle-brake smoke blasts • Thunderclap .50 BMG boom!</li>
- * </ul>
+ * <b>Barrett M82A1 .50 BMG</b> — Piercing anti-materiel sniper with 3.2× Mil-Dot Scope on Right-Click ADS!
  */
 public final class BarrettM82A1Item extends FinlandiaGunItem {
 
@@ -22,9 +17,9 @@ public final class BarrettM82A1Item extends FinlandiaGunItem {
     public static final double RANGE = 120.0;
     public static final int FIRE_COOLDOWN_TICKS = 24;
     public static final int RELOAD_COOLDOWN_TICKS = 44;
-    public static final float BODY_DAMAGE = 15.0f;
-    public static final float HEADSHOT_DAMAGE = 22.0f;
-    public static final float RECOIL_PITCH_DEG = 5.2f;
+    public static final float BODY_DAMAGE = 16.0f;
+    public static final float HEADSHOT_DAMAGE = 26.0f;
+    public static final float RECOIL_PITCH_DEG = 5.4f;
     public static final float RECOIL_VISUAL_STRENGTH = 2.4f;
 
     public BarrettM82A1Item(Properties properties) {
@@ -57,9 +52,9 @@ public final class BarrettM82A1Item extends FinlandiaGunItem {
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Barrett M82A1 .50 BMG")
                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED).withBold(true)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Anti-Materiel .50 BMG Sniper • 5-Round Mag")
+                Component.literal("Piercing .50 BMG Sniper • 1-Tap Headshot • 3.2× Mil-Dot Scope")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("Hold Sneak to Scope Zoom • Right-Click to Fire")
+                Component.literal("Left-Click: Shoot • Right-Click Hold: Scope ADS • R: Reload")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD))
         )));
         return stack;

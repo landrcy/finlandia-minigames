@@ -1,0 +1,148 @@
+package io.github.landrcy.finlandia.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.landrcy.finlandia.gungame.FinlandiaGunItem;
+import io.github.landrcy.finlandia.network.GunActionPayload;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * True FPS input controller for Finlandia Gun Game:
+ * <ul>
+ *   <li><b>Left-Click</b> = Shoot (hold Left-Click for Full-Auto on the M16A2 Rifle!)</li>
+ *   <li><b>Right-Click Hold</b> = Smooth Aim Down Sights (ADS) + Sniper/Railgun Optics + Bow Draw Charge</li>
+ *   <li><b>{@code R} Key</b> = Reload (configurable via Minecraft Controls -&gt; Gameplay)</li>
+ * </ul>
+ */
+public final class GunClientControls {
+
+    private static KeyMapping reloadKey;
+    private static int localShotCooldownTicks = 0;
+
+    private GunClientControls() {}
+
+    public static void register() {
+        reloadKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.finlandia.reload",
+                InputConstants.KEY_R,
+                KeyMapping.Category.GAMEPLAY
+        ));
+    }
+
+    private static boolean hasOpenScreen(Minecraft mc) {
+        return mc.gui != null && mc.gui.screen() != null;
+    }
+
+    /**
+     * Called on every client tick to process {@code R} reload clicks, Right-Click Hold ADS state,
+     * Compound Bow draw charging, and full-auto cooldown decay.
+     */
+    public static void tick(Minecraft mc) {
+        if (localShotCooldownTicks > 0) {
+            localShotCooldownTicks--;
+        }
+        if (mc == null || mc.player == null || mc.level == null || hasOpenScreen(mc)) {
+            GunClientState.setLocalAdsInput(false, false);
+            return;
+        }
+
+        ItemStack held = mc.player.getMainHandItem();
+        if (!(held.getItem() instanceof FinlandiaGunItem gun)) {
+            GunClientState.setLocalAdsInput(false, false);
+            if (reloadKey != null) {
+                while (reloadKey.consumeClick()) {
+                    // drain stray presses when not holding a gun
+                }
+            }
+            return;
+        }
+
+        // 1. Handle R key Reload
+        if (reloadKey != null) {
+            boolean pressedReload = false;
+            while (reloadKey.consumeClick()) {
+                pressedReload = true;
+            }
+            if (pressedReload && !mc.player.getCooldowns().isOnCooldown(held) && !GunClientState.isReloading(mc.player.getId())) {
+                int ammo = gun.getAmmo(held);
+                if (ammo < gun.getMaxAmmo()) {
+                    triggerClientReload(mc, gun);
+                }
+            }
+        }
+
+        // 2. Handle Right-Click Hold ADS (suppressed while reloading)
+        boolean holdingRmb = mc.options.keyUse.isDown() && !GunClientState.isReloading(mc.player.getId());
+        GunClientState.setLocalAdsInput(holdingRmb, gun.isDrawCharged());
+
+        // 3. Handle Hold-Left-Click Full-Auto (M16A2 Rifle!)
+        if (gun.isFullAuto() && mc.options.keyAttack.isDown()) {
+            tryShoot(mc, gun, held);
+        }
+    }
+
+    /** Called by {@link io.github.landrcy.finlandia.client.mixin.GunInputMixin} on initial Left-Click press. */
+    public static void onLeftClickPress(Minecraft mc) {
+        if (mc == null || mc.player == null || hasOpenScreen(mc)) {
+            return;
+        }
+        ItemStack held = mc.player.getMainHandItem();
+        if (held.getItem() instanceof FinlandiaGunItem gun) {
+            tryShoot(mc, gun, held);
+        }
+    }
+
+    /** Called by {@link io.github.landrcy.finlandia.client.mixin.GunInputMixin} while holding Left-Click. */
+    public static void onLeftClickHold(Minecraft mc) {
+        if (mc == null || mc.player == null || hasOpenScreen(mc)) {
+            return;
+        }
+        ItemStack held = mc.player.getMainHandItem();
+        if (held.getItem() instanceof FinlandiaGunItem gun && gun.isFullAuto()) {
+            tryShoot(mc, gun, held);
+        }
+    }
+
+    private static void tryShoot(Minecraft mc, FinlandiaGunItem gun, ItemStack held) {
+        if (mc.player == null || mc.player.isSpectator()) {
+            return;
+        }
+        if (localShotCooldownTicks > 0 || mc.player.getCooldowns().isOnCooldown(held) || GunClientState.isReloading(mc.player.getId())) {
+            return;
+        }
+
+        int ammo = gun.getAmmo(held);
+        if (ammo <= 0) {
+            triggerClientReload(mc, gun);
+            return;
+        }
+
+        boolean ads = GunClientState.isLocalAdsHeld();
+        float charge = gun.isDrawCharged() ? Math.max(0.45f, GunClientState.getLocalDrawCharge()) : 1.0f;
+
+        ClientPlayNetworking.send(new GunActionPayload(GunActionPayload.ACTION_SHOOT, ads, charge));
+        localShotCooldownTicks = Math.max(1, gun.getFireCooldownTicks());
+
+        if (gun.isDrawCharged()) {
+            GunClientState.resetLocalDrawCharge();
+        }
+
+        // Instant 0ms local recoil kickback (tightened by 42% while ADS!)
+        float adsRecoilMult = ads ? 0.58f : (mc.player.isShiftKeyDown() ? 0.78f : 1.0f);
+        mc.player.setXRot(Math.max(-90.0f, mc.player.getXRot() - gun.getRecoilPitchDeg() * adsRecoilMult));
+        GunClientState.triggerLocalShot(mc.player.getId(), gun.getRecoilVisualStrength() * adsRecoilMult);
+    }
+
+    private static void triggerClientReload(Minecraft mc, FinlandiaGunItem gun) {
+        if (mc.player == null) {
+            return;
+        }
+        ClientPlayNetworking.send(new GunActionPayload(GunActionPayload.ACTION_RELOAD, false, 0.0f));
+        GunClientState.triggerLocalReload(mc.player.getId(), gun.getReloadCooldownTicks());
+        GunClientState.setLocalAdsInput(false, false);
+        localShotCooldownTicks = Math.max(localShotCooldownTicks, gun.getReloadCooldownTicks());
+    }
+}
