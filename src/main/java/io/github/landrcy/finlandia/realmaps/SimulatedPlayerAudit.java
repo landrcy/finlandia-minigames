@@ -3934,7 +3934,14 @@ public final class SimulatedPlayerAudit {
                     if (decoySlot >= 0) {
                         simPlayer.getInventory().setSelectedSlot(decoySlot);
                         rg.onUseItem(simPlayer, InteractionHand.MAIN_HAND);
-                        decoySpawnedOk = simPlayer.hasEffect(MobEffects.INVISIBILITY) && duelist.ghostTicksRemaining >= 25;
+                        var decoyClones = rLvl.getEntitiesOfClass(
+                                net.minecraft.world.entity.decoration.Mannequin.class,
+                                simPlayer.getBoundingBox().inflate(6.0),
+                                m -> m.entityTags().contains("rounds_decoy_clone")
+                        );
+                        decoySpawnedOk = simPlayer.hasEffect(MobEffects.INVISIBILITY)
+                                && duelist.ghostTicksRemaining >= 25
+                                && !decoyClones.isEmpty();
                     }
                     boolean pack4PerksOk = Math.abs(simPlayer.getMaxHealth() - 18.0f) < 0.1f
                             && Math.abs(pyroFireScaled - 4.0f) < 0.05f

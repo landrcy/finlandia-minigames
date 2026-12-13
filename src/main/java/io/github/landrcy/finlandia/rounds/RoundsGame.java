@@ -11,6 +11,7 @@ import io.github.landrcy.finlandia.core.SoundHelper;
 import io.github.landrcy.finlandia.games.FinlandiaGame;
 import io.github.landrcy.finlandia.hub.HubItems;
 import io.github.landrcy.finlandia.mixin.AbstractArrowAccessor;
+import io.github.landrcy.finlandia.mixin.MannequinAccessor;
 import io.github.landrcy.finlandia.network.RoundsCardOfferPayload;
 import io.github.landrcy.finlandia.network.RoundsScoreHudPayload;
 import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
@@ -54,6 +55,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -396,23 +398,25 @@ public final class RoundsGame implements FinlandiaGame {
     private final Set<BlockPos> placedWaterSources = new HashSet<>();
     private final Map<BlockPos, BlockState> brokenArenaBlocks = new LinkedHashMap<>();
     private static final class TrackedDecoy {
-        final ArmorStand entity;
+        final Mannequin entity;
         final UUID ownerId;
         final String ownerName;
         final int ownerSide;
         final double dirX;
         final double dirZ;
+        final float yaw;
         final int stacks;
         int ticksRemaining;
         int ageTicks;
 
-        TrackedDecoy(ArmorStand entity, UUID ownerId, String ownerName, int ownerSide, double dirX, double dirZ, int ticksRemaining, int stacks) {
+        TrackedDecoy(Mannequin entity, UUID ownerId, String ownerName, int ownerSide, double dirX, double dirZ, float yaw, int ticksRemaining, int stacks) {
             this.entity = entity;
             this.ownerId = ownerId;
             this.ownerName = ownerName;
             this.ownerSide = ownerSide;
             this.dirX = dirX;
             this.dirZ = dirZ;
+            this.yaw = yaw;
             this.ticksRemaining = ticksRemaining;
             this.stacks = Math.max(1, stacks);
         }
@@ -1217,8 +1221,8 @@ public final class RoundsGame implements FinlandiaGame {
 
     @Override
     public InteractionResult onAttackEntity(ServerPlayer player, Entity target) {
-        if (target instanceof ArmorStand stand && stand.entityTags().contains("rounds_decoy_clone")) {
-            TrackedDecoy hitDecoy = findTrackedDecoy(stand);
+        if (target instanceof Mannequin clone && clone.entityTags().contains("rounds_decoy_clone")) {
+            TrackedDecoy hitDecoy = findTrackedDecoy(clone);
             if (hitDecoy != null) {
                 if (!player.getUUID().equals(hitDecoy.ownerId) && state == State.FIGHTING) {
                     detonateDecoy(hitDecoy, player, player.level(), player.level().getServer());
@@ -1232,15 +1236,15 @@ public final class RoundsGame implements FinlandiaGame {
 
     @Override
     public InteractionResult onUseEntity(ServerPlayer player, Entity target) {
-        if (target instanceof ArmorStand stand && stand.entityTags().contains("rounds_decoy_clone")) {
-            return InteractionResult.FAIL; // Prevent stripping armor/sword off a Decoy Clone!
+        if (target instanceof Mannequin clone && clone.entityTags().contains("rounds_decoy_clone")) {
+            return InteractionResult.FAIL; // Prevent interacting with a Decoy Clone!
         }
         return InteractionResult.PASS;
     }
 
-    private TrackedDecoy findTrackedDecoy(ArmorStand stand) {
+    private TrackedDecoy findTrackedDecoy(Mannequin clone) {
         for (TrackedDecoy decoy : activeDecoys) {
-            if (decoy.entity == stand) {
+            if (decoy.entity == clone) {
                 return decoy;
             }
         }
@@ -1261,41 +1265,54 @@ public final class RoundsGame implements FinlandiaGame {
         d.ghostTicksRemaining = Math.max(d.ghostTicksRemaining, invisTicks);
         player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, invisTicks, 0, true, false, true));
 
-        ArmorStand stand = EntityTypes.ARMOR_STAND.create(level, EntitySpawnReason.TRIGGERED);
-        if (stand != null) {
-            stand.setPos(player.getX(), player.getY(), player.getZ());
-            stand.setYRot(player.getYRot());
-            stand.setYHeadRot(player.getYRot());
-            stand.setYBodyRot(player.getYRot());
-            stand.setShowArms(true);
-            stand.setNoBasePlate(true);
-            stand.setCustomName(Component.literal(d.name).withStyle(fighterColor(d.side)));
-            stand.setCustomNameVisible(true);
-            stand.addTag("rounds_decoy_clone");
+        Vec3 look = player.getLookAngle();
+        double hLen = Math.hypot(look.x, look.z);
+        double dx = hLen > 1e-4 ? look.x / hLen : 0.0;
+        double dz = hLen > 1e-4 ? look.z / hLen : 1.0;
+        float yaw = player.getYRot();
 
-            // Equip decoy with owner's exact armor & sword (or owner's player head if helmetless!)
-            ItemStack headItem = player.getItemBySlot(EquipmentSlot.HEAD);
-            if (headItem.isEmpty()) {
-                ItemStack skull = new ItemStack(Items.PLAYER_HEAD, 1);
-                skull.set(DataComponents.PROFILE, ResolvableProfile.createResolved(player.getGameProfile()));
-                stand.setItemSlot(EquipmentSlot.HEAD, skull);
-            } else {
-                stand.setItemSlot(EquipmentSlot.HEAD, headItem.copy());
-            }
-            stand.setItemSlot(EquipmentSlot.CHEST, player.getItemBySlot(EquipmentSlot.CHEST).copy());
-            stand.setItemSlot(EquipmentSlot.LEGS, player.getItemBySlot(EquipmentSlot.LEGS).copy());
-            stand.setItemSlot(EquipmentSlot.FEET, player.getItemBySlot(EquipmentSlot.FEET).copy());
-            ItemStack swordCopy = player.getInventory().getItem(0);
-            if (!swordCopy.isEmpty()) {
-                stand.setItemSlot(EquipmentSlot.MAINHAND, swordCopy.copy());
-            }
-            level.addFreshEntity(stand);
+        // Spawn a REAL player-model Mannequin with the caster's exact Minecraft skin, armor, weapon, scale & nameplate!
+        Mannequin clone = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.TRIGGERED);
+        if (clone != null) {
+            clone.setPos(player.getX(), player.getY(), player.getZ());
+            clone.setYRot(yaw);
+            clone.setYHeadRot(yaw);
+            clone.setYBodyRot(yaw);
+            clone.setXRot(0.0f);
+            MannequinAccessor acc = (MannequinAccessor) clone;
+            acc.finlandia$setProfile(ResolvableProfile.createResolved(player.getGameProfile()));
+            acc.finlandia$setHideDescription(true); // Hide "NPC" subtitle so it looks 100% like a real player!
+            acc.finlandia$setImmovable(false);
+            clone.setMainArm(player.getMainArm());
+            clone.setCustomName(Component.literal(d.name).withStyle(fighterColor(d.side)));
+            clone.setCustomNameVisible(true);
+            clone.setSprinting(true);
+            clone.addTag("rounds_decoy_clone");
 
-            Vec3 look = player.getLookAngle();
-            double hLen = Math.hypot(look.x, look.z);
-            double dx = hLen > 1e-4 ? look.x / hLen : 0.0;
-            double dz = hLen > 1e-4 ? look.z / hLen : 1.0;
-            activeDecoys.add(new TrackedDecoy(stand, player.getUUID(), d.name, d.side, dx, dz, DECOY_DURATION_TICKS, decoyStacks));
+            // Match caster's exact body scale (Dwarf / Level Up / Glass Titan!)
+            var ownerScaleAttr = player.getAttribute(Attributes.SCALE);
+            var cloneScaleAttr = clone.getAttribute(Attributes.SCALE);
+            if (ownerScaleAttr != null && cloneScaleAttr != null) {
+                cloneScaleAttr.setBaseValue(ownerScaleAttr.getValue());
+                clone.refreshDimensions();
+            }
+
+            // Copy caster's exact equipped armor, mainhand sword/weapon & offhand!
+            clone.setItemSlot(EquipmentSlot.HEAD, player.getItemBySlot(EquipmentSlot.HEAD).copy());
+            clone.setItemSlot(EquipmentSlot.CHEST, player.getItemBySlot(EquipmentSlot.CHEST).copy());
+            clone.setItemSlot(EquipmentSlot.LEGS, player.getItemBySlot(EquipmentSlot.LEGS).copy());
+            clone.setItemSlot(EquipmentSlot.FEET, player.getItemBySlot(EquipmentSlot.FEET).copy());
+            ItemStack mainCopy = player.getInventory().getItem(0);
+            if (!mainCopy.isEmpty()) {
+                clone.setItemSlot(EquipmentSlot.MAINHAND, mainCopy.copy());
+            }
+            ItemStack offCopy = player.getItemBySlot(EquipmentSlot.OFFHAND);
+            if (!offCopy.isEmpty() && !ITEM_DECOY_ORB.equals(HubItems.getItemId(offCopy))) {
+                clone.setItemSlot(EquipmentSlot.OFFHAND, offCopy.copy());
+            }
+            level.addFreshEntity(clone);
+
+            activeDecoys.add(new TrackedDecoy(clone, player.getUUID(), d.name, d.side, dx, dz, yaw, DECOY_DURATION_TICKS, decoyStacks));
         }
 
         level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(), 18, 0.35, 0.5, 0.35, 0.08);
@@ -1368,39 +1385,51 @@ public final class RoundsGame implements FinlandiaGame {
         List<TrackedDecoy> snapshot = new ArrayList<>(activeDecoys);
         for (TrackedDecoy decoy : snapshot) {
             if (!activeDecoys.contains(decoy)) continue;
-            ArmorStand stand = decoy.entity;
-            if (stand == null || !stand.isAlive() || stand.isRemoved()) {
-                detonateDecoy(decoy, null, level, server);
+            Mannequin clone = decoy.entity;
+            if (clone == null || !clone.isAlive() || clone.isRemoved() || clone.getHealth() < clone.getMaxHealth() - 0.1f) {
+                ServerPlayer lastAttacker = clone != null && clone.getLastHurtByMob() instanceof ServerPlayer sp ? sp : null;
+                detonateDecoy(decoy, lastAttacker, level, server);
                 continue;
             }
             decoy.ticksRemaining--;
             decoy.ageTicks++;
-            if (decoy.ticksRemaining <= 0 || (builtArena != null && stand.getY() < builtArena.voidDeathY())) {
-                Vec3 p = stand.position().add(0, 0.9, 0);
+            if (decoy.ticksRemaining <= 0 || (builtArena != null && clone.getY() < builtArena.voidDeathY())) {
+                Vec3 p = clone.position().add(0, 0.9, 0);
                 level.sendParticles(ParticleTypes.CLOUD, p.x, p.y, p.z, 10, 0.3, 0.4, 0.3, 0.04);
-                stand.discard();
+                clone.discard();
                 activeDecoys.remove(decoy);
                 continue;
             }
 
-            // Sprint forward with step-up & gravity!
-            double stepY = stand.onGround() ? 0.0 : -0.18;
-            BlockPos ahead = BlockPos.containing(stand.getX() + decoy.dirX * 0.45, stand.getY() + 0.1, stand.getZ() + decoy.dirZ * 0.45);
-            if (!level.getBlockState(ahead).getCollisionShape(level, ahead).isEmpty()
+            // Sprint forward with authentic player leg/arm running animation, jumping over 1-block steps!
+            clone.setSprinting(true);
+            clone.setYRot(decoy.yaw);
+            clone.setYHeadRot(decoy.yaw);
+            clone.setYBodyRot(decoy.yaw);
+            double vy = clone.getDeltaMovement().y;
+            BlockPos ahead = BlockPos.containing(clone.getX() + decoy.dirX * 0.55, clone.getY() + 0.1, clone.getZ() + decoy.dirZ * 0.55);
+            if (clone.onGround()
+                    && !level.getBlockState(ahead).getCollisionShape(level, ahead).isEmpty()
                     && level.getBlockState(ahead.above()).getCollisionShape(level, ahead.above()).isEmpty()) {
-                stepY = 0.55; // Smoothly climb 1-block steps / stairs like a sprinting player!
+                vy = 0.42; // Natural sprint-jump over 1-block steps / stairs!
             }
-            stand.move(MoverType.SELF, new Vec3(decoy.dirX * 0.28, stepY, decoy.dirZ * 0.28));
+            clone.setDeltaMovement(decoy.dirX * 0.28, vy, decoy.dirZ * 0.28);
+            clone.syncVelocity = true;
 
-            // Animate sprinting limbs!
-            float swing = (float) Math.sin(decoy.ageTicks * 0.65) * 42.0f;
-            stand.setLeftLegPose(new Rotations(swing, 0.0f, 0.0f));
-            stand.setRightLegPose(new Rotations(-swing, 0.0f, 0.0f));
-            stand.setLeftArmPose(new Rotations(-swing * 0.85f, 0.0f, -6.0f));
-            stand.setRightArmPose(new Rotations(swing * 0.85f - 18.0f, 0.0f, 6.0f));
+            // Convincingly swing weapon when rushing near an enemy!
+            if (decoy.ageTicks % 14 == 0 && server != null) {
+                for (DuelistState other : activeDuelists()) {
+                    if (other.eliminatedThisPoint || other.uuid.equals(decoy.ownerId)) continue;
+                    ServerPlayer enemy = server.getPlayerList().getPlayer(other.uuid);
+                    if (enemy != null && enemy.distanceToSqr(clone) <= 20.25) {
+                        clone.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+                        break;
+                    }
+                }
+            }
 
             // Detonate if any enemy arrow / snowball / fireball hits the decoy!
-            AABB hitBox = stand.getBoundingBox().inflate(0.45);
+            AABB hitBox = clone.getBoundingBox().inflate(0.45);
             List<Projectile> incoming = level.getEntitiesOfClass(Projectile.class, hitBox,
                     proj -> proj.isAlive() && (proj.getOwner() == null || !proj.getOwner().getUUID().equals(decoy.ownerId)));
             if (!incoming.isEmpty()) {

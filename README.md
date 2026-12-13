@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.8.17`)
+# • finlandia • Minigames Mod (`v5.8.18`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks, Always-Available Remove Upgrade Card & 49 Fully Stackable Upgrades including 39 Regular + 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.16` → **`5.8.17`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.17` → **`5.8.18`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.18`
+- **ROUNDS — Authentic Player-Model Decoy Clone ([`MannequinAccessor`](src/main/java/io/github/landrcy/finlandia/mixin/MannequinAccessor.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  - Upgraded **Decoy Clone** from an Armor Stand to Minecraft 26.3's real player-model **`Mannequin`** (`Avatar`) entity!
+  - Renders your **exact Minecraft skin** (arms, legs, torso, head, outer skin layers, cape, left/right handedness), your **exact armor & held mainhand/offhand items**, your **exact body scale** (Dwarf, Level Up, Glass Titan!), and your **exact username nameplate** (with the `"NPC"` subtitle hidden!).
+  - Sprints forward with authentic player leg/arm running animation, jumps over 1-block steps, swings its sword at nearby enemies, and **still violently explodes** if an enemy hits, shoots, or damages it!
 
 ## What's New in `v5.8.17`
 - **ROUNDS — Always-Available "Remove Upgrade" Card ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsCardScreen`](src/client/java/io/github/landrcy/finlandia/client/RoundsCardScreen.java), [`RoundsCardOfferPayload`](src/main/java/io/github/landrcy/finlandia/network/RoundsCardOfferPayload.java))**:

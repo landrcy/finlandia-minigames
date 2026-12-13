@@ -27,6 +27,7 @@
     "InvisiblePlayerArmorMixin",
     "LivingEntityEquipmentAccessor",
     "LocationPredicateMixin",
+    "MannequinAccessor",
     "MinecraftServerCreateLevelsMixin",
     "MinecraftServerLevelsAccessor",
     "NetherPortalBlockMixin",
