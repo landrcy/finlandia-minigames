@@ -1,0 +1,75 @@
+{
+  "gun.sa35.fire": {
+    "subtitle": "SA-35 9mm fires",
+    "sounds": [
+      {
+        "name": "finlandia:gun/sa35_fire",
+        "volume": 0.95
+      }
+    ]
+  },
+  "gun.sa35.reload": {
+    "subtitle": "SA-35 reloads",
+    "sounds": [
+      {
+        "name": "finlandia:gun/sa35_reload",
+        "volume": 0.85
+      }
+    ]
+  },
+  "gun.deagle.fire": {
+    "subtitle": "Desert Eagle fires",
+    "sounds": [
+      {
+        "name": "finlandia:gun/deagle_fire",
+        "volume": 1.0
+      }
+    ]
+  },
+  "gun.deagle.reload": {
+    "subtitle": "Desert Eagle reloads",
+    "sounds": [
+      {
+        "name": "finlandia:gun/deagle_reload",
+        "volume": 0.9
+      }
+    ]
+  },
+  "gun.m16a2.fire": {
+    "subtitle": "M16A2 rifle fires",
+    "sounds": [
+      {
+        "name": "finlandia:gun/m16a2_fire",
+        "volume": 0.95
+      }
+    ]
+  },
+  "gun.m16a2.reload": {
+    "subtitle": "M16A2 rifle reloads",
+    "sounds": [
+      {
+        "name": "finlandia:gun/m16a2_reload",
+        "volume": 0.88
+      }
+    ]
+  },
+  "gun.barrett.fire": {
+    "subtitle": "Barrett .50 BMG fires",
+    "sounds": [
+      {
+        "name": "finlandia:gun/barrett_fire",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "gun.barrett.reload": {
+    "subtitle": "Barrett M82A1 reloads",
+    "sounds": [
+      {
+        "name": "finlandia:gun/barrett_reload",
+        "volume": 0.92
+      }
+    ]
+  }
+}

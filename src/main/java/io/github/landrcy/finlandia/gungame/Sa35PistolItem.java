@@ -9,13 +9,7 @@ import net.minecraft.world.item.component.ItemLore;
 import java.util.List;
 
 /**
- * <b>SA-35 Hi-Power 9mm</b> — Custom 3D semi-automatic service pistol for Finlandia Gun Game.
- * <ul>
- *   <li>15-round magazine, 64-block hitscan range</li>
- *   <li>6.0 body damage (3 ❤), 10.0 headshot damage (5 ❤)</li>
- *   <li>4-tick semi-auto fire cadence (5 shots/sec), 26-tick (1.3s) tactical reload</li>
- *   <li>Realistic 1st-person &amp; 3rd-person two-handed holding, recoil, sprint &amp; reload animations</li>
- * </ul>
+ * <b>SA-35 Hi-Power 9mm</b> — Tier 1 agile semi-auto 9mm service pistol.
  */
 public final class Sa35PistolItem extends FinlandiaGunItem {
 
@@ -32,6 +26,7 @@ public final class Sa35PistolItem extends FinlandiaGunItem {
         super(
                 properties,
                 "SA-35",
+                HoldStyle.PISTOL,
                 MAX_AMMO,
                 RANGE,
                 FIRE_COOLDOWN_TICKS,
@@ -39,8 +34,16 @@ public final class Sa35PistolItem extends FinlandiaGunItem {
                 BODY_DAMAGE,
                 HEADSHOT_DAMAGE,
                 RECOIL_PITCH_DEG,
-                RECOIL_VISUAL_STRENGTH
+                RECOIL_VISUAL_STRENGTH,
+                () -> FinlandiaSounds.SA35_FIRE,
+                () -> FinlandiaSounds.SA35_RELOAD,
+                1.05f
         );
+    }
+
+    @Override
+    public ItemStack createLoadedGunStack() {
+        return createLoadedStack();
     }
 
     public static ItemStack createLoadedStack() {

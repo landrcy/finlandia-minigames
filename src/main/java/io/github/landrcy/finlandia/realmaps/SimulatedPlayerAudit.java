@@ -4186,11 +4186,43 @@ public final class SimulatedPlayerAudit {
                                 && simPlayer.getCooldowns().isOnCooldown(pistol)
                                 && io.github.landrcy.finlandia.gungame.FinlandiaGunItem.getReloadSeq(pistol) == 1;
 
+                        // Verify all 3 new weapons (Desert Eagle .429, M16A2 Rifle, Barrett M82A1 .50 BMG) + ladder promotion!
+                        gg.promoteWeapon(simPlayer, 1, server);
+                        boolean deaglePromoteOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.DESERT_EAGLE_429);
+                        gg.promoteWeapon(simPlayer, 2, server);
+                        boolean m16PromoteOk = simPlayer.getInventory().getItem(0).is(io.github.landrcy.finlandia.gungame.FinlandiaItems.M16A2_RIFLE);
+                        gg.promoteWeapon(simPlayer, 3, server);
+                        ItemStack barrettStack = simPlayer.getInventory().getItem(0);
+                        var barrett = io.github.landrcy.finlandia.gungame.FinlandiaItems.BARRETT_M82A1;
+                        boolean barrettPromoteOk = barrettStack.is(barrett) && barrett.getAmmo(barrettStack) == 5;
+
+                        // Live Barrett .50 BMG 1-tap headshot test (22.0 HS dmg kills fresh 20 HP target in 1 shot!)
+                        var sniperTarget = EntityTypes.SKELETON.create(ggLvl, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                        boolean barrettOneTapOk = false;
+                        if (sniperTarget != null) {
+                            sniperTarget.setPos(0.5, oy + 21.0, 4.5);
+                            sniperTarget.setNoAi(true);
+                            sniperTarget.setHealth(20.0f);
+                            ggLvl.addFreshEntity(sniperTarget);
+                            simPlayer.setYRot(0.0f);
+                            simPlayer.setXRot(-0.8f);
+                            barrett.performServerShot(ggLvl, simPlayer, barrettStack, InteractionHand.MAIN_HAND);
+                            barrettOneTapOk = !sniperTarget.isAlive() && barrett.getAmmo(barrettStack) == 4;
+                            if (sniperTarget.isAlive()) {
+                                sniperTarget.discard();
+                            }
+                        }
+
+                        boolean allFourGunsOk = deaglePromoteOk && m16PromoteOk && barrettPromoteOk && barrettOneTapOk
+                                && io.github.landrcy.finlandia.gungame.FinlandiaSounds.isInitialized();
+
                         FinlandiaMod.LOGGER.info(
-                                "[VERIFY-SIM] GUN GAME LIVE (Timberbasin Hollow + SA-35) => arena={}, equipped15={}, rapidFireNoIframeDrop={}(hp1={},hp2={},ammo2={},added={},ents={},eye={},look={},blkHit={}:{}), headshotKill={}, reload={}",
+                                "[VERIFY-SIM] GUN GAME LIVE (Timberbasin Hollow + 4 Guns) => arena={}, equipped15={}, rapidFireNoIframeDrop={}(hp1={},hp2={},ammo2={}), headshotKill={}, reload={}, ladder4Guns(deagle={},m16={},barrett={},barrett1TapHS={})={}",
                                 arenaOk, equippedOk, rapidFireOk, String.format("%.2f", hpAfter1), String.format("%.2f", hpAfter2),
-                                ammoAfter2, dummyAdded, dbgEnts, dbgEye, dbgLook, dbgBlock.getType(), dbgBlock.getLocation(),
-                                headshotKillOk, reloadOk);
+                                ammoAfter2, headshotKillOk, reloadOk, deaglePromoteOk, m16PromoteOk, barrettPromoteOk, barrettOneTapOk, allFourGunsOk);
+                        if (!allFourGunsOk) {
+                            rapidFireOk = false;
+                        }
                     }
                     if (!arenaOk || !equippedOk || !rapidFireOk || !headshotKillOk || !reloadOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] GUN GAME LIVE verification failed!");

@@ -6,6 +6,7 @@
     "GuiGraphicsExtractorCostBadgeMixin",
     "GunFirstPersonRendererMixin",
     "GunPlayerPoseMixin",
+    "GunSniperZoomMixin",
     "InvisiblePlayerArmorLayerMixin",
     "InvisiblePlayerWingsLayerMixin"
   ],

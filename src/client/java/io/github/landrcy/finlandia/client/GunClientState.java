@@ -45,7 +45,7 @@ public final class GunClientState {
      */
     public static void triggerLocalShot(int entityId, float strength) {
         AnimState s = STATES.computeIfAbsent(entityId, k -> new AnimState());
-        s.recoil = Math.min(1.45f, Math.max(s.recoil * 0.45f, 0.0f) + Math.max(0.5f, strength));
+        s.recoil = Math.min(2.6f, Math.max(s.recoil * 0.42f, 0.0f) + Math.max(0.5f, strength));
         s.prevRecoil = Math.max(s.prevRecoil, s.recoil * 0.35f);
         s.reloadRemaining = 0;
         s.prevReloadRemaining = 0;
@@ -122,7 +122,7 @@ public final class GunClientState {
             if (s.lastShotSeq >= 0 && shotSeq != s.lastShotSeq) {
                 boolean skipLocalEcho = (id == localId) && (nowMs - s.lastLocalShotMs < 180L);
                 if (!skipLocalEcho) {
-                    s.recoil = Math.min(1.45f, s.recoil * 0.4f + gun.getRecoilVisualStrength());
+                    s.recoil = Math.min(2.6f, s.recoil * 0.4f + gun.getRecoilVisualStrength());
                 }
             }
             s.lastShotSeq = shotSeq;

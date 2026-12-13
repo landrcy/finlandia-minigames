@@ -1264,14 +1264,26 @@ public final class FinlandiaCommands {
                     arcade.leaveCurrentGame(player, ctx.getSource().getServer(), false);
                     return Command.SINGLE_SUCCESS;
                 }))
+                .then(Commands.literal("mode")
+                        .then(Commands.argument("mode", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    String raw = StringArgumentType.getString(ctx, "mode");
+                                    if (!gunGame.setGameModeByName(raw, player)) {
+                                        player.sendSystemMessage(Component.literal("Modes: ladder, pistol, deagle, m16, barrett")
+                                                .withStyle(ChatFormatting.YELLOW));
+                                        return 0;
+                                    }
+                                    return Command.SINGLE_SUCCESS;
+                                })))
                 .then(Commands.literal("kills")
-                        .then(Commands.argument("target", IntegerArgumentType.integer(10, 30))
+                        .then(Commands.argument("target", IntegerArgumentType.integer(1, 30))
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     int target = IntegerArgumentType.getInteger(ctx, "target");
                                     gunGame.setKillsToWinOption(target);
                                     player.sendSystemMessage(Component.literal("🔫 Gun Game target set to "
-                                            + gunGame.getKillsToWin() + " kills (valid: 10, 15, 20, 30).")
+                                            + gunGame.getKillsToWin() + " kills.")
                                             .withStyle(ChatFormatting.GOLD));
                                     return Command.SINGLE_SUCCESS;
                                 })));

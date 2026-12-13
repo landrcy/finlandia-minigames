@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -28,14 +29,22 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 /**
  * Shared base class for all Finlandia Gun Game firearms.
- * Provides hitscan raycasting, headshot multipliers, i-frame-safe rapid-fire damage,
- * smooth ammo tracking, tactical reload, tracer/muzzle VFX, and client animation hooks
- * (1st-person + 3rd-person realistic holding, recoil, sprint low-ready, and reload).
+ * Supports distinct {@link HoldStyle} 1st/3rd-person stances, bespoke custom {@code .ogg} gunshot &amp;
+ * reload sound events, MC 26.3 {@code damageCooldownTime}-safe rapid-fire hitscan, headshot multipliers,
+ * weapon-class muzzle/tracer VFX, and client animation hooks.
  */
 public abstract class FinlandiaGunItem extends Item {
+
+    public enum HoldStyle {
+        PISTOL,
+        HEAVY_PISTOL,
+        ASSAULT_RIFLE,
+        SNIPER_RIFLE
+    }
 
     public static final String TAG_AMMO = "sa35_ammo";
     public static final String TAG_SHOT_SEQ = "gun_shot_seq";
@@ -49,6 +58,7 @@ public abstract class FinlandiaGunItem extends Item {
     private static volatile BiConsumer<Integer, Integer> clientReloadHook = null;
 
     private final String shortLabel;
+    private final HoldStyle holdStyle;
     private final int maxAmmo;
     private final double range;
     private final int fireCooldownTicks;
@@ -57,10 +67,14 @@ public abstract class FinlandiaGunItem extends Item {
     private final float headshotDamage;
     private final float recoilPitchDeg;
     private final float recoilVisualStrength;
+    private final Supplier<SoundEvent> fireSound;
+    private final Supplier<SoundEvent> reloadSound;
+    private final float fireSoundVolume;
 
     protected FinlandiaGunItem(
             Properties properties,
             String shortLabel,
+            HoldStyle holdStyle,
             int maxAmmo,
             double range,
             int fireCooldownTicks,
@@ -68,10 +82,14 @@ public abstract class FinlandiaGunItem extends Item {
             float bodyDamage,
             float headshotDamage,
             float recoilPitchDeg,
-            float recoilVisualStrength
+            float recoilVisualStrength,
+            Supplier<SoundEvent> fireSound,
+            Supplier<SoundEvent> reloadSound,
+            float fireSoundVolume
     ) {
         super(properties);
         this.shortLabel = shortLabel;
+        this.holdStyle = holdStyle;
         this.maxAmmo = maxAmmo;
         this.range = range;
         this.fireCooldownTicks = fireCooldownTicks;
@@ -80,6 +98,9 @@ public abstract class FinlandiaGunItem extends Item {
         this.headshotDamage = headshotDamage;
         this.recoilPitchDeg = recoilPitchDeg;
         this.recoilVisualStrength = recoilVisualStrength;
+        this.fireSound = fireSound;
+        this.reloadSound = reloadSound;
+        this.fireSoundVolume = fireSoundVolume;
     }
 
     public static void registerClientAnimationHooks(
@@ -92,6 +113,10 @@ public abstract class FinlandiaGunItem extends Item {
 
     public String getShortLabel() {
         return shortLabel;
+    }
+
+    public HoldStyle getHoldStyle() {
+        return holdStyle;
     }
 
     public int getMaxAmmo() {
@@ -125,6 +150,16 @@ public abstract class FinlandiaGunItem extends Item {
     public float getRecoilVisualStrength() {
         return recoilVisualStrength;
     }
+
+    public SoundEvent getFireSound() {
+        return fireSound.get();
+    }
+
+    public SoundEvent getReloadSound() {
+        return reloadSound.get();
+    }
+
+    public abstract ItemStack createLoadedGunStack();
 
     public static boolean isGun(ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.getItem() instanceof FinlandiaGunItem;
@@ -189,7 +224,14 @@ public abstract class FinlandiaGunItem extends Item {
         int ammo = getAmmo(stack);
 
         // Manual tactical reload (Sneak + Right-Click) or empty-magazine auto-reload
-        if (ammo <= 0 || (player.isShiftKeyDown() && ammo < maxAmmo)) {
+        // Note: For SNIPER_RIFLE, crouching is used for ADS scope zoom! So only Sneak+Reload on sniper when ammo == 0
+        // OR wait: let's allow Sneak+RClick reload when NOT at full mag for pistols/rifles, and for Barrett allow
+        // Sneak+RClick ONLY when ammo == 0 (or crouch-zoom while firing cleanly!).
+        boolean wantsManualReload = (holdStyle != HoldStyle.SNIPER_RIFLE)
+                && player.isShiftKeyDown()
+                && ammo < maxAmmo;
+
+        if (ammo <= 0 || wantsManualReload) {
             if (level.isClientSide()) {
                 BiConsumer<Integer, Integer> hook = clientReloadHook;
                 if (hook != null) {
@@ -202,10 +244,11 @@ public abstract class FinlandiaGunItem extends Item {
 
         // Client side: immediate 0ms snappy recoil + muzzle climb (clamped safely to [-90, 90])
         if (level.isClientSide()) {
-            player.setXRot(Math.max(-90.0f, player.getXRot() - recoilPitchDeg));
+            float crouchRecoilMult = player.isShiftKeyDown() ? 0.72f : 1.0f;
+            player.setXRot(Math.max(-90.0f, player.getXRot() - recoilPitchDeg * crouchRecoilMult));
             BiConsumer<Integer, Float> hook = clientShotHook;
             if (hook != null) {
-                hook.accept(player.getId(), recoilVisualStrength);
+                hook.accept(player.getId(), recoilVisualStrength * crouchRecoilMult);
             }
             // Return CONSUME instead of SUCCESS so vanilla does NOT play the awkward sword swing!
             return InteractionResult.CONSUME;
@@ -222,10 +265,7 @@ public abstract class FinlandiaGunItem extends Item {
         bumpIntTag(stack, TAG_RELOAD_SEQ);
         player.getCooldowns().addCooldown(stack, reloadCooldownTicks);
 
-        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.8f, 1.45f);
-        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.65f, 1.75f);
+        playReloadSounds(serverLevel, player);
 
         sendActionBar(player, Component.literal("↻ " + shortLabel + " Reloading... [ " + maxAmmo + " / " + maxAmmo + " ]")
                 .withStyle(ChatFormatting.AQUA));
@@ -254,7 +294,7 @@ public abstract class FinlandiaGunItem extends Item {
         bumpIntTag(stack, TAG_SHOT_SEQ);
         player.getCooldowns().addCooldown(stack, fireCooldownTicks);
 
-        // Layered realistic 9mm pistol gunshot audio
+        // Signature custom .ogg firearm gunshot audio!
         playFireSounds(serverLevel, player);
 
         Vec3 eyePos = player.getEyePosition();
@@ -265,14 +305,14 @@ public abstract class FinlandiaGunItem extends Item {
         Vec3 rightRaw = look.cross(new Vec3(0.0, 1.0, 0.0));
         Vec3 right = rightRaw.lengthSqr() > 1.0e-6 ? rightRaw.normalize() : new Vec3(1.0, 0.0, 0.0);
         double handSign = (hand == InteractionHand.MAIN_HAND) ? 1.0 : -1.0;
+        double barrelForward = (holdStyle == HoldStyle.SNIPER_RIFLE) ? 1.45
+                : (holdStyle == HoldStyle.ASSAULT_RIFLE ? 1.15 : 0.85);
         Vec3 muzzlePos = eyePos
-                .add(look.scale(0.85))
+                .add(look.scale(barrelForward))
                 .add(right.scale(0.18 * handSign))
-                .add(0.0, -0.10, 0.0);
+                .add(0.0, -0.09, 0.0);
 
-        // Muzzle flash + smoke puff
-        serverLevel.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.02, 0.02, 0.02, 0.02);
-        serverLevel.sendParticles(ParticleTypes.SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 4, 0.04, 0.04, 0.04, 0.03);
+        spawnMuzzleVfx(serverLevel, muzzlePos, right);
 
         // Block raycast (uses COLLIDER so shots pass cleanly through grass/ferns/flowers)
         BlockHitResult blockHit = serverLevel.clip(new ClipContext(
@@ -302,11 +342,10 @@ public abstract class FinlandiaGunItem extends Item {
                 headshot = impactPos.y >= hit.getY() + hit.getBbHeight() * 0.72;
                 float damage = headshot ? headshotDamage : bodyDamage;
 
-                // CRITICAL FIX: Reset vanilla 10-tick damage invulnerability frames so rapid 4-tick
-                // semi-auto shots ALWAYS register cleanly (still respecting Gun Game spawn protection
-                // via ServerLivingEntityEvents.ALLOW_DAMAGE!).
+                // CRITICAL MC 26.3 FIX: Reset BOTH LivingEntity.damageCooldownTime AND Entity.invulnerableTime
+                // so rapid semi-auto & assault-rifle shots never get swallowed by vanilla 10-tick damage cooldown!
                 if (player instanceof ServerPlayer sp && living instanceof ServerPlayer victimSp) {
-                    FinlandiaMod.getArcadeManager().getGunGame().notePendingShot(sp.getUUID(), victimSp.getUUID(), headshot);
+                    FinlandiaMod.getArcadeManager().getGunGame().notePendingShot(sp.getUUID(), victimSp.getUUID(), headshot, shortLabel);
                 }
                 Vec3 prevVel = living.getDeltaMovement();
                 living.damageCooldownTime = 0;
@@ -314,43 +353,58 @@ public abstract class FinlandiaGunItem extends Item {
                 boolean damaged = living.hurtServer(serverLevel, serverLevel.damageSources().playerAttack(player), damage);
                 if (damaged) {
                     hitEntity = true;
-                    // Crisp light bullet flinch instead of huge vanilla melee knockback
+                    // Tailored bullet flinch (light for 9mm/5.56, punchy for .429 DE, heavy stagger for .50 BMG!)
+                    double flinchStrength = switch (holdStyle) {
+                        case PISTOL, ASSAULT_RIFLE -> 0.10;
+                        case HEAVY_PISTOL -> 0.18;
+                        case SNIPER_RIFLE -> 0.30;
+                    };
                     Vec3 flinch = new Vec3(look.x, 0.0, look.z);
                     if (flinch.lengthSqr() > 1.0e-6) {
-                        flinch = flinch.normalize().scale(0.11);
+                        flinch = flinch.normalize().scale(flinchStrength);
                     }
-                    living.setDeltaMovement(prevVel.x * 0.6 + flinch.x, Math.min(prevVel.y + 0.04, 0.25), prevVel.z * 0.6 + flinch.z);
+                    living.setDeltaMovement(prevVel.x * 0.6 + flinch.x, Math.min(prevVel.y + 0.05, 0.28), prevVel.z * 0.6 + flinch.z);
                     living.syncVelocity = true;
 
                     if (headshot) {
-                        serverLevel.sendParticles(ParticleTypes.CRIT, impactPos.x, impactPos.y, impactPos.z, 10, 0.14, 0.14, 0.14, 0.14);
+                        serverLevel.sendParticles(ParticleTypes.CRIT, impactPos.x, impactPos.y, impactPos.z,
+                                holdStyle == HoldStyle.SNIPER_RIFLE ? 18 : 10, 0.16, 0.16, 0.16, 0.16);
                         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                                SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.55f, 1.9f);
+                                SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6f, 1.9f);
                     } else {
-                        serverLevel.sendParticles(ParticleTypes.DAMAGE_INDICATOR, impactPos.x, impactPos.y, impactPos.z, 3, 0.1, 0.1, 0.1, 0.05);
+                        serverLevel.sendParticles(ParticleTypes.DAMAGE_INDICATOR, impactPos.x, impactPos.y, impactPos.z,
+                                holdStyle == HoldStyle.SNIPER_RIFLE ? 6 : 3, 0.12, 0.12, 0.12, 0.05);
                         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
                                 SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 0.45f, 1.45f);
                     }
                 }
             }
         } else if (blockHit.getType() != HitResult.Type.MISS) {
-            // Crisp bullet impact sparks & dust on wood/stone/terrain
-            serverLevel.sendParticles(ParticleTypes.SMOKE, impactPos.x, impactPos.y, impactPos.z, 5, 0.08, 0.08, 0.08, 0.03);
-            serverLevel.sendParticles(ParticleTypes.CRIT, impactPos.x, impactPos.y, impactPos.z, 3, 0.06, 0.06, 0.06, 0.06);
+            int sparkCount = holdStyle == HoldStyle.SNIPER_RIFLE ? 10 : (holdStyle == HoldStyle.HEAVY_PISTOL ? 6 : 3);
+            serverLevel.sendParticles(ParticleTypes.SMOKE, impactPos.x, impactPos.y, impactPos.z, sparkCount + 2, 0.09, 0.09, 0.09, 0.04);
+            serverLevel.sendParticles(ParticleTypes.CRIT, impactPos.x, impactPos.y, impactPos.z, sparkCount, 0.07, 0.07, 0.07, 0.08);
+            if (holdStyle == HoldStyle.SNIPER_RIFLE) {
+                serverLevel.sendParticles(ParticleTypes.POOF, impactPos.x, impactPos.y, impactPos.z, 5, 0.14, 0.14, 0.14, 0.05);
+            }
         }
 
-        // Crisp smoke tracer beam from muzzle to impact
+        // Crisp bullet tracer beam from muzzle to impact (denser heavy vapor trail for .50 BMG!)
         double dist = muzzlePos.distanceTo(impactPos);
-        int steps = Math.min(28, Math.max(2, (int) (dist / 2.2)));
+        double stepDiv = (holdStyle == HoldStyle.SNIPER_RIFLE) ? 1.15 : 2.1;
+        int maxSteps = (holdStyle == HoldStyle.SNIPER_RIFLE) ? 56 : 28;
+        int steps = Math.min(maxSteps, Math.max(2, (int) (dist / stepDiv)));
         for (int i = 1; i < steps; i++) {
             double t = (double) i / steps;
             Vec3 p = muzzlePos.lerp(impactPos, t);
             serverLevel.sendParticles(ParticleTypes.WHITE_SMOKE, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
+            if (holdStyle == HoldStyle.SNIPER_RIFLE && i % 3 == 0) {
+                serverLevel.sendParticles(ParticleTypes.CRIT, p.x, p.y, p.z, 1, 0.01, 0.01, 0.01, 0.0);
+            }
         }
 
         // Action-bar ammo + headshot feedback
         ChatFormatting ammoColor = newAmmo == 0 ? ChatFormatting.RED
-                : (newAmmo <= Math.max(3, maxAmmo / 4) ? ChatFormatting.GOLD : ChatFormatting.WHITE);
+                : (newAmmo <= Math.max(1, maxAmmo / 4) ? ChatFormatting.GOLD : ChatFormatting.WHITE);
         String suffix = newAmmo == 0 ? "  [EMPTY - Click to Reload]"
                 : (hitEntity && headshot ? "  ✦ HEADSHOT!" : "");
         Component bar = Component.literal(shortLabel + "  [ " + newAmmo + " / " + maxAmmo + " ]" + suffix)
@@ -360,13 +414,42 @@ public abstract class FinlandiaGunItem extends Item {
         return InteractionResult.CONSUME;
     }
 
+    protected void spawnMuzzleVfx(ServerLevel serverLevel, Vec3 muzzlePos, Vec3 right) {
+        switch (holdStyle) {
+            case PISTOL -> {
+                serverLevel.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.02, 0.02, 0.02, 0.02);
+                serverLevel.sendParticles(ParticleTypes.SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 4, 0.04, 0.04, 0.04, 0.03);
+            }
+            case HEAVY_PISTOL -> {
+                // Big magnum muzzle fireball + dense gunsmoke
+                serverLevel.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 5, 0.05, 0.05, 0.05, 0.04);
+                serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 3, 0.06, 0.06, 0.06, 0.03);
+            }
+            case ASSAULT_RIFLE -> {
+                serverLevel.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 3, 0.03, 0.03, 0.03, 0.03);
+                serverLevel.sendParticles(ParticleTypes.SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 4, 0.04, 0.04, 0.04, 0.03);
+            }
+            case SNIPER_RIFLE -> {
+                // Iconic Barrett dual-baffle arrowhead muzzle-brake side gas blasts + huge flash!
+                serverLevel.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 8, 0.08, 0.08, 0.08, 0.06);
+                serverLevel.sendParticles(ParticleTypes.POOF, muzzlePos.x, muzzlePos.y, muzzlePos.z, 4, 0.09, 0.09, 0.09, 0.05);
+                Vec3 leftVent = muzzlePos.subtract(right.scale(0.35));
+                Vec3 rightVent = muzzlePos.add(right.scale(0.35));
+                serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, leftVent.x, leftVent.y, leftVent.z, 2, 0.05, 0.04, 0.05, 0.03);
+                serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, rightVent.x, rightVent.y, rightVent.z, 2, 0.05, 0.04, 0.05, 0.03);
+            }
+        }
+    }
+
     protected void playFireSounds(ServerLevel serverLevel, Player player) {
+        float pitchJitter = 0.97f + (serverLevel.getRandom().nextFloat() * 0.06f);
         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.42f, 2.0f);
+                fireSound.get(), SoundSource.PLAYERS, fireSoundVolume, pitchJitter);
+    }
+
+    protected void playReloadSounds(ServerLevel serverLevel, Player player) {
         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 0.85f, 1.85f);
-        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.IRON_DOOR_CLOSE, SoundSource.PLAYERS, 0.35f, 2.0f);
+                reloadSound.get(), SoundSource.PLAYERS, 0.90f, 1.0f);
     }
 
     @Override
@@ -382,7 +465,7 @@ public abstract class FinlandiaGunItem extends Item {
     @Override
     public int getBarColor(ItemStack stack) {
         int ammo = getAmmo(stack);
-        if (ammo <= Math.max(2, maxAmmo / 5)) {
+        if (ammo <= Math.max(1, maxAmmo / 5)) {
             return 0xE04040; // Red - critical
         }
         if (ammo <= maxAmmo / 2) {

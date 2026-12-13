@@ -1,11 +1,20 @@
-# • finlandia • Minigames Mod (`v5.9.0`)
+# • finlandia • Minigames Mod (`v5.9.1`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **13 Active Minigames**, **NEW Gun Game (Pistol FFA on Timberbasin Hollow 75×75 Natural Mountain Valley with custom 3D SA-35 Hi-Power 9mm pistol + realistic 1st-person & 3rd-person two-handed holding, recoil, sprint low-ready & reload animations!)**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas + 51 Fully Stackable Upgrades)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **13 Active Minigames**, **Gun Game on Timberbasin Hollow (4 Custom 3D Weapons: SA-35 Hi-Power 9mm, Desert Eagle .429 DE, M16A2 5.56mm Rifle & Barrett M82A1 .50 BMG Sniper + 8 Bespoke Custom `.ogg` Gunshot/Reload Sounds + Realistic 1st/3rd-Person Stances & Crouch Scope Zoom!)**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas + 51 Fully Stackable Upgrades)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.19` → `5.8.20`).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.8.20` → **`5.9.0`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.9.0` → **`5.9.1`**).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.8.20` → `5.9.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.9.1`
+- **Gun Game — 3 New Custom 3D Firearms + Full 4-Weapon Gun Game Progression Ladder ([`DesertEagleItem`](src/main/java/io/github/landrcy/finlandia/gungame/DesertEagleItem.java), [`M16A2RifleItem`](src/main/java/io/github/landrcy/finlandia/gungame/M16A2RifleItem.java), [`BarrettM82A1Item`](src/main/java/io/github/landrcy/finlandia/gungame/BarrettM82A1Item.java), [`GunGame`](src/main/java/io/github/landrcy/finlandia/gungame/GunGame.java))**:
+  - **Desert Eagle .429 DE (`finlandia:desert_eagle_429`)**: 7-round heavy magnum hand cannon (`10.0` body / `16.0` headshot, 72-block range), huge magnum fireball muzzle flash, big upward muzzle-flip recoil.
+  - **M16A2 5.56mm Rifle (`finlandia:m16a2_rifle`)**: 30-round military rifle (`5.0` body / `8.5` headshot, 84-block range, blazing 3-tick rapid cadence), authentic shouldered two-handed rifle hold with support hand extended onto the ribbed A2 handguard.
+  - **Barrett M82A1 .50 BMG (`finlandia:barrett_m82a1`)**: 5-round anti-materiel sniper cannon (`15.0` body / `22.0` **1-tap headshot**, 120-block range), dual-baffle arrowhead muzzle-brake side smoke blasts, dense vapor tracer trail, heavy linear recoil kick, and **Hold Sneak for ~2.4× Tactical Scope Zoom** ([`GunSniperZoomMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/GunSniperZoomMixin.java))!
+  - **True 4-Weapon Gun Game Ladder** (`SA-35 9mm` → `Desert Eagle .429` → `M16A2 Rifle` → `Barrett .50 BMG`, default `2` kills per weapon = `8` kills to win, configurable `1/2/3/5`), plus selectable single-gun FFA modes in the lobby or via `/gungame mode <ladder|pistol|deagle|m16|barrett>`.
+- **8 Bespoke Custom `.ogg` Firearm Sound Effects ([`FinlandiaSounds`](src/main/java/io/github/landrcy/finlandia/gungame/FinlandiaSounds.java), [`sounds.json`](src/main/resources/assets/finlandia/sounds.json))**:
+  - Every weapon now has its own signature synthesized gunshot detonation AND mechanical reload audio: snappy 9mm crack (`sa35_fire`/`reload`), booming heavy `.429` magnum hand-cannon bark with canyon slapback (`deagle_fire`/`reload`), sharp supersonic `5.56mm` whip-crack + AR buffer spring thump & bolt-catch slap (`m16a2_fire`/`reload`), and earth-shattering `.50 BMG` cannon thunderclap with rolling valley thunder echoes (`barrett_fire`/`reload`)!
 
 ## What's New in `v5.9.0`
 - **NEW MINIGAME: Gun Game — Pistol FFA on Timberbasin Hollow (`13th` Active Minigame!) ([`GunGame`](src/main/java/io/github/landrcy/finlandia/gungame/GunGame.java), [`GunGameArenaBuilder`](src/main/java/io/github/landrcy/finlandia/gungame/GunGameArenaBuilder.java))**:

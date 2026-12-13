@@ -9,7 +9,6 @@ import io.github.landrcy.finlandia.hub.HubItems;
 import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -34,23 +33,25 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * <b>Gun Game (Pistol FFA)</b> on <b>Timberbasin Hollow</b>!
- * <ul>
- *   <li>Currently features the custom 3D <b>SA-35 Hi-Power 9mm</b> pistol in a fast-paced Free-For-All
- *       battle across Timberbasin Hollow (built cleanly to expand into a full multi-weapon Gun Game ladder
- *       as more custom guns are added!).</li>
- *   <li>8 equidistant natural-cover FFA spawns with smart farthest-from-enemies respawning and 2s spawn protection.</li>
- *   <li>Instant deathless respawn, headshot callouts, killstreaks, kill ammo/HP top-up, and &gt;50% auto-ready!</li>
- * </ul>
+ * <b>Gun Game</b> on <b>Timberbasin Hollow</b> featuring 4 custom 3D firearms with bespoke custom {@code .ogg} sound effects:
+ * <ol>
+ *   <li><b>SA-35 Hi-Power 9mm</b> (agile 15-round semi-auto)</li>
+ *   <li><b>Desert Eagle .429 DE</b> (booming 7-round magnum hand cannon)</li>
+ *   <li><b>M16A2 5.56mm Rifle</b> (rapid-fire 30-round military rifle)</li>
+ *   <li><b>Barrett M82A1 .50 BMG</b> (thunderous 5-round anti-materiel sniper with crouch scope zoom)</li>
+ * </ol>
+ * Supports full <b>Gun Game Weapon Ladder</b> progression (default) plus single-weapon FFA modes!
  */
 public final class GunGame implements FinlandiaGame {
 
     public static final String ITEM_READY = "gg_ready";
+    public static final String ITEM_MODE_CYCLE = "gg_mode_cycle";
     public static final String ITEM_KILLS_CYCLE = "gg_kills_cycle";
 
     public enum State {
@@ -60,14 +61,30 @@ public final class GunGame implements FinlandiaGame {
         VICTORY
     }
 
-    private static final int[] KILLS_TO_WIN_OPTIONS = {10, 15, 20, 30};
+    public enum GameMode {
+        LADDER("Gun Game Ladder", "SA-35 -> Deagle -> M16A2 -> Barrett .50"),
+        PISTOL_FFA("SA-35 Pistol FFA", "SA-35 Hi-Power 9mm Only"),
+        DEAGLE_FFA("Deagle .429 FFA", "Desert Eagle .429 DE Only"),
+        M16_FFA("M16A2 Rifle FFA", "M16A2 5.56mm Rifle Only"),
+        BARRETT_FFA("Barrett .50 FFA", "Barrett M82A1 .50 BMG Sniper Only");
+
+        public final String displayName;
+        public final String summary;
+
+        GameMode(String displayName, String summary) {
+            this.displayName = displayName;
+            this.summary = summary;
+        }
+    }
+
+    private static final int[] KILLS_PER_TIER_OPTIONS = {1, 2, 3, 5};
+    private static final int[] FFA_KILLS_TO_WIN_OPTIONS = {10, 15, 20, 30};
     private static final int COUNTDOWN_TICKS = 3 * 20;
     private static final int VICTORY_TICKS = 4 * 20;
-    private static final int SPAWN_PROTECTION_TICKS = 40; // 2.0s spawn shield (canceled early if player shoots)
-    private static final int KILL_AMMO_REWARD = 5;
+    private static final int SPAWN_PROTECTION_TICKS = 40;
     private static final float KILL_HEAL_AMOUNT = 4.0f; // +2 hearts on elimination
 
-    private record PendingShot(UUID shooterId, boolean headshot, long tick) {}
+    private record PendingShot(UUID shooterId, boolean headshot, String weaponLabel, long tick) {}
 
     private final PlayerStateStore sharedStates;
     private final Set<UUID> participants = new LinkedHashSet<>();
@@ -82,14 +99,15 @@ public final class GunGame implements FinlandiaGame {
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
-            Component.literal("🔫 GUN GAME • Timberbasin Hollow (Pistol FFA) 🔫").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+            Component.literal("🔫 GUN GAME • Timberbasin Hollow 🔫").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
             BossEvent.BossBarColor.YELLOW,
             BossEvent.BossBarOverlay.PROGRESS
     );
 
     private State state = State.LOBBY;
+    private GameMode gameMode = GameMode.LADDER;
     private boolean arenaBuilt = false;
-    private int killsOptionIndex = 1; // Default: 15 kills to win
+    private int killsOptionIndex = 1; // Default: 2 kills/tier (= 8 kills across 4 guns) or 15 kills in single-gun FFA
     private int phaseTicksRemaining = 0;
     private long tickCount = 0L;
     private UUID winnerId = null;
@@ -111,16 +129,16 @@ public final class GunGame implements FinlandiaGame {
 
     @Override
     public String shortDescription() {
-        return "Pistol FFA battle on Timberbasin Hollow — SA-35 Hi-Power 9mm!";
+        return "4-Weapon Gun Game & FFA on Timberbasin Hollow (SA-35, Deagle, M16A2, Barrett .50)!";
     }
 
     @Override
     public List<String> menuLore() {
         return List.of(
                 "Map: Timberbasin Hollow (75×75 Mountain Valley)",
-                "Weapon: SA-35 Hi-Power 9mm (15-Round Semi-Auto)",
-                "Headshots deal 5❤ • Instant Smart Respawns",
-                "First to " + getKillsToWin() + " kills wins! (More guns coming soon!)"
+                "4 Custom 3D Guns + Bespoke Gunshot & Reload Audio:",
+                "SA-35 9mm -> Desert Eagle .429 -> M16A2 -> Barrett .50 BMG",
+                "Mode: " + gameMode.displayName + " • Target: " + getKillsToWin() + " Kills"
         );
     }
 
@@ -134,8 +152,19 @@ public final class GunGame implements FinlandiaGame {
         return participants.size();
     }
 
+    public GameMode getGameMode() {
+        return gameMode;
+    }
+
+    public int getKillsPerTier() {
+        return KILLS_PER_TIER_OPTIONS[killsOptionIndex];
+    }
+
     public int getKillsToWin() {
-        return KILLS_TO_WIN_OPTIONS[killsOptionIndex];
+        if (gameMode == GameMode.LADDER) {
+            return FinlandiaItems.getGunGameLadder().size() * getKillsPerTier();
+        }
+        return FFA_KILLS_TO_WIN_OPTIONS[killsOptionIndex];
     }
 
     public State getState() {
@@ -146,12 +175,28 @@ public final class GunGame implements FinlandiaGame {
         return kills.getOrDefault(uuid, 0);
     }
 
+    public int getTierIndexForKills(int playerKills) {
+        List<FinlandiaGunItem> ladder = FinlandiaItems.getGunGameLadder();
+        int idx = Math.max(0, playerKills) / Math.max(1, getKillsPerTier());
+        return Math.min(ladder.size() - 1, idx);
+    }
+
+    public FinlandiaGunItem getWeaponForPlayer(UUID playerId) {
+        return switch (gameMode) {
+            case LADDER -> FinlandiaItems.getGunGameLadder().get(getTierIndexForKills(kills.getOrDefault(playerId, 0)));
+            case PISTOL_FFA -> FinlandiaItems.SA35_PISTOL;
+            case DEAGLE_FFA -> FinlandiaItems.DESERT_EAGLE_429;
+            case M16_FFA -> FinlandiaItems.M16A2_RIFLE;
+            case BARRETT_FFA -> FinlandiaItems.BARRETT_M82A1;
+        };
+    }
+
     @Override
     public String getStatusBadge() {
         return switch (state) {
             case LOBBY -> "LOBBY (" + participants.size() + "P)";
             case COUNTDOWN -> "STARTING";
-            case PLAYING -> "PISTOL FFA (" + participants.size() + "P)";
+            case PLAYING -> gameMode.displayName.toUpperCase(Locale.ROOT) + " (" + participants.size() + "P)";
             case VICTORY -> "VICTORY";
         };
     }
@@ -170,14 +215,13 @@ public final class GunGame implements FinlandiaGame {
         if (state != State.PLAYING) {
             return false;
         }
-        // Shooting immediately drops spawn protection so you can't fire while invincible
         spawnProtectedUntil.remove(player.getUUID());
         return true;
     }
 
-    public void notePendingShot(UUID shooterId, UUID victimId, boolean headshot) {
+    public void notePendingShot(UUID shooterId, UUID victimId, boolean headshot, String weaponLabel) {
         if (participants.contains(shooterId) && participants.contains(victimId)) {
-            lastHitBy.put(victimId, new PendingShot(shooterId, headshot, tickCount));
+            lastHitBy.put(victimId, new PendingShot(shooterId, headshot, weaponLabel, tickCount));
         }
     }
 
@@ -210,18 +254,17 @@ public final class GunGame implements FinlandiaGame {
         }
 
         if (state == State.PLAYING) {
-            // Hot-join directly into active Pistol FFA!
             spawnIntoCombat(player, server);
             player.sendSystemMessage(Component.literal("🔫 Joined ")
                     .withStyle(ChatFormatting.GOLD)
-                    .append(Component.literal("Gun Game • Timberbasin Hollow").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
+                    .append(Component.literal("Gun Game • " + gameMode.displayName).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
                     .append(Component.literal(" — First to " + getKillsToWin() + " kills wins!").withStyle(ChatFormatting.GRAY)));
         } else {
             teleportToSpawnIndex(player, server, (participants.size() - 1) % GunGameArenaBuilder.getSpawns().size());
             giveLobbyKit(player);
             broadcast(server, Component.literal("🔫 " + player.getName().getString() + " joined Gun Game! (" + participants.size() + "P)")
                     .withStyle(ChatFormatting.GREEN));
-            player.sendSystemMessage(Component.literal("🔫 Click Ready Up (or /ready) to start Pistol FFA on Timberbasin Hollow! (Auto-starts at >50% ready)")
+            player.sendSystemMessage(Component.literal("🔫 Mode: " + gameMode.displayName + " (" + gameMode.summary + ") — Click Ready Up or /ready!")
                     .withStyle(ChatFormatting.AQUA));
         }
         return true;
@@ -283,11 +326,70 @@ public final class GunGame implements FinlandiaGame {
         return true;
     }
 
-    public void setKillsToWinOption(int killsTarget) {
-        for (int i = 0; i < KILLS_TO_WIN_OPTIONS.length; i++) {
-            if (KILLS_TO_WIN_OPTIONS[i] == killsTarget) {
+    public boolean setGameModeByName(String raw, ServerPlayer caller) {
+        if (state != State.LOBBY) {
+            if (caller != null) {
+                caller.sendSystemMessage(Component.literal("Mode can only be changed in the Gun Game lobby.").withStyle(ChatFormatting.RED));
+            }
+            return false;
+        }
+        String key = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        GameMode next = switch (key) {
+            case "ladder", "gungame", "progression", "classic" -> GameMode.LADDER;
+            case "pistol", "sa35", "pistol_ffa" -> GameMode.PISTOL_FFA;
+            case "deagle", "deserteagle", "429", "deagle_ffa" -> GameMode.DEAGLE_FFA;
+            case "m16", "m16a2", "rifle", "m16_ffa" -> GameMode.M16_FFA;
+            case "barrett", "sniper", "m82", "m82a1", "50cal", "barrett_ffa" -> GameMode.BARRETT_FFA;
+            default -> null;
+        };
+        if (next == null) {
+            return false;
+        }
+        gameMode = next;
+        MinecraftServer server = caller != null ? caller.level().getServer() : null;
+        if (server != null) {
+            broadcast(server, Component.literal("🔫 Gun Game Mode set to ")
+                    .withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(gameMode.displayName).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                    .append(Component.literal(" (" + gameMode.summary + ")").withStyle(ChatFormatting.GRAY)));
+            refreshLobbyKits(server);
+        }
+        return true;
+    }
+
+    public void cycleGameMode(ServerPlayer player) {
+        if (state != State.LOBBY) {
+            player.sendSystemMessage(Component.literal("Mode can only be changed in the lobby.").withStyle(ChatFormatting.RED));
+            return;
+        }
+        GameMode[] all = GameMode.values();
+        gameMode = all[(gameMode.ordinal() + 1) % all.length];
+        SoundHelper.play(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.25f);
+        MinecraftServer server = player.level().getServer();
+        if (server != null) {
+            broadcast(server, Component.literal("🔫 Gun Game Mode: ")
+                    .withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(gameMode.displayName).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                    .append(Component.literal(" — " + gameMode.summary).withStyle(ChatFormatting.GRAY)));
+            refreshLobbyKits(server);
+        }
+    }
+
+    public void setKillsToWinOption(int value) {
+        int[] arr = (gameMode == GameMode.LADDER) ? KILLS_PER_TIER_OPTIONS : FFA_KILLS_TO_WIN_OPTIONS;
+        for (int i = 0; i < arr.length; i++) {
+            if (arr[i] == value) {
                 killsOptionIndex = i;
                 return;
+            }
+        }
+    }
+
+    private void refreshLobbyKits(MinecraftServer server) {
+        for (UUID id : participants) {
+            ServerPlayer sp = server.getPlayerList().getPlayer(id);
+            if (sp != null) {
+                giveLobbyKit(sp);
             }
         }
     }
@@ -315,7 +417,6 @@ public final class GunGame implements FinlandiaGame {
         }
         giveLobbyKit(player);
 
-        // Global rule: >50% ready auto-readies everyone and begins countdown!
         if (!participants.isEmpty() && readyPlayers.size() * 2 > participants.size()) {
             readyPlayers.addAll(participants);
             beginCountdown(server);
@@ -355,7 +456,7 @@ public final class GunGame implements FinlandiaGame {
             idx++;
         }
 
-        broadcast(server, Component.literal("🔫 GUN GAME starting on Timberbasin Hollow! First to "
+        broadcast(server, Component.literal("🔫 GUN GAME (" + gameMode.displayName + ") starting on Timberbasin Hollow! First to "
                 + getKillsToWin() + " kills wins!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
     }
 
@@ -372,10 +473,11 @@ public final class GunGame implements FinlandiaGame {
                 spawnProtectedUntil.put(id, tickCount + SPAWN_PROTECTION_TICKS);
                 SoundHelper.play(sp, SoundEvents.ENDER_DRAGON_GROWL, 0.35f, 1.7f);
                 SoundHelper.sendTitle(sp,
-                        Component.literal("🔫 PISTOL FFA!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                        Component.literal("First to " + getKillsToWin() + " kills • RClick Shoot • Sneak+RClick Reload")
-                                .withStyle(ChatFormatting.YELLOW),
-                        5, 35, 10);
+                        Component.literal("🔫 " + gameMode.displayName.toUpperCase(Locale.ROOT) + "!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                        Component.literal(gameMode == GameMode.LADDER
+                                ? "Tier 1/4: SA-35 9mm • " + getKillsPerTier() + " kills per weapon!"
+                                : "First to " + getKillsToWin() + " kills wins!").withStyle(ChatFormatting.YELLOW),
+                        5, 38, 10);
             }
             idx++;
         }
@@ -388,19 +490,17 @@ public final class GunGame implements FinlandiaGame {
                     .withStyle(ChatFormatting.RED));
             return;
         }
-        killsOptionIndex = (killsOptionIndex + 1) % KILLS_TO_WIN_OPTIONS.length;
+        killsOptionIndex = (killsOptionIndex + 1) % KILLS_PER_TIER_OPTIONS.length;
         SoundHelper.play(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.3f);
         MinecraftServer server = player.level().getServer();
         if (server != null) {
-            broadcast(server, Component.literal("⚙ Gun Game Target Score set to ")
+            String desc = gameMode == GameMode.LADDER
+                    ? getKillsPerTier() + " Kills/Weapon (" + getKillsToWin() + " Total)"
+                    : getKillsToWin() + " Kills to Win";
+            broadcast(server, Component.literal("⚙ Gun Game Target set to ")
                     .withStyle(ChatFormatting.AQUA)
-                    .append(Component.literal(getKillsToWin() + " Kills").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
-            for (UUID id : participants) {
-                ServerPlayer sp = server.getPlayerList().getPlayer(id);
-                if (sp != null) {
-                    giveLobbyKit(sp);
-                }
-            }
+                    .append(Component.literal(desc).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+            refreshLobbyKits(server);
         }
     }
 
@@ -457,14 +557,12 @@ public final class GunGame implements FinlandiaGame {
             return;
         }
 
-        // Remove disconnected players cleanly
         participants.removeIf(id -> server.getPlayerList().getPlayer(id) == null);
         if (participants.isEmpty()) {
             resetToIdle(server);
             return;
         }
 
-        // Keep hunger full & keep everyone safely inside Timberbasin Hollow bounds
         ServerLevel level = getLevel(server);
         for (UUID id : participants) {
             ServerPlayer sp = server.getPlayerList().getPlayer(id);
@@ -498,7 +596,7 @@ public final class GunGame implements FinlandiaGame {
                             SoundHelper.play(sp, SoundEvents.NOTE_BLOCK_PLING.value(), 0.8f, 1.0f + (3 - sec) * 0.2f);
                             SoundHelper.sendTitle(sp,
                                     Component.literal(String.valueOf(sec)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                                    Component.literal("Timberbasin Hollow • SA-35 Pistol FFA").withStyle(ChatFormatting.YELLOW),
+                                    Component.literal("Timberbasin Hollow • " + gameMode.displayName).withStyle(ChatFormatting.YELLOW),
                                     2, 16, 4);
                         }
                     }
@@ -532,7 +630,7 @@ public final class GunGame implements FinlandiaGame {
     }
 
     private void updateLobbyBossBar() {
-        bossBar.setName(Component.literal("🔫 GUN GAME LOBBY • Timberbasin Hollow • Ready: "
+        bossBar.setName(Component.literal("🔫 GUN GAME • " + gameMode.displayName + " • Ready: "
                 + readyPlayers.size() + "/" + participants.size() + " • Target: " + getKillsToWin() + " Kills")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         bossBar.setProgress(participants.isEmpty() ? 0.0f : Math.min(1.0f, readyPlayers.size() / (float) participants.size()));
@@ -542,7 +640,9 @@ public final class GunGame implements FinlandiaGame {
         UUID leader = getLeaderId();
         int topKills = leader != null ? kills.getOrDefault(leader, 0) : 0;
         String leaderName = leader != null ? knownNames.getOrDefault(leader, "Player") : "None";
-        bossBar.setName(Component.literal("🔫 PISTOL FFA • Leader: " + leaderName + " (" + topKills + "/" + getKillsToWin() + ")")
+        String leaderGun = leader != null ? getWeaponForPlayer(leader).getShortLabel() : "SA-35";
+        bossBar.setName(Component.literal("🔫 " + gameMode.displayName.toUpperCase(Locale.ROOT)
+                + " • Leader: " + leaderName + " [" + leaderGun + "] (" + topKills + "/" + getKillsToWin() + ")")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         bossBar.setProgress(Math.min(1.0f, topKills / (float) Math.max(1, getKillsToWin())));
     }
@@ -554,7 +654,7 @@ public final class GunGame implements FinlandiaGame {
     }
 
     // -------------------------------------------------------------------------
-    // Combat, Respawn & Scoring
+    // Combat, Progression, Respawn & Scoring
     // -------------------------------------------------------------------------
 
     @Override
@@ -562,7 +662,6 @@ public final class GunGame implements FinlandiaGame {
         if (state != State.PLAYING) {
             return false;
         }
-        // Cancel fall damage / magma burn so valley gunfights feel crisp and pure
         if (source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)
                 || source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)
                 || source.is(net.minecraft.tags.DamageTypeTags.IS_DROWNING)) {
@@ -595,18 +694,19 @@ public final class GunGame implements FinlandiaGame {
         deaths.merge(victimId, 1, Integer::sum);
         killstreaks.put(victimId, 0);
 
-        // Determine killer & headshot attribution
         UUID killerId = null;
         boolean headshot = false;
+        String weaponLabel = "Gun";
         PendingShot shot = lastHitBy.remove(victimId);
         if (shot != null && (tickCount - shot.tick) <= 60L && !shot.shooterId.equals(victimId)) {
             killerId = shot.shooterId;
             headshot = shot.headshot;
+            weaponLabel = shot.weaponLabel;
         } else if (source.getEntity() instanceof ServerPlayer attacker && !attacker.getUUID().equals(victimId)) {
             killerId = attacker.getUUID();
+            weaponLabel = getWeaponForPlayer(killerId).getShortLabel();
         }
 
-        // Elimination particle burst at victim location
         if (victim.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1.1, victim.getZ(),
                     16, 0.35, 0.55, 0.35, 0.12);
@@ -616,22 +716,21 @@ public final class GunGame implements FinlandiaGame {
 
         ServerPlayer killer = killerId != null ? server.getPlayerList().getPlayer(killerId) : null;
         if (killer != null) {
+            int oldTier = getTierIndexForKills(kills.getOrDefault(killerId, 0));
             int newKills = kills.merge(killerId, 1, Integer::sum);
             int streak = killstreaks.merge(killerId, 1, Integer::sum);
             if (headshot) {
                 headshots.merge(killerId, 1, Integer::sum);
             }
 
-            // Reward killer with crisp heal + partial mag top-up to keep momentum rolling!
             killer.setHealth(Math.min(killer.getMaxHealth(), killer.getHealth() + KILL_HEAL_AMOUNT));
-            topUpPistolAmmo(killer, KILL_AMMO_REWARD);
             SoundHelper.play(killer, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f, headshot ? 1.95f : 1.5f);
 
             String hsTag = headshot ? " ✦ HEADSHOT" : "";
             broadcast(server, Component.literal("🔫 ")
                     .withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(killer.getName().getString()).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
-                    .append(Component.literal(" [SA-35" + hsTag + "] ").withStyle(headshot ? ChatFormatting.RED : ChatFormatting.GRAY))
+                    .append(Component.literal(" [" + weaponLabel + hsTag + "] ").withStyle(headshot ? ChatFormatting.RED : ChatFormatting.GRAY))
                     .append(Component.literal(victim.getName().getString()).withStyle(ChatFormatting.WHITE))
                     .append(Component.literal(" (" + newKills + "/" + getKillsToWin() + ")").withStyle(ChatFormatting.AQUA)));
 
@@ -646,27 +745,67 @@ public final class GunGame implements FinlandiaGame {
                 victim.setHealth(victim.getMaxHealth());
                 return false;
             }
+
+            // Weapon Ladder Tier Promotion (or ammo top-up if staying on the same weapon!)
+            int newTier = getTierIndexForKills(newKills);
+            if (gameMode == GameMode.LADDER && newTier > oldTier) {
+                promoteWeapon(killer, newTier, server);
+            } else {
+                topUpCurrentGunAmmo(killer);
+            }
         }
 
-        // Instant deathless smart respawn at the safest FFA spawn!
         spawnIntoCombat(victim, server);
         SoundHelper.sendTitle(victim,
                 Component.literal("ELIMINATED").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
                 killer != null
-                        ? Component.literal("by " + killer.getName().getString() + (headshot ? " (Headshot!)" : "")).withStyle(ChatFormatting.GRAY)
+                        ? Component.literal("by " + killer.getName().getString() + " [" + weaponLabel + "]"
+                                + (headshot ? " (Headshot!)" : "")).withStyle(ChatFormatting.GRAY)
                         : Component.literal("Respawning...").withStyle(ChatFormatting.GRAY),
                 2, 22, 6);
         return false;
     }
 
-    private void topUpPistolAmmo(ServerPlayer player, int bonusRounds) {
+    /**
+     * Promotes {@code player} to the next Gun Game ladder weapon cleanly (fresh loaded mag in slot 0!).
+     */
+    public void promoteWeapon(ServerPlayer player, int newTierIndex, MinecraftServer server) {
+        List<FinlandiaGunItem> ladder = FinlandiaItems.getGunGameLadder();
+        int clamped = Math.max(0, Math.min(ladder.size() - 1, newTierIndex));
+        FinlandiaGunItem nextGun = ladder.get(clamped);
+
+        player.getInventory().setItem(0, nextGun.createLoadedGunStack());
+        player.getInventory().setSelectedSlot(0);
+        clearGunCooldowns(player);
+        player.containerMenu.broadcastChanges();
+
+        SoundHelper.play(player, SoundEvents.PLAYER_LEVELUP, 0.85f, 1.3f);
+        SoundHelper.sendTitle(player,
+                Component.literal("⬆ TIER " + (clamped + 1) + "/" + ladder.size()).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
+                Component.literal(nextGun.getShortLabel() + " Unlocked!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                3, 30, 8);
+        broadcast(server, Component.literal("⬆ " + player.getName().getString() + " advanced to Tier "
+                + (clamped + 1) + "/" + ladder.size() + ": ")
+                .withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(nextGun.getShortLabel()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+    }
+
+    private void topUpCurrentGunAmmo(ServerPlayer player) {
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack st = player.getInventory().getItem(i);
             if (st.getItem() instanceof FinlandiaGunItem gun) {
-                gun.setAmmo(st, Math.min(gun.getMaxAmmo(), gun.getAmmo(st) + bonusRounds));
+                int bonus = Math.max(2, gun.getMaxAmmo() / 3);
+                gun.setAmmo(st, Math.min(gun.getMaxAmmo(), gun.getAmmo(st) + bonus));
                 break;
             }
         }
+    }
+
+    private void clearGunCooldowns(ServerPlayer player) {
+        player.getCooldowns().removeCooldown(FinlandiaItems.SA35_PISTOL_ID);
+        player.getCooldowns().removeCooldown(FinlandiaItems.DESERT_EAGLE_429_ID);
+        player.getCooldowns().removeCooldown(FinlandiaItems.M16A2_RIFLE_ID);
+        player.getCooldowns().removeCooldown(FinlandiaItems.BARRETT_M82A1_ID);
     }
 
     private void triggerVictory(ServerPlayer champion, MinecraftServer server) {
@@ -697,7 +836,7 @@ public final class GunGame implements FinlandiaGame {
                 SoundHelper.play(sp, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.0f);
                 SoundHelper.sendTitle(sp,
                         Component.literal("🏆 " + winnerName + " WINS!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                        Component.literal("Timberbasin Hollow • Pistol FFA").withStyle(ChatFormatting.YELLOW),
+                        Component.literal("Timberbasin Hollow • " + gameMode.displayName).withStyle(ChatFormatting.YELLOW),
                         5, 60, 15);
             }
         }
@@ -765,10 +904,10 @@ public final class GunGame implements FinlandiaGame {
         player.removeAllEffects();
         player.clearFire();
 
-        ItemStack pistol = Sa35PistolItem.createLoadedStack();
-        player.getInventory().setItem(0, pistol);
+        FinlandiaGunItem gun = getWeaponForPlayer(player.getUUID());
+        player.getInventory().setItem(0, gun.createLoadedGunStack());
         player.getInventory().setSelectedSlot(0);
-        player.getCooldowns().removeCooldown(FinlandiaItems.SA35_PISTOL_ID);
+        clearGunCooldowns(player);
         player.containerMenu.broadcastChanges();
     }
 
@@ -791,12 +930,28 @@ public final class GunGame implements FinlandiaGame {
         );
         player.getInventory().setItem(0, readyBtn);
 
+        ItemStack modeBtn = HubItems.tagged(
+                FinlandiaItems.M16A2_RIFLE != null ? FinlandiaItems.M16A2_RIFLE : Items.CROSSBOW,
+                ITEM_MODE_CYCLE,
+                Component.literal("🔫 Mode: " + gameMode.displayName + " (Click to Cycle)")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)),
+                List.of(
+                        Component.literal(gameMode.summary).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                        Component.literal("Cycles: 4-Gun Ladder, SA-35, Deagle, M16A2, Barrett .50")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                )
+        );
+        player.getInventory().setItem(2, modeBtn);
+
+        String targetLabel = gameMode == GameMode.LADDER
+                ? getKillsPerTier() + " Kills/Gun (" + getKillsToWin() + " Total)"
+                : getKillsToWin() + " Kills";
         ItemStack configBtn = HubItems.tagged(
                 Items.COMPARATOR,
                 ITEM_KILLS_CYCLE,
-                Component.literal("⚙ Target Score: " + getKillsToWin() + " Kills (Click to Cycle)")
+                Component.literal("⚙ Target: " + targetLabel + " (Click to Cycle)")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
-                List.of(Component.literal("Cycles between 10, 15, 20, and 30 kills to win.")
+                List.of(Component.literal("Cycles kills per weapon (1/2/3/5) or FFA target (10/15/20/30).")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
         );
         player.getInventory().setItem(4, configBtn);
@@ -821,6 +976,10 @@ public final class GunGame implements FinlandiaGame {
             toggleReadyOrStart(player, server, false);
             return InteractionResult.SUCCESS;
         }
+        if (ITEM_MODE_CYCLE.equals(tag)) {
+            cycleGameMode(player);
+            return InteractionResult.SUCCESS;
+        }
         if (ITEM_KILLS_CYCLE.equals(tag)) {
             openLobbyConfig(player);
             return InteractionResult.SUCCESS;
@@ -830,7 +989,6 @@ public final class GunGame implements FinlandiaGame {
 
     @Override
     public InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
-        // Prevent opening barrels/doors while holding a firearm — fire the pistol smoothly instead!
         ItemStack stack = player.getItemInHand(hand);
         if (FinlandiaGunItem.isGun(stack)) {
             if (state == State.PLAYING && player.level() instanceof ServerLevel sl) {
@@ -843,7 +1001,6 @@ public final class GunGame implements FinlandiaGame {
 
     @Override
     public InteractionResult onAttackEntity(ServerPlayer player, net.minecraft.world.entity.Entity target) {
-        // Pure gunplay during Gun Game — disallow bare-fist/melee punching
         if (state != State.PLAYING || target instanceof ServerPlayer) {
             return InteractionResult.FAIL;
         }
@@ -859,16 +1016,23 @@ public final class GunGame implements FinlandiaGame {
     public ServerHudSyncPayload buildHudPayload(ServerPlayer viewer, int totalOnline) {
         List<String> lines = new ArrayList<>();
         lines.add("§6Map: §fTimberbasin Hollow");
-        lines.add("§eMode: §fPistol FFA (SA-35)");
-        lines.add("§bTarget: §f" + getKillsToWin() + " Kills");
+        lines.add("§eMode: §f" + gameMode.displayName);
         if (state == State.LOBBY) {
+            lines.add("§bTarget: §f" + getKillsToWin() + " Kills");
             lines.add("§7Players: §e" + participants.size() + " §7• Ready: §a" + readyPlayers.size() + "/" + participants.size());
             lines.add("§7Auto-Start at >50% Ready");
         } else {
-            lines.add("§aKills: §f" + kills.getOrDefault(viewer.getUUID(), 0) + "/" + getKillsToWin()
+            int myKills = kills.getOrDefault(viewer.getUUID(), 0);
+            FinlandiaGunItem myGun = getWeaponForPlayer(viewer.getUUID());
+            if (gameMode == GameMode.LADDER) {
+                int tier = getTierIndexForKills(myKills) + 1;
+                lines.add("§6Gun: §f" + myGun.getShortLabel() + " §7(T" + tier + "/" + FinlandiaItems.getGunGameLadder().size() + ")");
+            } else {
+                lines.add("§6Gun: §f" + myGun.getShortLabel());
+            }
+            lines.add("§aKills: §f" + myKills + "/" + getKillsToWin()
                     + " §7• §cD: §f" + deaths.getOrDefault(viewer.getUUID(), 0)
                     + " §7• §6HS: §f" + headshots.getOrDefault(viewer.getUUID(), 0));
-            lines.add("§6Streak: §f" + killstreaks.getOrDefault(viewer.getUUID(), 0));
             List<UUID> top = new ArrayList<>(participants);
             top.sort(Comparator.comparingInt((UUID id) -> kills.getOrDefault(id, 0)).reversed());
             for (int i = 0; i < Math.min(3, top.size()); i++) {

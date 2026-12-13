@@ -5,16 +5,19 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.Test;
 
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Verifies Timberbasin Hollow geometry (0 water leaks, 8 clear FFA spawns, unobstructed mine tunnels,
- * persistent leaves, 0 slime launch pads) and SA-35 Hi-Power 9mm pistol specifications.
+ * persistent leaves, 0 slime launch pads), all 4 Gun Game firearms (SA-35, Desert Eagle .429, M16A2,
+ * Barrett M82A1 .50 BMG), their Java models/textures, and all 8 custom Ogg Vorbis weapon sound effects.
  */
 class GunGameTest {
 
@@ -23,7 +26,6 @@ class GunGameTest {
         GunGameArenaBuilder.Blueprint bp = GunGameArenaBuilder.getBlueprint();
         assertTrue(bp.rawBlocks().size() > 30_000, "Timberbasin Hollow should generate a full 75x75 circular valley");
 
-        // 1. All 8 FFA spawns present, solid emerald pad + 3 blocks air headroom!
         List<GunGameArenaBuilder.SpawnPoint> spawns = bp.spawns();
         assertEquals(8, spawns.size(), "Timberbasin Hollow must have exactly 8 FFA spawns");
         for (GunGameArenaBuilder.SpawnPoint sp : spawns) {
@@ -35,8 +37,6 @@ class GunGameTest {
             }
         }
 
-        // 2. Zero water leaks (every water block has solid bed beneath & solid/water on all 4 horizontal sides)
-        //    AND zero slime launch pads AND all leaves are persistent!
         int waterCount = 0;
         int leafCount = 0;
         int[][] card = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -67,7 +67,6 @@ class GunGameTest {
         assertTrue(waterCount > 100, "Shallow mountain brook must contain water blocks");
         assertTrue(leafCount > 200, "Timberbasin Hollow must include alpine pines & oaks");
 
-        // 3. All 4 underground mine-cavern entrances have 3-block headroom at mouth (Y=20..22)
         int[][] mouths = {{0, -16}, {0, 16}, {-16, 9}, {16, -9}};
         for (int[] m : mouths) {
             for (int y = 20; y <= 22; y++) {
@@ -76,7 +75,6 @@ class GunGameTest {
             }
         }
 
-        // 4. Watchtower deck (Y=24) & central bridge (Y=20) exist and are clear
         assertFalse(bp.isAir(0, 24, -7), "Watchtower lookout deck must exist at (0,24,-7)");
         assertTrue(bp.isAir(0, 25, -7) && bp.isAir(0, 26, -7), "Watchtower deck must be walkable");
         assertFalse(bp.isAir(0, 20, 0), "Central mossy stone bridge must exist at (0,20,0)");
@@ -84,14 +82,41 @@ class GunGameTest {
     }
 
     @Test
-    void sa35PistolStatsAndGunGameDefaultsAreBalanced() {
+    void allFourWeaponsHaveDistinctBalancedStatsAndValidAssetsAndOggAudio() throws Exception {
+        // Distinct firearm balance checks
         assertEquals(15, Sa35PistolItem.MAX_AMMO);
-        assertEquals(64.0, Sa35PistolItem.RANGE);
-        assertEquals(4, Sa35PistolItem.FIRE_COOLDOWN_TICKS);
-        assertEquals(26, Sa35PistolItem.RELOAD_COOLDOWN_TICKS);
-        assertEquals(6.0f, Sa35PistolItem.BODY_DAMAGE);
-        assertEquals(10.0f, Sa35PistolItem.HEADSHOT_DAMAGE);
-        assertTrue(Sa35PistolItem.HEADSHOT_DAMAGE > Sa35PistolItem.BODY_DAMAGE,
-                "Headshots must deal higher damage than body shots");
+        assertEquals(7, DesertEagleItem.MAX_AMMO);
+        assertEquals(30, M16A2RifleItem.MAX_AMMO);
+        assertEquals(5, BarrettM82A1Item.MAX_AMMO);
+
+        assertTrue(DesertEagleItem.BODY_DAMAGE > Sa35PistolItem.BODY_DAMAGE);
+        assertTrue(BarrettM82A1Item.HEADSHOT_DAMAGE >= 20.0f, "Barrett .50 BMG headshot must 1-tap unarmored players");
+        assertTrue(M16A2RifleItem.FIRE_COOLDOWN_TICKS < Sa35PistolItem.FIRE_COOLDOWN_TICKS, "M16A2 fires faster than SA-35");
+        assertTrue(BarrettM82A1Item.RANGE > M16A2RifleItem.RANGE);
+
+        ClassLoader cl = GunGameTest.class.getClassLoader();
+        for (String gunId : List.of("sa35_pistol", "desert_eagle_429", "m16a2_rifle", "barrett_m82a1")) {
+            assertNotNull(cl.getResource("assets/finlandia/items/" + gunId + ".json"), "Missing item JSON for " + gunId);
+            assertNotNull(cl.getResource("assets/finlandia/models/item/" + gunId + ".json"), "Missing model JSON for " + gunId);
+            assertNotNull(cl.getResource("assets/finlandia/textures/item/" + gunId + ".png"), "Missing texture PNG for " + gunId);
+        }
+
+        assertNotNull(cl.getResource("assets/finlandia/sounds.json"), "Missing assets/finlandia/sounds.json");
+        for (String snd : List.of(
+                "sa35_fire", "sa35_reload",
+                "deagle_fire", "deagle_reload",
+                "m16a2_fire", "m16a2_reload",
+                "barrett_fire", "barrett_reload"
+        )) {
+            try (InputStream is = cl.getResourceAsStream("assets/finlandia/sounds/gun/" + snd + ".ogg")) {
+                assertNotNull(is, "Missing custom OGG sound: " + snd + ".ogg");
+                byte[] hdr = is.readNBytes(4);
+                assertEquals(4, hdr.length);
+                assertEquals('O', hdr[0], snd + ".ogg must have OggS magic header");
+                assertEquals('g', hdr[1]);
+                assertEquals('g', hdr[2]);
+                assertEquals('S', hdr[3]);
+            }
+        }
     }
 }

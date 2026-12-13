@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.9.0 (MC 26.3) — NEW Gun Game (Pistol FFA on Timberbasin Hollow 75x75 Mountain Valley with custom 3D SA-35 Hi-Power 9mm pistol + realistic 1st/3rd-person two-handed holding, recoil, sprint low-ready & reload animations), Unlimited-Player ROUNDS FFA (24 Arenas + 51 Stackable Upgrades), >50% Auto-Ready, Kit Evolution FFA, Makers Wars II, The Pit, Bed Wars, SkyWars, Pillars of Fortune, TNT Fall, and 13 Active Minigames.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.9.1 (MC 26.3) — Gun Game on Timberbasin Hollow with 4 Custom 3D Weapons (SA-35 Hi-Power 9mm, Desert Eagle .429 DE, M16A2 5.56mm Rifle, Barrett M82A1 .50 BMG Sniper) + 8 Bespoke Custom OGG Gunshot & Reload Sounds + Weapon-Class 1st/3rd-Person Holding/Recoil/Reload Animations & Sniper Scope Zoom, Unlimited-Player ROUNDS FFA, >50% Auto-Ready, Kit Evolution FFA, Makers Wars II, The Pit, Bed Wars, SkyWars, Pillars of Fortune, TNT Fall, and 13 Active Minigames.",
   "authors": [
     "landrcy"
   ],

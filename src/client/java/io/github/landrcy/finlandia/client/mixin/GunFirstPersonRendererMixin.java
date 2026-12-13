@@ -19,12 +19,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Adds realistic FPS first-person firearm animations to all {@link FinlandiaGunItem} weapons:
+ * Adds weapon-class-specific FPS first-person animations to all {@link FinlandiaGunItem} weapons:
  * <ul>
- *   <li>Subtle organic breathing &amp; tactical crouch stabilization</li>
- *   <li>Smooth low-ready tactical tilt while sprinting</li>
- *   <li>Snappy recoil kickback, muzzle climb, and slide-torque roll on every shot</li>
- *   <li>3-phase tactical magazine-swap reload animation (cant -&gt; drop/insert -&gt; slide rack)</li>
+ *   <li><b>SA-35 (Pistol)</b>: nimble ready stance, snappy 9mm kickback</li>
+ *   <li><b>Desert Eagle .429 (Heavy Pistol)</b>: dramatic magnum muzzle-flip &amp; slide slam</li>
+ *   <li><b>M16A2 (Assault Rifle)</b>: tight shouldered recoil, tactical cheek-weld ADS when crouching</li>
+ *   <li><b>Barrett M82A1 (Sniper Rifle)</b>: heavy cannon kickback, scope-centered ADS alignment when crouching</li>
  * </ul>
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
@@ -51,7 +51,7 @@ public final class GunFirstPersonRendererMixin {
             int packedLight,
             CallbackInfo ci
     ) {
-        if (!FinlandiaGunItem.isGun(stack)) {
+        if (!(stack.getItem() instanceof FinlandiaGunItem gun)) {
             return;
         }
         AvatarRenderState avatar = playerRenderState.avatarRenderState;
@@ -63,6 +63,7 @@ public final class GunFirstPersonRendererMixin {
         boolean mainHand = hand == InteractionHand.MAIN_HAND;
         HumanoidArm arm = mainHand ? avatar.mainArm : avatar.mainArm.getOpposite();
         float side = (arm == HumanoidArm.RIGHT) ? 1.0f : -1.0f;
+        FinlandiaGunItem.HoldStyle style = gun.getHoldStyle();
 
         float age = avatar.ageInTicks;
         float recoil = GunClientState.getRecoil(entityId, partialTick);
@@ -70,53 +71,79 @@ public final class GunFirstPersonRendererMixin {
         float reloadP = GunClientState.getReloadProgress(entityId, partialTick);
         boolean reloading = GunClientState.isReloading(entityId);
 
-        // 1. Subtle breathing & crouch stabilization (tighter sight picture when sneaking!)
-        float crouchTighten = avatar.isCrouching ? 0.55f : 1.0f;
+        // 1. Subtle breathing & crouch ADS sight alignment (extra-tight scope centering for Barrett .50!)
+        float crouchTighten = avatar.isCrouching ? 0.35f : 1.0f;
         float breathY = Mth.sin(age * 0.085f) * 0.0045f * crouchTighten;
         float breathX = Mth.cos(age * 0.0425f) * 0.0025f * crouchTighten;
-        if (avatar.isCrouching) {
-            // Pull sights slightly closer to eye center when crouching for tactical ADS feel
-            poseStack.translate(-side * 0.055f, 0.035f, -0.025f);
+        if (avatar.isCrouching && !reloading) {
+            switch (style) {
+                case SNIPER_RIFLE -> poseStack.translate(-side * 0.14f, 0.045f, 0.04f);
+                case ASSAULT_RIFLE -> poseStack.translate(-side * 0.09f, 0.042f, -0.02f);
+                case PISTOL, HEAVY_PISTOL -> poseStack.translate(-side * 0.055f, 0.035f, -0.025f);
+            }
         }
         poseStack.translate(breathX, breathY, 0.0f);
 
-        // 2. Smooth tactical sprint low-ready pose (muzzle dips cleanly inward-down while running)
+        // 2. Smooth tactical sprint low-ready pose (rifles sweep further across chest!)
         if (sprint > 0.001f) {
+            boolean isLongGun = (style == FinlandiaGunItem.HoldStyle.ASSAULT_RIFLE || style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE);
             float runBob = Mth.sin(avatar.walkAnimationPos * 0.9f) * avatar.walkAnimationSpeed * 0.025f * sprint;
-            poseStack.translate(-side * 0.07f * sprint, -0.085f * sprint + Math.abs(runBob), 0.03f * sprint);
-            poseStack.rotateDegrees(Axis.YP, side * 26.0f * sprint);
-            poseStack.rotateDegrees(Axis.XP, -15.0f * sprint);
+            float yawSweep = isLongGun ? 38.0f : 26.0f;
+            float pitchDip = isLongGun ? -18.0f : -15.0f;
+            poseStack.translate(-side * (isLongGun ? 0.10f : 0.07f) * sprint, -0.085f * sprint + Math.abs(runBob), 0.03f * sprint);
+            poseStack.rotateDegrees(Axis.YP, side * yawSweep * sprint);
+            poseStack.rotateDegrees(Axis.XP, pitchDip * sprint);
             poseStack.rotateDegrees(Axis.ZP, side * -12.0f * sprint);
         }
 
-        // 3. Snappy FPS recoil kickback + muzzle climb + slight rotational snap
+        // 3. Weapon-class-tuned FPS recoil kickback + muzzle climb + rotational snap
         if (recoil > 0.001f) {
-            float kick = Math.min(1.35f, recoil);
-            poseStack.translate(0.0f, 0.028f * kick, 0.145f * kick);
-            poseStack.rotateDegrees(Axis.XP, 13.0f * kick);
-            poseStack.rotateDegrees(Axis.ZP, side * -3.5f * kick);
+            float kick = Math.min(2.5f, recoil);
+            switch (style) {
+                case PISTOL -> {
+                    poseStack.translate(0.0f, 0.026f * kick, 0.135f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 12.5f * kick);
+                    poseStack.rotateDegrees(Axis.ZP, side * -3.2f * kick);
+                }
+                case HEAVY_PISTOL -> {
+                    // Dramatic Desert Eagle .429 magnum upward muzzle-flip & wrist snap!
+                    poseStack.translate(0.0f, 0.045f * kick, 0.165f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 20.5f * kick);
+                    poseStack.rotateDegrees(Axis.ZP, side * -5.5f * kick);
+                }
+                case ASSAULT_RIFLE -> {
+                    // Crisp horizontal shouldered recoil straight back into cheek-weld
+                    poseStack.translate(0.0f, 0.015f * kick, 0.125f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 7.2f * kick);
+                    poseStack.rotateDegrees(Axis.ZP, side * -2.0f * kick);
+                }
+                case SNIPER_RIFLE -> {
+                    // Massive Barrett .50 BMG linear recoil-buffer slam + cannon muzzle lift!
+                    poseStack.translate(0.0f, 0.042f * kick, 0.24f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 16.0f * kick);
+                    poseStack.rotateDegrees(Axis.ZP, side * -4.0f * kick);
+                }
+            }
         }
 
-        // 4. 3-phase tactical reload animation (cant -> mag drop & firm seat -> slide rack)
+        // 4. 3-phase tactical reload animation (cant -> mag drop & firm seat -> bolt/slide rack)
         if (reloading && reloadP > 0.0f && reloadP < 1.0f) {
-            // Smooth envelope in [0..0.16] and out [0.84..1.0]
             float env = 1.0f;
             if (reloadP < 0.16f) {
                 env = smoothstep(reloadP / 0.16f);
             } else if (reloadP > 0.84f) {
                 env = smoothstep((1.0f - reloadP) / 0.16f);
             }
+            boolean heavy = (style == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE || style == FinlandiaGunItem.HoldStyle.HEAVY_PISTOL);
+            float magDrop = (heavy ? -0.095f : -0.075f) * bell(reloadP, 0.30f, 0.14f);
+            float magSeat = (heavy ? 0.072f : 0.055f) * bell(reloadP, 0.58f, 0.08f);
+            float slideRackZ = (heavy ? 0.090f : 0.065f) * bell(reloadP, 0.78f, 0.07f);
+            float slideRackPitch = (heavy ? 8.5f : 6.5f) * bell(reloadP, 0.78f, 0.07f);
 
-            // Mag drop dip around p=0.30, crisp upward magazine seat bump at p=0.58, slide rack jolt at p=0.78
-            float magDrop = -0.075f * bell(reloadP, 0.30f, 0.14f);
-            float magSeat = 0.055f * bell(reloadP, 0.58f, 0.08f);
-            float slideRackZ = 0.065f * bell(reloadP, 0.78f, 0.07f);
-            float slideRackPitch = 6.5f * bell(reloadP, 0.78f, 0.07f);
-
-            poseStack.translate(-side * 0.06f * env, -0.06f * env + magDrop + magSeat, 0.04f * env + slideRackZ);
+            poseStack.translate(-side * 0.065f * env, -0.065f * env + magDrop + magSeat, 0.045f * env + slideRackZ);
             poseStack.rotateDegrees(Axis.ZP, side * 36.0f * env);
             poseStack.rotateDegrees(Axis.XP, -18.0f * env + slideRackPitch);
-            poseStack.rotateDegrees(Axis.YP, side * 14.0f * env);
+            poseStack.rotateDegrees(Axis.YP, side * 15.0f * env);
         }
     }
 
