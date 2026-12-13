@@ -5,6 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -115,8 +116,26 @@ public final class GunGameArenaBuilder {
     public static void buildInLevel(ServerLevel level) {
         Blueprint bp = getBlueprint();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
 
-        // Clear any leftover blocks in the bounding cylinder first (only if rebuilding)
+        // Clear any leftover blocks (e.g., previously leaked tunnel water or old stair tops) in existing worlds!
+        for (int x = -RADIUS - 1; x <= RADIUS + 1; x++) {
+            for (int z = -RADIUS - 1; z <= RADIUS + 1; z++) {
+                if (x * x + z * z > (RADIUS + 2) * (RADIUS + 2)) {
+                    continue;
+                }
+                for (int y = 8; y <= 36; y++) {
+                    if (bp.isAir(x, y, z)) {
+                        cursor.set(x, ORIGIN_Y + y, z);
+                        if (!level.getBlockState(cursor).isAir()) {
+                            level.setBlock(cursor, air, Block.UPDATE_CLIENTS);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Stamp all blueprint blocks cleanly
         for (Map.Entry<Long, BlockState> entry : bp.rawBlocks().entrySet()) {
             long k = entry.getKey();
             int x = Blueprint.unpackX(k);
@@ -193,7 +212,8 @@ public final class GunGameArenaBuilder {
                 if (bp.isAir(tx, floorY - 1, tz)) {
                     bp.set(tx, floorY - 1, tz, wall);
                 }
-                if (bp.isAir(tx, floorY + 4, tz)) {
+                BlockState ceilState = bp.get(tx, floorY + 4, tz);
+                if (ceilState.isAir() || ceilState.is(Blocks.WATER) || ceilState.getBlock() instanceof FallingBlock) {
                     bp.set(tx, floorY + 4, tz, ceil);
                 }
                 for (int h = 1; h <= 3; h++) {
@@ -894,6 +914,57 @@ public final class GunGameArenaBuilder {
             bp.set(sx, sy, sz, Blocks.EMERALD_BLOCK);
             fillBox(bp, sx - 1, sy + 1, sz - 1, sx + 1, sy + 3, sz + 1, Blocks.AIR);
             bp.spawns().add(new SpawnPoint(i + 1, lbl, sx, sy, sz));
+        }
+
+        // 12) FINAL ANTI-COLLAPSE & WATER-CONTAINMENT SEAL PASS
+        // Guarantee ZERO sand/gravel blocks ever sit over hollow air (which would fall into tunnels and breach the creek!),
+        // and guarantee EVERY water block sits on a solid non-falling bed with fully sealed walls.
+        boolean changed;
+        do {
+            changed = false;
+            List<int[]> unsupportedFalling = new ArrayList<>();
+            for (Map.Entry<Long, BlockState> entry : bp.rawBlocks().entrySet()) {
+                if (!(entry.getValue().getBlock() instanceof FallingBlock)) {
+                    continue;
+                }
+                long k = entry.getKey();
+                int x = Blueprint.unpackX(k);
+                int y = Blueprint.unpackY(k);
+                int z = Blueprint.unpackZ(k);
+                BlockState below = bp.get(x, y - 1, z);
+                if (below.isAir() || below.is(Blocks.WATER)) {
+                    unsupportedFalling.add(new int[]{x, y, z});
+                }
+            }
+            for (int[] p : unsupportedFalling) {
+                bp.set(p[0], p[1], p[2], Blocks.MOSSY_COBBLESTONE);
+                changed = true;
+            }
+        } while (changed);
+
+        List<int[]> waterCells = new ArrayList<>();
+        for (Map.Entry<Long, BlockState> entry : bp.rawBlocks().entrySet()) {
+            if (entry.getValue().is(Blocks.WATER)) {
+                long k = entry.getKey();
+                waterCells.add(new int[]{Blueprint.unpackX(k), Blueprint.unpackY(k), Blueprint.unpackZ(k)});
+            }
+        }
+        for (int[] w : waterCells) {
+            int wx = w[0], wy = w[1], wz = w[2];
+            BlockState floor = bp.get(wx, wy - 1, wz);
+            if (floor.isAir() || floor.getBlock() instanceof FallingBlock) {
+                bp.set(wx, wy - 1, wz, Blocks.MOSSY_COBBLESTONE);
+            }
+            for (int[] d : card) {
+                int nx = wx + d[0], nz = wz + d[1];
+                BlockState adj = bp.get(nx, wy, nz);
+                if (adj.isAir()) {
+                    bp.set(nx, wy, nz, Blocks.MOSSY_COBBLESTONE);
+                    if (bp.isAir(nx, wy - 1, nz) || bp.get(nx, wy - 1, nz).getBlock() instanceof FallingBlock) {
+                        bp.set(nx, wy - 1, nz, Blocks.STONE);
+                    }
+                }
+            }
         }
 
         return bp;

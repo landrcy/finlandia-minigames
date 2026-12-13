@@ -706,7 +706,7 @@ public final class RoundsArenaBuilder {
             List<int[]> unsupported = new ArrayList<>();
             for (var entry : voxels.entrySet()) {
                 int blk = entry.getValue() & 0xFF;
-                if (blk == SAND || blk == RED_SAND) {
+                if (blk == SAND || blk == RED_SAND || blk == GRAVEL) {
                     long packed = entry.getKey();
                     int rx = (int) ((packed >>> 32) & 0xFFFFL) - 256;
                     int ry = (int) ((packed >>> 16) & 0xFFFFL) - 256;
@@ -717,7 +717,8 @@ public final class RoundsArenaBuilder {
                 }
             }
             for (int[] s : unsupported) {
-                setB(s[0], s[1], s[2], s[3] == RED_SAND ? RED_SANDSTONE : SANDSTONE);
+                int solid = s[3] == RED_SAND ? RED_SANDSTONE : (s[3] == GRAVEL ? COBBLE : SANDSTONE);
+                setB(s[0], s[1], s[2], solid);
             }
         }
 

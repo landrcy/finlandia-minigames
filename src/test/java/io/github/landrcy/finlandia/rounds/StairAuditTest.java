@@ -153,4 +153,61 @@ class StairAuditTest {
         assertTrue(issues.isEmpty(), "ROUNDS 24-map stair issues (" + issues.size() + "):\n"
                 + String.join("\n", issues.stream().limit(60).toList()));
     }
+
+    @Test
+    void auditZeroWaterLeaksAndZeroUnsupportedFallingBlocks() {
+        List<String> issues = new ArrayList<>();
+
+        // 1. Timberbasin Hollow (Gun Game) — zero sand/gravel over air, zero water over air/falling blocks, dry mine tunnels!
+        GunGameArenaBuilder.Blueprint bp = GunGameArenaBuilder.getBlueprint();
+        int[][] card = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (Map.Entry<Long, BlockState> e : bp.rawBlocks().entrySet()) {
+            long k = e.getKey();
+            int x = GunGameArenaBuilder.Blueprint.unpackX(k);
+            int y = GunGameArenaBuilder.Blueprint.unpackY(k);
+            int z = GunGameArenaBuilder.Blueprint.unpackZ(k);
+            BlockState st = e.getValue();
+
+            if (st.getBlock() instanceof net.minecraft.world.level.block.FallingBlock) {
+                BlockState below = bp.get(x, y - 1, z);
+                if (below.isAir() || below.is(net.minecraft.world.level.block.Blocks.WATER)) {
+                    issues.add("Timberbasin UNSUPPORTED FALLING BLOCK " + st.getBlock() + " at (" + x + "," + y + "," + z + ") over " + below.getBlock());
+                }
+            }
+            if (st.is(net.minecraft.world.level.block.Blocks.WATER)) {
+                BlockState floor = bp.get(x, y - 1, z);
+                if (floor.isAir() || floor.getBlock() instanceof net.minecraft.world.level.block.FallingBlock) {
+                    issues.add("Timberbasin WATER OVER UNSAFE FLOOR at (" + x + "," + y + "," + z + ") floor=" + floor.getBlock());
+                }
+                for (int[] d : card) {
+                    if (bp.isAir(x + d[0], y, z + d[1])) {
+                        issues.add("Timberbasin WATER HORIZONTAL LEAK at (" + (x + d[0]) + "," + y + "," + (z + d[1]) + ")");
+                    }
+                }
+                if (y < 17) {
+                    issues.add("Timberbasin WATER INSIDE UNDERGROUND TUNNEL at (" + x + "," + y + "," + z + ")");
+                }
+            }
+        }
+
+        // 2. All 24 ROUNDS arenas — zero unsupported sand/red_sand/gravel!
+        for (RoundsMap map : RoundsMap.values()) {
+            RoundsArenaBuilder.Canvas c = RoundsArenaBuilder.buildCanvas(map);
+            for (Map.Entry<Long, Integer> e : c.voxels.entrySet()) {
+                int blk = e.getValue() & 0xFF;
+                if (blk == 16 || blk == 137 || blk == 138) { // GRAVEL, SAND, RED_SAND
+                    long key = e.getKey();
+                    int x = (int) ((key >>> 32) & 0xFFFFL) - 256;
+                    int y = (int) ((key >>> 16) & 0xFFFFL) - 256;
+                    int z = (int) (key & 0xFFFFL) - 256;
+                    if (c.getB(x, y - 1, z) == 0) {
+                        issues.add(map.getId() + " UNSUPPORTED FALLING BLOCK blk=" + blk + " at (" + x + "," + y + "," + z + ")");
+                    }
+                }
+            }
+        }
+
+        assertTrue(issues.isEmpty(), "Water/Falling-block issues (" + issues.size() + "):\n"
+                + String.join("\n", issues.stream().limit(40).toList()));
+    }
 }
