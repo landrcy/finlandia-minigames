@@ -235,6 +235,14 @@ public final class GunGameArenaBuilder {
         Direction stairFacing = facingForDownhill(dirX, dirZ);
         int rtX = -dirZ;
         int rtZ = dirX;
+        // Clear 1-block top approach threshold outside topY so exiting the mine stair is 100% unobstructed
+        for (int w = -1; w <= 1; w++) {
+            int ax = sx - dirX + rtX * w;
+            int az = sz - dirZ + rtZ * w;
+            for (int h = 1; h <= 4; h++) {
+                bp.set(ax, topY + h, az, Blocks.AIR);
+            }
+        }
         for (int i = 0; i <= steps; i++) {
             int cx = sx + dirX * i;
             int cz = sz + dirZ * i;
@@ -246,7 +254,8 @@ public final class GunGameArenaBuilder {
                     bp.set(bx, stepY + h, bz, Blocks.AIR);
                 }
                 bp.set(bx, stepY - 1, bz, wallBlock);
-                if (i == 0 || i == steps) {
+                // Top step (i == 0) MUST be a real stair block flush with topY; only the bottom tunnel floor (i == steps) is full!
+                if (i == steps) {
                     bp.set(bx, stepY, bz, fullBlock);
                 } else {
                     bp.set(bx, stepY, bz, stair(stairBlock, stairFacing));
@@ -262,12 +271,16 @@ public final class GunGameArenaBuilder {
         int steps = Math.abs(y1 - y0);
         int up = y1 > y0 ? 1 : -1;
         Direction stairFacing = facingForRamp(dirX, dirZ, up > 0);
+        int upDirX = up > 0 ? dirX : -dirX;
+        int upDirZ = up > 0 ? dirZ : -dirZ;
         int rtX = -dirZ;
         int rtZ = dirX;
         for (int i = 0; i <= steps; i++) {
             int cx = x0 + dirX * i;
             int cz = z0 + dirZ * i;
             int sy = y0 + up * i;
+            boolean isBottomLanding = (up > 0) ? (i == 0) : (i == steps);
+            boolean isTopStep = (up > 0) ? (i == steps) : (i == 0);
             for (int w = -halfW; w <= halfW; w++) {
                 int bx = cx + rtX * w;
                 int bz = cz + rtZ * w;
@@ -279,13 +292,23 @@ public final class GunGameArenaBuilder {
                         bp.set(bx, sy - 2, bz, sideBlock);
                     }
                 }
-                if (i == 0 || i == steps) {
+                // Every step above the bottom floor — INCLUDING the top step flush with the deck — MUST be a real stair!
+                // And if the bottom landing sits 1 block above the surrounding ground, make it a stair too so no jump is needed!
+                boolean bottomNeedsStep = isBottomLanding
+                        && bp.isAir(bx - upDirX, sy, bz - upDirZ)
+                        && !bp.isAir(bx - upDirX, sy - 1, bz - upDirZ);
+                if (isBottomLanding && !bottomNeedsStep) {
                     bp.set(bx, sy, bz, fullBlock);
                 } else {
                     bp.set(bx, sy, bz, stair(stairBlock, stairFacing));
                 }
                 for (int h = 1; h <= 3; h++) {
                     bp.set(bx, sy + h, bz, Blocks.AIR);
+                }
+                if (isTopStep && steps > 0) {
+                    for (int h = 1; h <= 3; h++) {
+                        bp.set(bx + upDirX, sy + h, bz + upDirZ, Blocks.AIR);
+                    }
                 }
             }
         }

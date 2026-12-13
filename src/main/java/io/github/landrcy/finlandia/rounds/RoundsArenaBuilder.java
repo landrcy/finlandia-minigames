@@ -359,6 +359,8 @@ public final class RoundsArenaBuilder {
         void buildStairRamp(int x0, int z0, int dirX, int dirZ, int y0, int y1, int halfW, int stairBlk, int sideBlk) {
             int steps = Math.abs(y1 - y0);
             int up = y1 > y0 ? 1 : -1;
+            int upDirX = up > 0 ? dirX : -dirX;
+            int upDirZ = up > 0 ? dirZ : -dirZ;
             int stShape = up > 0
                     ? (dirX > 0 ? SH_STAIR_E : (dirX < 0 ? SH_STAIR_W : (dirZ > 0 ? SH_STAIR_S : SH_STAIR_N)))
                     : (dirX > 0 ? SH_STAIR_W : (dirX < 0 ? SH_STAIR_E : (dirZ > 0 ? SH_STAIR_N : SH_STAIR_S)));
@@ -371,11 +373,16 @@ public final class RoundsArenaBuilder {
                     int bx = cx + rtX * w, bz = cz + rtZ * w;
                     fillBox(bx, Math.min(y0, sy) - 1, bz, bx, sy - 1, bz, sideBlk);
                     // Every step above the bottom floor — INCLUDING the final top level — is a real stair block!
-                    setB(bx, sy, bz, stairBlk, isBottomLanding ? SH_FULL : stShape);
+                    // If the bottom landing sits 1 block above surrounding ground, make it a stair too so no jump is needed!
+                    boolean bottomNeedsStep = isBottomLanding
+                            && getB(bx - upDirX, sy, bz - upDirZ) == AIR
+                            && getB(bx - upDirX, sy - 1, bz - upDirZ) != AIR;
+                    setB(bx, sy, bz, stairBlk, (isBottomLanding && !bottomNeedsStep) ? SH_FULL : stShape);
                     for (int h = 1; h <= 3; h++) setB(bx, sy + h, bz, AIR);
                     stairClearances.add(new int[]{bx, sy, bz});
                     if (isTopStep && steps > 0) {
                         topStepChecks.add(new int[]{bx, sy, bz, stShape});
+                        for (int h = 1; h <= 3; h++) setB(bx + upDirX, sy + h, bz + upDirZ, AIR);
                     }
                 }
             }
@@ -2274,15 +2281,15 @@ public final class RoundsArenaBuilder {
             }
         }
 
-        // 4) Carved Canyon Stairways + 2 Ice Geyser Slime Pads in the Chasm!
-        c.buildStairRamp(-9, -8,  1, 0, 21, 16, 1, STONE_BRICKS, DEEPSLATE_BRICKS);
-        c.buildStairRamp( 9,  8, -1, 0, 21, 16, 1, STONE_BRICKS, DEEPSLATE_BRICKS);
+        // 4) Carved Canyon Stairways (all the way up to Y=22 rim!) + 2 Ice Geyser Slime Pads in the Chasm!
+        c.buildStairRamp(-10, -8,  1, 0, 22, 16, 1, STONE_BRICKS, DEEPSLATE_BRICKS);
+        c.buildStairRamp( 10,  8, -1, 0, 22, 16, 1, STONE_BRICKS, DEEPSLATE_BRICKS);
         c.placeSlimeBouncePad(0, 16, -10, 0, 23, -3, 28, BLUE_ICE, "Nordic Bridge Launch", ChatFormatting.AQUA);
         c.placeSlimeBouncePad(0, 16,  10, 0, 23,  3, 28, BLUE_ICE, "Nordic Bridge Launch", ChatFormatting.AQUA);
 
         // 5) Blue-Ice Glacial Spires, Rocky Outcrops, Snow Pines & Perimeter Rim Posts
-        c.buildCrystalSpike(-11, 21, -10,  0.35, 0.90,  0.25, 6.0, 1.25, BLUE_ICE, SEA_LANTERN);
-        c.buildCrystalSpike( 11, 21,  10, -0.35, 0.90, -0.25, 6.0, 1.25, BLUE_ICE, SEA_LANTERN);
+        c.buildCrystalSpike(-14, 21, -11,  0.35, 0.90,  0.25, 6.0, 1.25, BLUE_ICE, SEA_LANTERN);
+        c.buildCrystalSpike( 14, 21,  11, -0.35, 0.90, -0.25, 6.0, 1.25, BLUE_ICE, SEA_LANTERN);
         c.buildCrystalSpike(-11, 21,  10,  0.35, 0.90, -0.25, 5.5, 1.15, PACKED_ICE, BLUE_ICE);
         c.buildCrystalSpike( 11, 21, -10, -0.35, 0.90,  0.25, 5.5, 1.15, PACKED_ICE, BLUE_ICE);
         for (int[] o : new int[][]{{-12, 0}, {12, 0}, {-14, -6}, {14, 6}, {-14, 6}, {14, -6}}) {
@@ -2385,7 +2392,7 @@ public final class RoundsArenaBuilder {
         // 4) Elevated North & South Hieroglyphic Balconies (Y = 23) + Sandstone Stairs
         for (int sz : new int[]{-1, 1}) {
             c.fillBox(-7, 23, sz * 11, 7, 23, sz * 13, CUT_SANDSTONE);
-            for (int x = -7; x <= 7; x++) {
+            for (int x = -4; x <= 4; x++) {
                 boolean goldPost = (Math.abs(x) % 3 == 0);
                 c.setB(x, 24, sz * 11, goldPost ? GOLD_BLOCK : CHISELED_SANDSTONE, goldPost ? SH_FULL : SH_WALL);
                 if (Math.abs(x) == 3) c.setB(x, 25, sz * 11, LANTERN);

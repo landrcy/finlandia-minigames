@@ -1,13 +1,13 @@
-# • finlandia • Minigames Mod (`v5.9.2`)
+# • finlandia • Minigames Mod (`v5.9.3`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **13 Active Minigames**, **Gun Game on Timberbasin Hollow (10 Custom 3D Weapons + 16 Bespoke `.ogg` Sounds + Visible Skinned 1st-Person Hands Holding Guns + Realistic Supersonic Bullet Tracers, Brass Shell Casings & Block Impact Debris!)**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas + 51 Fully Stackable Upgrades)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.9.1` → **`5.9.2`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.9.1` → **`5.9.3`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.8.20` → `5.9.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
 
-## What's New in `v5.9.2`
+## What's New in `v5.9.3`
 - **Fixed Pistol Size + Visible Skinned 1st-Person Player Hands Holding Every Gun ([`GunFirstPersonRendererMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/GunFirstPersonRendererMixin.java))**:
   - Scaled down oversized pistols (`sa35_pistol`: `0.56` → **`0.38`**, `desert_eagle_429`: `0.60` → **`0.43`**) and tightened rifle scales so firearms sit naturally in frame instead of filling half the screen!
   - Now renders **both of your actual skinned 1st-person player hands & sleeves** gripping every weapon (trigger hand wrapped on the grip + support hand cupped beneath pistol grips or forward cradling rifle/railgun handguards, with live animated mag-drop / mag-seat / slide-rack support-hand motion during reload!).
