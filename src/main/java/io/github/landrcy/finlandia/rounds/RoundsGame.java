@@ -3907,7 +3907,7 @@ public final class RoundsGame implements FinlandiaGame {
 
     private void updateBossBar(MinecraftServer server) {
         if (state == State.LOBBY) {
-            String poolLabel = participants.size() > 2 ? "6 Larger FFA Arenas" : "12 Random Arenas";
+            String poolLabel = participants.size() > 2 ? "6 Larger FFA Arenas" : "18 Random Arenas";
             bossBar.setName(Component.literal("⚔ ROUNDS • Lobby (" + participants.size() + "P) • " + poolLabel + " • FT"
                     + settings.getRoundsToWin() + " ⚔")
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));

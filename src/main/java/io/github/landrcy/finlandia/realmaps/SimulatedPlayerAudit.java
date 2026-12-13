@@ -3371,8 +3371,8 @@ public final class SimulatedPlayerAudit {
                             && rg.getState() == io.github.landrcy.finlandia.rounds.RoundsGame.State.LOBBY
                             && !rLvl.getBlockState(initArena.origin().above(io.github.landrcy.finlandia.rounds.RoundsArenaBuilder.LOBBY_OFFSET_Y)).isAir();
 
-                    // 0. Build & verify ALL 18 custom ROUNDS arenas (12 2P + 6 larger FFA), spawns, Bounce Pads & ZERO fluid leaks!
-                    boolean all6MapsBuiltOk = io.github.landrcy.finlandia.rounds.RoundsMap.values().length == 18;
+                    // 0. Build & verify ALL 24 custom ROUNDS arenas (18 2P + 6 larger FFA), spawns, Bounce Pads & ZERO fluid leaks!
+                    boolean all6MapsBuiltOk = io.github.landrcy.finlandia.rounds.RoundsMap.values().length == 24;
                     for (var m : io.github.landrcy.finlandia.rounds.RoundsMap.values()) {
                         var built = rg.getOrBuildArena(rLvl, m);
                         int expectedSpawns = m.isMultiplayer() ? 4 : 2;

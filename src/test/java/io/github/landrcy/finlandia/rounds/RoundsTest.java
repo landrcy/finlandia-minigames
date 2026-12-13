@@ -333,9 +333,9 @@ class RoundsTest {
     }
 
     @Test
-    void eighteenCustomArenasHaveDistinctOriginsAndRandomizerNeverRepeatsBackToBack() {
-        assertEquals(18, RoundsMap.values().length);
-        assertEquals(12, RoundsMap.getDuelMaps().size());
+    void twentyFourCustomArenasHaveDistinctOriginsAndRandomizerNeverRepeatsBackToBack() {
+        assertEquals(24, RoundsMap.values().length);
+        assertEquals(18, RoundsMap.getDuelMaps().size());
         assertEquals(6, RoundsMap.getMultiplayerMaps().size());
         Set<Integer> origins = new HashSet<>();
         for (RoundsMap m : RoundsMap.values()) {
@@ -345,17 +345,17 @@ class RoundsTest {
 
         RoundsGame game = new RoundsGame(new io.github.landrcy.finlandia.core.PlayerStateStore());
 
-        // 1. 2-Player Duel Pool rotation (12 maps: 6 Classic + 6 Pack 2)
+        // 1. 2-Player Duel Pool rotation (18 maps: 6 Classic + 6 Pack 2 + 6 Pack 3 Open-Void)
         RoundsMap prev = null;
         Set<RoundsMap> seenDuel = new HashSet<>();
-        for (int i = 0; i < 36; i++) {
+        for (int i = 0; i < 54; i++) {
             RoundsMap next = game.rollNextRandomMap(prev, false);
             assertFalse(next.isMultiplayer(), "2P pool must only pick compact duel arenas");
             assertTrue(next != prev, "Random map per round must never repeat the immediately previous map!");
             seenDuel.add(next);
             prev = next;
         }
-        assertEquals(12, seenDuel.size(), "All 12 compact 2P ROUNDS arenas should appear in rotation");
+        assertEquals(18, seenDuel.size(), "All 18 compact 2P ROUNDS arenas should appear in rotation");
 
         // 2. 3+ Player Larger FFA Pool rotation
         prev = null;
@@ -371,7 +371,7 @@ class RoundsTest {
     }
 
     @Test
-    void allEighteenArenasHaveTopStairsAndUnobstructedTunnelEntrances() {
+    void allTwentyFourArenasHaveTopStairsAndUnobstructedTunnelEntrances() {
         List<String> failures = new java.util.ArrayList<>();
         for (RoundsMap map : RoundsMap.values()) {
             RoundsArenaBuilder.Canvas c = RoundsArenaBuilder.buildCanvas(map);
@@ -406,6 +406,6 @@ class RoundsTest {
                 }
             }
         }
-        assertTrue(failures.isEmpty(), "Found staircase/tunnel obstructions across 18 ROUNDS maps:\n" + String.join("\n", failures.stream().limit(40).toList()));
+        assertTrue(failures.isEmpty(), "Found staircase/tunnel obstructions across 24 ROUNDS maps:\n" + String.join("\n", failures.stream().limit(40).toList()));
     }
 }

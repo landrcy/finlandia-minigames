@@ -9,11 +9,12 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * All <b>18 custom ROUNDS arenas</b>:
+ * All <b>24 custom ROUNDS arenas</b>:
  * <ul>
- *   <li><b>12 Compact 1v1 Duel Arenas</b> ({@code multiplayer = false}) — used for 1P/2P matches:
+ *   <li><b>18 Compact 1v1 Duel Arenas</b> ({@code multiplayer = false}) — used for 1P/2P matches:
  *       6 classic arenas ({@code finlandia_roguelike_1v1_maps.html}) + 6 Pack 2 arenas
- *       ({@code finlandia_roguelike_1v1_pack2.html}).</li>
+ *       ({@code finlandia_roguelike_1v1_pack2.html}) + 6 Pack 3 Open-Void Knockback arenas
+ *       ({@code finlandia_roguelike_1v1_pack3_void.html}).</li>
  *   <li><b>6 Larger Multi-Player FFA Arenas</b> ({@code multiplayer = true}) — automatically used
  *       for 3+ player matches, ported from {@code finlandia_roguelike_2v2_maps.html}.</li>
  * </ul>
@@ -130,6 +131,62 @@ public enum RoundsMap {
             ChatFormatting.YELLOW,
             6400,
             false,
+            false
+    ),
+
+    // --- 6 Pack 3 Open-Void Knockback 2-Player Duel Arenas (0 Walls • 0 Pads) ---
+    CLOCKWORK_GEARS(
+            "clockwork_gears",
+            "Clockwork Sky-Gears",
+            "OPEN VOID • STEAMPUNK",
+            ChatFormatting.GOLD,
+            6656,
+            true,
+            false
+    ),
+    LEVIATHAN_RIBS(
+            "leviathan_ribs",
+            "Frozen Leviathan Ribcage",
+            "OPEN VOID • FOSSIL",
+            ChatFormatting.AQUA,
+            6912,
+            true,
+            false
+    ),
+    HONEY_SKYCOMB(
+            "honey_skycomb",
+            "Honeybee Sky-Comb",
+            "OPEN VOID • BEEHIVE",
+            ChatFormatting.YELLOW,
+            7168,
+            true,
+            false
+    ),
+    SKY_GIRDERS(
+            "sky_girders",
+            "Skyline Steel Girders",
+            "OPEN VOID • SKYLINE",
+            ChatFormatting.GOLD,
+            7424,
+            true,
+            false
+    ),
+    LOTUS_PADS(
+            "lotus_pads",
+            "Celestial Lotus Pads",
+            "OPEN VOID • LOTUS",
+            ChatFormatting.LIGHT_PURPLE,
+            7680,
+            true,
+            false
+    ),
+    SKY_WINDMILL(
+            "sky_windmill",
+            "Sky-Windmill Crag",
+            "OPEN VOID • HARVEST",
+            ChatFormatting.GREEN,
+            7936,
+            true,
             false
     ),
 

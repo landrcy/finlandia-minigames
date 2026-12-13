@@ -1,11 +1,21 @@
-# • finlandia • Minigames Mod (`v5.8.10`)
+# • finlandia • Minigames Mod (`v5.8.11`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (18 Custom Arenas: 12 Compact 1v1 Duel Maps + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 45 Active Upgrades including 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 45 Active Upgrades including 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.9` → **`5.8.10`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.10` → **`5.8.11`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.11`
+- **ROUNDS — Pack 3: 6 New Open-Void Knockback 1v1 Arenas (0 Walls • 0 Bounce Pads) ([`RoundsMap`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsMap.java), [`RoundsArenaBuilder`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsArenaBuilder.java), [`RoundsTest`](src/test/java/io/github/landrcy/finlandia/rounds/RoundsTest.java))**:
+  - **24 Total Custom ROUNDS Arenas** (**18** Compact 1v1 Duel Maps + **6** Larger 3+P FFA Maps) — all 6 new Pack 3 maps are automatically in the 1v1 randomizer rotation (zero back-to-back repeats) and verified 100% smooth on final-level stairs with zero obstructions:
+    1. **Clockwork Sky-Gears** (`clockwork_gears`): 3 interlocking floating copper/gold/oxidized cogwheels over open void, Watchmaker Clock-Dial spindle vantage (`Y=24`), and hanging Under-Gear Axle Catwalk (`Y=14`).
+    2. **Frozen Leviathan Ribcage** (`leviathan_ribs`): Colossal floating sea-dragon skeleton spine with 5 pairs of soaring curved bone ribs, raised Horned Skull & Forked Tail-Fluke high ground (`Y=22`), and Sternum Belly Bridge (`Y=15`).
+    3. **Honeybee Sky-Comb** (`honey_skycomb`): 5 floating hexagonal honeycomb islands with dripping honey stalactites, narrow oak/honey bridges, twin giant sculpted sunflowers with perched vanilla honeybees, and hanging Wax Underpass (`Y=15`).
+    4. **Skyline Steel Girders** (`sky_girders`): High-altitude skyscraper construction site with 3 exposed steel I-beam girders, central Yellow Tower Crane deck (`Y=24`) & overhead jib boom, red-brick pallet cover, and Under-Beam Maintenance Catwalk (`Y=15`).
+    5. **Celestial Lotus Pads** (`lotus_pads`): 5 floating jade lily-pads around a blooming 6-petal pink-and-gold lotus, curved bamboo-mosaic bridges, elevated lily-pad vantages (`Y=21`), and Root-Stem Underpass (`Y=15`).
+    6. **Sky-Windmill Crag** (`sky_windmill`): Open-edged terraced harvest crag with twin timber grain-loading docks, classic Dutch Windmill with railing-free `Y=24` balcony & 4 giant white-wool sails, and Cellar Millstone Underpass (`Y=14`).
 
 ## What's New in `v5.8.10`
 - **Critical Combat Fix — Zero-Damage Bug When Not Swapping Sword Between Points/Rounds ([`PlayerStateStore`](src/main/java/io/github/landrcy/finlandia/core/PlayerStateStore.java), [`LivingEntityEquipmentAccessor`](src/main/java/io/github/landrcy/finlandia/mixin/LivingEntityEquipmentAccessor.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
