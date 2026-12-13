@@ -181,7 +181,7 @@ public enum RoundsPerk {
     LAST_BREATH(
             "last_breath", "Last Breath", false, Items.TOTEM_OF_UNDYING,
             "Cheat death by a heartbeat",
-            List.of("Lethal hit? Survive at ½ ❤ (1 HP) instead", "Recharges every 15 seconds"),
+            List.of("Lethal hit? Survive at ½ ❤ (1 HP) instead", "Recharges every 6 seconds"),
             List.of()
     ),
     VAMPIRE_KILLER(

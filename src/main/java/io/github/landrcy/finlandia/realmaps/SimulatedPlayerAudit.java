@@ -3725,7 +3725,7 @@ public final class SimulatedPlayerAudit {
                     boolean lavaImmuneOk = !rg.onAllowDamage(simPlayer, rLvl.damageSources().lava(), 4.0f);
                     boolean lastBreathSaved = !rg.onAllowDeath(simPlayer, rLvl.damageSources().generic(), 99.0f)
                             && Math.abs(simPlayer.getHealth() - 1.0f) < 0.05f
-                            && duelist.lastBreathCooldownTicks == 300;
+                            && duelist.lastBreathCooldownTicks == 120;
                     boolean merged10UpgradesOk = simPlayer.getInventory().countItem(Items.ICE) == 12
                             && rg.hasActiveIcy(simPlayer.getUUID())
                             && rg.hasShrinkKnockback(simPlayer.getUUID())

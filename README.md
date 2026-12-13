@@ -1,11 +1,15 @@
-# • finlandia • Minigames Mod (`v5.8.12`)
+# • finlandia • Minigames Mod (`v5.8.13`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 49 Active Upgrades including 39 Regular + 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.11` → **`5.8.12`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.12` → **`5.8.13`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.13`
+- **ROUNDS — Last Breath Buff ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java))**:
+  - Reduced **Last Breath** recharge cooldown from **15 seconds** to **6 seconds** (`120` ticks), updated the XP recharge bar & actionbar message, and updated the card description accordingly.
 
 ## What's New in `v5.8.12`
 - **ROUNDS — 4 New Active Equal-Odds Upgrades (49 Total Active Upgrades: 39 Regular + 10 Super Rare) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:

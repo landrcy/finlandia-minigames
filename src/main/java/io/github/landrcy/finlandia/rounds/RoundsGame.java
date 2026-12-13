@@ -329,7 +329,7 @@ public final class RoundsGame implements FinlandiaGame {
     private static final int POINT_PAUSE_TICKS = 50; // 2.5s
     public static final int ROUND_PAUSE_TICKS = 60; // 3.0s smooth celebration before Perk Draft!
     private static final int MATCH_END_TICKS = 6 * 20;
-    private static final int LAST_BREATH_COOLDOWN_TICKS = 15 * 20;
+    private static final int LAST_BREATH_COOLDOWN_TICKS = 6 * 20;
     private static final int LAVA_FIRE_MAX = 48;
     private static final String ITEM_SNIPER_BOW = "rounds_sniper_bow";
     private static final String ITEM_PEARLBOUND_PEARL = "rounds_pearlbound_pearl";
@@ -3052,7 +3052,7 @@ public final class RoundsGame implements FinlandiaGame {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.8f, 1.7f);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.2f, 0.9f);
         SoundHelper.sendActionBar(player,
-                Component.literal("♥ LAST BREATH! You cling on at ½ ❤ — recharges in 15s").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                Component.literal("♥ LAST BREATH! You cling on at ½ ❤ — recharges in 6s").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
         MinecraftServer server = level.getServer();
         if (server != null) {
             broadcast(server, Component.literal("♥ ").withStyle(ChatFormatting.RED)
