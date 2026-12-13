@@ -194,7 +194,7 @@ public enum RoundsPerk {
             "shrink_ray", "Shrink Ray", false, Items.END_ROD,
             "Small, sneaky... and very bouncy",
             List.of("You shrink to HALF size (smaller hitbox too)"),
-            List.of("You take 3× knockback")
+            List.of("You take 3× knockback", "-50% Max HP")
     ),
     LAVA_WALKER(
             "lava_walker", "Lava Walker", false, Items.LAVA_BUCKET,
@@ -254,6 +254,18 @@ public enum RoundsPerk {
             "gravity_well", "Gravity Well", false, Items.DRAGON_BREATH,
             "Pull them straight off the edge",
             List.of("+2 Vortex Charges every point", "Creates a 3s Black Hole sucking enemies inward"),
+            List.of()
+    ),
+    ANT(
+            "ant", "Ant", false, Items.MELON_SEEDS,
+            "Microscopic pest. Don't get squished!",
+            List.of("3× smaller body & hitbox (0.33× scale)"),
+            List.of("Capped at 1 ❤ Max HP!")
+    ),
+    GROW_RAY(
+            "grow_ray", "Grow Ray", false, Items.PUFFERFISH,
+            "Turn your enemy into a giant target",
+            List.of("Every hit makes your enemy grow +5% bigger", "Works for melee & projectiles (stacks!)"),
             List.of()
     ),
 
@@ -550,6 +562,7 @@ public enum RoundsPerk {
             boolean lastBreath,
             double flatReachBonus,
             boolean glassTitanCap,
+            boolean antCap,
             boolean noMovement,
             boolean noJump,
             boolean zeroFallDamage,
@@ -567,8 +580,9 @@ public enum RoundsPerk {
             int decoyClones,
             int gravityWells
     ) {
-        /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! Glass Titan caps at 2 hearts (4.0 HP). */
+        /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! Ant caps at 1 heart (2.0 HP); Glass Titan caps at 2 hearts (4.0 HP). */
         public double effectiveMaxHealth() {
+            if (antCap) return 2.0;
             double raw = Math.max(2.0, Math.min(200.0, 20.0 * maxHealthMultiplier + flatMaxHealthBonus));
             return glassTitanCap ? Math.min(4.0, raw) : raw;
         }
@@ -578,7 +592,7 @@ public enum RoundsPerk {
         }
 
         public double effectiveScale() {
-            return Math.max(0.25, Math.min(2.5, scaleMultiplier));
+            return Math.max(0.12, Math.min(2.5, scaleMultiplier));
         }
 
         public double effectiveGravity() {
@@ -849,6 +863,7 @@ public enum RoundsPerk {
         boolean lastBreath = false;
         double flatReachBonus = 0.0;
         boolean glassTitanCap = false;
+        boolean antCap = false;
         boolean noMovement = false;
         boolean noJump = false;
         boolean zeroFallDamage = false;
@@ -948,10 +963,13 @@ public enum RoundsPerk {
                     }
                     case ICY -> icy = true;
                     case LAST_BREATH -> lastBreath = true;
-                    case SHRINK_RAY -> scale *= 0.50;
+                    case SHRINK_RAY -> {
+                        scale *= 0.50;
+                        maxHp *= 0.50;
+                    }
                     case LAVA_WALKER -> fireRes = true;
                     case VAMPIRE_BITE -> maxHp *= 0.50;
-                    case VAMPIRE_KILLER, RAGE_QUIT, SNIPER_SHOT, RANDOMIZE, DUPLICATE -> {
+                    case VAMPIRE_KILLER, RAGE_QUIT, SNIPER_SHOT, RANDOMIZE, DUPLICATE, GROW_RAY -> {
                         // Event-driven / kit / instant cards handled in RoundsGame
                     }
                     case PYROMANCER -> {
@@ -965,6 +983,10 @@ public enum RoundsPerk {
                     }
                     case DECOY_CLONE -> decoyClones += 1;
                     case GRAVITY_WELL -> gravityWells += 2;
+                    case ANT -> {
+                        antCap = true;
+                        scale /= 3.0;
+                    }
                     case PEARLBOUND -> {
                         pearlbound = true;
                         noMovement = true;
@@ -1147,7 +1169,7 @@ public enum RoundsPerk {
                 doubleJump, ghostVeils, zeroDmgPearls, swapperOrbs,
                 thorsHammerStacks, giantSwordStacks, bouncyBalls, bouncyPlayer,
                 icy, lastBreath,
-                flatReachBonus, glassTitanCap, noMovement, noJump, zeroFallDamage,
+                flatReachBonus, glassTitanCap, antCap, noMovement, noJump, zeroFallDamage,
                 berserkersDebt, juggernautTurret, onePunchMan, skybound,
                 blindFury, timeBomb, pearlbound, weepingAngel, gravityFlip,
                 pyromancer, gustKnockerDur, decoyClones, gravityWells

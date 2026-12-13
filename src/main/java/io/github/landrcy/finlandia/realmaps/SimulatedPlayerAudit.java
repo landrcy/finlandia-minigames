@@ -3776,7 +3776,7 @@ public final class SimulatedPlayerAudit {
                             && rg.hasActiveIcy(simPlayer.getUUID())
                             && rg.hasShrinkKnockback(simPlayer.getUUID())
                             && Math.abs(shrinkScale - 0.50) < 0.02
-                            && Math.abs(simPlayer.getMaxHealth() - 10.0f) < 0.05f
+                            && Math.abs(simPlayer.getMaxHealth() - 5.0f) < 0.05f
                             && hasSniperBow
                             && simPlayer.getInventory().countItem(Items.ARROW) == 3
                             && lavaImmuneOk
@@ -3979,10 +3979,21 @@ public final class SimulatedPlayerAudit {
                     boolean lb2xSaved = !rg.onAllowDeath(simPlayer, rLvl.damageSources().generic(), 99.0f)
                             && Math.abs(simPlayer.getHealth() - 2.0f) < 0.05f
                             && duelist.lastBreathCooldownTicks == 80;
+                    // 7i. Live-verify v5.8.20 Shrink Ray (-50% HP + 0.5x scale) & Ant (3x smaller + 1 heart)!
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.SHRINK_RAY, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean shrinkHalfHpOk = Math.abs(simPlayer.getMaxHealth() - 10.0f) < 0.05f
+                            && Math.abs(simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE) - 0.50) < 0.01;
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.ANT, 1);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    boolean antOk = Math.abs(simPlayer.getMaxHealth() - 2.0f) < 0.05f
+                            && Math.abs(simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE) - (1.0 / 3.0)) < 0.01;
                     boolean perkStackingOk = gustKbLvl == 3 && gustDur == 6
                             && maceWbLvl == 2 && maceDur == 4
                             && bowPowLvl == 1
-                            && lb2xSaved;
+                            && lb2xSaved && shrinkHalfHpOk && antOk;
 
                     boolean superRares10Ok = pearlboundOk && glassTitanOk && berserkersDebtOk
                             && juggernautOk && gravityFlipOk && angelBombBlindSkyOk && onePunchOk && noSwapSwordDmgOk && pack4PerksOk && perkStackingOk;

@@ -23,14 +23,14 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas49ActiveAnd25VaultedPerksWith10SuperRares() {
-        assertEquals(74, RoundsPerk.values().length);
+    void deckHas51ActiveAnd25VaultedPerksWith10SuperRares() {
+        assertEquals(76, RoundsPerk.values().length);
         List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(47, active2p.size(), "Exactly 47 active upgrades should be enabled in 2P duels (37 regular + 10 Super Rare)");
-        assertEquals(49, activeFfa.size(), "Exactly 49 active upgrades should be enabled in 3+P FFA (39 regular + 10 Super Rare)");
+        assertEquals(49, active2p.size(), "Exactly 49 active upgrades should be enabled in 2P duels (39 regular + 10 Super Rare)");
+        assertEquals(51, activeFfa.size(), "Exactly 51 active upgrades should be enabled in 3+P FFA (41 regular + 10 Super Rare)");
         assertEquals(10, superRares.size(), "Exactly 10 Super Rare cursed upgrades should exist");
         assertEquals(25, vaulted.size(), "All 25 legacy upgrades should be vaulted");
         assertFalse(active2p.contains(RoundsPerk.RAGE_QUIT), "Rage Quit is FFA-only (3+ players)");
@@ -160,14 +160,17 @@ class RoundsTest {
         // 26-35. Merged v5.8.7 upgrades
         assertTrue(RoundsPerk.computeStats(Map.of(RoundsPerk.ICY, 1), 100).icy());
         assertTrue(RoundsPerk.computeStats(Map.of(RoundsPerk.LAST_BREATH, 1), 100).lastBreath());
-        assertEquals(0.50, RoundsPerk.computeStats(Map.of(RoundsPerk.SHRINK_RAY, 1), 100).effectiveScale(), 1e-6);
+        var shrink = RoundsPerk.computeStats(Map.of(RoundsPerk.SHRINK_RAY, 1), 100);
+        assertEquals(0.50, shrink.effectiveScale(), 1e-6);
+        assertEquals(10.0, shrink.effectiveMaxHealth(), 1e-6);
         assertEquals(10.0, RoundsPerk.computeStats(Map.of(RoundsPerk.VAMPIRE_BITE, 1), 100).effectiveMaxHealth(), 1e-6);
         assertTrue(RoundsPerk.RAGE_QUIT.isFfaOnly());
+        assertTrue(RoundsPerk.VAMPIRE_KILLER.isFfaOnly());
         assertTrue(RoundsPerk.RANDOMIZE.isInstantCard());
         assertTrue(RoundsPerk.DUPLICATE.isInstantCard());
         assertFalse(RoundsPerk.SNIPER_SHOT.isInstantCard());
 
-        // 36-39. Pack 3 Void Synergy Upgrades (Pyromancer, Gust Knocker, Decoy Clone, Gravity Well)
+        // 36-41. Pack 3 Void Synergy & Size-Bending Upgrades (Pyromancer, Gust Knocker, Decoy Clone, Gravity Well, Ant, Grow Ray)
         var pyro = RoundsPerk.computeStats(Map.of(RoundsPerk.PYROMANCER, 1), 100);
         assertTrue(pyro.pyromancer());
         assertEquals(2, pyro.fireballs());
@@ -183,6 +186,11 @@ class RoundsTest {
 
         var gwell = RoundsPerk.computeStats(Map.of(RoundsPerk.GRAVITY_WELL, 1), 100);
         assertEquals(2, gwell.gravityWells());
+
+        var ant = RoundsPerk.computeStats(Map.of(RoundsPerk.ANT, 1), 100);
+        assertEquals(1.0 / 3.0, ant.effectiveScale(), 1e-5);
+        assertEquals(2.0, ant.effectiveMaxHealth(), 1e-6);
+        assertTrue(RoundsPerk.getActivePerks().contains(RoundsPerk.GROW_RAY));
 
         // 40-49. 10 Super Rare High-Risk / High-Reward Upgrades
         var pb = RoundsPerk.computeStats(Map.of(RoundsPerk.PEARLBOUND, 1), 100);

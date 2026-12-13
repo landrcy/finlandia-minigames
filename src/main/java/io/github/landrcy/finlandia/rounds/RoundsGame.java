@@ -250,6 +250,7 @@ public final class RoundsGame implements FinlandiaGame {
         public boolean onePunchUsed = false;
         public int onePunchesUsed = 0;
         public long onePunchHitTick = -100L;
+        public double bonusGrowScale = 0.0;
 
         DuelistState(UUID uuid, String name, int side) {
             this.uuid = uuid;
@@ -287,6 +288,7 @@ public final class RoundsGame implements FinlandiaGame {
             this.onePunchUsed = false;
             this.onePunchesUsed = 0;
             this.onePunchHitTick = -100L;
+            this.bonusGrowScale = 0.0;
         }
 
         public int totalPerkCount() {
@@ -3340,6 +3342,23 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
 
+        // Grow Ray: every hit (melee or projectile) makes the enemy grow +5% per stack for this point!
+        int growStacks = atkState.pickedPerks.getOrDefault(RoundsPerk.GROW_RAY, 0);
+        DuelistState growVicState = growStacks > 0 ? getDuelist(victim.getUUID()) : null;
+        if (growStacks > 0 && growVicState != null && !attacker.getUUID().equals(victim.getUUID()) && victim.isAlive()) {
+            growVicState.bonusGrowScale = Math.min(3.0, growVicState.bonusGrowScale + 0.05 * growStacks);
+            RoundsPerk.ComputedStats vicStatsNow = RoundsPerk.computeStats(growVicState.pickedPerks, settings.getPerkStrengthPercent());
+            double newScale = Math.min(4.0, vicStatsNow.effectiveScale() + growVicState.bonusGrowScale);
+            setAttr(victim, Attributes.SCALE, newScale);
+            syncPlayerAttributesAndDimensions(victim, level.getServer());
+            level.sendParticles(ParticleTypes.END_ROD, victim.getX(), victim.getY() + victim.getBbHeight() * 0.5, victim.getZ(), 8, 0.35, 0.45, 0.35, 0.06);
+            SoundHelper.play(victim, SoundEvents.PUFFER_FISH_BLOW_UP, 0.65f, 0.9f);
+            SoundHelper.play(attacker, SoundEvents.PUFFER_FISH_BLOW_UP, 0.55f, 1.25f);
+            int pct = (int) Math.round(newScale * 100.0);
+            SoundHelper.sendActionBar(victim,
+                    Component.literal("🎈 GROW RAY — You grew to " + pct + "% size!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+        }
+
         // Legacy Vampire lifesteal (melee)
         if (!isProjectile && atkStats.lifestealFraction() > 0.0) {
             float heal = (float) (dealtDamage * atkStats.lifestealFraction());
@@ -4581,7 +4600,7 @@ public final class RoundsGame implements FinlandiaGame {
                 if (sp != null) {
                     RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
                     applyPermanentEffects(sp, stats);
-                    double expectedScale = stats.effectiveScale();
+                    double expectedScale = Math.min(4.0, stats.effectiveScale() + d.bonusGrowScale);
                     if (Math.abs(sp.getScale() - expectedScale) > 0.01) {
                         setAttr(sp, Attributes.SCALE, expectedScale);
                         syncPlayerAttributesAndDimensions(sp, server);

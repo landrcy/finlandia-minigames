@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.8.19`)
+# • finlandia • Minigames Mod (`v5.8.20`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks, Always-Available Remove Upgrade Card & 49 Fully Stackable Upgrades including 39 Regular + 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks, Always-Available Remove Upgrade Card & 51 Fully Stackable Upgrades including 41 Regular + 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.18` → **`5.8.19`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.19` → **`5.8.20`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.20`
+- **ROUNDS — Shrink Ray Nerf + 2 New Size-Bending Upgrades (`51` Active Upgrades!) ([`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java), [`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  - **Shrink Ray**: Now also gives **`-50% Max HP`** alongside `50%` smaller body/hitbox and `3×` knockback taken.
+  - **Ant** *(New Equal-Odds Upgrade)*: Makes you **`3×` smaller** (`0.33×` scale & hitbox), but caps your Max HP at **`1 ❤` (`2.0` HP)**!
+  - **Grow Ray** *(New Equal-Odds Upgrade)*: Every hit you land on an enemy (melee or projectile) makes them grow **`+5%` bigger** (`+5% × stacks` when stacked!) for the rest of the point, live-syncing their inflated model & hitbox to all players!
 
 ## What's New in `v5.8.19`
 - **ROUNDS — Weeping Angel Rework & Vampire 1v1 Removal ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java))**:
