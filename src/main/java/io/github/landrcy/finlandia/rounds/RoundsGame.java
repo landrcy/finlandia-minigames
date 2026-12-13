@@ -244,6 +244,7 @@ public final class RoundsGame implements FinlandiaGame {
         public long lastBerserkerSwingTick = -100L;
         public long lastMachineShotTick = -100L;
         public boolean onePunchUsed = false;
+        public int onePunchesUsed = 0;
         public long onePunchHitTick = -100L;
 
         DuelistState(UUID uuid, String name, int side) {
@@ -280,6 +281,7 @@ public final class RoundsGame implements FinlandiaGame {
             this.lastBerserkerSwingTick = -100L;
             this.lastMachineShotTick = -100L;
             this.onePunchUsed = false;
+            this.onePunchesUsed = 0;
             this.onePunchHitTick = -100L;
         }
 
@@ -366,10 +368,11 @@ public final class RoundsGame implements FinlandiaGame {
         final int ownerSide;
         final double dirX;
         final double dirZ;
+        final int stacks;
         int ticksRemaining;
         int ageTicks;
 
-        TrackedDecoy(ArmorStand entity, UUID ownerId, String ownerName, int ownerSide, double dirX, double dirZ, int ticksRemaining) {
+        TrackedDecoy(ArmorStand entity, UUID ownerId, String ownerName, int ownerSide, double dirX, double dirZ, int ticksRemaining, int stacks) {
             this.entity = entity;
             this.ownerId = ownerId;
             this.ownerName = ownerName;
@@ -377,19 +380,22 @@ public final class RoundsGame implements FinlandiaGame {
             this.dirX = dirX;
             this.dirZ = dirZ;
             this.ticksRemaining = ticksRemaining;
+            this.stacks = Math.max(1, stacks);
         }
     }
 
     private static final class TrackedGravityWell {
         final Vec3 center;
         final UUID ownerId;
+        final int stacks;
         int ticksRemaining;
         int ageTicks;
 
-        TrackedGravityWell(Vec3 center, UUID ownerId, int ticksRemaining) {
+        TrackedGravityWell(Vec3 center, UUID ownerId, int ticksRemaining, int stacks) {
             this.center = center;
             this.ownerId = ownerId;
             this.ticksRemaining = ticksRemaining;
+            this.stacks = Math.max(1, stacks);
         }
     }
 
@@ -426,7 +432,25 @@ public final class RoundsGame implements FinlandiaGame {
     private UUID rageExploderId = null;
 
     private boolean has(DuelistState d, RoundsPerk perk) {
-        return d != null && d.pickedPerks.getOrDefault(perk, 0) > 0;
+        return stacksOf(d, perk) > 0;
+    }
+
+    private int stacksOf(DuelistState d, RoundsPerk perk) {
+        return d == null ? 0 : d.pickedPerks.getOrDefault(perk, 0);
+    }
+
+    private static String romanNumeral(int level) {
+        return switch (level) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            case 4 -> "IV";
+            case 5 -> "V";
+            case 6 -> "VI";
+            case 7 -> "VII";
+            case 8 -> "VIII";
+            default -> String.valueOf(level);
+        };
     }
 
     public boolean hasActiveIcy(UUID playerId) {
@@ -490,8 +514,12 @@ public final class RoundsGame implements FinlandiaGame {
             chargeBerserkersDebtSwing(player, d, level);
             if (state != State.FIGHTING || d.eliminatedThisPoint) return;
         }
-        if (has(d, RoundsPerk.ONE_PUNCH_MAN) && !d.onePunchUsed && d.onePunchHitTick != tickCount) {
-            d.onePunchUsed = true;
+        int opmStacks = stacksOf(d, RoundsPerk.ONE_PUNCH_MAN);
+        if (opmStacks > 0 && d.onePunchesUsed < opmStacks && d.onePunchHitTick != tickCount) {
+            d.onePunchesUsed++;
+            if (d.onePunchesUsed >= opmStacks) {
+                d.onePunchUsed = true;
+            }
             Vec3 cur = player.getDeltaMovement();
             player.setDeltaMovement(cur.x * 1.4, 2.45, cur.z * 1.4);
             player.syncVelocity = true;
@@ -590,15 +618,17 @@ public final class RoundsGame implements FinlandiaGame {
 
     private InteractionResult launchPearlboundPearl(ServerPlayer player, InteractionHand hand) {
         DuelistState d = getDuelist(player.getUUID());
-        if (d == null || d.eliminatedThisPoint || !has(d, RoundsPerk.PEARLBOUND)) {
+        int pbStacks = stacksOf(d, RoundsPerk.PEARLBOUND);
+        if (d == null || d.eliminatedThisPoint || pbStacks <= 0) {
             return InteractionResult.PASS;
         }
-        if (tickCount - d.lastPearlboundTick < PEARLBOUND_COOLDOWN_TICKS) {
+        int cd = Math.max(6, PEARLBOUND_COOLDOWN_TICKS - 5 * (pbStacks - 1));
+        if (tickCount - d.lastPearlboundTick < cd) {
             return InteractionResult.FAIL;
         }
         d.lastPearlboundTick = tickCount;
         ItemStack held = player.getItemInHand(hand);
-        player.getCooldowns().addCooldown(held, PEARLBOUND_COOLDOWN_TICKS);
+        player.getCooldowns().addCooldown(held, cd);
         ServerLevel level = player.level();
         ThrownEnderpearl pearl = new ThrownEnderpearl(level, player, new ItemStack(Items.ENDER_PEARL));
         pearl.setPos(player.getX(), player.getEyeY() - 0.1, player.getZ());
@@ -611,19 +641,21 @@ public final class RoundsGame implements FinlandiaGame {
 
     private InteractionResult fireMachineBow(ServerPlayer player, InteractionHand hand) {
         DuelistState d = getDuelist(player.getUUID());
-        if (d == null || d.eliminatedThisPoint || !has(d, RoundsPerk.JUGGERNAUT_TURRET)) {
+        int jugStacks = stacksOf(d, RoundsPerk.JUGGERNAUT_TURRET);
+        if (d == null || d.eliminatedThisPoint || jugStacks <= 0) {
             return InteractionResult.PASS;
         }
-        if (tickCount - d.lastMachineShotTick < MACHINE_BOW_COOLDOWN_TICKS) {
+        int cd = Math.max(2, MACHINE_BOW_COOLDOWN_TICKS - 2 * (jugStacks - 1));
+        if (tickCount - d.lastMachineShotTick < cd) {
             return InteractionResult.FAIL;
         }
         d.lastMachineShotTick = tickCount;
         ItemStack held = player.getItemInHand(hand);
-        player.getCooldowns().addCooldown(held, MACHINE_BOW_COOLDOWN_TICKS);
+        player.getCooldowns().addCooldown(held, cd);
         ServerLevel level = player.level();
         Arrow arrow = new Arrow(level, player, new ItemStack(Items.ARROW), held);
         arrow.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
-        arrow.setBaseDamage(2.0);
+        arrow.setBaseDamage(2.0 + 0.5 * (jugStacks - 1));
         arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 2.65f, 1.5f);
         level.addFreshEntity(arrow);
         SoundHelper.play(player, SoundEvents.ARROW_SHOOT, 0.7f, 1.35f);
@@ -1062,10 +1094,12 @@ public final class RoundsGame implements FinlandiaGame {
         held.shrink(1);
         player.containerMenu.broadcastChanges();
 
+        int decoyStacks = Math.max(1, stacksOf(d, RoundsPerk.DECOY_CLONE));
         ServerLevel level = player.level();
-        // Turn caster invisible for 1.5s!
-        d.ghostTicksRemaining = Math.max(d.ghostTicksRemaining, DECOY_INVIS_TICKS);
-        player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, DECOY_INVIS_TICKS, 0, true, false, true));
+        // Turn caster invisible for 1.5s (+0.75s per extra stack)!
+        int invisTicks = DECOY_INVIS_TICKS + 15 * (decoyStacks - 1);
+        d.ghostTicksRemaining = Math.max(d.ghostTicksRemaining, invisTicks);
+        player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, invisTicks, 0, true, false, true));
 
         ArmorStand stand = EntityTypes.ARMOR_STAND.create(level, EntitySpawnReason.TRIGGERED);
         if (stand != null) {
@@ -1101,14 +1135,15 @@ public final class RoundsGame implements FinlandiaGame {
             double hLen = Math.hypot(look.x, look.z);
             double dx = hLen > 1e-4 ? look.x / hLen : 0.0;
             double dz = hLen > 1e-4 ? look.z / hLen : 1.0;
-            activeDecoys.add(new TrackedDecoy(stand, player.getUUID(), d.name, d.side, dx, dz, DECOY_DURATION_TICKS));
+            activeDecoys.add(new TrackedDecoy(stand, player.getUUID(), d.name, d.side, dx, dz, DECOY_DURATION_TICKS, decoyStacks));
         }
 
         level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(), 18, 0.35, 0.5, 0.35, 0.08);
         level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(), 10, 0.3, 0.5, 0.3, 0.05);
         SoundHelper.play(player, SoundEvents.ILLUSIONER_MIRROR_MOVE, 0.9f, 1.25f);
+        String invisSec = String.format(java.util.Locale.US, "%.2g", invisTicks / 20.0);
         SoundHelper.sendActionBar(player,
-                Component.literal("🪞 DECOY DEPLOYED! (1.5s Invis • Explodes if hit!)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                Component.literal("🪞 DECOY DEPLOYED! (" + invisSec + "s Invis • Explodes if hit!)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         return InteractionResult.SUCCESS;
     }
 
@@ -1128,21 +1163,24 @@ public final class RoundsGame implements FinlandiaGame {
                 ? level.damageSources().explosion(owner, owner)
                 : level.damageSources().explosion(null);
 
+        double blastRadius = 4.8 + 0.6 * (decoy.stacks - 1);
+        double baseDmg = 7.0 + 3.0 * (decoy.stacks - 1);
+        double baseKb = 0.95 + 0.25 * (decoy.stacks - 1);
         for (DuelistState d : activeDuelists()) {
             if (d.eliminatedThisPoint || d.phoenixRebirthing || d.uuid.equals(decoy.ownerId)) continue;
             if (server == null) continue;
             ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
             if (sp == null || sp.hasDisconnected()) continue;
             double dist = sp.position().add(0, 0.9, 0).distanceTo(pos);
-            if (dist <= 4.8) {
-                double falloff = Math.max(0.45, 1.0 - (dist / 6.0));
-                float dmg = (float) (7.0 * falloff);
+            if (dist <= blastRadius) {
+                double falloff = Math.max(0.45, 1.0 - (dist / (blastRadius + 1.2)));
+                float dmg = (float) (baseDmg * falloff);
                 Vec3 away = sp.position().subtract(pos);
                 double hLen = Math.hypot(away.x, away.z);
                 double nx = hLen > 1e-4 ? away.x / hLen : 0.0;
                 double nz = hLen > 1e-4 ? away.z / hLen : 0.0;
                 double kbMult = getIncomingKnockbackMultiplier(sp.getUUID());
-                sp.setDeltaMovement(nx * 0.95 * falloff * kbMult, 0.56 * falloff, nz * 0.95 * falloff * kbMult);
+                sp.setDeltaMovement(nx * baseKb * falloff * kbMult, (0.56 + 0.10 * (decoy.stacks - 1)) * falloff, nz * baseKb * falloff * kbMult);
                 sp.syncVelocity = true;
                 if (sp.connection != null) {
                     sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
@@ -1222,6 +1260,7 @@ public final class RoundsGame implements FinlandiaGame {
 
         ServerLevel level = player.level();
         UUID ownerId = player.getUUID();
+        int wellStacks = Math.max(1, stacksOf(getDuelist(ownerId), RoundsPerk.GRAVITY_WELL));
         Snowball orb = new Snowball(level, player, new ItemStack(Items.DRAGON_BREATH)) {
             private int flightTicks = 0;
 
@@ -1234,7 +1273,7 @@ public final class RoundsGame implements FinlandiaGame {
                             this.getX(), this.getY(), this.getZ(), 4, 0.12, 0.12, 0.12, 0.08);
                     // Auto-bloom mid-air after 22 ticks so you can open a Black Hole right over the void!
                     if (flightTicks >= 22) {
-                        spawnGravityWell((ServerLevel) this.level(), this.position(), ownerId);
+                        spawnGravityWell((ServerLevel) this.level(), this.position(), ownerId, wellStacks);
                         this.discard();
                     }
                 }
@@ -1246,7 +1285,7 @@ public final class RoundsGame implements FinlandiaGame {
                     if (hitResult instanceof EntityHitResult ehr && ehr.getEntity().getUUID().equals(ownerId)) {
                         return;
                     }
-                    spawnGravityWell((ServerLevel) this.level(), hitResult.getLocation(), ownerId);
+                    spawnGravityWell((ServerLevel) this.level(), hitResult.getLocation(), ownerId, wellStacks);
                     this.discard();
                     return;
                 }
@@ -1262,9 +1301,10 @@ public final class RoundsGame implements FinlandiaGame {
         return InteractionResult.SUCCESS;
     }
 
-    private void spawnGravityWell(ServerLevel level, Vec3 center, UUID ownerId) {
+    private void spawnGravityWell(ServerLevel level, Vec3 center, UUID ownerId, int stacks) {
         if (state != State.FIGHTING) return;
-        activeGravityWells.add(new TrackedGravityWell(center, ownerId, GRAVITY_WELL_DURATION_TICKS));
+        int dur = GRAVITY_WELL_DURATION_TICKS + 20 * (Math.max(1, stacks) - 1);
+        activeGravityWells.add(new TrackedGravityWell(center, ownerId, dur, stacks));
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, center.x, center.y + 0.5, center.z, 35, 0.8, 0.8, 0.8, 0.25);
         level.sendParticles(ParticleTypes.SQUID_INK, center.x, center.y + 0.5, center.z, 16, 0.4, 0.4, 0.4, 0.08);
         level.playSound(null, center.x, center.y, center.z, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.PLAYERS, 1.1f, 0.55f);
@@ -1301,21 +1341,23 @@ public final class RoundsGame implements FinlandiaGame {
                 level.playSound(null, well.center.x, well.center.y, well.center.z, SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.7f, 0.55f);
             }
 
-            // Pull all enemy duelists within GRAVITY_WELL_RADIUS inward!
+            // Pull all enemy duelists within scaled Gravity Well radius inward!
+            double radius = GRAVITY_WELL_RADIUS + 1.5 * (well.stacks - 1);
+            double pullMult = 1.0 + 0.25 * (well.stacks - 1);
             for (DuelistState d : activeDuelists()) {
                 if (d.eliminatedThisPoint || d.phoenixRebirthing || d.uuid.equals(well.ownerId)) continue;
                 ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
                 if (sp == null || sp.hasDisconnected()) continue;
                 Vec3 toCore = well.center.add(0.0, 0.35, 0.0).subtract(sp.position());
                 double dist = toCore.length();
-                if (dist > 0.35 && dist <= GRAVITY_WELL_RADIUS) {
+                if (dist > 0.35 && dist <= radius) {
                     RoundsPerk.ComputedStats vicStats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
                     if (vicStats.knockbackResistance() >= 0.99 || vicStats.noMovement()) {
                         continue; // 100% KB-immune / rooted targets resist the vortex
                     }
-                    double strength = (0.12 + 0.08 * (1.0 - dist / GRAVITY_WELL_RADIUS)) * (1.0 - vicStats.knockbackResistance() * 0.65);
+                    double strength = (0.12 + 0.08 * (1.0 - dist / radius)) * pullMult * (1.0 - vicStats.knockbackResistance() * 0.65);
                     Vec3 dir = toCore.normalize();
-                    double pullY = Math.max(-0.10, Math.min(0.14, dir.y * strength + (sp.onGround() ? 0.045 : 0.0)));
+                    double pullY = Math.max(-0.10, Math.min(0.16, dir.y * strength + (sp.onGround() ? 0.045 : 0.0)));
                     Vec3 cur = sp.getDeltaMovement();
                     sp.setDeltaMovement(cur.x * 0.84 + dir.x * strength, cur.y * 0.88 + pullY, cur.z * 0.84 + dir.z * strength);
                     sp.syncVelocity = true;
@@ -1409,13 +1451,18 @@ public final class RoundsGame implements FinlandiaGame {
         held.shrink(1);
         player.containerMenu.broadcastChanges();
 
-        d.ghostTicksRemaining = GHOST_DURATION_TICKS;
-        player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, GHOST_DURATION_TICKS, 0, true, false, true));
-        player.addEffect(new MobEffectInstance(MobEffects.SPEED, GHOST_DURATION_TICKS, 1, true, false, true));
+        int ghostStacks = Math.max(1, stacksOf(d, RoundsPerk.GHOST));
+        int durTicks = GHOST_DURATION_TICKS + 30 * (ghostStacks - 1);
+        int speedAmp = Math.min(3, ghostStacks); // 1x = Speed II, 2x = Speed III, 3x = Speed IV
+        d.ghostTicksRemaining = durTicks;
+        player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, durTicks, 0, true, false, true));
+        player.addEffect(new MobEffectInstance(MobEffects.SPEED, durTicks, speedAmp, true, false, true));
         ServerLevel level = player.level();
         level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(), 18, 0.35, 0.5, 0.35, 0.08);
         SoundHelper.play(player, SoundEvents.PHANTOM_FLAP, 0.9f, 1.35f);
-        SoundHelper.sendActionBar(player, Component.literal("👻 GHOST VEIL! (4s Invis + Speed II)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        String durSec = String.format(java.util.Locale.US, "%.2g", durTicks / 20.0);
+        SoundHelper.sendActionBar(player,
+                Component.literal("👻 GHOST VEIL! (" + durSec + "s Invis + Speed " + romanNumeral(speedAmp + 1) + ")").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         return InteractionResult.SUCCESS;
     }
 
@@ -2203,15 +2250,16 @@ public final class RoundsGame implements FinlandiaGame {
         ItemStack sword = makeUnbreakable(swordItem, 1);
         int totalSharp = stats.swordUpgradeStacks() + stats.swordSharpnessBonus();
         if (stats.berserkersDebt()) {
-            totalSharp = Math.max(5, totalSharp);
+            int debtStacks = Math.max(1, stacksOf(d, RoundsPerk.BERSERKERS_DEBT));
+            totalSharp = Math.max(5 + (debtStacks - 1), totalSharp);
             sword.set(DataComponents.CUSTOM_NAME,
                     Component.literal("✦ Blood-Debt Blade ✦").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)));
         }
         if (totalSharp > 0) {
-            enchant(level, sword, Enchantments.SHARPNESS, Math.min(5, totalSharp));
+            enchant(level, sword, Enchantments.SHARPNESS, Math.min(8, totalSharp));
         }
         if (stats.swordKnockbackStacks() > 0) {
-            enchant(level, sword, Enchantments.KNOCKBACK, Math.min(4, stats.swordKnockbackStacks()));
+            enchant(level, sword, Enchantments.KNOCKBACK, Math.min(6, stats.swordKnockbackStacks()));
         }
         if (stats.swordFireAspect()) {
             enchant(level, sword, Enchantments.FIRE_ASPECT, 2);
@@ -2232,50 +2280,63 @@ public final class RoundsGame implements FinlandiaGame {
 
         int slot = 1;
 
-        // 3. Old Faithful: Pre-loaded Crossbow(s) ready to fire at spawn!
-        for (int i = 0; i < Math.min(4, stats.loadedCrossbows()); i++) {
+        // 3. Old Faithful: Pre-loaded Crossbow(s) — stacking upgrades Quick Charge & Piercing!
+        int faithfulStacks = stats.loadedCrossbows();
+        for (int i = 0; i < Math.min(4, faithfulStacks); i++) {
             ItemStack crossbow = makeUnbreakable(Items.CROSSBOW, 1);
             crossbow.set(DataComponents.CUSTOM_NAME,
                     Component.literal("Old Faithful").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+            if (faithfulStacks >= 2) {
+                enchant(level, crossbow, Enchantments.QUICK_CHARGE, Math.min(3, faithfulStacks - 1));
+                enchant(level, crossbow, Enchantments.PIERCING, Math.min(4, faithfulStacks - 1));
+            }
             crossbow.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.ofNonEmpty(List.of(new ItemStack(Items.ARROW, 1))));
             slot = giveNextSlot(player, slot, crossbow);
         }
 
-        // 4. Dash: 1-use Lunge III Netherite Spear (uses ZERO hunger!)
-        for (int i = 0; i < Math.min(3, stats.dashSpears()); i++) {
+        // 4. Dash: 1-use Lunge Netherite Spear(s) — stacking boosts Lunge III -> IV -> V!
+        int dashStacks = stats.dashSpears();
+        int lungeLevel = Math.min(5, 2 + dashStacks);
+        for (int i = 0; i < Math.min(3, dashStacks); i++) {
             ItemStack spear = new ItemStack(Items.NETHERITE_SPEAR, 1);
             spear.set(DataComponents.CUSTOM_NAME,
                     Component.literal("Dash Spear").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
             spear.set(DataComponents.MAX_DAMAGE, 1);
             spear.set(DataComponents.DAMAGE, 0);
-            enchant(level, spear, Enchantments.LUNGE, 3);
+            enchant(level, spear, Enchantments.LUNGE, lungeLevel);
             spear.set(DataComponents.LORE, new ItemLore(List.of(
-                    Component.literal("1-use Lunge III dash • Uses zero hunger!")
+                    Component.literal("1-use Lunge " + romanNumeral(lungeLevel) + " dash • Uses zero hunger!")
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
             )));
             slot = giveNextSlot(player, slot, spear);
         }
 
-        // 5. THE MACE: 2-durability Wind Burst I Mace!
+        // 5. THE MACE: 2-durability/stack Wind Burst Mace — stacking upgrades Wind Burst I -> II -> III (+ Density)!
         if (stats.theMaceDurability() > 0) {
+            int maceStacks = Math.max(1, stacksOf(d, RoundsPerk.THE_MACE));
+            int windBurstLvl = Math.min(3, maceStacks);
             ItemStack mace = new ItemStack(Items.MACE, 1);
             mace.set(DataComponents.CUSTOM_NAME,
                     Component.literal("THE MACE").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)));
             mace.set(DataComponents.MAX_DAMAGE, stats.theMaceDurability());
             mace.set(DataComponents.DAMAGE, 0);
-            enchant(level, mace, Enchantments.WIND_BURST, 1);
+            enchant(level, mace, Enchantments.WIND_BURST, windBurstLvl);
+            if (maceStacks >= 4) {
+                enchant(level, mace, Enchantments.DENSITY, Math.min(5, maceStacks - 3));
+            }
             mace.set(DataComponents.LORE, new ItemLore(List.of(
-                    Component.literal(stats.theMaceDurability() + "-use Wind Burst I smasher")
+                    Component.literal(stats.theMaceDurability() + "-use Wind Burst " + romanNumeral(windBurstLvl) + " smasher")
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
             )));
             slot = giveNextSlot(player, slot, mace);
         }
 
-        // 6. Sharp Shooter (Bow + 2 Arrows) or legacy vaulted bow perks
+        // 6. Sharp Shooter (Bow + 2 Arrows/stack — stacking upgrades Power I -> II -> III!) or legacy vaulted bow perks
         if (stats.sharpShooterStacks() > 0 || stats.bowPowerStacks() > 0 || stats.bowFlame() || stats.bonusArrows() > 0) {
             ItemStack bow = makeUnbreakable(Items.BOW, 1);
-            if (stats.bowPowerStacks() > 0) {
-                enchant(level, bow, Enchantments.POWER, Math.min(5, stats.bowPowerStacks()));
+            int totalBowPower = stats.bowPowerStacks() + Math.max(0, stats.sharpShooterStacks() - 1);
+            if (totalBowPower > 0) {
+                enchant(level, bow, Enchantments.POWER, Math.min(6, totalBowPower));
             }
             if (stats.bowFlame()) {
                 enchant(level, bow, Enchantments.FLAME, 1);
@@ -2304,7 +2365,7 @@ public final class RoundsGame implements FinlandiaGame {
             slot = giveNextSlot(player, slot, makeUnbreakable(Items.WOODEN_AXE, 1));
         }
 
-        // 8. Offhand Shield: vaulted Aegis Shield (unbreakable) OR Protector (3-durability shield, 1 dur/hit!)
+        // 8. Offhand Shield: vaulted Aegis Shield (unbreakable) OR Protector (3-durability/stack shield, 1 dur/hit!)
         if (stats.shieldStacks() > 0) {
             player.setItemSlot(EquipmentSlot.OFFHAND, makeUnbreakable(Items.SHIELD, 1));
         } else if (stats.protectorShieldDurability() > 0) {
@@ -2341,29 +2402,35 @@ public final class RoundsGame implements FinlandiaGame {
             slot = giveNextSlot(player, slot, tnt);
         }
         if (stats.ghostVeils() > 0) {
+            int ghostStacks = Math.max(1, stacksOf(d, RoundsPerk.GHOST));
+            int gDur = GHOST_DURATION_TICKS + 30 * (ghostStacks - 1);
+            int gSpd = Math.min(4, ghostStacks + 1);
             ItemStack veil = HubItems.tagged(
                     Items.PHANTOM_MEMBRANE,
                     ITEM_GHOST_VEIL,
                     Component.literal("Ghost Veil").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
-                    List.of(Component.literal("Right-click: 4s Invis (hides armor!) + Speed II • Breaks on attack")
+                    List.of(Component.literal("Right-click: " + String.format(java.util.Locale.US, "%.2g", gDur / 20.0)
+                                    + "s Invis + Speed " + romanNumeral(gSpd) + " • Breaks on attack")
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
             );
             veil.setCount(Math.min(8, stats.ghostVeils()));
             slot = giveNextSlot(player, slot, veil);
         }
         if (stats.gustKnockerDurability() > 0) {
+            int gustStacks = Math.max(1, stacksOf(d, RoundsPerk.GUST_KNOCKER));
+            int kbLevel = Math.min(6, 1 + gustStacks); // 1x = Knockback II, 2x = Knockback III, 3x = Knockback IV!
             ItemStack stick = HubItems.tagged(
                     Items.STICK,
                     ITEM_GUST_KNOCKER,
                     Component.literal("Gust Knocker").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
-                    List.of(Component.literal(stats.gustKnockerDurability() + "-use Knockback II Stick")
+                    List.of(Component.literal(stats.gustKnockerDurability() + "-use Knockback " + romanNumeral(kbLevel) + " Stick")
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
             );
             stick.set(DataComponents.MAX_STACK_SIZE, 1);
             stick.set(DataComponents.MAX_DAMAGE, stats.gustKnockerDurability());
             stick.set(DataComponents.DAMAGE, 0);
             stick.set(DataComponents.WEAPON, new Weapon(1));
-            enchant(level, stick, Enchantments.KNOCKBACK, 2);
+            enchant(level, stick, Enchantments.KNOCKBACK, kbLevel);
             slot = giveNextSlot(player, slot, stick);
         }
         if (stats.swapperOrbs() > 0) {
@@ -2383,7 +2450,7 @@ public final class RoundsGame implements FinlandiaGame {
                     Items.AMETHYST_SHARD,
                     ITEM_DECOY_ORB,
                     Component.literal("Mirror Orb").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
-                    List.of(Component.literal("Right-click: 1.5s Invis + sprinting clone (EXPLODES if enemy hits it!)")
+                    List.of(Component.literal("Right-click: Invis + sprinting clone (EXPLODES if enemy hits it!)")
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
             );
             decoyOrb.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -2395,7 +2462,7 @@ public final class RoundsGame implements FinlandiaGame {
                     Items.DRAGON_BREATH,
                     ITEM_GRAVITY_WELL,
                     Component.literal("Gravity Well").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_PURPLE).withBold(true)),
-                    List.of(Component.literal("Throw to open a 3s Black Hole sucking enemies inward!")
+                    List.of(Component.literal("Throw to open a Black Hole sucking enemies inward!")
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
             );
             vortex.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -2448,7 +2515,8 @@ public final class RoundsGame implements FinlandiaGame {
             slot = giveNextSlot(player, slot, water);
         }
         if (stats.icy()) {
-            ItemStack ice = new ItemStack(Items.ICE, 12);
+            int iceCount = Math.min(64, 12 * Math.max(1, stacksOf(d, RoundsPerk.ICY)));
+            ItemStack ice = new ItemStack(Items.ICE, iceCount);
             ice.set(DataComponents.CUSTOM_NAME,
                     Component.literal("Ice Block").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)));
             slot = giveNextSlot(player, slot, ice);
@@ -2673,8 +2741,9 @@ public final class RoundsGame implements FinlandiaGame {
             return amount;
         }
         float effectiveAmount = amount;
-        if (source.is(DamageTypeTags.IS_FIRE) && has(victimState, RoundsPerk.PYROMANCER)) {
-            effectiveAmount *= 2.0f; // Pyromancer curse: takes 2× fire & lava damage!
+        int pyroDefStacks = stacksOf(victimState, RoundsPerk.PYROMANCER);
+        if (source.is(DamageTypeTags.IS_FIRE) && pyroDefStacks > 0) {
+            effectiveAmount *= (1.0f + pyroDefStacks); // Pyromancer curse: 1x = 2×, 2x = 3× fire & lava damage!
         }
         Entity attackerEntity = source.getEntity();
         if (attackerEntity instanceof ServerPlayer attacker && !attacker.getUUID().equals(victim.getUUID())) {
@@ -2690,16 +2759,16 @@ public final class RoundsGame implements FinlandiaGame {
                     dmgMult *= (1.0 + 0.40 * rage * atkStats.rageBerserkerStacks());
                 }
                 if (!isProjectile && atkStats.pearlbound() && tickCount <= atkState.pearlboundBuffUntilTick) {
-                    dmgMult *= 1.20; // Pearlbound: +20% melee dmg for 2s after blinking!
+                    dmgMult *= (1.0 + 0.20 * Math.max(1, stacksOf(atkState, RoundsPerk.PEARLBOUND)));
                 }
                 if (!isProjectile && atkStats.weepingAngel() && !atkState.weepingFrozen) {
-                    dmgMult *= 1.50; // Weeping Angel: +50% melee dmg while unseen!
+                    dmgMult *= (1.0 + 0.50 * Math.max(1, stacksOf(atkState, RoundsPerk.WEEPING_ANGEL)));
                 }
                 if (atkStats.skybound() && !attacker.onGround()) {
-                    dmgMult *= 1.40; // Skybound: +40% dmg while airborne!
+                    dmgMult *= (1.0 + 0.40 * Math.max(1, stacksOf(atkState, RoundsPerk.SKYBOUND)));
                 }
                 if (isProjectile && atkStats.gravityFlip() && !attacker.onGround()) {
-                    dmgMult *= 1.60; // Gravity Flip: +60% ranged dmg while airborne!
+                    dmgMult *= (1.0 + 0.60 * Math.max(1, stacksOf(atkState, RoundsPerk.GRAVITY_FLIP)));
                 }
 
                 if (atkStats.critChance() > 0.0 && rng.nextDouble() < atkStats.critChance()) {
@@ -2748,12 +2817,16 @@ public final class RoundsGame implements FinlandiaGame {
                 if (atkState.eliminatedThisPoint && !atk.getUUID().equals(rageExploderId)) {
                     return false;
                 }
-                // ONE-PUNCH MAN: Bare fist deals 100 true damage (1-SHOT KILL!) with massive comic knockback — 1 punch per point!
+                // ONE-PUNCH MAN: Bare fist deals 100 true damage (1-SHOT KILL!) with massive comic knockback — 1 punch per stack!
                 boolean isDirectMelee = !(source.getDirectEntity() instanceof AbstractArrow);
-                if (isDirectMelee && !applyingExtraDamage && has(atkState, RoundsPerk.ONE_PUNCH_MAN)
+                int opmStacks = stacksOf(atkState, RoundsPerk.ONE_PUNCH_MAN);
+                if (isDirectMelee && !applyingExtraDamage && opmStacks > 0
                         && atk.getMainHandItem().isEmpty()) {
-                    if (!atkState.onePunchUsed) {
-                        atkState.onePunchUsed = true;
+                    if (atkState.onePunchesUsed < opmStacks) {
+                        atkState.onePunchesUsed++;
+                        if (atkState.onePunchesUsed >= opmStacks) {
+                            atkState.onePunchUsed = true;
+                        }
                         atkState.onePunchHitTick = tickCount;
                         ServerLevel level = victim.level();
                         Vec3 dir = victim.position().subtract(atk.position());
@@ -2905,9 +2978,10 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
 
-        // Pyromancer: melee hits set enemies on fire for 3 seconds!
+        // Pyromancer: melee hits set enemies on fire for 3s per stack!
         if (!isProjectile && atkStats.pyromancer() && victim.isAlive()) {
-            victim.igniteForSeconds(3.0f);
+            int pyroStacks = Math.max(1, stacksOf(atkState, RoundsPerk.PYROMANCER));
+            victim.igniteForSeconds(3.0f * pyroStacks);
             level.sendParticles(ParticleTypes.FLAME, victim.getX(), victim.getY() + 1.0, victim.getZ(), 10, 0.3, 0.4, 0.3, 0.06);
         }
 
@@ -3041,9 +3115,17 @@ public final class RoundsGame implements FinlandiaGame {
         }
     }
 
+    private int lastBreathCooldownFor(DuelistState d) {
+        int stacks = Math.max(1, stacksOf(d, RoundsPerk.LAST_BREATH));
+        return Math.max(40, LAST_BREATH_COOLDOWN_TICKS - 40 * (stacks - 1)); // 1x = 6s, 2x = 4s, 3x+ = 2s!
+    }
+
     private void triggerLastBreath(ServerPlayer player, DuelistState d) {
-        d.lastBreathCooldownTicks = LAST_BREATH_COOLDOWN_TICKS;
-        player.setHealth(Math.min(1.0f, player.getMaxHealth()));
+        int lbStacks = Math.max(1, stacksOf(d, RoundsPerk.LAST_BREATH));
+        int cdTicks = lastBreathCooldownFor(d);
+        d.lastBreathCooldownTicks = cdTicks;
+        float reviveHp = Math.min(player.getMaxHealth(), (float) lbStacks); // 1x = 1 HP (½ ❤), 2x = 2 HP (1 ❤), 3x = 3 HP!
+        player.setHealth(reviveHp);
         player.clearFire();
         player.fallDistance = 0.0;
         ServerLevel level = player.level();
@@ -3051,8 +3133,10 @@ public final class RoundsGame implements FinlandiaGame {
         level.sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.9, player.getZ(), 3, 0.25, 0.1, 0.25, 0.0);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.8f, 1.7f);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.2f, 0.9f);
+        int cdSec = Math.max(1, cdTicks / 20);
+        String heartsTxt = (lbStacks == 1) ? "½ ❤" : (lbStacks % 2 == 0 ? (lbStacks / 2) + " ❤" : (lbStacks / 2) + "½ ❤");
         SoundHelper.sendActionBar(player,
-                Component.literal("♥ LAST BREATH! You cling on at ½ ❤ — recharges in 6s").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                Component.literal("♥ LAST BREATH! You cling on at " + heartsTxt + " — recharges in " + cdSec + "s").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
         MinecraftServer server = level.getServer();
         if (server != null) {
             broadcast(server, Component.literal("♥ ").withStyle(ChatFormatting.RED)
@@ -3069,7 +3153,8 @@ public final class RoundsGame implements FinlandiaGame {
             return;
         }
         int cd = d.lastBreathCooldownTicks;
-        float progress = cd <= 0 ? 1.0f : Math.max(0.0f, Math.min(1.0f, 1.0f - (cd / (float) LAST_BREATH_COOLDOWN_TICKS)));
+        float maxCd = (float) lastBreathCooldownFor(d);
+        float progress = cd <= 0 ? 1.0f : Math.max(0.0f, Math.min(1.0f, 1.0f - (cd / maxCd)));
         int sec = cd <= 0 ? 0 : (cd + 19) / 20;
         player.connection.send(new ClientboundSetExperiencePacket(progress, 0, sec));
     }
@@ -3097,13 +3182,15 @@ public final class RoundsGame implements FinlandiaGame {
         DuelistState kd = getDuelist(killer.getUUID());
         if (kd == null || kd.eliminatedThisPoint) return;
         ServerLevel level = killer.level();
-        if (has(kd, RoundsPerk.VAMPIRE_KILLER)) {
-            killer.heal(4.0f);
-            killer.addEffect(new MobEffectInstance(MobEffects.SPEED, 60, 1, true, true, true));
+        int vampStacks = stacksOf(kd, RoundsPerk.VAMPIRE_KILLER);
+        if (vampStacks > 0) {
+            killer.heal(4.0f * vampStacks);
+            int spdAmp = Math.min(3, vampStacks); // 1x = Speed II, 2x = Speed III, 3x = Speed IV
+            killer.addEffect(new MobEffectInstance(MobEffects.SPEED, 60 * vampStacks, spdAmp, true, true, true));
             level.sendParticles(ParticleTypes.HEART, killer.getX(), killer.getY() + 1.6, killer.getZ(), 8, 0.35, 0.3, 0.35, 0.0);
             SoundHelper.play(killer, SoundEvents.PLAYER_LEVELUP, 0.5f, 1.6f);
             SoundHelper.sendActionBar(killer,
-                    Component.literal("🩸 Vampire feast! +2 ❤ & Speed II").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
+                    Component.literal("🩸 Vampire feast! +" + (2 * vampStacks) + " ❤ & Speed " + romanNumeral(spdAmp + 1)).withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
         }
         if (has(kd, RoundsPerk.TIME_BOMB)) {
             kd.timeBombTicks = Math.max(kd.timeBombTicks, TIME_BOMB_KILL_RESET_TICKS);
@@ -3117,12 +3204,14 @@ public final class RoundsGame implements FinlandiaGame {
     private void rageQuitExplosion(ServerPlayer victim, DuelistState d, MinecraftServer server, Vec3 pos) {
         ServerLevel level = resolveLevel(server);
         if (level == null) return;
+        int rqStacks = Math.max(1, stacksOf(d, RoundsPerk.RAGE_QUIT));
+        float power = Math.min(8.5f, 4.0f + 1.5f * (rqStacks - 1));
         broadcast(server, Component.literal("💥 ").withStyle(ChatFormatting.RED)
                 .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
                 .append(Component.literal(" RAGE QUIT!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
         rageExploderId = victim.getUUID();
         try {
-            level.explode(victim, pos.x, pos.y + 0.5, pos.z, 4.0f, Level.ExplosionInteraction.NONE);
+            level.explode(victim, pos.x, pos.y + 0.5, pos.z, power, Level.ExplosionInteraction.NONE);
         } finally {
             rageExploderId = null;
         }
@@ -3954,20 +4043,24 @@ public final class RoundsGame implements FinlandiaGame {
                         sp.getAbilities().flying = false;
                         sp.getAbilities().mayfly = false;
                         sp.onUpdateAbilities();
+                        int djStacks = Math.max(1, stacksOf(d, RoundsPerk.DOUBLE_JUMP));
+                        int djCd = Math.max(30, DOUBLE_JUMP_COOLDOWN_TICKS - 40 * (djStacks - 1)); // 1x = 5s, 2x = 3s, 3x+ = 1.5s!
+                        double djVy = Math.min(1.05, 0.74 + 0.10 * (djStacks - 1));
                         Vec3 look = sp.getLookAngle();
                         double hLen = Math.hypot(look.x, look.z);
-                        double hx = hLen > 1e-4 ? (look.x / hLen) * 0.48 : 0.0;
-                        double hz = hLen > 1e-4 ? (look.z / hLen) * 0.48 : 0.0;
-                        sp.setDeltaMovement(hx, 0.74, hz);
+                        double hx = hLen > 1e-4 ? (look.x / hLen) * (0.48 + 0.08 * (djStacks - 1)) : 0.0;
+                        double hz = hLen > 1e-4 ? (look.z / hLen) * (0.48 + 0.08 * (djStacks - 1)) : 0.0;
+                        sp.setDeltaMovement(hx, djVy, hz);
                         sp.fallDistance = 0.0;
                         sp.syncVelocity = true;
                         if (sp.connection != null) {
                             sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
                         }
-                        d.doubleJumpCooldownTicks = DOUBLE_JUMP_COOLDOWN_TICKS;
+                        d.doubleJumpCooldownTicks = djCd;
                         level.sendParticles(ParticleTypes.CLOUD, sp.getX(), sp.getY() + 0.1, sp.getZ(), 14, 0.3, 0.08, 0.3, 0.08);
                         SoundHelper.play(sp, SoundEvents.WIND_CHARGE_BURST.value(), 0.85f, 1.35f);
-                        SoundHelper.sendActionBar(sp, Component.literal("✦ DOUBLE JUMP! (5s cd)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                        String cdTxt = String.format(java.util.Locale.US, "%.2g", djCd / 20.0);
+                        SoundHelper.sendActionBar(sp, Component.literal("✦ DOUBLE JUMP! (" + cdTxt + "s cd)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
                     } else if (!sp.getAbilities().mayfly && !sp.isFallFlying()) {
                         sp.getAbilities().mayfly = true;
                         sp.onUpdateAbilities();
@@ -3979,7 +4072,9 @@ public final class RoundsGame implements FinlandiaGame {
                 double effectiveVy = Math.min(dy, sp.getDeltaMovement().y);
                 if (stats.bouncyPlayer()) {
                     if (d.wasAirborne && sp.onGround() && !sp.isShiftKeyDown() && d.lastTrackedVy < -0.18) {
-                        double bounceVy = Math.min(1.05, Math.max(0.54, Math.abs(d.lastTrackedVy) * 0.90));
+                        int bouncyStacks = Math.max(1, stacksOf(d, RoundsPerk.BOUNCY));
+                        double bounceMult = Math.min(1.35, 1.0 + 0.12 * (bouncyStacks - 1));
+                        double bounceVy = Math.min(1.25, Math.max(0.54, Math.abs(d.lastTrackedVy) * 0.90) * bounceMult);
                         Vec3 cur = sp.getDeltaMovement();
                         sp.setDeltaMovement(cur.x * 1.15, bounceVy, cur.z * 1.15);
                         sp.fallDistance = 0.0;

@@ -1,11 +1,28 @@
-# • finlandia • Minigames Mod (`v5.8.13`)
+# • finlandia • Minigames Mod (`v5.8.14`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 49 Active Upgrades including 39 Regular + 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **12 Active Minigames**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas: 18 Compact 1v1 Duel Maps including 6 Open-Void Knockback Arenas + 6 Larger 3+P FFA Maps, All Losers Draft Perks & 49 Fully Stackable Upgrades including 39 Regular + 10 SUPER RARE High-Risk/High-Reward Cursed Cards!)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.12` → **`5.8.13`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.8.13` → **`5.8.14`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.7.2` → `5.8.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.8.14`
+- **ROUNDS — Full Universal Perk Stacking Overhaul ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java))**:
+  - Every upgrade now scales its enchantments, cooldowns, durations, blast power, or charges when picked multiple times (or via **Duplicate**!):
+    - **Gust Knocker**: `1×` = **Knockback II** (3 dur), `2×` = **Knockback III** (6 dur), `3×` = **Knockback IV** (9 dur), up to **Knockback VI** (+ `-15%` KB taken per stack)!
+    - **THE MACE**: `1×` = **Wind Burst I** (2 dur), `2×` = **Wind Burst II** (4 dur), `3×` = **Wind Burst III** (6 dur), `4×+` adds **Density**!
+    - **Sharp Shooter**: `2×` = **Power I** Bow (+4 arrows), `3×` = **Power II** Bow (+6 arrows), up to **Power VI**!
+    - **Old Faithful**: `2×+` upgrades pre-loaded Crossbows with **Quick Charge** (`I–III`) & **Piercing** (`I–IV`)!
+    - **Dash**: `1×` = **Lunge III**, `2×` = **Lunge IV**, `3×+` = **Lunge V**!
+    - **Sharpened Swords & Berserker's Debt**: Sharpness cap raised from `V` → **`VIII`**!
+    - **Last Breath**: Cooldown drops **`6s → 4s → 2s`** and revive HP rises **`½ ❤ → 1 ❤ → 1½ ❤`**!
+    - **Double Jump**: Cooldown drops **`5s → 3s → 1.5s`** + higher mid-air launch!
+    - **Decoy Clone**: Longer caster invisibility (`+0.75s`/stack) + bigger blast damage (`+3.0`/stack), radius & knockback!
+    - **Gravity Well**: Longer Black Hole (`+1s`/stack), wider radius (`+1.5b`/stack), and `+25%` stronger pull per stack!
+    - **Pyromancer**: `+3s` melee burn duration per stack (`3s → 6s → 9s`), `+2` fireballs/stack, and scaled fire vulnerability (`2× → 3×`)!
+    - **Ghost**: Longer invis (`+1.5s`/stack) + higher Speed (`II → III → IV`)!
+    - **Icy, Bouncy, Vampire, Rage Quit & Super Rares**: `12×` Ice/stack, higher Bouncy jump, `+2 ❤` & higher Speed on Vampire kills, bigger Rage Quit blast, extra **One-Punch Man** punches (`1`/stack!), faster **Pearlbound** / **Machine Bow** cooldowns, and stacked unseen/airborne damage bonuses!
 
 ## What's New in `v5.8.13`
 - **ROUNDS — Last Breath Buff ([`RoundsGame`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java), [`RoundsPerk`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java))**:

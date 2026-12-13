@@ -3874,8 +3874,42 @@ public final class SimulatedPlayerAudit {
                             && Math.abs(simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE) - 0.15) < 0.02
                             && hasGustStick && decoySpawnedOk && vortexCount == 2;
 
+                    // 7h. Live-verify v5.8.14 perk stacking: 2x Gust Knocker -> KB III (6 dur), 2x THE MACE -> Wind Burst II (4 dur), 2x Sharp Shooter -> Power I Bow, 2x Last Breath -> 4s (80t) & 2 HP!
+                    duelist.pickedPerks.clear();
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.GUST_KNOCKER, 2);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.THE_MACE, 2);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.SHARP_SHOOTER, 2);
+                    duelist.pickedPerks.put(io.github.landrcy.finlandia.rounds.RoundsPerk.LAST_BREATH, 2);
+                    rg.equipDuelistForPoint(simPlayer, duelist, rLvl);
+                    var enchLookup = rLvl.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                    int gustKbLvl = 0, gustDur = 0, maceWbLvl = 0, maceDur = 0, bowPowLvl = 0;
+                    for (int s = 0; s < 36; s++) {
+                        ItemStack st = simPlayer.getInventory().getItem(s);
+                        String id = io.github.landrcy.finlandia.hub.HubItems.getItemId(st);
+                        if (io.github.landrcy.finlandia.rounds.RoundsGame.ITEM_GUST_KNOCKER.equals(id)) {
+                            gustDur = st.getMaxDamage();
+                            gustKbLvl = enchLookup.get(net.minecraft.world.item.enchantment.Enchantments.KNOCKBACK)
+                                    .map(h -> net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(h, st)).orElse(0);
+                        } else if (st.is(Items.MACE)) {
+                            maceDur = st.getMaxDamage();
+                            maceWbLvl = enchLookup.get(net.minecraft.world.item.enchantment.Enchantments.WIND_BURST)
+                                    .map(h -> net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(h, st)).orElse(0);
+                        } else if (st.is(Items.BOW)) {
+                            bowPowLvl = enchLookup.get(net.minecraft.world.item.enchantment.Enchantments.POWER)
+                                    .map(h -> net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(h, st)).orElse(0);
+                        }
+                    }
+                    duelist.lastBreathCooldownTicks = 0;
+                    boolean lb2xSaved = !rg.onAllowDeath(simPlayer, rLvl.damageSources().generic(), 99.0f)
+                            && Math.abs(simPlayer.getHealth() - 2.0f) < 0.05f
+                            && duelist.lastBreathCooldownTicks == 80;
+                    boolean perkStackingOk = gustKbLvl == 3 && gustDur == 6
+                            && maceWbLvl == 2 && maceDur == 4
+                            && bowPowLvl == 1
+                            && lb2xSaved;
+
                     boolean superRares10Ok = pearlboundOk && glassTitanOk && berserkersDebtOk
-                            && juggernautOk && gravityFlipOk && angelBombBlindSkyOk && onePunchOk && noSwapSwordDmgOk && pack4PerksOk;
+                            && juggernautOk && gravityFlipOk && angelBombBlindSkyOk && onePunchOk && noSwapSwordDmgOk && pack4PerksOk && perkStackingOk;
 
                     duelist.pickedPerks.clear();
                     duelist.pickedPerks.putAll(origPerksSnapshot);
