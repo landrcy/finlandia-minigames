@@ -352,6 +352,66 @@ public enum RoundsPerk {
             List.of("Launches a homing Spiny Blue Shell at the leading enemy!", "Curves around corners for 4 ❤ + massive sky-high blast!"),
             List.of()
     ),
+    BLOODLUST(
+            "bloodlust", "Bloodlust", false, Items.NETHER_WART,
+            "Stay aggressive, stay alive",
+            List.of("Every 3rd hit heals you 1.5 ❤ (3 HP)", "Also grants 2s of Speed I (stacks!)"),
+            List.of()
+    ),
+    SMOKE_BOMB(
+            "smoke_bomb", "Smoke Bomb", false, Items.FIREWORK_STAR,
+            "Vanish into a blinding fog",
+            List.of("+2 Smoke Bombs every point", "4s smoke cloud blinds enemies & gives YOU Speed II!"),
+            List.of()
+    ),
+    SPRING_BOOTS(
+            "spring_boots", "Spring Boots", false, Items.RABBIT_FOOT,
+            "Bounce sky-high on command",
+            List.of("Permanent Jump Boost II & +50% Safe Fall", "Right-click Spring Charm: Super-Leap skyward (4s cd)!"),
+            List.of()
+    ),
+    FIRECRACKER(
+            "firecracker", "Firecracker", false, Items.FIREWORK_ROCKET,
+            "Explosive party rockets on tap",
+            List.of("3-Use Rocket Crossbow shooting explosive splash fireworks!", "Deals 3.5 ❤ AoE blast + knockback (+1 use on FFA kill!)"),
+            List.of()
+    ),
+    HEAVY_HITTER(
+            "heavy_hitter", "Heavy Hitter", false, Items.ANVIL,
+            "Every swing hits like a truck",
+            List.of("+1.5 Flat Bonus Damage always", "+45% Extra Knockback dealt on every melee hit!"),
+            List.of("-10% Move Speed")
+    ),
+    FLASHBANG(
+            "flashbang", "Flashbang", false, Items.GLOWSTONE_DUST,
+            "Blind them and light them up",
+            List.of("+2 Flashbangs every point", "Blinds, slows & glows enemies within 6 blocks for 2.5s!"),
+            List.of()
+    ),
+    SECOND_WIND(
+            "second_wind", "Second Wind", false, Items.GLISTERING_MELON_SLICE,
+            "Refuse to go down without a fight",
+            List.of("Drop below 4 ❤ once per point: auto-heal +4 ❤!", "Bursts 3s of Speed II & Resistance I!"),
+            List.of()
+    ),
+    LEAD_BOOTS(
+            "lead_boots", "Lead Boots", false, Items.NETHERITE_BOOTS,
+            "Drag flyers straight out of the sky",
+            List.of("Every hit weighs enemies down (+75% Gravity & Slowness I for 3s!)", "Works on melee & projectiles — hard-counters flyers!"),
+            List.of()
+    ),
+    HOT_POTATO(
+            "hot_potato", "Hot Potato", false, Items.BAKED_POTATO,
+            "Tag! Don't be holding it when it blows!",
+            List.of("Melee hit tags an enemy with a 6s ticking Hot Potato!", "They must hit someone to pass it back or BOOM (5 ❤)!"),
+            List.of()
+    ),
+    DISARM(
+            "disarm", "Disarm", false, Items.SHEARS,
+            "Butterfingers! Knock their weapon loose",
+            List.of("Every 5th melee hit scrambles enemy's held hotbar slot!", "Also deals +1.5 ❤ (3 HP) bonus strike damage!"),
+            List.of()
+    ),
 
     // === SUPER RARE CURSED UPGRADES (12 High-Risk / High-Reward — ~12% roll chance per slot + Animated Card VFX!) ===
     PEARLBOUND(
@@ -732,7 +792,17 @@ public enum RoundsPerk {
             int timeStopStacks,
             int blueShellStacks,
             int domainExpansionStacks,
-            boolean titanBoss
+            boolean titanBoss,
+            int bloodlustStacks,
+            int smokeBombs,
+            int springBootsStacks,
+            int firecrackerStacks,
+            int heavyHitterStacks,
+            int flashbangs,
+            int secondWindStacks,
+            int leadBootsStacks,
+            int hotPotatoStacks,
+            int disarmStacks
     ) {
         /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! Ant caps at 1 heart (2.0 HP); Glass Titan caps at 2 hearts (4.0 HP). */
         public double effectiveMaxHealth() {
@@ -1080,6 +1150,16 @@ public enum RoundsPerk {
         int blueShellStacks = 0;
         int domainExpansionStacks = 0;
         boolean titanBoss = false;
+        int bloodlustStacks = 0;
+        int smokeBombs = 0;
+        int springBootsStacks = 0;
+        int firecrackerStacks = 0;
+        int heavyHitterStacks = 0;
+        int flashbangs = 0;
+        int secondWindStacks = 0;
+        int leadBootsStacks = 0;
+        int hotPotatoStacks = 0;
+        int disarmStacks = 0;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -1192,6 +1272,24 @@ public enum RoundsPerk {
                     case THE_FORCE -> theForceStacks += 1;
                     case TIME_STOP -> timeStopStacks += 1;
                     case BLUE_SHELL -> blueShellStacks += 1;
+                    case BLOODLUST -> bloodlustStacks += 1;
+                    case SMOKE_BOMB -> smokeBombs += 2;
+                    case SPRING_BOOTS -> {
+                        springBootsStacks += 1;
+                        jumpBoost += 2;
+                        safeFall *= 1.5;
+                    }
+                    case FIRECRACKER -> firecrackerStacks += 1;
+                    case HEAVY_HITTER -> {
+                        heavyHitterStacks += 1;
+                        flatDamage += 1.5;
+                        moveSpeed *= 0.90;
+                    }
+                    case FLASHBANG -> flashbangs += 2;
+                    case SECOND_WIND -> secondWindStacks += 1;
+                    case LEAD_BOOTS -> leadBootsStacks += 1;
+                    case HOT_POTATO -> hotPotatoStacks += 1;
+                    case DISARM -> disarmStacks += 1;
                     case PYROMANCER -> {
                         pyromancer = true;
                         fireballs += 2;
@@ -1406,7 +1504,9 @@ public enum RoundsPerk {
                 juggernautChargeStacks, portalGunStacks, magnetizerStacks, mimicStacks, mirrorReflect,
                 ricochetStacks, grappleHookStacks, parryMasterStacks,
                 kaiokenStacks, webShooterStacks, theForceStacks, timeStopStacks, blueShellStacks, domainExpansionStacks,
-                titanBoss
+                titanBoss,
+                bloodlustStacks, smokeBombs, springBootsStacks, firecrackerStacks, heavyHitterStacks,
+                flashbangs, secondWindStacks, leadBootsStacks, hotPotatoStacks, disarmStacks
         );
     }
 

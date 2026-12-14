@@ -908,6 +908,59 @@ public final class TestingGroundsGame implements FinlandiaGame {
             SoundHelper.play(player, SoundEvents.ARROW_SHOOT, 0.8f, 1.45f);
             return InteractionResult.SUCCESS;
         }
+        if (RoundsGame.ITEM_SMOKE_BOMB.equals(tagId)) {
+            Vec3 c = player.position();
+            sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, c.x, c.y + 1.0, c.z, 40, 2.2, 1.2, 2.2, 0.04);
+            sl.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y + 0.8, c.z, 24, 2.0, 1.0, 2.0, 0.03);
+            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 80, 1, true, false, true));
+            SoundHelper.play(player, SoundEvents.FIRE_EXTINGUISH, 0.9f, 0.7f);
+            SoundHelper.sendActionBar(player, Component.literal("💨 SMOKE BOMB deployed!").withStyle(ChatFormatting.GRAY, ChatFormatting.BOLD));
+            return InteractionResult.SUCCESS;
+        }
+        if (RoundsGame.ITEM_SPRING_CHARM.equals(tagId)) {
+            Vec3 look = player.getLookAngle();
+            Vec3 horiz = new Vec3(look.x, 0, look.z);
+            if (horiz.lengthSqr() > 1e-4) horiz = horiz.normalize().scale(0.55);
+            player.setDeltaMovement(horiz.x, 1.08, horiz.z);
+            player.syncVelocity = true;
+            if (player.connection != null) player.connection.send(new ClientboundSetEntityMotionPacket(player));
+            sl.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.2, player.getZ(), 18, 0.45, 0.15, 0.45, 0.08);
+            SoundHelper.play(player, SoundEvents.SLIME_JUMP, 1.0f, 1.35f);
+            return InteractionResult.SUCCESS;
+        }
+        if (RoundsGame.ITEM_FIRECRACKER_BOW.equals(tagId)) {
+            Vec3 eye = player.getEyePosition();
+            Vec3 look = player.getLookAngle().normalize();
+            HitResult hit = sl.clip(new ClipContext(eye, eye.add(look.scale(26.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+            Vec3 impact = hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : eye.add(look.scale(22.0));
+            for (int i = 1; i <= 14; i++) {
+                Vec3 pt = eye.lerp(impact, i / 14.0);
+                sl.sendParticles(ParticleTypes.FIREWORK, pt.x, pt.y, pt.z, 1, 0.04, 0.04, 0.04, 0.01);
+            }
+            sl.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 2, 0.3, 0.3, 0.3, 0.05);
+            sl.sendParticles(ParticleTypes.FIREWORK, impact.x, impact.y, impact.z, 26, 0.8, 0.8, 0.8, 0.2);
+            AABB blast = new AABB(impact.x - 3.6, impact.y - 3.6, impact.z - 3.6, impact.x + 3.6, impact.y + 3.6, impact.z + 3.6);
+            for (Entity e : sl.getEntities(player, blast, ent -> ent instanceof LivingEntity && ent.isAlive())) {
+                e.setDeltaMovement(0, 0.55, 0);
+                e.syncVelocity = true;
+                ((LivingEntity) e).hurtServer(sl, sl.damageSources().explosion(player, player), 7.0f);
+            }
+            SoundHelper.play(player, SoundEvents.FIREWORK_ROCKET_BLAST, 1.0f, 1.05f);
+            return InteractionResult.SUCCESS;
+        }
+        if (RoundsGame.ITEM_FLASHBANG.equals(tagId)) {
+            Vec3 eye = player.getEyePosition();
+            Vec3 burst = eye.add(player.getLookAngle().normalize().scale(7.5));
+            sl.sendParticles(ParticleTypes.END_ROD, burst.x, burst.y, burst.z, 36, 1.8, 1.2, 1.8, 0.22);
+            AABB box = new AABB(burst.x - 6, burst.y - 4, burst.z - 6, burst.x + 6, burst.y + 4, burst.z + 6);
+            for (Entity e : sl.getEntities(player, box, ent -> ent instanceof LivingEntity && ent.isAlive())) {
+                ((LivingEntity) e).addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0));
+                ((LivingEntity) e).addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 1));
+            }
+            SoundHelper.play(player, SoundEvents.BELL_RESONATE, 1.0f, 1.85f);
+            SoundHelper.sendActionBar(player, Component.literal("✨ FLASHBANG!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+            return InteractionResult.SUCCESS;
+        }
         return InteractionResult.PASS;
     }
 

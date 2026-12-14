@@ -244,6 +244,38 @@ public enum RoundsMap {
             4608,
             false,
             true
+    ),
+
+    // --- 3 Exclusive TITAN Raid Boss Arenas (ONLY unlock once a TITAN spawns!) ---
+    SUNKEN_COLOSSEUM(
+            "sunken_colosseum",
+            "The Sunken Colosseum",
+            "TITAN BOSS • CIRCULAR DOME",
+            ChatFormatting.GOLD,
+            8704,
+            false,
+            true,
+            true
+    ),
+    BLACKHEART_CAVERN(
+            "blackheart_cavern",
+            "Blackheart Cavern",
+            "TITAN BOSS • VOLCANIC CAVE",
+            ChatFormatting.DARK_RED,
+            9216,
+            false,
+            true,
+            true
+    ),
+    AETHERIA_CITADEL(
+            "aetheria_citadel",
+            "Aetheria Citadel",
+            "TITAN BOSS • 5 SKY ISLANDS",
+            ChatFormatting.AQUA,
+            9728,
+            true,
+            true,
+            true
     );
 
     public static final int BASE_ORIGIN_Y = 80; // Blueprint Y=20 maps cleanly to world Y=100

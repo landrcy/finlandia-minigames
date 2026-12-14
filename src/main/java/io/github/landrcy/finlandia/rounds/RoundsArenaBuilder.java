@@ -117,6 +117,9 @@ public final class RoundsArenaBuilder {
     private static final int RAW_IRON_BLOCK = 170, GREEN_TERRACOTTA = 171, LIME_TERRACOTTA = 172;
     private static final int BAMBOO_PLANKS = 173, BAMBOO_MOSAIC = 174;
     private static final int PINK_WOOL = 175, MAGENTA_WOOL = 176, PINK_TERRACOTTA = 177;
+    // Extended vanilla MC 26.3 blocks for the 3 TITAN Boss Arenas
+    private static final int CHISELED_STONE_BRICKS = 178, DRIPSTONE_BLOCK = 179, STRIPPED_SPRUCE_WOOD = 180;
+    private static final int AZALEA_LEAVES = 181, GLASS_RED = 182, END_ROD = 183;
 
     public record BuiltArena(
             RoundsMap map,
@@ -761,11 +764,14 @@ public final class RoundsArenaBuilder {
             case ATLANTIS_SANCTUM -> buildAtlantisSanctum(c);
             case STEAMPUNK_AIRSHIP -> buildSteampunkAirship(c);
             case GLACIAL_CANYON -> buildGlacialCanyon(c);
+            case SUNKEN_COLOSSEUM -> buildSunkenColosseum(c);
+            case BLACKHEART_CAVERN -> buildBlackheartCavern(c);
+            case AETHERIA_CITADEL -> buildAetheriaCitadel(c);
         }
         int sealBlk = switch (map) {
             case AMETHYST_CAVERN -> CALCITE;
-            case FOUNDRY_SPIRE -> OBSIDIAN;
-            case ATLANTIS_SANCTUM -> DARK_PRISMARINE;
+            case FOUNDRY_SPIRE, BLACKHEART_CAVERN -> OBSIDIAN;
+            case ATLANTIS_SANCTUM, AETHERIA_CITADEL -> DARK_PRISMARINE;
             case MAYAN_ZIGGURAT -> MOSSY_STONE_BRICKS;
             default -> STONE_BRICKS;
         };
@@ -780,8 +786,8 @@ public final class RoundsArenaBuilder {
         int oy = origin.getY();
         int oz = origin.getZ();
 
-        int chunkR = map.isMultiplayer() ? 34 : 24;
-        int clearR = map.isMultiplayer() ? 31 : 22;
+        int chunkR = map.isTitanOnly() ? 40 : (map.isMultiplayer() ? 34 : 24);
+        int clearR = map.isTitanOnly() ? 36 : (map.isMultiplayer() ? 31 : 22);
 
         // Force-load chunks covering the full arena + spectator deck
         for (int cx = (ox - chunkR) >> 4; cx <= (ox + chunkR) >> 4; cx++) {
@@ -795,7 +801,7 @@ public final class RoundsArenaBuilder {
         BlockState air = Blocks.AIR.defaultBlockState();
         for (int x = ox - clearR; x <= ox + clearR; x++) {
             for (int z = oz - clearR; z <= oz + clearR; z++) {
-                for (int y = oy + 4; y < oy + LOBBY_OFFSET_Y; y++) {
+                for (int y = oy + 1; y < oy + LOBBY_OFFSET_Y; y++) {
                     if (!level.getBlockState(cursor.set(x, y, z)).isAir()) {
                         level.setBlock(cursor, air, GalleryVoxelKit.FAST_FLAGS);
                     }
@@ -3587,6 +3593,681 @@ public final class RoundsArenaBuilder {
     }
 
     // =========================================================================
+    // EXCLUSIVE TITAN RAID BOSS ARENAS (3 High-Detail 1v5 Boss Arenas)
+    // Shifted +8 in Y so underground Y=4 tunnels sit cleanly at Y=12 (above voidDeathY=5)
+    // and tallest dome roofs (Y=34 -> Y=42) stay cleanly below LOBBY_OFFSET_Y=50!
+    // =========================================================================
+
+    private static final int TITAN_Y_OFF = 8;
+
+    private static double titanHash2(double x, double z) {
+        double n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+        return n - Math.floor(n);
+    }
+
+    private static int titanPickTex(int x, int z, int[] list) {
+        int idx = (int) Math.floor(titanHash2(x, z) * list.length);
+        return list[Math.floorMod(idx, list.length)];
+    }
+
+    private static void titanStairFlight(
+            Canvas c, int xStart, int zStart, int dirX, int dirZ,
+            int yLow, int yHigh, int halfW, int stairBlk, int supportBlk, int headH
+    ) {
+        int steps = yHigh - yLow;
+        if (steps <= 0) return;
+        int stShape = dirX > 0 ? SH_STAIR_E : (dirX < 0 ? SH_STAIR_W : (dirZ > 0 ? SH_STAIR_S : SH_STAIR_N));
+        int rtX = -dirZ, rtZ = dirX;
+        int yl = yLow + TITAN_Y_OFF;
+        int yh = yHigh + TITAN_Y_OFF;
+        // Lower flush entry landing
+        for (int w = -halfW; w <= halfW; w++) {
+            int bx = xStart + rtX * w, bz = zStart + rtZ * w;
+            if (c.getB(bx, yl, bz) == AIR) c.setB(bx, yl, bz, supportBlk);
+            for (int h = 1; h <= headH; h++) c.setB(bx, yl + h, bz, AIR);
+        }
+        c.stairClearances.add(new int[]{xStart, yl, zStart});
+        // Every climbing step (INCLUDING final top step!) = real stair block with guaranteed headroom!
+        for (int i = 1; i <= steps; i++) {
+            int cx = xStart + dirX * i, cz = zStart + dirZ * i, sy = yl + i;
+            for (int w = -halfW; w <= halfW; w++) {
+                int bx = cx + rtX * w, bz = cz + rtZ * w;
+                for (int y = yl; y < sy; y++) c.setB(bx, y, bz, supportBlk);
+                c.setB(bx, sy, bz, stairBlk, stShape);
+                for (int h = 1; h <= headH; h++) c.setB(bx, sy + h, bz, AIR);
+            }
+            c.stairClearances.add(new int[]{cx, sy, cz});
+            if (i == steps) {
+                c.topStepChecks.add(new int[]{cx, sy, cz, stShape});
+            }
+        }
+        // Upper flush exit landing
+        int ex = xStart + dirX * (steps + 1), ez = zStart + dirZ * (steps + 1);
+        for (int w = -halfW; w <= halfW; w++) {
+            int bx = ex + rtX * w, bz = ez + rtZ * w;
+            for (int y = yl; y <= yh; y++) if (c.getB(bx, y, bz) == AIR) c.setB(bx, y, bz, supportBlk);
+            c.setB(bx, yh, bz, supportBlk, SH_FULL);
+            for (int h = 1; h <= headH; h++) c.setB(bx, yh + h, bz, AIR);
+        }
+        c.stairClearances.add(new int[]{ex, yh, ez});
+    }
+
+    private static void titanCarveTunnelNetwork(Canvas c, int[][] segments) {
+        // Pass 1: Exterior casing walls/floor/roof
+        for (int[] seg : segments) {
+            int x0 = seg[0], z0 = seg[1], x1 = seg[2], z1 = seg[3];
+            int floorY = seg[4] + TITAN_Y_OFF, halfW = seg[5], wallB = seg[7], ribB = seg[8];
+            int steps = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
+            for (int s = 0; s <= steps; s++) {
+                double t = steps > 0 ? s / (double) steps : 0.0;
+                int cx = (int) Math.round(x0 + (x1 - x0) * t);
+                int cz = (int) Math.round(z0 + (z1 - z0) * t);
+                boolean isRib = (s % 5 == 0);
+                for (int ox = -halfW - 1; ox <= halfW + 1; ox++) {
+                    for (int oz = -halfW - 1; oz <= halfW + 1; oz++) {
+                        int x = cx + ox, z = cz + oz;
+                        for (int y = floorY - 1; y <= floorY + 4; y++) {
+                            if (c.getB(x, y, z) == AIR) c.setB(x, y, z, isRib ? ribB : wallB);
+                        }
+                    }
+                }
+            }
+        }
+        // Pass 2: Carve clean 3-block-tall interiors, textured floor, and glowing ceiling ribs
+        for (int[] seg : segments) {
+            int x0 = seg[0], z0 = seg[1], x1 = seg[2], z1 = seg[3];
+            int floorY = seg[4] + TITAN_Y_OFF, halfW = seg[5];
+            int floorB = seg[6], wallB = seg[7], ribB = seg[8], lightB = seg[9];
+            int steps = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
+            for (int s = 0; s <= steps; s++) {
+                double t = steps > 0 ? s / (double) steps : 0.0;
+                int cx = (int) Math.round(x0 + (x1 - x0) * t);
+                int cz = (int) Math.round(z0 + (z1 - z0) * t);
+                boolean isRib = (s % 5 == 0);
+                for (int ox = -halfW; ox <= halfW; ox++) {
+                    for (int oz = -halfW; oz <= halfW; oz++) {
+                        int x = cx + ox, z = cz + oz;
+                        c.setB(x, floorY, z, floorB);
+                        for (int h = 1; h <= 3; h++) c.setB(x, floorY + h, z, AIR);
+                        c.setB(x, floorY + 4, z, isRib ? ribB : wallB);
+                    }
+                }
+                if (isRib && s > 1 && s < steps - 1) c.setB(cx, floorY + 4, cz, lightB);
+                c.tunnelClearances.add(new int[]{cx, floorY, cz});
+            }
+        }
+    }
+
+    private static void titanBuildTree(Canvas c, int tx, int tyRaw, int tz, int h, int leafB) {
+        int ty = tyRaw + TITAN_Y_OFF;
+        for (int y = 0; y < h; y++) c.setB(tx, ty + y, tz, STRIPPED_SPRUCE_WOOD);
+        for (int dy = -1; dy <= 2; dy++) {
+            double rr = dy == 2 ? 1.2 : (dy == 1 ? 2.1 : 2.6);
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    double d = Math.hypot(dx, dz);
+                    if (d <= rr && (d < rr - 0.3 || titanHash2(tx + dx + dy * 7, tz + dz) > 0.3)) {
+                        if (dx == 0 && dz == 0 && dy < 0) continue;
+                        c.setB(tx + dx, ty + h + dy, tz + dz, leafB);
+                    }
+                }
+            }
+        }
+        c.setB(tx, ty + h, tz, leafB);
+    }
+
+    private static void titanRegisterSpawns(Canvas c, int[] titanPos, int[][] hunterPositions) {
+        int ox = c.origin.getX(), oy = c.origin.getY(), oz = c.origin.getZ();
+        Vec3 titanSpawn = new Vec3(ox + titanPos[0] + 0.5, oy + titanPos[1] + TITAN_Y_OFF + 1.0, oz + titanPos[2] + 0.5);
+        c.spawns.clear();
+        c.spawnYaws.clear();
+        // Index 0 = Dedicated TITAN Boss Throne Spawn (facing South toward Hunters!)
+        c.spawns.add(titanSpawn);
+        c.spawnYaws.add(0.0f);
+        // Indices 1..5 = 5 Allied Hunter Spawns (facing North toward the TITAN!)
+        for (int[] hp : hunterPositions) {
+            c.spawns.add(new Vec3(ox + hp[0] + 0.5, oy + hp[1] + TITAN_Y_OFF + 1.0, oz + hp[2] + 0.5));
+            c.spawnYaws.add(180.0f);
+        }
+        c.spawnA = titanSpawn;
+        c.yawA = 0.0f;
+        c.spawnB = c.spawns.size() > 3 ? c.spawns.get(3) : c.spawns.get(1);
+        c.yawB = 180.0f;
+    }
+
+    // -------------------------------------------------------------------------
+    // TITAN MAP 1: THE SUNKEN COLOSSEUM (Circular Enclosed Domed Amphitheater + Catacombs!)
+    // -------------------------------------------------------------------------
+    private static void buildSunkenColosseum(Canvas c) {
+        final int R = 33;
+        final int YO = TITAN_Y_OFF;
+        int[] trackPal = {CUT_SANDSTONE, STONE_BRICKS};
+        int[] sandPal = {SAND, SMOOTH_SANDSTONE, SANDSTONE, SAND};
+        int[] outerPal = {STONE_BRICKS, CRACKED_STONE_BRICKS, CUT_SANDSTONE};
+        int[] wallPal = {SANDSTONE, CUT_SANDSTONE, STONE_BRICKS};
+        int[] colPal = {SANDSTONE, CUT_SANDSTONE, SMOOTH_SANDSTONE, STONE_BRICKS};
+        int[] domePal = {CUT_SANDSTONE, TERRACOTTA, ORANGE_TERRACOTTA};
+        int[] thronePal = {CUT_SANDSTONE, DEEPSLATE_TILES, SMOOTH_SANDSTONE};
+
+        // 1) Solid Circular Foundation (Y=2..9) & Multi-Textured Sand/Travertine Arena Floor (Y=10)
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
+                double d = Math.hypot(x, z);
+                if (d > R + 0.4) continue;
+                for (int y = 2; y <= 9; y++) {
+                    c.setB(x, y + YO, z, y <= 4 ? DEEPSLATE_BRICKS : STONE_BRICKS);
+                }
+                boolean onCenterRing = (d > 7.4 && d < 8.6);
+                boolean onOuterTrack = (d > 19.5 && d < 21.0);
+                int topB = onCenterRing ? RED_SANDSTONE
+                        : (onOuterTrack ? titanPickTex(x, z, trackPal)
+                        : (d < 19.5 ? titanPickTex(x, z, sandPal) : titanPickTex(x, z, outerPal)));
+                c.setB(x, 10 + YO, z, topB);
+            }
+        }
+
+        // 2) Circular Tiered Amphitheater Walls (r=25..33, Y=11..25) + 360° Elevated Spectator Ring (Y=16)
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
+                double d = Math.hypot(x, z);
+                if (d > R + 0.4 || d < 25.0) continue;
+                double ang = Math.atan2(z, x);
+                boolean isArchCol = Math.abs(Math.sin(ang * 12)) < 0.16;
+                if (d >= 25.2 && d <= 29.8) {
+                    for (int y = 11; y <= 15; y++) {
+                        if (d >= 26.2 && d <= 28.8 && y <= 14 && !isArchCol) continue;
+                        c.setB(x, y + YO, z, y <= 12 ? DEEPSLATE_BRICKS : titanPickTex(x, y + z, wallPal));
+                    }
+                    c.setB(x, 16 + YO, z, d < 26.2 ? RED_SANDSTONE : titanPickTex(x, z, outerPal));
+                    if (d < 26.1 && Math.abs(x) > 5 && Math.abs(z) > 4 && isArchCol) {
+                        c.setB(x, 17 + YO, z, CUT_SANDSTONE);
+                    }
+                }
+                if (d >= 29.8) {
+                    for (int y = 11; y <= 25; y++) {
+                        boolean isWindow = (d > 30.5 && y >= 19 && y <= 22 && !isArchCol);
+                        if (isWindow) { c.setB(x, y + YO, z, IRON_BARS); continue; }
+                        int b = (y == 17 || y == 24) ? RED_TERRACOTTA
+                                : (isArchCol ? QUARTZ_PILLAR : titanPickTex(x, y * 3 + z, colPal));
+                        c.setB(x, y + YO, z, b);
+                    }
+                }
+            }
+        }
+
+        // 3) Enclosed Coffered Circular Dome Roof (Y=26..34) with Skylight Oculus!
+        for (int y = 26; y <= 34; y++) {
+            double u = (y - 25) / 9.5;
+            double rHere = 32.5 * Math.cos(u * Math.PI * 0.44);
+            double rPrev = 32.5 * Math.cos(Math.max(0.0, u - 0.11) * Math.PI * 0.44);
+            double rMin = Math.max(9.5, rHere - 1.0), rMax = Math.max(rHere + 0.8, rPrev);
+            int lim = (int) Math.ceil(rMax + 1);
+            for (int x = -lim; x <= lim; x++) {
+                for (int z = -lim; z <= lim; z++) {
+                    double d = Math.hypot(x, z);
+                    if (y == 34) {
+                        if (d <= 12.5) {
+                            boolean onSpoke = (Math.abs(x) <= 1 || Math.abs(z) <= 1 || Math.abs(Math.abs(x) - Math.abs(z)) <= 1);
+                            c.setB(x, y + YO, z, d > 10.8 ? GOLD_BLOCK : (onSpoke ? SMOOTH_SANDSTONE : GLASS_LIGHT_BLUE));
+                        }
+                        continue;
+                    }
+                    if (d < rMin || d > rMax) continue;
+                    double ang = Math.atan2(z, x);
+                    boolean isRib = Math.abs(Math.sin(ang * 8)) < 0.12;
+                    c.setB(x, y + YO, z, isRib ? (y % 3 == 0 ? OCHRE_FROGLIGHT : RED_SANDSTONE) : titanPickTex(x, z + y, domePal));
+                }
+            }
+        }
+
+        // 4) Underground Catacomb Tunnel Labyrinth (Y=4..7 -> Y=12..15)
+        titanCarveTunnelNetwork(c, new int[][]{
+                {-16, -12, -16, 12, 4, 1, MOSSY_STONE_BRICKS, DEEPSLATE_BRICKS, CHISELED_STONE_BRICKS, LANTERN},
+                { 16, -12,  16, 12, 4, 1, MOSSY_STONE_BRICKS, DEEPSLATE_BRICKS, CHISELED_STONE_BRICKS, LANTERN},
+                {-16,  12,  16, 12, 4, 1, MOSSY_STONE_BRICKS, DEEPSLATE_BRICKS, CHISELED_STONE_BRICKS, LANTERN},
+                {-16, -12,  16,-12, 4, 1, MOSSY_STONE_BRICKS, DEEPSLATE_BRICKS, CHISELED_STONE_BRICKS, LANTERN},
+                {  0, -12,   0, 12, 4, 1, STONE_BRICKS,       DEEPSLATE_BRICKS, RED_SANDSTONE,         SOUL_LANTERN}
+        });
+        c.fillBox(-3, 5 + YO, -3, 3, 7 + YO, 3, AIR);
+        c.fillBox(-3, 4 + YO, -3, 3, 4 + YO, 3, POLISHED_DEEPSLATE);
+        c.setB(0, 4 + YO, 0, SEA_LANTERN);
+        for (int ox = -1; ox <= 1; ox++) {
+            for (int oz = -1; oz <= 1; oz++) {
+                c.setB(ox, 8 + YO, oz, AIR);
+                c.setB(ox, 9 + YO, oz, AIR);
+                c.setB(ox, 10 + YO, oz, GLASS_AMBER);
+            }
+        }
+
+        // 5) North: Giant Titan Imperial Boss Gate & Elevated Throne (Y=13)
+        for (int x = -7; x <= 7; x++) {
+            for (int z = -27; z <= -18; z++) {
+                if (Math.hypot(x, z) > 29.8) continue;
+                for (int y = 10; y <= 13; y++) {
+                    boolean isRim = (Math.abs(x) == 7 || z == -18);
+                    boolean isSigil = (Math.hypot(x, z + 22) <= 3.5 && y == 13);
+                    int b = isSigil ? ((Math.abs(x) + Math.abs(z)) % 2 == 0 ? REDSTONE_BLOCK : GOLD_BLOCK)
+                            : (isRim ? RED_SANDSTONE : titanPickTex(x, z, thronePal));
+                    c.setB(x, y + YO, z, b);
+                }
+                for (int h = 1; h <= 9; h++) c.setB(x, 13 + h + YO, z, AIR);
+            }
+        }
+        for (int sx : new int[]{-8, 8}) {
+            c.fillBox(sx, 11 + YO, -19, sx, 22 + YO, -17, RED_SANDSTONE);
+            c.setB(sx, 23 + YO, -18, SHROOMLIGHT);
+            for (int by = 16; by <= 21; by++) c.setB(sx, by + YO, -16, by % 2 == 0 ? RED_TERRACOTTA : GOLD_BLOCK);
+        }
+        for (int x = -7; x <= 7; x++) {
+            c.setB(x, 22 + YO, -18, DEEPSLATE_BRICKS);
+            if (Math.abs(x) % 2 == 0) c.setB(x, 21 + YO, -18, IRON_BARS);
+        }
+
+        // 6) South: 7-Hunter Gladiator Staging Gallery (Y=10)
+        int[][] hunters = {{-9, 10, 19}, {-7, 10, 21}, {-3, 10, 23}, {0, 10, 24}, {3, 10, 23}, {7, 10, 21}, {9, 10, 19}};
+        for (int[] hp : hunters) {
+            c.setB(hp[0], hp[1] + YO, hp[2], SEA_LANTERN);
+            for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                c.setB(hp[0] + o[0], hp[1] + YO, hp[2] + o[1], PRISMARINE_BRICKS);
+            }
+        }
+        for (int sx : new int[]{-11, 11}) {
+            c.fillBox(sx, 11 + YO, 21, sx, 14 + YO, 21, QUARTZ_PILLAR);
+            c.setB(sx, 15 + YO, 21, GOLD_BLOCK);
+            c.setB(sx, 16 + YO, 21, OCHRE_FROGLIGHT);
+        }
+        for (int sx : new int[]{-5, 5}) {
+            c.fillBox(sx - 1, 11 + YO, 18, sx + 1, 12 + YO, 18, CUT_SANDSTONE);
+            c.setB(sx, 13 + YO, 18, RED_SANDSTONE, SH_SLAB_BOT);
+        }
+
+        // 7) Arena Props: Cover Pillars, Toppled Marble Column, Wrecked War-Chariot
+        for (int[] p : new int[][]{{-9, -6}, {9, -6}, {-9, 7}, {9, 7}}) {
+            int px = p[0], pz = p[1];
+            c.fillBox(px, 11 + YO, pz, px, 17 + YO, pz, QUARTZ_PILLAR);
+            c.setB(px, 11 + YO, pz + (pz > 0 ? 1 : -1), CUT_SANDSTONE);
+            c.setB(px + (px > 0 ? 1 : -1), 11 + YO, pz, CUT_SANDSTONE);
+            c.setB(px, 18 + YO, pz, GOLD_BLOCK);
+            c.setB(px, 19 + YO, pz, SHROOMLIGHT);
+        }
+        for (int i = 0; i < 6; i++) {
+            c.setB(-12 + i, 11 + YO, (int) Math.floor(i * 0.5), QUARTZ_PILLAR);
+            c.setB(-12 + i, 12 + YO, (int) Math.floor(i * 0.5), i % 2 == 0 ? QUARTZ_BRICKS : SANDSTONE, SH_SLAB_BOT);
+        }
+        c.fillBox(10, 11 + YO, -1, 13, 11 + YO, 2, SPRUCE_PLANKS);
+        c.setB(10, 11 + YO, -1, DARK_OAK_PLANKS); c.setB(13, 11 + YO, -1, DARK_OAK_PLANKS);
+        c.setB(10, 11 + YO,  2, DARK_OAK_PLANKS); c.setB(13, 11 + YO,  2, DARK_OAK_PLANKS);
+        c.setB(11, 12 + YO, 0, GOLD_BLOCK); c.setB(12, 12 + YO, 1, HAY_BLOCK); c.setB(12, 12 + YO, 0, CRATE);
+
+        // 8) All Zero-Bug Staircases (built LAST!)
+        titanStairFlight(c, 0, -14, 0, -1, 10, 13, 3, CUT_SANDSTONE, RED_SANDSTONE, 7);
+        titanStairFlight(c, -16,  12, 0,  1, 4, 10, 1, STONE_BRICKS, DEEPSLATE_BRICKS, 4);
+        titanStairFlight(c,  16,  12, 0,  1, 4, 10, 1, STONE_BRICKS, DEEPSLATE_BRICKS, 4);
+        titanStairFlight(c, -16, -12, 0, -1, 4, 10, 1, STONE_BRICKS, DEEPSLATE_BRICKS, 4);
+        titanStairFlight(c,  16, -12, 0, -1, 4, 10, 1, STONE_BRICKS, DEEPSLATE_BRICKS, 4);
+        titanStairFlight(c, -19, 0, -1, 0, 10, 16, 1, CUT_SANDSTONE, SANDSTONE, 4);
+        titanStairFlight(c,  19, 0,  1, 0, 10, 16, 1, CUT_SANDSTONE, SANDSTONE, 4);
+
+        titanRegisterSpawns(c, new int[]{0, 13, -22}, hunters);
+    }
+
+    // -------------------------------------------------------------------------
+    // TITAN MAP 2: BLACKHEART CAVERN (Organic Enclosed Stalactite Volcanic Cave + Mine Tunnels!)
+    // -------------------------------------------------------------------------
+    private static void buildBlackheartCavern(Canvas c) {
+        final int R = 33;
+        final int YO = TITAN_Y_OFF;
+        int[] floorPal = {BLACKSTONE, BASALT, DEEPSLATE, COBBLED_DEEPSLATE, TUFF};
+        int[] wallPal = {BLACKSTONE, DEEPSLATE, BASALT, DRIPSTONE_BLOCK, OBSIDIAN};
+        int[] ceilPal = {DRIPSTONE_BLOCK, BLACKSTONE, DEEPSLATE, BASALT};
+        int[] bridgePal = {POLISHED_BLACKSTONE_BRICKS, DEEPSLATE_TILES, BLACKSTONE};
+        int[] ledgePal = {POLISHED_BLACKSTONE_BRICKS, DEEPSLATE_TILES, BASALT};
+        int[] thronePal = {OBSIDIAN, POLISHED_BLACKSTONE_BRICKS, BLACKSTONE};
+
+        // 1) Organic Asymmetric Noise-Sculpted Volcanic Cavern Shell
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
+                double ang = Math.atan2(z, x);
+                double warp = Math.sin(ang * 3 + 0.6) * 2.8 + Math.cos(ang * 5 - 0.4) * 1.6;
+                double maxR = 29.5 + warp;
+                double d = Math.hypot(x, z);
+                if (d > maxR + 3.2) continue;
+
+                double n1 = Math.sin(x * 0.14 + z * 0.09) * 1.8 + Math.cos(x * 0.11 - z * 0.15) * 1.4;
+                for (int y = 2; y <= 9; y++) c.setB(x, y + YO, z, y <= 4 ? OBSIDIAN : DEEPSLATE);
+
+                double chasmZ = Math.sin(x * 0.13) * 3.2;
+                boolean inChasm = (d < 23 && Math.abs(z - chasmZ) < 2.6 && Math.abs(x) > 4 && Math.abs(Math.abs(x) - 16) > 2);
+                if (inChasm) {
+                    c.setB(x, 8 + YO, z, MAGMA);
+                    c.setB(x, 9 + YO, z, GLASS_AMBER);
+                    c.setB(x, 10 + YO, z, AIR);
+                } else {
+                    c.setB(x, 10 + YO, z, titanPickTex(x, z, floorPal));
+                }
+
+                if (d >= maxR - 2.0) {
+                    int wallTop = (int) Math.round(24 + Math.max(0.0, (maxR + 3 - d) * 1.2) + n1);
+                    for (int y = 11; y <= Math.min(30, wallTop); y++) {
+                        boolean isOre = (y >= 13 && y <= 19 && titanHash2(x * 3 + y, z * 5) > 0.94);
+                        int b = isOre ? (titanHash2(x, y) > 0.5 ? GILDED_BLACKSTONE : AMETHYST_BLOCK)
+                                : titanPickTex(x, y * 5 + z, wallPal);
+                        c.setB(x, y + YO, z, b);
+                    }
+                } else {
+                    double domeU = Math.min(1.0, d / maxR);
+                    int ceilY = (int) Math.round(29 - domeU * domeU * 7 + n1 * 0.7);
+                    for (int y = ceilY; y <= ceilY + 2; y++) {
+                        c.setB(x, y + YO, z, y == ceilY ? titanPickTex(x, z, ceilPal) : DEEPSLATE);
+                    }
+                    double stHash = titanHash2(x * 1.7, z * 1.7);
+                    if (stHash > 0.945 && ceilY >= 24 && Math.abs(x) > 4) {
+                        int drop = Math.min(3, ceilY - 21);
+                        for (int s = 1; s <= drop; s++) {
+                            c.setB(x, ceilY - s + YO, z, (s == drop && stHash > 0.975) ? SHROOMLIGHT : DRIPSTONE_BLOCK);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2) Central 7-Wide Reinforced Boss Bridge Over Magma Chasm
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -7; z <= 7; z++) {
+                boolean edge = Math.abs(x) == 4;
+                c.setB(x, 10 + YO, z, edge ? GILDED_BLACKSTONE : titanPickTex(x, z, bridgePal));
+                if (edge && Math.abs(z) % 3 == 0) {
+                    c.setB(x, 11 + YO, z, OBSIDIAN);
+                    c.setB(x, 12 + YO, z, SHROOMLIGHT);
+                }
+            }
+        }
+
+        // 3) Subterranean Dwarven Mine-Shaft Tunnel Network (Y=4..7 -> Y=12..15)
+        titanCarveTunnelNetwork(c, new int[][]{
+                {-16, -12, -16, 12, 4, 1, POLISHED_DEEPSLATE, BLACKSTONE, DARK_OAK_PLANKS,   LANTERN},
+                { 16, -12,  16, 12, 4, 1, POLISHED_DEEPSLATE, BLACKSTONE, DARK_OAK_PLANKS,   LANTERN},
+                {-16,  11,  16, 11, 4, 1, POLISHED_DEEPSLATE, BLACKSTONE, DARK_OAK_PLANKS,   SOUL_LANTERN},
+                {-16, -11,  16,-11, 4, 1, POLISHED_DEEPSLATE, BLACKSTONE, DARK_OAK_PLANKS,   SOUL_LANTERN},
+                {  0, -11,   0, 11, 4, 1, GILDED_BLACKSTONE,  OBSIDIAN,   RED_NETHER_BRICKS, SHROOMLIGHT}
+        });
+
+        // 4) Elevated Dwarven Forge Ledges (Y=15) + Suspended Sky-Bridge (Z=5..7, Y=15)
+        for (int sx : new int[]{-1, 1}) {
+            for (int z = -9; z <= 9; z++) {
+                for (int dx = 18; dx <= 24; dx++) {
+                    int x = sx * dx;
+                    if (Math.hypot(x, z) > 26.5) continue;
+                    c.setB(x, 14 + YO, z, RED_NETHER_BRICKS);
+                    c.setB(x, 15 + YO, z, dx == 18 ? GILDED_BLACKSTONE : titanPickTex(x, z, ledgePal));
+                }
+                if (Math.abs(z) % 6 == 0) {
+                    c.fillBox(sx * 18, 11 + YO, z, sx * 18, 14 + YO, z, OBSIDIAN);
+                    c.setB(sx * 18, 13 + YO, z + (z < 6 ? 1 : -1), LANTERN);
+                }
+                if (z == 0) {
+                    c.fillBox(sx * 23, 16 + YO, -2, sx * 24, 18 + YO, 2, DEEPSLATE_BRICKS);
+                    c.setB(sx * 23, 16 + YO, 0, MAGMA);
+                    c.setB(sx * 23, 17 + YO, 0, IRON_BARS);
+                }
+            }
+        }
+        for (int x = -17; x <= 17; x++) {
+            for (int z = 5; z <= 7; z++) {
+                boolean edge = (z == 5 || z == 7);
+                c.setB(x, 15 + YO, z, edge ? GILDED_BLACKSTONE : DARK_OAK_PLANKS);
+                if (edge && Math.abs(x) % 4 == 0) {
+                    c.setB(x, 16 + YO, z, IRON_BARS);
+                    for (int y = 17; y <= 25; y++) if (c.getB(x, y + YO, z) == AIR) c.setB(x, y + YO, z, IRON_BARS);
+                }
+            }
+        }
+
+        // 5) North: Giant Titan Volcanic Anvil Throne (Y=13) + Crying-Obsidian Horn Arches
+        for (int x = -7; x <= 7; x++) {
+            for (int z = -26; z <= -18; z++) {
+                for (int y = 10; y <= 13; y++) {
+                    boolean isRim = (Math.abs(x) == 7 || z == -18);
+                    boolean isCore = (Math.hypot(x, z + 22) <= 3.6 && y == 13);
+                    int b = isCore ? ((Math.abs(x) + Math.abs(z)) % 2 == 0 ? GOLD_BLOCK : MAGMA)
+                            : (isRim ? GILDED_BLACKSTONE : titanPickTex(x, z, thronePal));
+                    c.setB(x, y + YO, z, b);
+                }
+                for (int h = 1; h <= 9; h++) c.setB(x, 13 + h + YO, z, AIR);
+            }
+        }
+        for (int sx : new int[]{-9, 9}) {
+            for (int s = 0; s <= 11; s++) {
+                int hx = (int) Math.round(sx - (sx > 0 ? 1 : -1) * Math.max(0, s - 6) * 0.6);
+                c.fillBox(hx - 1, 11 + s + YO, -23, hx + 1, 11 + s + YO, -21, s % 3 == 0 ? CRYING_OBSIDIAN : OBSIDIAN);
+            }
+        }
+
+        // 6) South: 7-Hunter Dwarven Outpost Camp (Y=10) + Amethyst Crystal Spires
+        int[][] hunters = {{-9, 10, 19}, {-7, 10, 21}, {-3, 10, 23}, {0, 10, 24}, {3, 10, 23}, {7, 10, 21}, {9, 10, 19}};
+        for (int[] hp : hunters) {
+            c.setB(hp[0], hp[1] + YO, hp[2], SOUL_LANTERN);
+            for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                c.setB(hp[0] + o[0], hp[1] + YO, hp[2] + o[1], DIAMOND_BLOCK);
+            }
+        }
+        for (int sx : new int[]{-6, 6}) {
+            c.fillBox(sx - 1, 11 + YO, 18, sx + 1, 12 + YO, 18, POLISHED_BLACKSTONE_BRICKS);
+            c.setB(sx, 11 + YO, 19, CRATE);
+            c.setB(sx, 13 + YO, 18, GILDED_BLACKSTONE, SH_SLAB_BOT);
+        }
+        for (int[] cr : new int[][]{{-10, -6}, {10, -6}, {-10, 12}, {10, 12}}) {
+            int cx = cr[0], cz = cr[1];
+            c.fillBox(cx, 11 + YO, cz, cx, 16 + YO, cz, AMETHYST_BLOCK);
+            c.setB(cx + 1, 11 + YO, cz, OBSIDIAN); c.setB(cx + 1, 12 + YO, cz, AMETHYST_BLOCK);
+            c.setB(cx - 1, 11 + YO, cz, CRYING_OBSIDIAN); c.setB(cx, 17 + YO, cz, SOUL_LANTERN);
+        }
+
+        // 7) All Zero-Bug Staircases (built LAST!)
+        titanStairFlight(c, 0, -14, 0, -1, 10, 13, 3, POLISHED_BLACKSTONE_BRICKS, GILDED_BLACKSTONE, 7);
+        titanStairFlight(c, -16,  12, 0,  1, 4, 10, 1, DEEPSLATE_BRICKS, BLACKSTONE, 4);
+        titanStairFlight(c,  16,  12, 0,  1, 4, 10, 1, DEEPSLATE_BRICKS, BLACKSTONE, 4);
+        titanStairFlight(c, -16, -12, 0, -1, 4, 10, 1, DEEPSLATE_BRICKS, BLACKSTONE, 4);
+        titanStairFlight(c,  16, -12, 0, -1, 4, 10, 1, DEEPSLATE_BRICKS, BLACKSTONE, 4);
+        titanStairFlight(c, -20,  15, 0, -1, 10, 15, 1, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN, 4);
+        titanStairFlight(c,  20,  15, 0, -1, 10, 15, 1, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN, 4);
+        titanStairFlight(c, -20, -15, 0,  1, 10, 15, 1, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN, 4);
+        titanStairFlight(c,  20, -15, 0,  1, 10, 15, 1, POLISHED_BLACKSTONE_BRICKS, OBSIDIAN, 4);
+
+        titanRegisterSpawns(c, new int[]{0, 13, -22}, hunters);
+    }
+
+    // -------------------------------------------------------------------------
+    // TITAN MAP 3: AETHERIA CITADEL (5-Island Floating Sky-Archipelago + Under-Island Crypt!)
+    // -------------------------------------------------------------------------
+    private static void makeAetheriaIsland(Canvas c, int cx, int cz, double rx, double rz, int topYRaw, int depth, int[] topPal, int rimB) {
+        final int YO = TITAN_Y_OFF;
+        int[] rockPal = {STONE, DIORITE, ANDESITE};
+        int limX = (int) Math.ceil(rx + 2), limZ = (int) Math.ceil(rz + 2);
+        for (int dx = -limX; dx <= limX; dx++) {
+            for (int dz = -limZ; dz <= limZ; dz++) {
+                double ang = Math.atan2(dz, dx);
+                double wobble = 1.0 + Math.sin(ang * 3 + cx) * 0.08 + Math.cos(ang * 5 - cz) * 0.05;
+                double nd = Math.hypot(dx / (rx * wobble), dz / (rz * wobble));
+                if (nd > 1.0) continue;
+                int x = cx + dx, z = cz + dz;
+                int crag = (int) Math.round(depth * Math.pow(1.0 - nd, 0.78) + Math.sin(x * 0.45) * Math.cos(z * 0.45) * 1.6);
+                int botY = Math.max(1, topYRaw - Math.max(2, crag));
+                for (int y = botY; y < topYRaw; y++) {
+                    int b = (y == topYRaw - 1) ? CALCITE : (y < botY + 2 ? DEEPSLATE : titanPickTex(x, y + z, rockPal));
+                    c.setB(x, y + YO, z, b);
+                }
+                boolean isRim = nd > 0.87;
+                c.setB(x, topYRaw + YO, z, isRim ? rimB : titanPickTex(x, z, topPal));
+            }
+        }
+    }
+
+    private static void buildAetheriaCitadel(Canvas c) {
+        final int YO = TITAN_Y_OFF;
+
+        // 1) Five Sculpted Floating Sky-Islands
+        makeAetheriaIsland(c, 0, 0, 13.5, 12.5, 10, 10, new int[]{QUARTZ_BRICKS, SMOOTH_QUARTZ, CALCITE, DIORITE}, OXIDIZED_COPPER);
+        makeAetheriaIsland(c, 0, -23, 12.5, 10.5, 14, 12, new int[]{SMOOTH_QUARTZ, QUARTZ_BRICKS, CALCITE}, GOLD_BLOCK);
+        makeAetheriaIsland(c, 0, 23, 12.0, 9.5, 10, 9, new int[]{STONE_BRICKS, QUARTZ_BRICKS, CALCITE, GRASS}, CUT_COPPER);
+        makeAetheriaIsland(c, -23, 0, 8.5, 9.5, 13, 10, new int[]{SMOOTH_QUARTZ, GRASS, MOSS, CALCITE}, OXIDIZED_COPPER);
+        makeAetheriaIsland(c,  23, 0, 8.5, 9.5, 13, 10, new int[]{SMOOTH_QUARTZ, GRASS, MOSS, CALCITE}, OXIDIZED_COPPER);
+
+        // 2) Bridges Linking All 5 Islands
+        c.fillBox(-4, 9 + YO, -14, 4, 9 + YO, -10, QUARTZ_BRICKS);
+        c.fillBox(-4, 10 + YO, -14, 4, 10 + YO, -10, SMOOTH_QUARTZ);
+        for (int z = 11; z <= 15; z++) {
+            for (int x = -3; x <= 3; x++) {
+                boolean edge = Math.abs(x) == 3;
+                c.setB(x, 9 + YO, z, QUARTZ_BRICKS);
+                c.setB(x, 10 + YO, z, edge ? GOLD_BLOCK : (x == 0 ? GLASS_LIGHT_BLUE : SMOOTH_QUARTZ));
+                if (edge && z % 2 == 1) {
+                    c.setB(x, 11 + YO, z, QUARTZ_PILLAR);
+                    c.setB(x, 12 + YO, z, OCHRE_FROGLIGHT);
+                }
+            }
+        }
+        for (int sx : new int[]{-1, 1}) {
+            for (int s = 0; s <= 18; s++) {
+                double u = s / 18.0;
+                int bx = (int) Math.round(sx * (10 + u * 12)), bz = (int) Math.round(19 - u * 7);
+                for (int ox = -1; ox <= 1; ox++) {
+                    for (int oz = -1; oz <= 1; oz++) {
+                        c.setB(bx + ox, 9 + YO, bz + oz, QUARTZ_BRICKS);
+                        c.setB(bx + ox, 10 + YO, bz + oz, (ox == 0 && oz == 0) ? OAK_PLANKS : SPRUCE_PLANKS);
+                    }
+                }
+            }
+            for (int s = 0; s <= 16; s++) {
+                double u = s / 16.0;
+                int bx = (int) Math.round(sx * (10 + u * 12)), bz = (int) Math.round(-19 + u * 7);
+                for (int ox = -1; ox <= 1; ox++) {
+                    for (int oz = -1; oz <= 1; oz++) {
+                        c.setB(bx + ox, 12 + YO, bz + oz, PRISMARINE_BRICKS);
+                        c.setB(bx + ox, 13 + YO, bz + oz, (ox == 0 && oz == 0) ? GOLD_BLOCK : SMOOTH_QUARTZ);
+                    }
+                }
+            }
+            for (int dx = 11; dx <= 16; dx++) {
+                for (int z = -2; z <= 2; z++) {
+                    c.setB(sx * dx, 9 + YO, z, PRISMARINE_BRICKS);
+                    c.setB(sx * dx, 10 + YO, z, Math.abs(z) == 2 ? OXIDIZED_COPPER : SMOOTH_QUARTZ);
+                }
+            }
+        }
+
+        // 3) Under-Island Vaulted Crypt Tunnel (Y=5..8 -> Y=13..16) + Celestial Astrolabe Floor
+        titanCarveTunnelNetwork(c, new int[][]{
+                { 0, -8, 0, 8, 5, 1, PRISMARINE_BRICKS, QUARTZ_BRICKS, OXIDIZED_COPPER, SEA_LANTERN},
+                {-8,  0, 8, 0, 5, 1, PRISMARINE_BRICKS, QUARTZ_BRICKS, OXIDIZED_COPPER, SEA_LANTERN}
+        });
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) {
+                double d = Math.hypot(x, z);
+                if (d > 4.4) continue;
+                if (d <= 2.4) {
+                    c.setB(x, 9 + YO, z, AIR);
+                    c.setB(x, 10 + YO, z, d <= 1.1 ? GOLD_BLOCK : GLASS_LIGHT_BLUE);
+                } else if (d > 3.2 && Math.abs(x) > 1 && Math.abs(z) > 1) {
+                    c.setB(x, 9 + YO, z, PRISMARINE_BRICKS);
+                    c.setB(x, 10 + YO, z, WATER);
+                } else {
+                    c.setB(x, 10 + YO, z, SMOOTH_QUARTZ);
+                }
+            }
+        }
+
+        // 4) North: Titan's Broken Gothic Sky-Cathedral & Rose-Window Wall (Y=14)
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -27; z <= -19; z++) {
+                if (Math.hypot(x, z + 23) <= 3.8) {
+                    c.setB(x, 14 + YO, z, (Math.abs(x) + Math.abs(z)) % 2 == 0 ? GOLD_BLOCK : OCHRE_FROGLIGHT);
+                }
+                for (int h = 1; h <= 9; h++) c.setB(x, 14 + h + YO, z, AIR);
+            }
+        }
+        for (int[] bp : new int[][]{{-8, -26}, {8, -26}, {-8, -19}, {8, -19}}) {
+            int bx = bp[0], bz = bp[1];
+            c.fillBox(bx, 15 + YO, bz, bx, 23 + YO, bz, QUARTZ_PILLAR);
+            c.setB(bx, 24 + YO, bz, OXIDIZED_COPPER);
+            c.setB(bx, 25 + YO, bz, SEA_LANTERN);
+            int dirX = bx > 0 ? -1 : 1;
+            for (int s = 1; s <= 4; s++) {
+                c.setB(bx + dirX * s, 23 + (int) Math.floor(s * 0.7) + YO, bz, s % 2 == 0 ? GOLD_BLOCK : SMOOTH_QUARTZ);
+            }
+        }
+        for (int x = -7; x <= 7; x++) {
+            for (int y = 15; y <= 24; y++) {
+                if (Math.hypot(x, y - 20) <= 3.2) { c.setB(x, y + YO, -31, GLASS_AMBER); continue; }
+                if (y > 22 && Math.abs(x) < 3) continue;
+                c.setB(x, y + YO, -31, (y % 3 == 0) ? OXIDIZED_COPPER : QUARTZ_BRICKS);
+            }
+        }
+
+        // 5) East & West Twin Ruined Bell-Spire Towers + Sculpted Sky-Trees
+        for (int sx : new int[]{-1, 1}) {
+            int tx = sx * 24, tz = 0;
+            for (int[] o : new int[][]{{-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) {
+                c.fillBox(tx + o[0], 14 + YO, tz + o[1], tx + o[0], 20 + YO, tz + o[1], QUARTZ_PILLAR);
+                c.setB(tx + o[0], 21 + YO, tz + o[1], OXIDIZED_COPPER);
+            }
+            for (int ox = -3; ox <= 3; ox++) {
+                for (int oz = -3; oz <= 3; oz++) {
+                    if (Math.abs(ox) == 3 || Math.abs(oz) == 3) c.setB(tx + ox, 21 + YO, tz + oz, CUT_COPPER);
+                    else if (Math.abs(ox) <= 2 && Math.abs(oz) <= 2) c.setB(tx + ox, 22 + YO, tz + oz, OXIDIZED_COPPER);
+                }
+            }
+            c.setB(tx, 23 + YO, tz, GOLD_BLOCK);
+            c.setB(tx, 24 + YO, tz, SEA_LANTERN);
+            titanBuildTree(c, sx * 21, 14, -6, 4, AZALEA_LEAVES);
+            titanBuildTree(c, sx * 21, 14,  6, 4, OAK_LEAVES);
+        }
+
+        // 6) South: 7-Hunter Sky-Dock Harbor + Docked Timber Air-Skiff
+        int[][] hunters = {{-4, 10, 20}, {-6, 10, 22}, {-3, 10, 24}, {0, 10, 25}, {3, 10, 24}, {6, 10, 22}, {4, 10, 20}};
+        for (int[] hp : hunters) {
+            c.setB(hp[0], hp[1] + YO, hp[2], SEA_LANTERN);
+            for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                c.setB(hp[0] + o[0], hp[1] + YO, hp[2] + o[1], OXIDIZED_COPPER);
+            }
+        }
+        c.fillBox(-2, 10 + YO, 27, 2, 10 + YO, 29, OAK_PLANKS);
+        for (int x = -5; x <= 5; x++) {
+            c.setB(x, 10 + YO, 30, SPRUCE_PLANKS);
+            if (Math.abs(x) <= 3) c.setB(x, 11 + YO, 31, DARK_OAK_PLANKS);
+            if (Math.abs(x) == 4) c.setB(x, 11 + YO, 30, CUT_COPPER);
+        }
+        c.fillBox(0, 11 + YO, 30, 0, 16 + YO, 30, STRIPPED_SPRUCE_WOOD);
+        c.setB(0, 17 + YO, 30, GOLD_BLOCK);
+        for (int x = -3; x <= 3; x++) {
+            for (int y = 13; y <= 15; y++) c.setB(x, y + YO, 29, GLASS_LIGHT_BLUE);
+        }
+        c.setB(-8, 11 + YO, 21, CRATE); c.setB(-8, 12 + YO, 21, LANTERN);
+        c.setB( 8, 11 + YO, 21, CRATE); c.setB( 8, 12 + YO, 21, LANTERN);
+        titanBuildTree(c, -9, 11, 25, 4, AZALEA_LEAVES);
+        titanBuildTree(c,  9, 11, 25, 4, AZALEA_LEAVES);
+
+        for (int[] p : new int[][]{{-7, -5}, {7, -5}, {-7, 5}, {7, 5}}) {
+            c.fillBox(p[0], 11 + YO, p[1], p[0], 15 + YO, p[1], QUARTZ_PILLAR);
+            c.setB(p[0], 16 + YO, p[1], GOLD_BLOCK);
+            c.setB(p[0], 17 + YO, p[1], OCHRE_FROGLIGHT);
+        }
+
+        // 7) All Zero-Bug Staircases (built LAST!)
+        titanStairFlight(c, 0, -12, 0, -1, 10, 14, 3, SMOOTH_QUARTZ, QUARTZ_BRICKS, 7);
+        titanStairFlight(c, -13, 0, -1, 0, 10, 13, 1, SMOOTH_QUARTZ, PRISMARINE_BRICKS, 4);
+        titanStairFlight(c,  13, 0,  1, 0, 10, 13, 1, SMOOTH_QUARTZ, PRISMARINE_BRICKS, 4);
+        titanStairFlight(c, -22, 12, 0, -1, 10, 13, 1, OAK_PLANKS, QUARTZ_BRICKS, 4);
+        titanStairFlight(c,  22, 12, 0, -1, 10, 13, 1, OAK_PLANKS, QUARTZ_BRICKS, 4);
+        titanStairFlight(c, -11, -19, 1, 0, 13, 14, 1, SMOOTH_QUARTZ, GOLD_BLOCK, 4);
+        titanStairFlight(c,  11, -19,-1, 0, 13, 14, 1, SMOOTH_QUARTZ, GOLD_BLOCK, 4);
+        titanStairFlight(c, -5, 0, -1, 0, 5, 10, 1, PRISMARINE_BRICKS, QUARTZ_BRICKS, 4);
+        titanStairFlight(c,  5, 0,  1, 0, 5, 10, 1, PRISMARINE_BRICKS, QUARTZ_BRICKS, 4);
+
+        titanRegisterSpawns(c, new int[]{0, 14, -23}, hunters);
+    }
+
+    // =========================================================================
     // MC 26.3 BLOCK + SHAPE RESOLVER (Full / Slabs / Stairs / Walls / Fences)
     // =========================================================================
 
@@ -3811,6 +4492,12 @@ public final class RoundsArenaBuilder {
             case PINK_WOOL -> Blocks.WOOL.pink();
             case MAGENTA_WOOL -> Blocks.WOOL.magenta();
             case PINK_TERRACOTTA -> Blocks.DYED_TERRACOTTA.pink();
+            case CHISELED_STONE_BRICKS -> Blocks.CHISELED_STONE_BRICKS;
+            case DRIPSTONE_BLOCK -> Blocks.DRIPSTONE_BLOCK;
+            case STRIPPED_SPRUCE_WOOD -> Blocks.STRIPPED_SPRUCE_WOOD;
+            case AZALEA_LEAVES -> Blocks.FLOWERING_AZALEA_LEAVES;
+            case GLASS_RED -> Blocks.STAINED_GLASS.red();
+            case END_ROD -> Blocks.END_ROD;
             default -> Blocks.STONE_BRICKS;
         };
     }

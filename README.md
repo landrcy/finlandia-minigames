@@ -1,11 +1,28 @@
-# • finlandia • Minigames Mod (`v5.10.15`)
+# • finlandia • Minigames Mod (`v5.10.16`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.14` → **`5.10.15`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.15` → **`5.10.16`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.16`
+- **3 Exclusive TITAN-Only Raid Boss Arenas (27 ROUNDS Arenas Total!)** — ONLY unlock once a player picks the Ultra-Rare **`TITAN`** perk (with the Titan always spawning on the dedicated North Boss Throne and all Allied Hunters lined up on the South Staging Gallery!):
+  1. **The Sunken Colosseum** *(Circular Enclosed Dome)* — Underground 4-stairwell catacomb labyrinth, glowing glass crypt floor grate, 360° upper spectator ring, toppled marble columns, wrecked chariot & Imperial Titan Gate!
+  2. **Blackheart Cavern** *(Organic Enclosed Volcanic Cave)* — Sealed glowing magma chasm crossed by a 7-wide Boss Bridge, high Y=15 iron suspension sky-bridge, Dwarven forge ledges, amethyst crystal spires & subterranean mine-shaft tunnels!
+  3. **Aetheria Citadel** *(5-Island Floating Sky-Archipelago)* — Titan Gothic Sky-Cathedral Island (North), Observatory Island + Under-Island Crypt Tunnel (Center), Twin Bell-Spire Isles with Azalea Sky-Trees (East/West), and 5-Hunter Sky-Dock with docked air-skiff (South)!
+- **10 New Simple Arcade Upgrades in ROUNDS** *(all equal-odds & live-testable in Testing Grounds — 79 active perks total!)*:
+  1. **Bloodlust** — Every 3rd hit heals `1.5 ❤` & grants `2s` of Speed I!
+  2. **Smoke Bomb** — `+2` Smoke Bombs deploying a `4s` blinding fog that gives YOU Speed II!
+  3. **Spring Boots** — Permanent Jump Boost II, `+50%` Safe Fall & a right-click **Spring Charm** Super-Leap (`4s` cd, 0 fall dmg)!
+  4. **Firecracker** — 3-use **Firecracker Crossbow** firing explosive splash firework rockets (`3.5 ❤` AoE blast + knockback)!
+  5. **Heavy Hitter** — `+1.5` Flat Bonus Damage & `+45%` Extra Knockback dealt on every melee swing (`-10%` Move Speed)!
+  6. **Flashbang** — `+2` Flashbangs that blind, slow & glow enemies within 6 blocks for `2.5s`!
+  7. **Second Wind** — Drop below `4 ❤` once per point → auto-heal `+4 ❤` + `3s` Speed II & Resistance I!
+  8. **Lead Boots** — Every hit weighs enemies down (`+75%` Gravity & Slowness I for `3s` — drags flyers right out of the sky!)
+  9. **Hot Potato** — Melee hit tags an enemy with a `6s` ticking bomb! They must hit someone to pass it back or **BOOM (`5 ❤`)**!
+  10. **Disarm** — Every 5th melee hit scrambles your enemy's held hotbar slot + deals `+1.5 ❤` bonus damage!
 
 ## What's New in `v5.10.15`
 - **Bigger, Clearly Visible Compound Bow**: Scaled up all 4 Compound Bow models across 1st-person (`0.36 → 0.62`), 3rd-person (`0.64`), and GUI (`0.50`), and removed the giant horizontal forearm overlay that blocked the view — with smooth draw-pullback animation!

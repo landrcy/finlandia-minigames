@@ -23,20 +23,20 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas69ActiveAnd23VaultedPerksWith13FfaSuperRares() {
-        assertEquals(92, RoundsPerk.values().length);
+    void deckHas79ActiveAnd23VaultedPerksWith13FfaSuperRares() {
+        assertEquals(102, RoundsPerk.values().length);
         List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
         List<RoundsPerk> superRaresFfa = RoundsPerk.getSuperRarePerks(true);
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(65, active2p.size(), "Exactly 65 active upgrades should be enabled in 2P duels (53 regular + 12 Super Rare)");
-        assertEquals(69, activeFfa.size(), "Exactly 69 active upgrades should be enabled in 3+P FFA (56 regular + 13 Super Rare incl. TITAN)");
+        assertEquals(75, active2p.size(), "Exactly 75 active upgrades should be enabled in 2P duels (63 regular + 12 Super Rare)");
+        assertEquals(79, activeFfa.size(), "Exactly 79 active upgrades should be enabled in 3+P FFA (66 regular + 13 Super Rare incl. TITAN)");
         assertEquals(12, superRares.size(), "Exactly 12 Super Rare cursed upgrades should exist in 2P");
         assertEquals(13, superRaresFfa.size(), "Exactly 13 Super Rare upgrades should exist in 3+P FFA (incl. Ultra-Rare TITAN)");
         assertEquals(23, vaulted.size(), "All 23 remaining legacy upgrades should be vaulted");
 
-        // v5.10.15 Ultra-Rare FFA-Only TITAN Boss Perk
+        // v5.10.15 Ultra-Rare FFA-Only TITAN Boss Perk + v5.10.16 3 Exclusive Titan Boss Arenas
         assertTrue(RoundsPerk.TITAN.isSuperRare(), "TITAN must be Super Rare");
         assertTrue(RoundsPerk.TITAN.isUltraRare(), "TITAN must be Ultra Rare");
         assertTrue(RoundsPerk.TITAN.isFfaOnly(), "TITAN must be 3+P FFA-only");
@@ -59,7 +59,24 @@ class RoundsTest {
             assertFalse(RoundsPerk.rollDistinctCards(4, titanRng, true, true, false).contains(RoundsPerk.TITAN),
                     "TITAN must NEVER roll when allowTitan=false");
         }
-        assertTrue(RoundsMap.getTitanMaps().isEmpty(), "Titan-only map pool starts clean until Titan maps are added");
+        assertEquals(3, RoundsMap.getTitanMaps().size(), "Exactly 3 exclusive Titan-only Boss Arenas should exist");
+
+        // v5.10.16 10 Simple Arcade Upgrades (Bloodlust, Smoke Bomb, Spring Boots, Firecracker, Heavy Hitter, Flashbang, Second Wind, Lead Boots, Hot Potato, Disarm)
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.BLOODLUST, 1), 100).bloodlustStacks());
+        assertEquals(2, RoundsPerk.computeStats(Map.of(RoundsPerk.SMOKE_BOMB, 1), 100).smokeBombs());
+        var spring = RoundsPerk.computeStats(Map.of(RoundsPerk.SPRING_BOOTS, 1), 100);
+        assertEquals(1, spring.springBootsStacks());
+        assertEquals(2, spring.jumpBoostLevels());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.FIRECRACKER, 1), 100).firecrackerStacks());
+        var heavy = RoundsPerk.computeStats(Map.of(RoundsPerk.HEAVY_HITTER, 1), 100);
+        assertEquals(1, heavy.heavyHitterStacks());
+        assertEquals(1.5, heavy.flatDamageBonus(), 1e-6);
+        assertEquals(0.90, heavy.moveSpeedMultiplier(), 1e-6);
+        assertEquals(2, RoundsPerk.computeStats(Map.of(RoundsPerk.FLASHBANG, 1), 100).flashbangs());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.SECOND_WIND, 1), 100).secondWindStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.LEAD_BOOTS, 1), 100).leadBootsStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.HOT_POTATO, 1), 100).hotPotatoStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.DISARM, 1), 100).disarmStacks());
 
         var giantStats = RoundsPerk.computeStats(java.util.Map.of(RoundsPerk.GIANT, 1), 100);
         assertEquals(2.0, giantStats.effectiveScale(), 0.001, "GIANT must give 2x scale");
@@ -460,10 +477,11 @@ class RoundsTest {
     }
 
     @Test
-    void twentyFourCustomArenasHaveDistinctOriginsAndRandomizerNeverRepeatsBackToBack() {
-        assertEquals(24, RoundsMap.values().length);
+    void twentySevenCustomArenasHaveDistinctOriginsAndRandomizerNeverRepeatsBackToBack() {
+        assertEquals(27, RoundsMap.values().length);
         assertEquals(18, RoundsMap.getDuelMaps().size());
         assertEquals(6, RoundsMap.getMultiplayerMaps().size());
+        assertEquals(3, RoundsMap.getTitanMaps().size());
         Set<Integer> origins = new HashSet<>();
         for (RoundsMap m : RoundsMap.values()) {
             assertTrue(origins.add(m.getOrigin().getX()), "Each map needs its own spaced X origin");
@@ -478,23 +496,37 @@ class RoundsTest {
         for (int i = 0; i < 54; i++) {
             RoundsMap next = game.rollNextRandomMap(prev, false);
             assertFalse(next.isMultiplayer(), "2P pool must only pick compact duel arenas");
+            assertFalse(next.isTitanOnly(), "2P pool must NEVER pick Titan-only arenas");
             assertTrue(next != prev, "Random map per round must never repeat the immediately previous map!");
             seenDuel.add(next);
             prev = next;
         }
         assertEquals(18, seenDuel.size(), "All 18 compact 2P ROUNDS arenas should appear in rotation");
 
-        // 2. 3+ Player Larger FFA Pool rotation
+        // 2. 3+ Player Larger FFA Pool rotation (never picks Titan-only maps until a Titan spawns!)
         prev = null;
         Set<RoundsMap> seenFfa = new HashSet<>();
         for (int i = 0; i < 18; i++) {
-            RoundsMap next = game.rollNextRandomMap(prev, true);
+            RoundsMap next = game.rollNextRandomMap(prev, true, false);
             assertTrue(next.isMultiplayer(), "3+P pool must only pick larger FFA arenas");
+            assertFalse(next.isTitanOnly(), "Normal FFA pool must NEVER pick Titan-only arenas");
             assertTrue(next != prev, "Random FFA map per round must never repeat back-to-back!");
             seenFfa.add(next);
             prev = next;
         }
         assertEquals(6, seenFfa.size(), "All 6 larger multiplayer FFA ROUNDS arenas should appear in rotation");
+
+        // 3. Exclusive TITAN Raid Boss Arena rotation (ONLY unlocks when titanMode=true!)
+        prev = null;
+        Set<RoundsMap> seenTitan = new HashSet<>();
+        for (int i = 0; i < 12; i++) {
+            RoundsMap next = game.rollNextRandomMap(prev, true, true);
+            assertTrue(next.isTitanOnly(), "Titan mode must ONLY pick exclusive Titan Boss Arenas");
+            assertTrue(next != prev, "Titan Boss Arena must never repeat back-to-back!");
+            seenTitan.add(next);
+            prev = next;
+        }
+        assertEquals(3, seenTitan.size(), "All 3 exclusive Titan Boss Arenas should rotate cleanly");
     }
 
     @Test
