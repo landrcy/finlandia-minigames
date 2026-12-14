@@ -304,6 +304,24 @@ public enum RoundsPerk {
             List.of("Killing a player STEALS 1 of their perks!", "Immediately activates stolen stats & gear mid-fight!"),
             List.of("Multiplayer FFA only (3+ players)")
     ),
+    RICOCHET(
+            "ricochet", "Ricochet", false, Items.SPECTRAL_ARROW,
+            "Bank trick-shot arrows off arena walls",
+            List.of("Arrows bounce off walls up to 3× (+25% dmg per bounce!)", "Grants Bow + 3 Arrows (or +3 Arrows if you have one)"),
+            List.of()
+    ),
+    GRAPPLE_HOOK(
+            "grapple_hook", "Grapple Hook", false, Items.FISHING_ROD,
+            "Yank enemies in or zip across the arena",
+            List.of("5-use Grappling Hook (recharges +1 on kill in FFA!)", "Hit enemy: YANK them in • Hit block: ZIP to it!"),
+            List.of()
+    ),
+    PARRY_MASTER(
+            "parry_master", "Parry Master", false, Items.SHIELD,
+            "Perfect timing turns blows right back",
+            List.of("Right-click Sword: 0.5s Parry Stance (4s cd)", "Negates 100% dmg, STUNS attacker 1s & reflects 50% dmg!"),
+            List.of()
+    ),
 
     // === SUPER RARE CURSED UPGRADES (11 High-Risk / High-Reward — ~12% roll chance per slot + Animated Card VFX!) ===
     PEARLBOUND(
@@ -459,10 +477,10 @@ public enum RoundsPerk {
             List.of("-{10}% Attack Damage")
     ),
     FROSTBITE(
-            "frostbite", "Frostbite", true, Items.BLUE_ICE,
-            "Chill foes on every strike",
-            List.of("Hits inflict Slowness II (2.5s)", "+{10}% Attack Damage"),
-            List.of("-{10}% Move Speed")
+            "frostbite", "Frostbite", false, Items.BLUE_ICE,
+            "Freeze foes solid and shatter them",
+            List.of("Hits apply Slowness II + Freeze overlay (2.5s)", "+25% Bonus Damage against slowed/frozen enemies"),
+            List.of("You take +25% extra Fire damage!")
     ),
     THORNS_BARRIER(
             "thorns_barrier", "Thorns Barrier", true, Items.CACTUS,
@@ -625,7 +643,10 @@ public enum RoundsPerk {
             int portalGunStacks,
             int magnetizerStacks,
             int mimicStacks,
-            double mirrorReflectFraction
+            double mirrorReflectFraction,
+            int ricochetStacks,
+            int grappleHookStacks,
+            int parryMasterStacks
     ) {
         /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! Ant caps at 1 heart (2.0 HP); Glass Titan caps at 2 hearts (4.0 HP). */
         public double effectiveMaxHealth() {
@@ -940,6 +961,9 @@ public enum RoundsPerk {
         int magnetizerStacks = 0;
         int mimicStacks = 0;
         double mirrorReflect = 0.0;
+        int ricochetStacks = 0;
+        int grappleHookStacks = 0;
+        int parryMasterStacks = 0;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -1044,6 +1068,9 @@ public enum RoundsPerk {
                     case PORTAL_GUN -> portalGunStacks += 1;
                     case MAGNETIZER -> magnetizerStacks += 1;
                     case MIMIC -> mimicStacks += 1;
+                    case RICOCHET -> ricochetStacks += 1;
+                    case GRAPPLE_HOOK -> grappleHookStacks += 1;
+                    case PARRY_MASTER -> parryMasterStacks += 1;
                     case PYROMANCER -> {
                         pyromancer = true;
                         fireballs += 2;
@@ -1161,11 +1188,7 @@ public enum RoundsPerk {
                         jumpBoost += 2;
                         meleeDmg *= clampFactor(1.0 - 0.10 * s);
                     }
-                    case FROSTBITE -> {
-                        frostbite++;
-                        meleeDmg *= (1.0 + 0.10 * s);
-                        moveSpeed *= clampFactor(1.0 - 0.10 * s);
-                    }
+                    case FROSTBITE -> frostbite++;
                     case THORNS_BARRIER -> {
                         thorns += 0.25 * s;
                         maxHp *= (1.0 + 0.15 * s);
@@ -1250,7 +1273,8 @@ public enum RoundsPerk {
                 berserkersDebt, juggernautTurret, onePunchMan, skybound,
                 blindFury, timeBomb, pearlbound, weepingAngel, gravityFlip,
                 pyromancer, gustKnockerDur, decoyClones, gravityWells,
-                juggernautChargeStacks, portalGunStacks, magnetizerStacks, mimicStacks, mirrorReflect
+                juggernautChargeStacks, portalGunStacks, magnetizerStacks, mimicStacks, mirrorReflect,
+                ricochetStacks, grappleHookStacks, parryMasterStacks
         );
     }
 

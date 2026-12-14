@@ -131,6 +131,7 @@ public final class RoundsGame implements FinlandiaGame {
     public static final String ITEM_GRAVITY_WELL = "rounds_gravity_well";
     public static final String ITEM_PORTAL_GUN = "rounds_portal_gun";
     public static final String ITEM_MAGNETIZER = "rounds_magnetizer";
+    public static final String ITEM_GRAPPLE_HOOK = "rounds_grapple_hook";
     public static final int ARROW_REGEN_INTERVAL_TICKS = 10 * 20; // +2 arrows every 10s (when holding a Bow)
     public static final int ARROW_REGEN_AMOUNT = 2;
     public static final int RANDOMIZER_INTERVAL_TICKS = 5 * 20; // Rotate good + bad effect every 5s
@@ -261,6 +262,10 @@ public final class RoundsGame implements FinlandiaGame {
         public boolean juggernautReady = false;
         public boolean nextPortalOrange = false;
         public long magnetizerCooldownUntilTick = 0L;
+        public long grappleCooldownUntilTick = 0L;
+        public long grappleFallImmunityUntilTick = 0L;
+        public long parryActiveUntilTick = -1L;
+        public long parryCooldownUntilTick = -1L;
 
         DuelistState(UUID uuid, String name, int side) {
             this.uuid = uuid;
@@ -305,6 +310,10 @@ public final class RoundsGame implements FinlandiaGame {
             this.juggernautReady = false;
             this.nextPortalOrange = false;
             this.magnetizerCooldownUntilTick = 0L;
+            this.grappleCooldownUntilTick = 0L;
+            this.grappleFallImmunityUntilTick = 0L;
+            this.parryActiveUntilTick = -1L;
+            this.parryCooldownUntilTick = -1L;
         }
 
         public int totalPerkCount() {
@@ -458,6 +467,22 @@ public final class RoundsGame implements FinlandiaGame {
 
     private record PortalNode(Vec3 center, Vec3 normal, BlockPos supportBlock, boolean isOrange) {}
 
+    private static final class RicochetArrowState {
+        final UUID ownerId;
+        Vec3 lastVel;
+        int bouncesDone;
+        final int maxBounces;
+        double baseDamage;
+
+        RicochetArrowState(UUID ownerId, Vec3 lastVel, int bouncesDone, int maxBounces, double baseDamage) {
+            this.ownerId = ownerId;
+            this.lastVel = lastVel;
+            this.bouncesDone = bouncesDone;
+            this.maxBounces = maxBounces;
+            this.baseDamage = baseDamage;
+        }
+    }
+
     private final List<TrackedDemoTnt> activeDemoTnts = new ArrayList<>();
     private final List<TrackedDecoy> activeDecoys = new ArrayList<>();
     private final List<TrackedGravityWell> activeGravityWells = new ArrayList<>();
@@ -466,6 +491,7 @@ public final class RoundsGame implements FinlandiaGame {
     private final Map<UUID, PortalNode> bluePortals = new HashMap<>();
     private final Map<UUID, PortalNode> orangePortals = new HashMap<>();
     private final Map<UUID, Long> entityPortalCooldownUntil = new HashMap<>();
+    private final Map<UUID, RicochetArrowState> ricochetArrows = new HashMap<>();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
@@ -1209,6 +1235,12 @@ public final class RoundsGame implements FinlandiaGame {
             if (ITEM_MAGNETIZER.equals(tagId)) {
                 return activateMagnetizer(player, hand);
             }
+            if (ITEM_GRAPPLE_HOOK.equals(tagId)) {
+                return activateGrappleHook(player, hand);
+            }
+            if (isAnySword(held) && has(getDuelist(player.getUUID()), RoundsPerk.PARRY_MASTER)) {
+                return activateParryStance(player);
+            }
             if (BedWarsShopCatalog.ID_BOUNCY_BALL.equals(tagId)) {
                 return launchRoundsBouncyBall(player, hand);
             }
@@ -1253,6 +1285,12 @@ public final class RoundsGame implements FinlandiaGame {
             }
             if (ITEM_MAGNETIZER.equals(tagId)) {
                 return activateMagnetizer(player, hand);
+            }
+            if (ITEM_GRAPPLE_HOOK.equals(tagId)) {
+                return activateGrappleHook(player, hand);
+            }
+            if (isAnySword(held) && has(getDuelist(player.getUUID()), RoundsPerk.PARRY_MASTER)) {
+                return activateParryStance(player);
             }
             if (BedWarsShopCatalog.ID_BOUNCY_BALL.equals(tagId)) {
                 return launchRoundsBouncyBall(player, hand);
@@ -1658,6 +1696,7 @@ public final class RoundsGame implements FinlandiaGame {
         bluePortals.clear();
         orangePortals.clear();
         entityPortalCooldownUntil.clear();
+        ricochetArrows.clear();
         clearLavaFires(level);
         pendingThor.clear();
         if (level == null) {
@@ -2961,6 +3000,18 @@ public final class RoundsGame implements FinlandiaGame {
         if (stats.magnetizerStacks() > 0) {
             slot = giveNextSlot(player, slot, createMagnetizerItem());
         }
+        if (stats.ricochetStacks() > 0) {
+            if (player.getInventory().countItem(Items.BOW) == 0) {
+                ItemStack rBow = makeUnbreakable(Items.BOW, 1);
+                rBow.set(DataComponents.CUSTOM_NAME,
+                        Component.literal("🏹 Ricochet Bow").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+                slot = giveNextSlot(player, slot, rBow);
+            }
+            player.getInventory().add(new ItemStack(Items.ARROW, Math.min(24, 3 * stats.ricochetStacks())));
+        }
+        if (stats.grappleHookStacks() > 0) {
+            slot = giveNextSlot(player, slot, createGrappleHookItem(5 * stats.grappleHookStacks()));
+        }
         if (stats.bouncyBalls() > 0) {
             slot = giveNextSlot(player, slot, BedWarsShopCatalog.createBouncyBall(Math.min(64, stats.bouncyBalls())));
         }
@@ -3314,6 +3365,51 @@ public final class RoundsGame implements FinlandiaGame {
                 if (atkState.eliminatedThisPoint && !atk.getUUID().equals(rageExploderId)) {
                     return false;
                 }
+                // PARRY MASTER: Active 0.5s parry stance negates 100% dmg, STUNS attacker 1s, and reflects 50% dmg!
+                if (!applyingExtraDamage && tickCount <= victimState.parryActiveUntilTick && amount > 0.0f) {
+                    victimState.parryActiveUntilTick = -1L;
+                    long remCd = victimState.parryCooldownUntilTick - tickCount;
+                    if (remCd > 20L) {
+                        victimState.parryCooldownUntilTick = tickCount + (remCd / 2L);
+                    }
+                    ServerLevel level = victim.level();
+                    int parryStacks = Math.max(1, stacksOf(victimState, RoundsPerk.PARRY_MASTER));
+                    double reflectFrac = Math.min(1.0, 0.50 + 0.25 * (parryStacks - 1));
+                    float reflected = (float) Math.max(1.0, amount * reflectFrac);
+
+                    // Stun attacker for 1.0s (20 ticks) + stagger knockback
+                    atk.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 20, 4, true, false, true));
+                    atk.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 20, 1, true, false, true));
+                    atk.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, 20, 2, true, false, true));
+                    Vec3 away = atk.position().subtract(victim.position());
+                    double hLen = Math.hypot(away.x, away.z);
+                    double nx = hLen > 1e-4 ? away.x / hLen : 0.0;
+                    double nz = hLen > 1e-4 ? away.z / hLen : 0.0;
+                    atk.setDeltaMovement(nx * 0.75, 0.32, nz * 0.75);
+                    atk.syncVelocity = true;
+                    if (atk.connection != null) {
+                        atk.connection.send(new ClientboundSetEntityMotionPacket(atk));
+                    }
+
+                    level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, victim.getX(), victim.getY(0.5), victim.getZ(), 22, 0.35, 0.45, 0.35, 0.28);
+                    level.sendParticles(ParticleTypes.CRIT, atk.getX(), atk.getY(0.5), atk.getZ(), 16, 0.35, 0.4, 0.35, 0.2);
+                    level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 1.0f, 1.35f);
+                    level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.75f, 1.65f);
+
+                    SoundHelper.sendActionBar(victim,
+                            Component.literal("✦ PERFECT PARRY! Negated 100% • Stunned & Reflected " + String.format(java.util.Locale.ROOT, "%.1f", reflected / 2.0f) + " ❤!")
+                                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                    SoundHelper.sendActionBar(atk,
+                            Component.literal("💥 PARRIED by " + victimState.name + "! STUNNED (1s)!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+
+                    applyingExtraDamage = true;
+                    try {
+                        applyTrueDamage(level, atk, reflected, level.damageSources().thorns(victim));
+                    } finally {
+                        applyingExtraDamage = false;
+                    }
+                    return false;
+                }
                 // ONE-PUNCH MAN: Bare fist deals 100 true damage (1-SHOT KILL!) with massive comic knockback — 1 punch per stack!
                 boolean isDirectMelee = !(source.getDirectEntity() instanceof AbstractArrow);
                 int opmStacks = stacksOf(atkState, RoundsPerk.ONE_PUNCH_MAN);
@@ -3360,6 +3456,7 @@ public final class RoundsGame implements FinlandiaGame {
         RoundsPerk.ComputedStats vicStatsPre = RoundsPerk.computeStats(victimState.pickedPerks, settings.getPerkStrengthPercent());
         if (source.is(DamageTypes.FALL)
                 && (launchController.hasFallDamageImmunity(victim.getUUID(), tickCount)
+                || tickCount <= victimState.grappleFallImmunityUntilTick
                 || vicStatsPre.bouncyPlayer()
                 || vicStatsPre.zeroFallDamage())) {
             return false;
@@ -3375,6 +3472,17 @@ public final class RoundsGame implements FinlandiaGame {
         if (source.is(DamageTypeTags.IS_FIRE) && has(victimState, RoundsPerk.LAVA_WALKER)) {
             victim.clearFire();
             return false; // Lava Walker: 100% fire & lava immunity!
+        }
+        if (source.is(DamageTypeTags.IS_FIRE) && vicStatsPre.frostbiteStacks() > 0 && !applyingExtraDamage && amount > 0.0f) {
+            float extraFire = amount * (0.25f * vicStatsPre.frostbiteStacks());
+            if (extraFire >= 0.25f) {
+                applyingExtraDamage = true;
+                try {
+                    applyTrueDamage(victim.level(), victim, extraFire, source);
+                } finally {
+                    applyingExtraDamage = false;
+                }
+            }
         }
         if (applyingExtraDamage || amount <= 0.0f) {
             return true;
@@ -3499,10 +3607,28 @@ public final class RoundsGame implements FinlandiaGame {
             level.sendParticles(ParticleTypes.FLAME, victim.getX(), victim.getY() + 1.0, victim.getZ(), 10, 0.3, 0.4, 0.3, 0.06);
         }
 
-        // Frostbite chill (hidden potion swirl particles so there's zero smoke around enemies!)
-        if (atkStats.frostbiteStacks() > 0) {
-            int durTicks = 50 + (atkStats.frostbiteStacks() - 1) * 20;
+        // Frostbite: Slowness II + Powder Snow Freeze overlay (2.5s) & +25% shatter bonus vs slowed/frozen foes!
+        if (atkStats.frostbiteStacks() > 0 && victim.isAlive()) {
+            int frostStacks = atkStats.frostbiteStacks();
+            boolean alreadyChilled = victim.hasEffect(MobEffects.SLOWNESS) || victim.getTicksFrozen() > 20;
+            int durTicks = 50 + (frostStacks - 1) * 20;
             victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, durTicks, 1, true, false, true));
+            victim.setTicksFrozen(Math.max(victim.getTicksFrozen(), 160 + (frostStacks - 1) * 40));
+            level.sendParticles(ParticleTypes.SNOWFLAKE, victim.getX(), victim.getY(0.5), victim.getZ(), 12, 0.35, 0.45, 0.35, 0.05);
+            if (alreadyChilled && !applyingExtraDamage) {
+                float frostBonus = dealtDamage * (0.25f * frostStacks);
+                if (frostBonus >= 0.3f) {
+                    level.sendParticles(ParticleTypes.ITEM_SNOWBALL, victim.getX(), victim.getY(0.5), victim.getZ(), 10, 0.3, 0.4, 0.3, 0.12);
+                    SoundHelper.play(attacker, SoundEvents.GLASS_BREAK, 0.45f, 1.85f);
+                    SoundHelper.play(victim, SoundEvents.POWDER_SNOW_BREAK, 0.85f, 1.2f);
+                    applyingExtraDamage = true;
+                    try {
+                        applyTrueDamage(level, victim, frostBonus, level.damageSources().freeze());
+                    } finally {
+                        applyingExtraDamage = false;
+                    }
+                }
+            }
         }
 
         // Soul Breaker: +20% execute bonus damage per stack against enemies below 40% HP!
@@ -3808,6 +3934,20 @@ public final class RoundsGame implements FinlandiaGame {
         if (duelists.size() >= 3) {
             if (has(kd, RoundsPerk.MAGNETIZER)) {
                 kd.magnetizerCooldownUntilTick = 0L;
+            }
+            if (has(kd, RoundsPerk.GRAPPLE_HOOK)) {
+                boolean repairedHook = false;
+                for (int i = 0; i < killer.getInventory().getContainerSize(); i++) {
+                    ItemStack st = killer.getInventory().getItem(i);
+                    if (ITEM_GRAPPLE_HOOK.equals(HubItems.getItemId(st)) && st.getDamageValue() > 0) {
+                        st.setDamageValue(Math.max(0, st.getDamageValue() - 1));
+                        repairedHook = true;
+                        break;
+                    }
+                }
+                if (!repairedHook && killer.getInventory().countItem(Items.FISHING_ROD) == 0) {
+                    killer.getInventory().add(createGrappleHookItem(1));
+                }
             }
             if (has(kd, RoundsPerk.MIMIC) && loser != null && !loser.uuid.equals(kd.uuid)) {
                 triggerMimicSteal(killer, kd, loser, level);
@@ -4742,6 +4882,15 @@ public final class RoundsGame implements FinlandiaGame {
                     if (state != State.FIGHTING || d.eliminatedThisPoint) return;
                 }
 
+                // Parry Master: golden glowing aura while the 0.5s parry window is active!
+                if (tickCount <= d.parryActiveUntilTick && tickCount % 2L == 0L) {
+                    DustParticleOptions goldDust = new DustParticleOptions(0xFFD700, 1.25f);
+                    for (int i = 0; i < 6; i++) {
+                        double ang = (Math.PI * 2.0 * i) / 6.0 + tickCount * 0.4;
+                        level.sendParticles(goldDust, sp.getX() + Math.cos(ang) * 0.75, sp.getY(0.55), sp.getZ() + Math.sin(ang) * 0.75, 1, 0.02, 0.02, 0.02, 0.0);
+                    }
+                }
+
                 // Ghost Veil expiry cleanup
                 if (d.ghostTicksRemaining > 0) {
                     d.ghostTicksRemaining--;
@@ -4859,13 +5008,9 @@ public final class RoundsGame implements FinlandiaGame {
         if (state != State.FIGHTING) return;
         tickGravityWells(level, server);
 
-        // 2. Arrows: boost velocity on launch, AND vanish cleanly when they land (zero smoke!)
+        // 2. Arrows: boost velocity on launch, handle Ricochet wall-bounces, AND vanish cleanly when they land!
         List<AbstractArrow> arrows = level.getEntitiesOfClass(AbstractArrow.class, builtArena.arenaBounds());
         for (AbstractArrow arrow : arrows) {
-            if (((AbstractArrowAccessor) arrow).finlandia$isInGround()) {
-                arrow.discard();
-                continue;
-            }
             if (!arrow.entityTags().contains("rounds_boosted")) {
                 arrow.addTag("rounds_boosted");
                 if (arrow.getOwner() instanceof ServerPlayer shooter) {
@@ -4881,8 +5026,39 @@ public final class RoundsGame implements FinlandiaGame {
                         if (Math.abs(stats.arrowSpeedMultiplier() - 1.0) > 0.02) {
                             arrow.setDeltaMovement(arrow.getDeltaMovement().scale(Math.min(2.4, stats.arrowSpeedMultiplier())));
                         }
+                        if (stats.ricochetStacks() > 0 && !ricochetArrows.containsKey(arrow.getUUID())) {
+                            int maxBounces = 3 + (stats.ricochetStacks() - 1);
+                            ricochetArrows.put(arrow.getUUID(), new RicochetArrowState(
+                                    shooter.getUUID(), arrow.getDeltaMovement(), 0, maxBounces, 2.0 * Math.max(0.5, stats.bowDamageMultiplier())));
+                        }
                     }
                 }
+            }
+            RicochetArrowState rState = ricochetArrows.get(arrow.getUUID());
+            boolean inGround = ((AbstractArrowAccessor) arrow).finlandia$isInGround();
+            if (rState != null && rState.bouncesDone < rState.maxBounces) {
+                Vec3 vel = arrow.getDeltaMovement();
+                if (!inGround && vel.lengthSqr() > 0.04) {
+                    rState.lastVel = vel;
+                    if (rState.bouncesDone > 0) {
+                        level.sendParticles(ParticleTypes.CRIT, arrow.getX(), arrow.getY(), arrow.getZ(), 1, 0.02, 0.02, 0.02, 0.0);
+                    }
+                    // Look-ahead block hit check so fast arrows reflect cleanly BEFORE sticking!
+                    Vec3 pos = arrow.position();
+                    BlockHitResult lookHit = level.clip(new ClipContext(
+                            pos, pos.add(vel), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, arrow));
+                    if (lookHit.getType() == HitResult.Type.BLOCK) {
+                        tryRicochetArrowBounce(level, server, arrow, rState, lookHit);
+                        continue;
+                    }
+                } else if (inGround) {
+                    tryRicochetArrowBounce(level, server, arrow, rState, null);
+                    continue;
+                }
+            }
+            if (inGround) {
+                ricochetArrows.remove(arrow.getUUID());
+                arrow.discard();
             }
         }
 
@@ -6078,6 +6254,13 @@ public final class RoundsGame implements FinlandiaGame {
             case PYROMANCER -> player.getInventory().add(new ItemStack(Items.FIRE_CHARGE, 2));
             case PORTAL_GUN -> player.getInventory().add(createPortalGunItem());
             case MAGNETIZER -> player.getInventory().add(createMagnetizerItem());
+            case RICOCHET -> {
+                if (player.getInventory().countItem(Items.BOW) == 0) {
+                    player.getInventory().add(makeUnbreakable(Items.BOW, 1));
+                }
+                player.getInventory().add(new ItemStack(Items.ARROW, 3));
+            }
+            case GRAPPLE_HOOK -> player.getInventory().add(createGrappleHookItem(5));
             case PHOENIX -> d.phoenixRevivesRemaining += 1;
             case PEARLBOUND -> player.getInventory().add(createPearlboundPearl());
             case SKYBOUND -> {
@@ -6091,6 +6274,245 @@ public final class RoundsGame implements FinlandiaGame {
             default -> {}
         }
         player.containerMenu.broadcastChanges();
+    }
+
+    // =========================================================================
+    //  NEW PERKS: RICOCHET, GRAPPLE HOOK & PARRY MASTER
+    // =========================================================================
+
+    private static boolean isAnySword(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        return stack.is(Items.WOODEN_SWORD)
+                || stack.is(Items.STONE_SWORD)
+                || stack.is(Items.IRON_SWORD)
+                || stack.is(Items.GOLDEN_SWORD)
+                || stack.is(Items.DIAMOND_SWORD)
+                || stack.is(Items.NETHERITE_SWORD);
+    }
+
+    private static ItemStack createGrappleHookItem(int uses) {
+        int dur = Math.max(1, Math.min(25, uses));
+        ItemStack rod = HubItems.tagged(
+                Items.FISHING_ROD,
+                ITEM_GRAPPLE_HOOK,
+                Component.literal("🪝 Grappling Hook").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)),
+                List.of(
+                        Component.literal("Hit Enemy: YANK them straight into you!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                        Component.literal("Hit Block: ZIP straight toward it! (" + dur + " uses)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
+                )
+        );
+        rod.set(DataComponents.MAX_DAMAGE, dur);
+        rod.set(DataComponents.DAMAGE, 0);
+        rod.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        return rod;
+    }
+
+    private InteractionResult activateGrappleHook(ServerPlayer player, InteractionHand hand) {
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || state != State.FIGHTING) return InteractionResult.PASS;
+        if (tickCount < d.grappleCooldownUntilTick) {
+            return InteractionResult.SUCCESS;
+        }
+        ItemStack held = player.getItemInHand(hand);
+        if (held.isEmpty()) return InteractionResult.PASS;
+
+        ServerLevel level = player.level();
+        MinecraftServer server = level.getServer();
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+        double maxRange = 28.0;
+
+        // First clip blocks so enemies behind solid walls cannot be hooked through walls
+        BlockHitResult blockHit = level.clip(new ClipContext(eye, eye.add(look.scale(maxRange)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        double maxEntityDist = blockHit.getType() == HitResult.Type.BLOCK ? eye.distanceTo(blockHit.getLocation()) : maxRange;
+
+        // 1. Check living enemy fighters along the aim ray (generous 1.35-block lock cone)
+        ServerPlayer hookedEnemy = null;
+        double bestDist = maxEntityDist;
+        if (server != null) {
+            for (DuelistState other : activeDuelists()) {
+                if (other == d || other.eliminatedThisPoint || other.phoenixRebirthing) continue;
+                ServerPlayer cand = server.getPlayerList().getPlayer(other.uuid);
+                if (cand == null || !cand.isAlive() || cand.isSpectator()) continue;
+                Vec3 center = cand.position().add(0, cand.getBbHeight() * 0.5, 0);
+                Vec3 toCand = center.subtract(eye);
+                double proj = toCand.dot(look);
+                if (proj <= 0.5 || proj > bestDist) continue;
+                Vec3 closestOnRay = eye.add(look.scale(proj));
+                if (closestOnRay.distanceToSqr(center) <= 1.45 * 1.45) {
+                    bestDist = proj;
+                    hookedEnemy = cand;
+                }
+            }
+        }
+
+        if (hookedEnemy != null) {
+            d.grappleCooldownUntilTick = tickCount + 14L;
+            Vec3 enemyPos = hookedEnemy.position().add(0, hookedEnemy.getBbHeight() * 0.5, 0);
+            drawGrappleRope(level, eye.add(0, -0.25, 0), enemyPos, true);
+
+            Vec3 pullDir = eye.subtract(enemyPos).normalize();
+            double kbMult = getIncomingKnockbackMultiplier(hookedEnemy.getUUID());
+            double pullSpeed = Math.min(2.1, Math.max(1.25, bestDist * 0.12)) * kbMult;
+            hookedEnemy.hurtServer(level, level.damageSources().playerAttack(player), 2.0f);
+            if (state == State.FIGHTING && hookedEnemy.isAlive() && !hookedEnemy.isSpectator()) {
+                hookedEnemy.setDeltaMovement(pullDir.x * pullSpeed, Math.max(0.48, pullDir.y * pullSpeed + 0.30), pullDir.z * pullSpeed);
+                hookedEnemy.syncVelocity = true;
+                if (hookedEnemy.connection != null) {
+                    hookedEnemy.connection.send(new ClientboundSetEntityMotionPacket(hookedEnemy));
+                }
+            }
+            level.playSound(null, enemyPos.x, enemyPos.y, enemyPos.z, SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 1.0f, 1.25f);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 0.9f, 1.35f);
+            SoundHelper.sendActionBar(player,
+                    Component.literal("🪝 HOOKED " + hookedEnemy.getGameProfile().name() + "!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            SoundHelper.sendActionBar(hookedEnemy,
+                    Component.literal("🪝 YANKED by " + d.name + "'s Grapple Hook!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            consumeGrappleDurability(player, hand, held);
+            return InteractionResult.SUCCESS;
+        }
+
+        // 2. Otherwise grapple to solid arena block!
+        if (blockHit.getType() != HitResult.Type.BLOCK) {
+            SoundHelper.play(player, SoundEvents.FISHING_BOBBER_THROW, 0.6f, 0.7f);
+            SoundHelper.sendActionBar(player, Component.literal("🪝 Missed! Aim at an enemy or block (28m)").withStyle(ChatFormatting.GRAY));
+            return InteractionResult.SUCCESS;
+        }
+        if (builtArena != null && blockHit.getBlockPos().getY() >= builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 2) {
+            SoundHelper.sendActionBar(player, Component.literal("🪝 Cannot grapple to the lobby ceiling!").withStyle(ChatFormatting.RED));
+            return InteractionResult.SUCCESS;
+        }
+
+        d.grappleCooldownUntilTick = tickCount + 14L;
+        d.grappleFallImmunityUntilTick = tickCount + 55L;
+        Vec3 anchor = blockHit.getLocation();
+        drawGrappleRope(level, eye.add(0, -0.25, 0), anchor, false);
+
+        Vec3 delta = anchor.subtract(player.position());
+        double dist = Math.max(1.0, delta.length());
+        Vec3 dir = delta.normalize();
+        double zipSpeed = Math.min(2.15, Math.max(1.15, dist * 0.115));
+        double vy = Math.max(0.55, dir.y * zipSpeed + 0.34);
+        player.fallDistance = 0.0;
+        player.setDeltaMovement(dir.x * zipSpeed, Math.min(1.55, vy), dir.z * zipSpeed);
+        player.syncVelocity = true;
+        if (player.connection != null) {
+            player.connection.send(new ClientboundSetEntityMotionPacket(player));
+        }
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FISHING_BOBBER_THROW, SoundSource.PLAYERS, 0.9f, 1.35f);
+        level.playSound(null, anchor.x, anchor.y, anchor.z, SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.7f, 1.45f);
+        SoundHelper.sendActionBar(player, Component.literal("🪝 GRAPPLE ZIP!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        consumeGrappleDurability(player, hand, held);
+        return InteractionResult.SUCCESS;
+    }
+
+    private static void drawGrappleRope(ServerLevel level, Vec3 from, Vec3 to, boolean isEnemyYank) {
+        int steps = Math.max(6, Math.min(28, (int) (from.distanceTo(to) * 1.8)));
+        DustParticleOptions dust = new DustParticleOptions(isEnemyYank ? 0xFFAA00 : 0x38BDF8, 1.0f);
+        for (int i = 1; i <= steps; i++) {
+            Vec3 p = from.lerp(to, i / (double) steps);
+            level.sendParticles(dust, p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0.0);
+        }
+        level.sendParticles(ParticleTypes.CRIT, to.x, to.y, to.z, 10, 0.2, 0.2, 0.2, 0.12);
+    }
+
+    private static void consumeGrappleDurability(ServerPlayer player, InteractionHand hand, ItemStack held) {
+        int nextDmg = held.getDamageValue() + 1;
+        if (nextDmg >= held.getMaxDamage()) {
+            player.setItemInHand(hand, ItemStack.EMPTY);
+            SoundHelper.play(player, SoundEvents.ITEM_BREAK.value(), 0.8f, 1.1f);
+        } else {
+            held.setDamageValue(nextDmg);
+        }
+        player.containerMenu.broadcastChanges();
+    }
+
+    private InteractionResult activateParryStance(ServerPlayer player) {
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || state != State.FIGHTING) return InteractionResult.PASS;
+        if (tickCount <= d.parryActiveUntilTick) {
+            return InteractionResult.SUCCESS;
+        }
+        if (tickCount < d.parryCooldownUntilTick) {
+            double remSec = (d.parryCooldownUntilTick - tickCount) / 20.0;
+            SoundHelper.play(player, SoundEvents.DISPENSER_FAIL, 0.45f, 1.6f);
+            SoundHelper.sendActionBar(player,
+                    Component.literal(String.format(java.util.Locale.ROOT, "⚔ Parry recharging... (%.1fs)", remSec))
+                            .withStyle(ChatFormatting.GRAY));
+            return InteractionResult.SUCCESS;
+        }
+        int stacks = Math.max(1, stacksOf(d, RoundsPerk.PARRY_MASTER));
+        int windowTicks = 10 + 2 * (stacks - 1); // 0.5s (+0.1s per extra stack)
+        int cdTicks = Math.max(40, 80 - 15 * (stacks - 1)); // 4.0s -> 3.25s -> 2.5s -> 2.0s
+        d.parryActiveUntilTick = tickCount + windowTicks;
+        d.parryCooldownUntilTick = tickCount + cdTicks;
+
+        ServerLevel level = player.level();
+        level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY(0.55), player.getZ(), 12, 0.4, 0.35, 0.4, 0.04);
+        SoundHelper.play(player, SoundEvents.SHIELD_BLOCK.value(), 0.7f, 1.75f);
+        SoundHelper.sendActionBar(player,
+                Component.literal("⚔ PARRY STANCE! (0.5s — block an attack!)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        return InteractionResult.SUCCESS;
+    }
+
+    private void tryRicochetArrowBounce(ServerLevel level, MinecraftServer server, AbstractArrow oldArrow,
+                                        RicochetArrowState rState, BlockHitResult preHit) {
+        ricochetArrows.remove(oldArrow.getUUID());
+        Vec3 inVel = rState.lastVel;
+        if (inVel == null || inVel.lengthSqr() < 0.01) {
+            oldArrow.discard();
+            return;
+        }
+
+        Vec3 hitPos;
+        Vec3 normal;
+        if (preHit != null) {
+            hitPos = preHit.getLocation();
+            Direction f = preHit.getDirection();
+            normal = new Vec3(f.getStepX(), f.getStepY(), f.getStepZ());
+        } else {
+            // Arrow already stuck in ground/wall: probe backwards along lastVel to recover exact hit normal
+            Vec3 back = oldArrow.position().subtract(inVel.normalize().scale(0.8));
+            BlockHitResult probe = level.clip(new ClipContext(
+                    back, oldArrow.position().add(inVel.normalize().scale(0.6)),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, oldArrow));
+            hitPos = probe.getType() == HitResult.Type.BLOCK ? probe.getLocation() : oldArrow.position();
+            if (probe.getType() == HitResult.Type.BLOCK) {
+                Direction f = probe.getDirection();
+                normal = new Vec3(f.getStepX(), f.getStepY(), f.getStepZ());
+            } else {
+                normal = new Vec3(0, 1, 0);
+            }
+        }
+
+        // Reflect velocity: v' = v - 2*(v·n)*n
+        double dot = inVel.dot(normal);
+        Vec3 reflected = inVel.subtract(normal.scale(2.0 * dot));
+        double speed = Math.max(1.25, Math.min(3.2, reflected.length() * 0.96));
+        Vec3 outVel = (reflected.lengthSqr() > 1e-4 ? reflected.normalize() : normal).scale(speed);
+        Vec3 spawnPos = hitPos.add(normal.scale(0.32));
+
+        ServerPlayer owner = server.getPlayerList().getPlayer(rState.ownerId);
+        Arrow next = new Arrow(level, spawnPos.x, spawnPos.y, spawnPos.z, new ItemStack(Items.ARROW), null);
+        if (owner != null) {
+            next.setOwner(owner);
+        }
+        next.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
+        next.setCritArrow(true);
+        double nextBaseDmg = Math.min(24.0, rState.baseDamage * 1.25); // +25% damage per bounce!
+        next.setBaseDamage(nextBaseDmg);
+        next.setDeltaMovement(outVel);
+        next.addTag("rounds_boosted");
+        level.addFreshEntity(next);
+
+        int nextBounceCount = rState.bouncesDone + 1;
+        ricochetArrows.put(next.getUUID(), new RicochetArrowState(
+                rState.ownerId, outVel, nextBounceCount, rState.maxBounces, nextBaseDmg));
+
+        level.sendParticles(ParticleTypes.END_ROD, hitPos.x, hitPos.y, hitPos.z, 10, 0.15, 0.15, 0.15, 0.08);
+        level.sendParticles(ParticleTypes.CRIT, hitPos.x, hitPos.y, hitPos.z, 8, 0.15, 0.15, 0.15, 0.12);
+        level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.15f + 0.2f * nextBounceCount);
+        oldArrow.discard();
     }
 
     private static String truncate(String s, int max) {

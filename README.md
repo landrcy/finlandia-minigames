@@ -1,11 +1,18 @@
-# • finlandia • Minigames Mod (`v5.10.8`)
+# • finlandia • Minigames Mod (`v5.10.9`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.7` → **`5.10.8`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.8` → **`5.10.9`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.9`
+- **4 More Unique ROUNDS Perks** (joining **Juggernaut Charge** & **Portal Gun** from `v5.10.8`):
+  - **Frostbite**: Hits apply **Slowness II + Powder Snow Freeze overlay** for 2.5s and deal **+25% bonus shatter damage** against slowed/frozen enemies, balanced by taking **+25% extra Fire damage**.
+  - **Ricochet**: Your arrows **bounce off arena walls up to 3×** (`+1` bounce per extra stack) and gain **+25% damage per bounce**! Also grants an unbreakable Bow + 3 Arrows (or +3 Arrows if you already own a Bow).
+  - **Grapple Hook**: Starts with a **5-use Grappling Hook** (recharges `+1` use on kill in 3+ player FFA!) — hook an enemy to **YANK** them straight into you (`1 ❤` snap), or hook any block to **ZIP** straight toward it with safe fall landing!
+  - **Parry Master**: Right-click your Sword for a **0.5s Golden Parry Stance** (4s cooldown) — blocking an attack **negates 100% damage**, **STUNS the attacker for 1s**, and **reflects 50% damage** right back!
 
 ## What's New in `v5.10.8`
 - **5 New ROUNDS Perks**:

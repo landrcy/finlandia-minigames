@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.10.8 (MC 26.3) — Bundled Fabric API + Dual-Relay Online Singleplayer World Hosting, ROUNDS FFA (5 new perks: Juggernaut Charge, Portal Gun, Magnetizer, FFA Mimic & Super Rare Mirror Match; Grow Ray +10%/hit; Giant perk; live Spectator + HP HUD; enclosed Lobby Parkour), zero-collision Spectators across all minigames, Gun Game, Swing, All-Games Testing Grounds, and 15 Active Minigames.",
+  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.10.9 (MC 26.3) — Bundled Fabric API + Dual-Relay Online Singleplayer World Hosting, ROUNDS FFA (62 active perks including Frostbite, Ricochet, Grapple Hook, Parry Master, Juggernaut Charge, Portal Gun, Magnetizer, FFA Mimic & Super Rare Mirror Match; live Spectator + HP HUD; enclosed Lobby Parkour), zero-collision Spectators across all minigames, Gun Game, Swing, All-Games Testing Grounds, and 15 Active Minigames.",
   "authors": [
     "landrcy"
   ],
