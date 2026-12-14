@@ -1,0 +1,11 @@
+Finlandia Minigames bundles the following open-source dependencies via Fabric Jar-in-Jar:
+
+1. Fabric API (net.fabricmc.fabric-api:fabric-api)
+   License: Apache License 2.0
+   Source: https://github.com/FabricMC/fabric
+
+2. e4mc (maven.modrinth:e4mc:6.2.3-fabric-modern)
+   Author: vgskye (skyevg)
+   License: MIT License
+   Homepage: https://e4mc.link/
+   Source: https://github.com/vgskye/e4mc-minecraft-architectury

@@ -45,20 +45,36 @@ public record RoundsScoreHudPayload(
             RoundsScoreHudPayload::read
     );
 
+    private static final int MAX_PLAYERS = 24;
+    private static final int MAX_PERKS = 64;
+
+    private static void writeSafeUtf(RegistryFriendlyByteBuf buf, String value, int maxLen) {
+        String safe = value == null ? "" : value;
+        if (safe.length() > maxLen) {
+            safe = safe.substring(0, Math.max(0, maxLen - 1)) + "…";
+        }
+        buf.writeUtf(safe, maxLen);
+    }
+
     private static void write(RegistryFriendlyByteBuf buf, RoundsScoreHudPayload p) {
         buf.writeBoolean(p.active());
-        buf.writeUtf(p.mapName(), 64);
+        writeSafeUtf(buf, p.mapName(), 96);
         buf.writeVarInt(p.roundNumber());
         buf.writeVarInt(p.roundsToWin());
         buf.writeVarInt(p.pointsPerRound());
-        buf.writeVarInt(p.players().size());
-        for (PlayerScoreEntry e : p.players()) {
-            buf.writeUtf(e.name(), 48);
+        List<PlayerScoreEntry> players = p.players() == null ? List.of() : p.players();
+        int playerCount = Math.min(players.size(), MAX_PLAYERS);
+        buf.writeVarInt(playerCount);
+        for (int i = 0; i < playerCount; i++) {
+            PlayerScoreEntry e = players.get(i);
+            writeSafeUtf(buf, e.name(), 64);
             buf.writeVarInt(e.rounds());
             buf.writeVarInt(e.points());
-            buf.writeVarInt(e.perks().size());
-            for (String s : e.perks()) {
-                buf.writeUtf(s, 48);
+            List<String> perks = e.perks() == null ? List.of() : e.perks();
+            int perkCount = Math.min(perks.size(), MAX_PERKS);
+            buf.writeVarInt(perkCount);
+            for (int j = 0; j < perkCount; j++) {
+                writeSafeUtf(buf, perks.get(j), 96);
             }
             buf.writeBoolean(e.isViewer());
             buf.writeBoolean(e.eliminated());
@@ -69,20 +85,20 @@ public record RoundsScoreHudPayload(
 
     private static RoundsScoreHudPayload read(RegistryFriendlyByteBuf buf) {
         boolean active = buf.readBoolean();
-        String mapName = buf.readUtf(64);
+        String mapName = buf.readUtf(96);
         int roundNumber = buf.readVarInt();
         int roundsToWin = Math.max(1, Math.min(20, buf.readVarInt()));
         int pointsPerRound = Math.max(1, Math.min(5, buf.readVarInt()));
-        int playerCount = Math.min(buf.readVarInt(), 24);
+        int playerCount = Math.max(0, Math.min(buf.readVarInt(), MAX_PLAYERS));
         List<PlayerScoreEntry> players = new ArrayList<>(playerCount);
         for (int i = 0; i < playerCount; i++) {
-            String name = buf.readUtf(48);
+            String name = buf.readUtf(64);
             int rounds = buf.readVarInt();
             int points = buf.readVarInt();
-            int perkCount = Math.min(buf.readVarInt(), 32);
+            int perkCount = Math.max(0, Math.min(buf.readVarInt(), MAX_PERKS));
             List<String> perks = new ArrayList<>(perkCount);
             for (int j = 0; j < perkCount; j++) {
-                perks.add(buf.readUtf(48));
+                perks.add(buf.readUtf(96));
             }
             boolean isViewer = buf.readBoolean();
             boolean eliminated = buf.readBoolean();

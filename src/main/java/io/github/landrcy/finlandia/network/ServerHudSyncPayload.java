@@ -45,30 +45,46 @@ public record ServerHudSyncPayload(
             ServerHudSyncPayload::read
     );
 
+    private static final int MAX_TEAMS = 16;
+    private static final int MAX_EXTRA_LINES = 16;
+
+    private static void writeSafeUtf(RegistryFriendlyByteBuf buf, String value, int maxLen) {
+        String safe = value == null ? "" : value;
+        if (safe.length() > maxLen) {
+            safe = safe.substring(0, Math.max(0, maxLen - 1)) + "…";
+        }
+        buf.writeUtf(safe, maxLen);
+    }
+
     private static void write(RegistryFriendlyByteBuf buf, ServerHudSyncPayload payload) {
-        buf.writeUtf(payload.serverName(), 64);
-        buf.writeUtf(payload.modVersion(), 32);
+        writeSafeUtf(buf, payload.serverName(), 64);
+        writeSafeUtf(buf, payload.modVersion(), 32);
         buf.writeVarInt(payload.playersOnline());
-        buf.writeUtf(payload.activeGame(), 64);
-        buf.writeUtf(payload.phaseText(), 64);
-        buf.writeUtf(payload.nextEventText(), 64);
+        writeSafeUtf(buf, payload.activeGame(), 64);
+        writeSafeUtf(buf, payload.phaseText(), 64);
+        writeSafeUtf(buf, payload.nextEventText(), 64);
         buf.writeVarInt(payload.kills());
         buf.writeVarInt(payload.finalKills());
         buf.writeVarInt(payload.bedsBroken());
         buf.writeVarInt(payload.respawnSeconds());
-        buf.writeVarInt(payload.teams().size());
-        for (TeamStatus team : payload.teams()) {
-            buf.writeUtf(team.letter(), 4);
-            buf.writeUtf(team.name(), 32);
+        List<TeamStatus> teams = payload.teams() == null ? List.of() : payload.teams();
+        int teamCount = Math.min(teams.size(), MAX_TEAMS);
+        buf.writeVarInt(teamCount);
+        for (int i = 0; i < teamCount; i++) {
+            TeamStatus team = teams.get(i);
+            writeSafeUtf(buf, team.letter(), 4);
+            writeSafeUtf(buf, team.name(), 32);
             buf.writeInt(team.argbColor());
             buf.writeBoolean(team.bedAlive());
             buf.writeVarInt(team.alivePlayers());
             buf.writeBoolean(team.eliminated());
             buf.writeBoolean(team.isPlayerTeam());
         }
-        buf.writeVarInt(payload.extraLines().size());
-        for (String line : payload.extraLines()) {
-            buf.writeUtf(line, 128);
+        List<String> extras = payload.extraLines() == null ? List.of() : payload.extraLines();
+        int extraCount = Math.min(extras.size(), MAX_EXTRA_LINES);
+        buf.writeVarInt(extraCount);
+        for (int i = 0; i < extraCount; i++) {
+            writeSafeUtf(buf, extras.get(i), 128);
         }
     }
 
@@ -83,7 +99,7 @@ public record ServerHudSyncPayload(
         int finalKills = buf.readVarInt();
         int bedsBroken = buf.readVarInt();
         int respawnSeconds = buf.readVarInt();
-        int teamCount = Math.min(buf.readVarInt(), 16);
+        int teamCount = Math.max(0, Math.min(buf.readVarInt(), MAX_TEAMS));
         List<TeamStatus> teams = new ArrayList<>(teamCount);
         for (int i = 0; i < teamCount; i++) {
             teams.add(new TeamStatus(
@@ -96,7 +112,7 @@ public record ServerHudSyncPayload(
                     buf.readBoolean()
             ));
         }
-        int extraCount = Math.min(buf.readVarInt(), 16);
+        int extraCount = Math.max(0, Math.min(buf.readVarInt(), MAX_EXTRA_LINES));
         List<String> extraLines = new ArrayList<>(extraCount);
         for (int i = 0; i < extraCount; i++) {
             extraLines.add(buf.readUtf(128));

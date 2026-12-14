@@ -462,4 +462,70 @@ class RoundsTest {
         }
         assertTrue(failures.isEmpty(), "Found staircase/tunnel obstructions across 24 ROUNDS maps:\n" + String.join("\n", failures.stream().limit(40).toList()));
     }
+
+    @Test
+    void roundsPacketCodecsNeverCrashOnLongPerkStringsOrLargeLists() {
+        String huge = "PlayerName: " + "Weeping Angel (x3), Berserker's Debt (x2), ".repeat(12);
+        List<String> eightyPerks = new java.util.ArrayList<>();
+        for (int i = 0; i < 80; i++) {
+            eightyPerks.add(i == 0 ? huge : ("Perk_" + i + " (x" + (i + 1) + ")"));
+        }
+        List<io.github.landrcy.finlandia.network.RoundsCardOfferPayload.CardEntry> manyCards = new java.util.ArrayList<>();
+        for (int i = 0; i < 70; i++) {
+            manyCards.add(new io.github.landrcy.finlandia.network.RoundsCardOfferPayload.CardEntry(
+                    "perk_" + i,
+                    "Card " + i + " " + "X".repeat(120),
+                    "RARE",
+                    0xFFFFD166,
+                    "minecraft:diamond_sword",
+                    "Tagline " + "Y".repeat(200),
+                    List.of("a".repeat(160), "b", "c", "d", "e", "f", "g", "h", "i", "j"),
+                    List.of("z".repeat(160), "y", "x", "w", "v", "u", "t", "s", "r", "q"),
+                    i % 2 == 0
+            ));
+        }
+
+        var offer = new io.github.landrcy.finlandia.network.RoundsCardOfferPayload(
+                true,
+                "H".repeat(250),
+                "S".repeat(300),
+                12,
+                30,
+                manyCards,
+                eightyPerks,
+                "O".repeat(120),
+                eightyPerks
+        );
+        var buf1 = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), null);
+        io.github.landrcy.finlandia.network.RoundsCardOfferPayload.CODEC.encode(buf1, offer);
+        var decodedOffer = io.github.landrcy.finlandia.network.RoundsCardOfferPayload.CODEC.decode(buf1);
+        assertEquals(0, buf1.readableBytes(), "RoundsCardOfferPayload must consume every encoded byte cleanly");
+        assertTrue(decodedOffer.open());
+        assertEquals(64, decodedOffer.cards().size());
+        assertEquals(64, decodedOffer.yourPerks().size());
+        assertEquals(64, decodedOffer.opponentPerks().size());
+        buf1.release();
+
+        List<io.github.landrcy.finlandia.network.RoundsScoreHudPayload.PlayerScoreEntry> players = new java.util.ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            players.add(new io.github.landrcy.finlandia.network.RoundsScoreHudPayload.PlayerScoreEntry(
+                    "Player_" + i + "_LongName".repeat(5),
+                    3,
+                    1,
+                    eightyPerks,
+                    i == 0,
+                    false
+            ));
+        }
+        var scoreHud = new io.github.landrcy.finlandia.network.RoundsScoreHudPayload(
+                true, "M".repeat(200), 7, 5, 2, players, true, true
+        );
+        var buf2 = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), null);
+        io.github.landrcy.finlandia.network.RoundsScoreHudPayload.CODEC.encode(buf2, scoreHud);
+        var decodedScore = io.github.landrcy.finlandia.network.RoundsScoreHudPayload.CODEC.decode(buf2);
+        assertEquals(0, buf2.readableBytes(), "RoundsScoreHudPayload must consume every encoded byte cleanly");
+        assertEquals(24, decodedScore.players().size());
+        assertEquals(64, decodedScore.players().get(0).perks().size());
+        buf2.release();
+    }
 }

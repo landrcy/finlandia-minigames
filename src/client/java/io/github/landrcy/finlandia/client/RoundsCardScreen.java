@@ -95,6 +95,9 @@ public final class RoundsCardScreen extends Screen {
     }
 
     private void recomputeLayout() {
+        if (payload == null || payload.cards() == null || this.width <= 0 || this.height <= 0) {
+            return;
+        }
         int n = Math.max(1, payload.cards().size());
         if (n <= 5) {
             this.cols = n;
@@ -162,6 +165,10 @@ public final class RoundsCardScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        if (payload == null || this.width <= 0 || this.height <= 0) {
+            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            return;
+        }
         recomputeLayout();
         Font font = this.font;
 
@@ -170,16 +177,16 @@ public final class RoundsCardScreen extends Screen {
 
         // 2. Top header + subtitle + optional countdown bar (hidden when Unlimited)
         int centerX = this.width / 2;
-        String header = payload.headerTitle();
+        String header = payload.headerTitle() != null ? payload.headerTitle() : "CHOOSE AN UPGRADE";
         graphics.text(font, Component.literal(header), centerX - font.width(header) / 2, 10, 0xFFFFD166);
 
         boolean showNotice = !transientNotice.isBlank() && System.currentTimeMillis() < transientNoticeUntilMs;
-        String sub = showNotice ? transientNotice : payload.subtitle();
+        String sub = showNotice ? transientNotice : (payload.subtitle() != null ? payload.subtitle() : "");
         int subColor = showNotice ? 0xFFF87171 : 0xFF94A3B8;
         graphics.text(font, Component.literal(sub), centerX - font.width(sub) / 2, 22, subColor);
 
         if (payload.maxSeconds() > 0 && payload.remainingSeconds() > 0) {
-            int barW = Math.min(300, this.width - 60);
+            int barW = Math.max(40, Math.min(300, this.width - 60));
             int barX = centerX - barW / 2;
             int barY = 34;
             float ratio = Math.max(0.0f, Math.min(1.0f, payload.remainingSeconds() / (float) Math.max(1, payload.maxSeconds())));
@@ -192,9 +199,10 @@ public final class RoundsCardScreen extends Screen {
 
         // 3. Render LARGE sleek borderless Perk Cards (or compact grid for 6+ cards)
         List<RoundsCardOfferPayload.CardEntry> cards = payload.cards();
-        int totalCards = cards.size();
+        int totalCards = cards != null ? cards.size() : 0;
         for (int i = 0; i < totalCards; i++) {
             RoundsCardOfferPayload.CardEntry card = cards.get(i);
+            if (card == null) continue;
             int cx = cardX(i, totalCards);
             int cy = cardY(i);
             int hoverLift = (rows > 1) ? 4 : 8;
@@ -206,12 +214,13 @@ public final class RoundsCardScreen extends Screen {
         // 4. Bottom Public Builds Strip (Your Perks vs Opponent's Perks)
         int stripH = 34;
         int stripY = this.height - stripH - 6;
-        int halfW = Math.min(260, (this.width - 36) / 2);
+        int halfW = Math.max(60, Math.min(260, (this.width - 36) / 2));
         int leftX = centerX - halfW - 6;
         int rightX = centerX + 6;
 
         renderBuildPanel(graphics, font, leftX, stripY, halfW, stripH, "YOUR PERKS", 0xFFFBBF24, payload.yourPerks());
-        String oppLabel = (payload.opponentName().isBlank() ? "OPPONENT" : payload.opponentName().toUpperCase()) + "'S PERKS";
+        String rawOpp = payload.opponentName() != null ? payload.opponentName() : "";
+        String oppLabel = (rawOpp.isBlank() ? "OPPONENT" : rawOpp.toUpperCase()) + "'S PERKS";
         renderBuildPanel(graphics, font, rightX, stripY, halfW, stripH, oppLabel, 0xFF38BDF8, payload.opponentPerks());
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -311,9 +320,9 @@ public final class RoundsCardScreen extends Screen {
         graphics.fill(x, y + 3, x + w, y + ribbonH, (rarity & 0x00FFFFFF) | (superRare ? 0x52000000 : (hovered ? 0x48000000 : 0x28000000)));
 
         // Rarity label centered in top ribbon
-        String rLabel = card.rarityLabel();
-        if (font.width(rLabel) > w - 6) {
-            rLabel = font.plainSubstrByWidth(rLabel, w - 10) + "…";
+        String rLabel = card.rarityLabel() == null ? "" : card.rarityLabel();
+        if (font.width(rLabel) > Math.max(12, w - 6)) {
+            rLabel = font.plainSubstrByWidth(rLabel, Math.max(8, w - 10)) + "…";
         }
         int labelColor = superRare ? lerpArgb(0xFFFFF3B0, 0xFFFFB703, (float) pulse) : rarity;
         graphics.text(font, Component.literal(rLabel), x + (w - font.width(rLabel)) / 2, y + (compact ? 5 : 8), labelColor);
@@ -350,9 +359,9 @@ public final class RoundsCardScreen extends Screen {
 
         // Bold Card Title
         int textY = iconBoxY + iconPx + (compact ? 5 : 10);
-        String name = card.name();
-        if (font.width(name) > w - 8) {
-            name = font.plainSubstrByWidth(name, w - 12) + "…";
+        String name = card.name() == null ? "" : card.name();
+        if (font.width(name) > Math.max(12, w - 8)) {
+            name = font.plainSubstrByWidth(name, Math.max(8, w - 12)) + "…";
         }
         int titleColor = superRare ? 0xFFFFE599 : ((isRemoveMenuCard || isRemoveTarget) ? 0xFFFDA4AF : 0xFFFFFFFF);
         graphics.text(font, Component.literal(name), x + (w - font.width(name)) / 2, textY, titleColor);
@@ -362,9 +371,10 @@ public final class RoundsCardScreen extends Screen {
         int btnH = compact ? 14 : 18;
         int btnY = y + h - btnH - (compact ? 4 : 7);
         int maxTextY = btnY - 4;
-        int innerW = w - 12;
-        if (!card.tagline().isBlank() && textY + 9 <= maxTextY) {
-            Component tagComp = Component.literal(card.tagline());
+        int innerW = Math.max(20, w - 12);
+        String tagline = card.tagline() == null ? "" : card.tagline();
+        if (!tagline.isBlank() && textY + 9 <= maxTextY) {
+            Component tagComp = Component.literal(tagline);
             graphics.textWithWordWrap(font, tagComp, x + 6, textY, innerW, superRare ? 0xFFFCA5A5 : 0xFF94A3B8);
             textY += font.wordWrapHeight(tagComp, innerW) + (compact ? 3 : 6);
         }
@@ -411,8 +421,8 @@ public final class RoundsCardScreen extends Screen {
         } else {
             btnTxt = keyPrefix + (compact ? "SELECT" : "SELECT CARD");
         }
-        if (font.width(btnTxt) > w - 16) {
-            btnTxt = font.plainSubstrByWidth(btnTxt, w - 20) + "…";
+        if (font.width(btnTxt) > Math.max(12, w - 16)) {
+            btnTxt = font.plainSubstrByWidth(btnTxt, Math.max(8, w - 20)) + "…";
         }
         graphics.text(font, Component.literal(btnTxt), x + (w - font.width(btnTxt)) / 2, btnY + (compact ? 3 : 5), btnTxtColor);
 
@@ -474,12 +484,12 @@ public final class RoundsCardScreen extends Screen {
         graphics.fill(x, y, x + 3, y + h, titleColor);
         graphics.text(font, Component.literal(title), x + 8, y + 4, titleColor);
 
-        String listStr = perks.isEmpty() ? "None yet" : String.join(" • ", perks);
-        int maxW = w - 14;
+        String listStr = (perks == null || perks.isEmpty()) ? "None yet" : String.join(" • ", perks);
+        int maxW = Math.max(16, w - 14);
         if (font.width(listStr) > maxW) {
-            listStr = font.plainSubstrByWidth(listStr, maxW - 8) + "…";
+            listStr = font.plainSubstrByWidth(listStr, Math.max(8, maxW - 8)) + "…";
         }
-        graphics.text(font, Component.literal(listStr), x + 8, y + 17, perks.isEmpty() ? 0xFF64748B : 0xFFE2E8F0);
+        graphics.text(font, Component.literal(listStr), x + 8, y + 17, (perks == null || perks.isEmpty()) ? 0xFF64748B : 0xFFE2E8F0);
     }
 
     @Override

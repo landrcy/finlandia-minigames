@@ -2125,7 +2125,8 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     private void sendCardOfferTo(ServerPlayer player, DuelistState d, boolean isOpening) {
-        if (player == null || d.currentOffer.isEmpty()) return;
+        if (player == null || d == null) return;
+        if (!d.removingUpgradeMode && d.currentOffer.isEmpty()) return;
         if (!ServerPlayNetworking.canSend(player, RoundsCardOfferPayload.TYPE)) {
             return;
         }
@@ -2158,8 +2159,9 @@ public final class RoundsGame implements FinlandiaGame {
         List<RoundsCardOfferPayload.CardEntry> entries = new ArrayList<>();
         if (d.removingUpgradeMode && !d.removalOptions.isEmpty()) {
             header = "REMOVE AN UPGRADE • ROUND " + currentRoundNumber;
-            subtitle = "Click any owned upgrade below to remove 1 stack (or press ESC / Back to cancel)";
+            subtitle = "Click any owned upgrade below to remove 1 stack (or click Back to cancel)";
             for (RoundsPerk owned : d.removalOptions) {
+                if (owned == null) continue;
                 int count = d.pickedPerks.getOrDefault(owned, 1);
                 entries.add(buildRemovalTargetCard(owned, count));
             }
@@ -2167,8 +2169,13 @@ public final class RoundsGame implements FinlandiaGame {
         } else {
             d.removingUpgradeMode = false;
             d.removalOptions = List.of();
+            if (d.currentOffer.isEmpty()) {
+                return;
+            }
             for (RoundsPerk p : d.currentOffer) {
-                entries.add(p.toCardEntry(settings.getPerkStrengthPercent()));
+                if (p != null) {
+                    entries.add(p.toCardEntry(settings.getPerkStrengthPercent()));
+                }
             }
             entries.add(buildAlwaysRemoveCard(d.totalPerkCount() > 0));
             header = isOpening
@@ -2179,23 +2186,31 @@ public final class RoundsGame implements FinlandiaGame {
                     : "Click any card (or press 1-" + entries.size() + ") • " + currentMap.getDisplayName();
         }
 
-        ServerPlayNetworking.send(player, new RoundsCardOfferPayload(
-                true,
-                header,
-                subtitle,
-                remSec,
-                maxSec,
-                entries,
-                d.formatPerkBadges(),
-                oppLabel,
-                oppBadges
-        ));
+        try {
+            ServerPlayNetworking.send(player, new RoundsCardOfferPayload(
+                    true,
+                    header,
+                    subtitle,
+                    remSec,
+                    maxSec,
+                    entries,
+                    d.formatPerkBadges(),
+                    oppLabel,
+                    oppBadges
+            ));
+        } catch (Exception e) {
+            FinlandiaMod.LOGGER.error("Failed to send ROUNDS card offer to {}", player.getGameProfile().name(), e);
+        }
     }
 
     private void sendCloseCardScreen(ServerPlayer player) {
         if (player == null) return;
         if (ServerPlayNetworking.canSend(player, RoundsCardOfferPayload.TYPE)) {
-            ServerPlayNetworking.send(player, RoundsCardOfferPayload.closePacket());
+            try {
+                ServerPlayNetworking.send(player, RoundsCardOfferPayload.closePacket());
+            } catch (Exception e) {
+                FinlandiaMod.LOGGER.error("Failed to send ROUNDS card close packet to {}", player.getGameProfile().name(), e);
+            }
         }
     }
 
@@ -2243,57 +2258,73 @@ public final class RoundsGame implements FinlandiaGame {
             return false;
         }
         MinecraftServer server = player.level().getServer();
+        if (server == null) {
+            return false;
+        }
         DuelistState d = getDuelist(player.getUUID());
-        if (d == null || d.picksRemaining <= 0 || d.currentOffer.isEmpty()) {
+        if (d == null || d.picksRemaining <= 0) {
+            return false;
+        }
+        if (!d.removingUpgradeMode && d.currentOffer.isEmpty()) {
             return false;
         }
 
-        // Sub-flow: choosing WHICH owned upgrade to remove (or clicking Back to cancel)
-        if (d.removingUpgradeMode) {
-            if (cardIndex == d.removalOptions.size()) {
-                d.removingUpgradeMode = false;
-                d.removalOptions = List.of();
+        try {
+            // Sub-flow: choosing WHICH owned upgrade to remove (or clicking Back to cancel)
+            if (d.removingUpgradeMode) {
+                if (cardIndex == d.removalOptions.size()) {
+                    d.removingUpgradeMode = false;
+                    d.removalOptions = List.of();
+                    sendCardOfferTo(player, d, currentDraftIsOpening);
+                    sendChatCardFallback(player, d);
+                    return true;
+                }
+                if (cardIndex < 0 || cardIndex >= d.removalOptions.size()) {
+                    return false;
+                }
+                RoundsPerk target = d.removalOptions.get(cardIndex);
+                applyPerkRemoval(player, d, target, server);
+                return true;
+            }
+
+            // Always-available "Remove Upgrade" card at slot d.currentOffer.size()!
+            if (cardIndex == d.currentOffer.size()) {
+                List<RoundsPerk> owned = new ArrayList<>();
+                for (var e : d.pickedPerks.entrySet()) {
+                    if (e.getValue() > 0) {
+                        owned.add(e.getKey());
+                    }
+                }
+                if (owned.isEmpty()) {
+                    player.sendSystemMessage(Component.literal("You don't have any upgrades to remove yet — pick an upgrade card instead!")
+                            .withStyle(ChatFormatting.RED));
+                    SoundHelper.sendActionBar(player,
+                            Component.literal("No upgrades to remove yet!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                    return false;
+                }
+                d.removingUpgradeMode = true;
+                d.removalOptions = List.copyOf(owned);
                 sendCardOfferTo(player, d, currentDraftIsOpening);
                 sendChatCardFallback(player, d);
                 return true;
             }
-            if (cardIndex < 0 || cardIndex >= d.removalOptions.size()) {
+
+            if (cardIndex < 0 || cardIndex >= d.currentOffer.size()) {
                 return false;
             }
-            RoundsPerk target = d.removalOptions.get(cardIndex);
-            applyPerkRemoval(player, d, target, server);
-            return true;
-        }
 
-        // Always-available "Remove Upgrade" card at slot d.currentOffer.size()!
-        if (cardIndex == d.currentOffer.size()) {
-            List<RoundsPerk> owned = new ArrayList<>();
-            for (var e : d.pickedPerks.entrySet()) {
-                if (e.getValue() > 0) {
-                    owned.add(e.getKey());
-                }
-            }
-            if (owned.isEmpty()) {
-                player.sendSystemMessage(Component.literal("You don't have any upgrades to remove yet — pick an upgrade card instead!")
-                        .withStyle(ChatFormatting.RED));
-                SoundHelper.sendActionBar(player,
-                        Component.literal("No upgrades to remove yet!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
-                return false;
-            }
-            d.removingUpgradeMode = true;
-            d.removalOptions = List.copyOf(owned);
-            sendCardOfferTo(player, d, currentDraftIsOpening);
-            sendChatCardFallback(player, d);
+            RoundsPerk chosen = d.currentOffer.get(cardIndex);
+            applyPerkSelection(player, d, chosen, server, false);
             return true;
-        }
-
-        if (cardIndex < 0 || cardIndex >= d.currentOffer.size()) {
+        } catch (Exception e) {
+            FinlandiaMod.LOGGER.error("Error handling ROUNDS card pick {} for {}", cardIndex, d.name, e);
+            d.removingUpgradeMode = false;
+            d.removalOptions = List.of();
+            if (d.picksRemaining > 0 && !d.currentOffer.isEmpty()) {
+                sendCardOfferTo(player, d, currentDraftIsOpening);
+            }
             return false;
         }
-
-        RoundsPerk chosen = d.currentOffer.get(cardIndex);
-        applyPerkSelection(player, d, chosen, server, false);
-        return true;
     }
 
     /**
@@ -2473,6 +2504,9 @@ public final class RoundsGame implements FinlandiaGame {
                 return new CardGrant(superRare.get(rng.nextInt(superRare.size())), "Randomize");
             }
             List<RoundsPerk> pool = randomizePool(d);
+            if (pool.isEmpty()) {
+                return new CardGrant(RoundsPerk.SHARPENED_SWORDS, "Randomize");
+            }
             RoundsPerk rolled = pool.get(rng.nextInt(pool.size()));
             if (rolled != RoundsPerk.DUPLICATE) {
                 return new CardGrant(rolled, "Randomize");
@@ -2485,6 +2519,9 @@ public final class RoundsGame implements FinlandiaGame {
         }
         List<RoundsPerk> fallback = randomizePool(d);
         fallback.remove(RoundsPerk.DUPLICATE);
+        if (fallback.isEmpty()) {
+            return new CardGrant(RoundsPerk.SHARPENED_SWORDS, "Duplicate (nothing to copy, random card instead)");
+        }
         return new CardGrant(
                 fallback.get(rng.nextInt(fallback.size())),
                 "Duplicate (nothing to copy, random card instead)"

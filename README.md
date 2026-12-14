@@ -1,11 +1,20 @@
-# • finlandia • Minigames Mod (`v5.10.3`)
+# • finlandia • Minigames Mod (`v5.10.4`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **15 Active Minigames**, **Swing** (fluid dual-arm Spider-Man swinging, Stilt Legs, and 6 stackable body-part morphs), **All-Games Testing Grounds** (100m Gun Shooting Range, Swing Parkour Towers, Bed Wars Blast Pit, Combat Ring & 54-slot All-Games Armory), **Gun Game on Timberbasin Hollow (10 Randomized 3D Weapons + Physical 3D Bullets + True FPS LMB Shoot / RMB ADS / R Reload + 20 Real Studio SFX!)**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas + 51 Fully Stackable Upgrades + 1-Minute Shrinking Storm Circle!)**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Essential-style Online Singleplayer World Hosting** (host your singleplayer world to friends over the internet with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.2` → **`5.10.3`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.3` → **`5.10.4`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.4`
+- **All-in-One Bundled Fabric API (`0.169.0+26.3`)**:
+  - Fabric API is now packaged directly inside the `finlandia-minigames` JAR via Fabric Jar-in-Jar! Players only need Fabric Loader + this single `.jar` in `mods/` (and if you already have Fabric API installed, Fabric Loader cleanly deduplicates it with zero conflicts).
+- **Built-in Essential-Style Online Singleplayer Multiplayer ([`FinlandiaOnlineHost`](src/client/java/io/github/landrcy/finlandia/client/FinlandiaOnlineHost.java), [`FinlandiaHostWorldScreen`](src/client/java/io/github/landrcy/finlandia/client/FinlandiaHostWorldScreen.java) + bundled `e4mc 6.2.3`)**:
+  - Click **`✦ Host Online`** in the Singleplayer Pause Menu (or run **`/host`**) to open your singleplayer world to friends anywhere on the internet — **no port forwarding, VPN, or dedicated server needed!**
+  - Includes a sleek dark-glass Host Panel with **1-click Copy Join Address** (`*.e4mc.link`), **Show/Hide IP** streamer privacy toggle, **Game Mode / Cheats / Friends-Only Whitelist** toggles, **`+ Whitelist` Friend Invite** box, live **Online Players** list with **OP / DeOP / Kick** buttons, and **■ Stop Hosting** without leaving your world!
+- **ROUNDS — Fixed Perk Pick / Remove Crash (`EncoderException` / `DecoderException`)**:
+  - Fixed a packet overflow & byte-desync crash triggered when picking or removing perks in ROUNDS (especially in 3+ player matches or long games where opponent perk strings exceeded 64 chars or list lengths exceeded decode caps). Hardened `RoundsCardOfferPayload`, `RoundsScoreHudPayload`, `ServerHudSyncPayload`, `RoundsGame.handleCardPick`, and `RoundsCardScreen` with matching list/string caps and regression tests.
 
 ## What's New in `v5.10.3`
 - **ROUNDS — 1-Minute Shrinking Storm Circle Barrier ([`RoundsStormRenderer`](src/client/java/io/github/landrcy/finlandia/client/RoundsStormRenderer.java), [`RoundsStormSyncPayload`](src/main/java/io/github/landrcy/finlandia/network/RoundsStormSyncPayload.java))**:

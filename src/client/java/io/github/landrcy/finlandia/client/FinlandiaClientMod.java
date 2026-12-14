@@ -56,9 +56,10 @@ public final class FinlandiaClientMod implements ClientModInitializer {
                         SwingClientState.applySync(payload))
         );
 
-        // Wire true FPS gun controls + Swing elastic limb controls + 3D bullet renderer!
+        // Wire true FPS gun controls + Swing elastic limb controls + Online World Host + 3D bullet renderer!
         GunClientControls.register();
         SwingClientControls.register();
+        FinlandiaOnlineHost.register();
         io.github.landrcy.finlandia.gungame.FinlandiaGunItem.registerClientAnimationHooks(
                 GunClientState::triggerLocalShot,
                 GunClientState::triggerLocalReload
@@ -69,6 +70,7 @@ public final class FinlandiaClientMod implements ClientModInitializer {
             SwingClientControls.tick(mc);
             SwingClientState.tick(mc);
             RoundsStormRenderer.tick(mc);
+            FinlandiaOnlineHost.tick(mc);
         });
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
                 io.github.landrcy.finlandia.gungame.FinlandiaEntities.BULLET,
@@ -82,6 +84,7 @@ public final class FinlandiaClientMod implements ClientModInitializer {
             GunClientState.reset();
             SwingClientState.reset();
             SwingClientControls.releaseAllHolds();
+            FinlandiaOnlineHost.reset();
             io.github.landrcy.finlandia.rounds.RoundsSpiderState.clearClient();
             client.execute(() -> RoundsCardScreen.closeIfOpen(client));
         });
