@@ -1,16 +1,17 @@
 # • finlandia • Minigames — Complete Version Archive & Patch Notes
 
-Every single release from **`v1.0.0`** through **`v5.11.3`** (`125` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
+Every single release from **`v1.0.0`** through **`v5.12.0`** (`126` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
 
 ## Semantic Versioning Guide (`vX.Y.Z`)
 - **`X` (Major)** — Brand-new full overhaul or Minecraft version rewrite (`v4.0.0` → `v5.0.0`).
-- **`Y` (Minor)** — Adding or unvaulting a brand-new minigame (`v5.7.0` ROUNDS, `v5.8.0` Kit Evolution FFA, `v5.9.0` Gun Game, `v5.10.0` Swing + Testing Grounds, `v5.11.0` Class Trees).
+- **`Y` (Minor)** — Adding or unvaulting a brand-new minigame (`v5.7.0` ROUNDS, `v5.8.0` Kit Evolution FFA, `v5.9.0` Gun Game, `v5.10.0` Swing + Testing Grounds, `v5.11.0` Class Trees, **`v5.12.0` Letter Wipe**).
 - **`Z` (Patch)** — Any update, new perks, new maps, balance tweak, or bug fix.
 
 ## All Versions Quick-Download Table
 
 | Version | Date | Direct JAR Download | GitHub Release | Summary |
 |---|---|---|---|---|
+| **v5.12.0** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/6ca460b6/releases/finlandia-minigames-5.12.0-mc26.3-fabric.jar) | [v5.12.0](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.12.0) | v5.12.0: Brand-new minigame LETTER WIPE (MC 26.3 port) — fresh random-seed Overworld + Nether + End every match, 3×3 chunk vertical letter sweeps, and automatic full world & progress deletion when empty |
 | **v5.11.3** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/1534cdb5/releases/finlandia-minigames-5.11.3-mc26.3-fabric.jar) | [v5.11.3](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.3) | v5.11.3: Vault Class Trees from active rotation (restores 15-game selector; code & assets preserved in repo) |
 | **v5.11.2** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/5da40a9f/releases/finlandia-minigames-5.11.2-mc26.3-fabric.jar) | [v5.11.2](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.2) | v5.11.2: Fix universal Class Trees kill tracking across Magic spells, Soul Wraiths, fire burns, falls, traps & void knock-offs + instant HUD kill counter sync |
 | **v5.11.1** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/1dad0294/releases/finlandia-minigames-5.11.1-mc26.3-fabric.jar) | [v5.11.1](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.1) | v5.11.1: True 3D knuckle-fitted Brawler gauntlets worn on BOTH hands + one-click Unlock All Kits button in Class Trees |
@@ -141,6 +142,22 @@ Every single release from **`v1.0.0`** through **`v5.11.3`** (`125` versions tot
 ---
 
 ## Full Patch Notes (Newest → Oldest)
+
+### `v5.12.0` (2026-12-14)
+- **Direct JAR**: [finlandia-minigames-5.12.0-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/6ca460b6/releases/finlandia-minigames-5.12.0-mc26.3-fabric.jar)
+- **GitHub Release**: https://github.com/landrcy/finlandia-minigames/releases/tag/v5.12.0
+
+#### What's New in `v5.12.0` — Brand-New Minigame: **LETTER WIPE (Ported to MC 26.3!)**
+- **Faithful MC 26.3 Port of `letterwipe-1.0.1`**:
+  - Every interval (default `60s`, customizable in the Waiting Lobby: `30s / 45s / 60s / 90s / 120s`), a random letter **`A–Z`** is announced with Title + Chat + Pling sound.
+  - **2 seconds later**, a 3×3-chunk vertical sweep wipes every block layer-by-layer (`5` layers/tick) from build limit down to bedrock, pauses 3 seconds at the bottom, then sweeps back up restoring every block & BlockEntity (chests, furnaces, signs, etc.) without spilling container loot — **only blocks whose English name starts with that letter survive!**
+- **Fresh Random-Seed World Every Match + Auto-Delete Progress When Empty**:
+  - Spins up a brand-new isolated random-seed Overworld + Nether + End trio (`finlandia:letterwipe_overworld`, `letterwipe_nether`, `letterwipe_end`) with isolated portal routing, fresh Ender Dragon fight, natural day/night, and snapshotted Survival advancements every match.
+  - Once everyone leaves Letter Wipe, all sweeps cancel, Survival states/advancements restore cleanly, and `DynamicRandomWorldManager.disposeWorldTrio` closes & permanently deletes the isolated world folders from disk.
+- **Sky Parkour Waiting Lobby, Config GUI & Commands**:
+  - Customize Wipe Interval, Shared (Synced) vs Per-Player Letters, PvP, and Keep Inventory in the lobby GUI, plus use `/letterwipe now [a-z]`, `/letterwipe toggle|on|off`, `/letterwipe status`, or `/lw`!
+
+---
 
 ### `v5.11.3` (2026-12-14)
 - **Direct JAR**: [finlandia-minigames-5.11.3-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/1534cdb5/releases/finlandia-minigames-5.11.3-mc26.3-fabric.jar)
