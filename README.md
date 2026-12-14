@@ -1,12 +1,15 @@
-# • finlandia • Minigames Mod (`v5.11.2`)
+# • finlandia • Minigames Mod (`v5.11.3`)
 
-A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **16 Active Minigames**, including **Class Trees**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, including **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul or core rewrite (`4.0.0` → `5.0.0`).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds, **`5.11.0` Class Trees**).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds, `5.11.0` Class Trees).
 - **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix.
-- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.11.2`, all 124 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.11.3`, all 125 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+
+## What's New in `v5.11.3` — Vaulted Class Trees
+- **Class Trees Vaulted**: Removed **Class Trees** from active Game Selector rotation and `/play` aliases (codebase & assets preserved in the repo for easy future unvaulting), restoring the clean **15-game** active selector layout!
 
 ## What's New in `v5.11.2` — 100% Universal Kill Tracking Fix Across All 35 Class Trees Kits!
 - **Fixed Missing Kills on Magic, Fire/Burn, Necromancer Wraiths, Launch/Fall & Void Knock-Offs**:

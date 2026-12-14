@@ -149,7 +149,7 @@ public final class FinlandiaArcadeManager {
         registerGame(gunGame);
         registerGame(swingGame);
         registerGame(testingGroundsGame);
-        registerGame(classTreesGame);
+        // Vaulted: Class Trees (kept cleanly in codebase for future unvaulting)
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -313,7 +313,6 @@ public final class FinlandiaArcadeManager {
             case "gg", "gun", "gun_game", "pistol", "pistolffa", "sa35" -> "gungame";
             case "spiderman", "elastic", "stilts", "swingcity" -> "swing";
             case "test", "testinggrounds", "testing_grounds", "range", "sandbox", "shootingrange", "armory" -> "testing";
-            case "ct", "class", "classes", "class_trees", "trees", "skilltree", "skilltrees" -> "classtrees";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));

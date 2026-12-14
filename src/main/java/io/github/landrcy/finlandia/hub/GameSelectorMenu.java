@@ -29,8 +29,8 @@ import java.util.Map;
  */
 public final class GameSelectorMenu extends ChestMenu {
 
-    // 16 showcase slots in a clean symmetric 4×4 grid (all 16 active minigames including Class Trees!)
-    private static final int[] GAME_SLOTS = {10, 12, 14, 16, 19, 21, 23, 25, 28, 30, 32, 34, 37, 39, 41, 43};
+    // 15 showcase slots (Bed Wars, Makers Wars II, Pillars, SkyWars, Arbalist, FFA, The Pit, Adv. Hunters, Manhunt, TNT Fall, ROUNDS, Kit Evolution FFA, Gun Game + Swing & Testing Grounds!)
+    private static final int[] GAME_SLOTS = {10, 12, 14, 16, 29, 31, 33, 27, 35, 22, 40, 20, 24, 38, 42};
     private static final int SLOT_SURVIVAL = 47;
     private static final int SLOT_WARP_HUB = 49;
     private static final int SLOT_LEAVE_GAME = 51;
