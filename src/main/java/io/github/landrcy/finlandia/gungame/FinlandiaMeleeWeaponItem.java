@@ -180,7 +180,7 @@ public final class FinlandiaMeleeWeaponItem extends Item {
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
                     Component.literal("Sheathed Left-Click: Blazing Iaido Quick-Slash!")
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)),
-                    Component.literal("Right-Click: 0.6s Samurai Parry (Blocks Melee & Deflects Bullets!)")
+                    Component.literal("Right-Click: 0.3s Samurai Parry (Blocks Melee & Deflects Bullets!)")
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
             )));
         } else {
@@ -388,7 +388,7 @@ public final class FinlandiaMeleeWeaponItem extends Item {
             }
         }
 
-        // Katana Right-Click = 0.6s Samurai Parry Stance (negates melee + stuns + deflects bullets!)
+        // Katana Right-Click = 0.3s Samurai Parry Stance (negates melee + stuns + deflects bullets!)
         if (style == Style.KATANA) {
             if (!isKatanaDrawn(stack)) {
                 setKatanaDrawn(stack, true);
@@ -396,7 +396,7 @@ public final class FinlandiaMeleeWeaponItem extends Item {
                     sp.containerMenu.broadcastChanges();
                 }
             }
-            long until = sl.getGameTime() + 12L;
+            long until = sl.getGameTime() + 6L;
             KATANA_PARRY_UNTIL_TICK.put(player.getUUID(), until);
             DEFLECT_UNTIL_TICK.put(player.getUUID(), until);
             player.getCooldowns().addCooldown(stack, style.abilityCooldownTicks);
@@ -408,7 +408,7 @@ public final class FinlandiaMeleeWeaponItem extends Item {
             Vec3 front = player.getEyePosition().add(player.getLookAngle().scale(0.85));
             sl.sendParticles(FinlandiaParticles.IMPACT_SPARK, front.x, front.y - 0.1, front.z, 6, 0.2, 0.2, 0.2, 0.08);
             if (player instanceof ServerPlayer sp) {
-                sp.sendOverlayMessage(Component.literal("⚔ PARRY STANCE (0.6s)")
+                sp.sendOverlayMessage(Component.literal("⚔ PARRY STANCE (0.3s)")
                         .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             }
             return InteractionResult.SUCCESS;

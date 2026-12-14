@@ -8224,7 +8224,7 @@ public final class RoundsGame implements FinlandiaGame {
             return InteractionResult.SUCCESS;
         }
         int stacks = Math.max(1, stacksOf(d, RoundsPerk.PARRY_MASTER));
-        int windowTicks = 10 + 2 * (stacks - 1); // 0.5s (+0.1s per extra stack)
+        int windowTicks = 6 + 2 * (stacks - 1); // 0.3s (+0.1s per extra stack)
         int cdTicks = Math.max(40, 80 - 15 * (stacks - 1)); // 4.0s -> 3.25s -> 2.5s -> 2.0s
         d.parryActiveUntilTick = tickCount + windowTicks;
         d.parryCooldownUntilTick = tickCount + cdTicks;
@@ -8233,7 +8233,8 @@ public final class RoundsGame implements FinlandiaGame {
         level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY(0.55), player.getZ(), 12, 0.4, 0.35, 0.4, 0.04);
         SoundHelper.play(player, SoundEvents.SHIELD_BLOCK.value(), 0.7f, 1.75f);
         SoundHelper.sendActionBar(player,
-                Component.literal("⚔ PARRY STANCE! (0.5s — block an attack!)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                Component.literal(String.format(java.util.Locale.ROOT, "⚔ PARRY STANCE! (%.1fs — block an attack!)", windowTicks / 20.0))
+                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         return InteractionResult.SUCCESS;
     }
 

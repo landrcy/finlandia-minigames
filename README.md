@@ -1,12 +1,19 @@
-# • finlandia • Minigames Mod (`v5.12.1`)
+# • finlandia • Minigames Mod (`v5.12.2`)
 
-A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **16 Active Minigames**, including **NEW Letter Wipe (MC 26.3)**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **16 Active Minigames**, including **Letter Wipe (MC 26.3)**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul or core rewrite (`4.0.0` → `5.0.0`).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds, `5.11.0` Class Trees, **`5.12.0` Letter Wipe**).
 - **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix.
-- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.12.1`, all 127 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.12.2`, all 128 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+
+## What's New in `v5.12.2` — Tighter `0.3s` Parry Window & Permanent Letter Wipe Blocks!
+- **`0.3s` (`6`-tick) Parry Window**:
+  - Tightened **ROUNDS `Parry Master`** base parry stance from `0.5s` → **`0.3s`** (`6` ticks, scaling `+0.1s` per extra stack) in [`RoundsGame.java`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsGame.java) & [`RoundsPerk.java`](src/main/java/io/github/landrcy/finlandia/rounds/RoundsPerk.java).
+  - Tightened **Katana Samurai Parry** (Gun Game / Testing Grounds) from `0.6s` → **`0.3s`** (`6` ticks) in [`FinlandiaMeleeWeaponItem.java`](src/main/java/io/github/landrcy/finlandia/gungame/FinlandiaMeleeWeaponItem.java).
+- **Letter Wipe — Wiped Blocks Disappear Forever**:
+  - Updated [`LetterWipeCycle.java`](src/main/java/io/github/landrcy/finlandia/letterwipe/LetterWipeCycle.java) so non-matching blocks deleted by a Letter Wipe sweep stay gone **permanently** (removed the restore-up pass!).
 
 ## What's New in `v5.12.1` — Letter Wipe Full Survival Mode Fix
 - **Fixed Block Breaking & Full Survival Mode in Letter Wipe**:

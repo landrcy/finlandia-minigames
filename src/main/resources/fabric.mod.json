@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.12.1 (MC 26.3) — Bundled Fabric API + Dual-Relay Online Singleplayer World Hosting! Features 16 Active Minigames including NEW Letter Wipe (ported to MC 26.3 — full Survival mode with block breaking/placing/crafting, fresh random-seed Overworld + Nether + End every run, 3×3 chunk vertical letter sweeps preserving only blocks starting with the announced letter A–Z, and automatic full world & progress deletion when everyone leaves!), Swing & Swarm, Gun Game, Unlimited-Player ROUNDS FFA, All-Games Testing Grounds, Advancement Hunters, Manhunt, Kit Evolution FFA, Makers Wars II, The Pit, 12 Bed Wars Maps, 13 SkyWars Maps, Pillars of Fortune, TNT Fall & more!",
+  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.12.2 (MC 26.3) — Bundled Fabric API + Dual-Relay Online Singleplayer World Hosting! Features 16 Active Minigames including Letter Wipe (MC 26.3 full Survival mode, fresh random-seed Overworld + Nether + End every run, permanent 3×3 chunk letter sweeps where non-matching blocks disappear forever, and automatic world deletion when empty!), Swing & Swarm, Gun Game (0.3s Katana Parry), Unlimited-Player ROUNDS FFA (0.3s Parry Master, 78 perks & TITAN Raid Boss), All-Games Testing Grounds, Advancement Hunters, Manhunt, Kit Evolution FFA, Makers Wars II, The Pit, 12 Bed Wars Maps, 13 SkyWars Maps, Pillars of Fortune, TNT Fall & more!",
   "authors": [
     "landrcy"
   ],

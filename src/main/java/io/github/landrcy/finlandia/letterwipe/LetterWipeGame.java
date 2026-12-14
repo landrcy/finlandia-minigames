@@ -243,7 +243,7 @@ public final class LetterWipeGame implements FinlandiaGame {
         return List.of(
                 "Fresh random-seed Overworld + Nether + End every run!",
                 "Every " + intervalSeconds + "s a random letter A-Z is announced!",
-                "2s later, 3×3 chunks sweep down & back up — stand on a matching block!",
+                "2s later, 3×3 chunks wipe FOREVER — stand on a matching block!",
                 "World & progress auto-delete cleanly when everyone leaves!"
         );
     }
@@ -892,9 +892,7 @@ public final class LetterWipeGame implements FinlandiaGame {
                 bossBar.setProgress(1.0f);
                 String phaseLabel = switch (activeSweep.getPhase()) {
                     case START_DELAY -> "2s WARNING!";
-                    case SWEEP_DOWN -> "WIPING DOWN (Y=" + activeSweep.getCurrentY() + ")";
-                    case BOTTOM_PAUSE -> "HOLD ON!";
-                    case SWEEP_UP -> "RESTORING (Y=" + activeSweep.getCurrentY() + ")";
+                    case SWEEP_DOWN -> "WIPING FOREVER (Y=" + activeSweep.getCurrentY() + ")";
                     default -> "";
                 };
                 bossBar.setName(Component.literal("⚠ LETTER: " + activeSweep.getLetter() + "  •  " + phaseLabel)

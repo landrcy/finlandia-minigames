@@ -319,7 +319,7 @@ public enum RoundsPerk {
     PARRY_MASTER(
             "parry_master", "Parry Master", false, Items.SHIELD,
             "Perfect timing turns blows right back",
-            List.of("Right-click Sword: 0.5s Parry Stance (4s cd)", "Negates 100% dmg, STUNS attacker 1s & reflects 50% dmg!"),
+            List.of("Right-click Sword: 0.3s Parry Stance (4s cd)", "Negates 100% dmg, STUNS attacker 1s & reflects 50% dmg!"),
             List.of()
     ),
     KAIOKEN(
