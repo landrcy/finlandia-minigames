@@ -542,6 +542,7 @@ public final class LetterWipeGame implements FinlandiaGame {
         applyDimensionRespawn(player, ow);
         player.teleportTo(ow, matchSpawnPos.getX() + 0.5, matchSpawnPos.getY() + 0.1, matchSpawnPos.getZ() + 0.5,
                 Set.of(), 0.0f, 0.0f, true);
+        player.setGameMode(GameType.SURVIVAL);
     }
 
     private void applyDimensionRespawn(ServerPlayer player, ServerLevel ow) {
@@ -680,6 +681,27 @@ public final class LetterWipeGame implements FinlandiaGame {
     }
 
     @Override
+    public boolean onBeforeBlockBreak(ServerPlayer player, BlockPos pos) {
+        return state == State.ACTIVE;
+    }
+
+    @Override
+    public InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+        return state == State.ACTIVE ? InteractionResult.PASS : InteractionResult.FAIL;
+    }
+
+    @Override
+    public InteractionResult onAttackEntity(ServerPlayer player, net.minecraft.world.entity.Entity target) {
+        if (state != State.ACTIVE) {
+            return InteractionResult.FAIL;
+        }
+        if (!pvpEnabled && target instanceof ServerPlayer) {
+            return InteractionResult.FAIL;
+        }
+        return InteractionResult.PASS;
+    }
+
+    @Override
     public boolean onAllowDeath(ServerPlayer victim, DamageSource source, float damageAmount) {
         if (!participants.contains(victim.getUUID())) {
             return true;
@@ -714,12 +736,14 @@ public final class LetterWipeGame implements FinlandiaGame {
         if (!participants.contains(newPlayer.getUUID()) || state != State.ACTIVE) {
             return;
         }
+        newPlayer.setGameMode(GameType.SURVIVAL);
         if (!FinlandiaWorlds.isLetterWipeDimension(newPlayer.level().dimension())) {
             ServerLevel ow = server.getLevel(FinlandiaWorlds.LETTERWIPE_OVERWORLD_DIMENSION);
             if (ow != null) {
                 applyDimensionRespawn(newPlayer, ow);
                 newPlayer.teleportTo(ow, matchSpawnPos.getX() + 0.5, matchSpawnPos.getY() + 0.2, matchSpawnPos.getZ() + 0.5,
                         Set.of(), 0.0f, 0.0f, true);
+                newPlayer.setGameMode(GameType.SURVIVAL);
             }
         }
     }

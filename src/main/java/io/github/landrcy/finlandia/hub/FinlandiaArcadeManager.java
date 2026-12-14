@@ -293,6 +293,13 @@ public final class FinlandiaArcadeManager {
             }
             return ok;
         }
+        if (letterWipeGame.isParticipant(player.getUUID())) {
+            boolean ok = letterWipeGame.toggleReady(player, server);
+            if (ok) {
+                syncHudToAll(server);
+            }
+            return ok;
+        }
         return bedWarsManager.toggleReady(player);
     }
 
