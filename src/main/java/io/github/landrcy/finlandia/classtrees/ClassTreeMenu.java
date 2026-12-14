@@ -36,6 +36,7 @@ import java.util.Map;
  */
 public final class ClassTreeMenu extends ChestMenu {
 
+    private static final int SLOT_UNLOCK_ALL = 5;
     private static final int SLOT_STATS = 6;
     private static final int SLOT_DROP_NOW = 7;
     private static final int SLOT_PRESTIGE = 8;
@@ -106,6 +107,29 @@ public final class ClassTreeMenu extends ChestMenu {
             tab.set(DataComponents.LORE, new ItemLore(lore));
             container.setItem(i, tab);
         }
+
+        // Slot 5: One-Click Unlock All 35 Kits across all 5 Classes!
+        boolean allUnlockedCheck = true;
+        for (ClassBranch b : allBranches) {
+            if (prog.getClassKills(b) < 10) {
+                allUnlockedCheck = false;
+                break;
+            }
+        }
+        final boolean allUnlocked = allUnlockedCheck;
+        ItemStack unlockAllBtn = new ItemStack(Items.EMERALD);
+        unlockAllBtn.set(DataComponents.CUSTOM_NAME, Component.literal(allUnlocked ? "✓ All 35 Kits Unlocked!" : "✦ Unlock All Kits")
+                .withStyle(s -> s.withItalic(false).withColor(allUnlocked ? ChatFormatting.GREEN : ChatFormatting.GOLD).withBold(true)));
+        unlockAllBtn.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        unlockAllBtn.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Instantly unlocks every Tier 1, Tier 2 & Tier 3 kit")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                Component.literal("across all 5 Class Trees (35/35 Kits)!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                Component.empty(),
+                Component.literal(allUnlocked ? "✓ Everything is already unlocked!" : "▶ Click to Unlock All 35 Kits!")
+                        .withStyle(s -> s.withItalic(false).withColor(allUnlocked ? ChatFormatting.GREEN : ChatFormatting.YELLOW).withBold(true))
+        )));
+        container.setItem(SLOT_UNLOCK_ALL, unlockAllBtn);
 
         // Slot 6: Live Progress & Prestige Summary
         ItemStack stats = new ItemStack(Items.NETHER_STAR);
@@ -257,6 +281,15 @@ public final class ClassTreeMenu extends ChestMenu {
         if (slotId >= 0 && slotId < allBranches.length) {
             this.activeBranch = allBranches[slotId];
             SoundHelper.play(sp, SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.2f);
+            populate();
+            return;
+        }
+
+        if (slotId == SLOT_UNLOCK_ALL) {
+            game.getStore().unlockAllClasses(sp.getUUID());
+            SoundHelper.play(sp, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.95f, 1.2f);
+            sp.sendSystemMessage(Component.literal("✦ UNLOCKED ALL 35 KITS across all 5 Class Trees! Pick any evolution you want!")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             populate();
             return;
         }

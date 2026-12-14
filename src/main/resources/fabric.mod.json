@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.11.0 (MC 26.3) — Bundled Fabric API + Dual-Relay Online Singleplayer World Hosting! Now featuring 16 Active Minigames including NEW Class Trees (5 Color-Themed Classes × 3-Tier Branching Evolution Trees = 35 Kits, 30 authentic vanilla-style 16×16 custom weapon models, permanent kill unlocks & Prestige Stars, 5-wing floating Sky Hall directly above a multi-zone FFA Arena + 1v1 Duel Pad!), Swing & Swarm, Gun Game (zero-lag GPU-blitted scopes & ADS), ROUNDS FFA (78 perks & TITAN Raid Boss), Testing Grounds, Bed Wars, SkyWars & more!",
+  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.11.1 (MC 26.3) — Bundled Fabric API + Dual-Relay Online Singleplayer World Hosting! Now featuring 16 Active Minigames including Class Trees (5 Color-Themed Classes × 3-Tier Branching Evolution Trees = 35 Kits, 30 authentic vanilla-style 16×16 custom weapon models including dual 3D knuckle-fitted Brawler gauntlets, one-click Unlock All Kits button, permanent kill unlocks & Prestige Stars, 5-wing floating Sky Hall directly above a multi-zone FFA Arena + 1v1 Duel Pad!), Swing & Swarm, Gun Game (zero-lag GPU-blitted scopes & ADS), ROUNDS FFA (78 perks & TITAN Raid Boss), Testing Grounds, Bed Wars, SkyWars & more!",
   "authors": [
     "landrcy"
   ],

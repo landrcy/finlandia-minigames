@@ -1,12 +1,19 @@
-# • finlandia • Minigames Mod (`v5.11.0`)
+# • finlandia • Minigames Mod (`v5.11.1`)
 
-A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **16 Active Minigames**, including **NEW Class Trees**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **16 Active Minigames**, including **Class Trees**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul or core rewrite (`4.0.0` → `5.0.0`).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds, **`5.11.0` Class Trees**).
 - **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix.
-- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.11.0`, all 122 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.11.1`, all 123 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+
+## What's New in `v5.11.1` — True 3D Knuckle-Fitted Dual Brawler Gauntlets & One-Click `Unlock All Kits` Button!
+- **True 3D Knuckle-Fitted Brawler Gauntlets (Both Hands!)**:
+  - Replaced all 7 flat 2D Brawler fist items (`ct_brawler_wraps`, `ct_heavy_gauntlets`, `ct_titan_fists`, `ct_grappler_wraps`, `ct_boxer_gloves`, `ct_monk_wraps`, `ct_champ_gloves`) with **true multi-element 3D knuckle-encasing gauntlets** (hand sleeve, wrist cuff, front raised knuckle bar, punch cap, and thumb guard) precisely aligned directly onto the player's actual 3D knuckles (`translation: [0.0, -2.0, 1.5]`) with a clean boxing-guard FPS pose!
+  - Every Brawler kit now automatically equips a **matching 3D knuckle gauntlet on BOTH your right hand AND your left offhand** (both in the FFA Arena & Duel Pit AND in Sky Hall preview — plus on the Sky Hall Brawler Master NPC and Cyan Challenger bot!).
+- **One-Click `✦ Unlock All Kits` Button in Class Evolution Tree**:
+  - Added a glowing Emerald **`✦ Unlock All Kits`** button right on the top bar (**Slot 5**) of [`ClassTreeMenu`](src/main/java/io/github/landrcy/finlandia/classtrees/ClassTreeMenu.java): 1 click instantly unlocks all **35/35 kits across all 5 Class Trees** and saves permanently (`config/finlandia_class_trees.json`), while still letting you Shift-Click Prestige/Reset anytime!
 
 ## What's New in `v5.11.0` — Brand-New Minigame: **CLASS TREES** (5 Classes × 3-Tier Branching Evolution Trees = 35 Kits!)
 - **5 Color-Themed Classes & 35 Branching Kits** (Tier 1 Starter `0 kills` → 2 Tier 2 Branches `3 kills` → 4 Tier 3 Final Evolutions `10 kills`):

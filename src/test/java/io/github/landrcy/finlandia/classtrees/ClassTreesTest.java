@@ -92,6 +92,14 @@ class ClassTreesTest {
         assertEquals(1, reloaded.getOrCreate(playerId).prestige);
         assertEquals(0, reloaded.getOrCreate(playerId).getClassKills(ClassBranch.SWORD));
         assertEquals(ClassKit.SWORD_STARTER, reloaded.getOrCreate(playerId).getSelectedKit());
+
+        // One-click Unlock All unlocks every kit across all 5 classes (35/35) and persists!
+        reloaded.unlockAllClasses(playerId);
+        ClassTreeStore afterUnlockAll = new ClassTreeStore(file);
+        for (ClassKit kit : ClassKit.values()) {
+            assertTrue(kit.isUnlocked(afterUnlockAll.getOrCreate(playerId).getClassKills(kit.branch)),
+                    "Kit " + kit.id + " should be unlocked after unlockAllClasses()");
+        }
     }
 
     @Test

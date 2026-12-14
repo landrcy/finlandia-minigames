@@ -348,6 +348,9 @@ public final class ClassTreesGame implements FinlandiaGame {
 
         // Slot 4: Preview of your Equipped Kit's Custom Vanilla Weapon!
         player.getInventory().setItem(4, buildPrimaryWeapon(kit, player.level().registryAccess()));
+        if (kit.branch == ClassBranch.BRAWLER) {
+            player.setItemSlot(EquipmentSlot.OFFHAND, buildOffhandGlove(kit));
+        }
 
         // Slot 8: Return to Hub Bed
         player.getInventory().setItem(8, HubItems.createReturnHubBed());
@@ -385,11 +388,13 @@ public final class ClassTreesGame implements FinlandiaGame {
         // 3. Starter Golden Apple (Slot 2)
         player.getInventory().setItem(2, new ItemStack(Items.GOLDEN_APPLE, 1));
 
-        // 4. Offhand Shield for Shield kits (Axeman, Viking, Raider, Juggernaut, Crusader)
+        // 4. Offhand Shield for Shield kits, or matching left-knuckle 3D gauntlet for all Brawler kits!
         if (kit.hasShield) {
             ItemStack shield = new ItemStack(Items.SHIELD);
             shield.set(DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
             player.setItemSlot(EquipmentSlot.OFFHAND, shield);
+        } else if (kit.branch == ClassBranch.BRAWLER) {
+            player.setItemSlot(EquipmentSlot.OFFHAND, buildOffhandGlove(kit));
         }
 
         // 5. Full Iron Armor Baseline (with optional Prot I/II or Diamond Chestplate on Tanks!)
@@ -460,6 +465,20 @@ public final class ClassTreesGame implements FinlandiaGame {
                 Component.literal(kit.abilityDescription).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW))
         )));
         tagItem(stack, ID_PRIMARY_WEAPON);
+        return stack;
+    }
+
+    private ItemStack buildOffhandGlove(ClassKit kit) {
+        ItemStack stack = new ItemStack(kit.primaryItem);
+        stack.set(DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+        if (kit.primaryModel != null) {
+            stack.set(DataComponents.ITEM_MODEL, FinlandiaMod.id(kit.primaryModel));
+        }
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(kit.displayName + " (Left)")
+                .withStyle(s -> s.withItalic(false).withColor(kit.branch.color).withBold(true)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Matching left-knuckle 3D gauntlet!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+        )));
         return stack;
     }
 
@@ -713,6 +732,9 @@ public final class ClassTreesGame implements FinlandiaGame {
                     ? buildSecondaryWeapon(showcase, level.registryAccess())
                     : buildPrimaryWeapon(showcase, level.registryAccess());
             npc.setItemSlot(EquipmentSlot.MAINHAND, held);
+            if (branch == ClassBranch.BRAWLER) {
+                npc.setItemSlot(EquipmentSlot.OFFHAND, buildOffhandGlove(showcase));
+            }
             npc.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
             npc.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
             npc.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
@@ -774,7 +796,13 @@ public final class ClassTreesGame implements FinlandiaGame {
             bot.setCustomNameVisible(true);
             bot.addTag(TAG_BOT_CHALLENGER);
             bot.setPersistenceRequired();
-            bot.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(weapons[idx]));
+            if (idx == 3) {
+                bot.setItemSlot(EquipmentSlot.MAINHAND, buildOffhandGlove(ClassKit.BRAWLER_STARTER));
+                bot.setItemSlot(EquipmentSlot.OFFHAND, buildOffhandGlove(ClassKit.BRAWLER_STARTER));
+                bot.setDropChance(EquipmentSlot.OFFHAND, 0.0f);
+            } else {
+                bot.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(weapons[idx]));
+            }
             bot.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
             bot.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
             bot.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));

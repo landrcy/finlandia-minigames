@@ -1,8 +1,350 @@
 {
-  "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "finlandia:item/ct_champ_gloves"
+    "glove": "finlandia:item/ct_champ_gloves",
+    "particle": "finlandia:item/ct_champ_gloves"
   },
+  "elements": [
+    {
+      "from": [
+        5.2,
+        5.2,
+        5.5
+      ],
+      "to": [
+        10.8,
+        10.8,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ],
+          "texture": "#glove"
+        }
+      }
+    },
+    {
+      "from": [
+        5.6,
+        5.6,
+        10.5
+      ],
+      "to": [
+        10.4,
+        10.4,
+        12.9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ],
+          "texture": "#glove"
+        },
+        "south": {
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ],
+          "texture": "#glove"
+        },
+        "east": {
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ],
+          "texture": "#glove"
+        },
+        "west": {
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ],
+          "texture": "#glove"
+        },
+        "up": {
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ],
+          "texture": "#glove"
+        },
+        "down": {
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ],
+          "texture": "#glove"
+        }
+      }
+    },
+    {
+      "from": [
+        5.45,
+        10.7,
+        5.8
+      ],
+      "to": [
+        10.55,
+        11.65,
+        8.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "south": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "east": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "west": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "up": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "down": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        }
+      }
+    },
+    {
+      "from": [
+        5.55,
+        5.55,
+        4.95
+      ],
+      "to": [
+        10.45,
+        10.45,
+        5.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "south": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "east": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "west": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "up": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        },
+        "down": {
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ],
+          "texture": "#glove"
+        }
+      }
+    },
+    {
+      "from": [
+        4.45,
+        6.9,
+        6.3
+      ],
+      "to": [
+        5.2,
+        9.3,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ],
+          "texture": "#glove"
+        },
+        "south": {
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ],
+          "texture": "#glove"
+        },
+        "east": {
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ],
+          "texture": "#glove"
+        },
+        "west": {
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ],
+          "texture": "#glove"
+        },
+        "up": {
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ],
+          "texture": "#glove"
+        },
+        "down": {
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ],
+          "texture": "#glove"
+        }
+      }
+    }
+  ],
   "display": {
     "thirdperson_righthand": {
       "rotation": [
@@ -12,13 +354,13 @@
       ],
       "translation": [
         0.0,
-        2.0,
-        1.0
+        -2.0,
+        1.5
       ],
       "scale": [
-        0.82,
-        0.82,
-        0.84
+        1.0,
+        1.0,
+        1.0
       ]
     },
     "thirdperson_lefthand": {
@@ -29,47 +371,98 @@
       ],
       "translation": [
         0.0,
-        2.0,
-        1.0
+        -2.0,
+        1.5
       ],
       "scale": [
-        0.82,
-        0.82,
-        0.84
+        1.0,
+        1.0,
+        1.0
       ]
     },
     "firstperson_righthand": {
       "rotation": [
-        0,
-        -18,
-        12
+        78,
+        15,
+        -12
       ],
       "translation": [
-        2.2,
-        2.4,
-        0.5
+        1.8,
+        -0.5,
+        -1.2
       ],
       "scale": [
-        0.74,
-        0.74,
-        0.78
+        1.24,
+        1.24,
+        1.24
       ]
     },
     "firstperson_lefthand": {
       "rotation": [
-        0,
-        18,
-        -12
+        78,
+        -15,
+        12
       ],
       "translation": [
-        2.2,
-        2.4,
-        0.5
+        1.8,
+        -0.5,
+        -1.2
       ],
       "scale": [
-        0.74,
-        0.74,
-        0.78
+        1.24,
+        1.24,
+        1.24
+      ]
+    },
+    "gui": {
+      "rotation": [
+        28,
+        225,
+        0
+      ],
+      "translation": [
+        0.0,
+        0.5,
+        0.0
+      ],
+      "scale": [
+        1.45,
+        1.45,
+        1.45
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        2.0,
+        0.0
+      ],
+      "scale": [
+        0.85,
+        0.85,
+        0.85
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.25,
+        1.25,
+        1.25
       ]
     }
   }

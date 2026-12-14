@@ -159,6 +159,17 @@ public final class ClassTreeStore {
         return earnedPrestige;
     }
 
+    /**
+     * Unlocks every Tier 1, Tier 2, and Tier 3 kit across all 5 classes (35/35 kits) in one click!
+     */
+    public synchronized void unlockAllClasses(UUID uuid) {
+        PlayerProgress p = getOrCreate(uuid);
+        for (ClassBranch b : ClassBranch.values()) {
+            p.classKills.put(b.id, Math.max(10, p.getClassKills(b)));
+        }
+        save();
+    }
+
     public synchronized Map<ClassBranch, Integer> getBranchKillSnapshot(UUID uuid) {
         PlayerProgress p = getOrCreate(uuid);
         EnumMap<ClassBranch, Integer> out = new EnumMap<>(ClassBranch.class);
