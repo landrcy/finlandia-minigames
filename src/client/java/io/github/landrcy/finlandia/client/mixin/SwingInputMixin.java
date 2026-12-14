@@ -30,6 +30,9 @@ public abstract class SwingInputMixin {
             if (!toolId.isEmpty()) {
                 SwingClientControls.onLeftClick((Minecraft) (Object) this, toolId);
                 cir.setReturnValue(false);
+            } else {
+                // Mirror player Sword / Bow / Block swings onto selected Swarm clones!
+                SwingClientControls.onNonToolLeftClick((Minecraft) (Object) this);
             }
         }
     }

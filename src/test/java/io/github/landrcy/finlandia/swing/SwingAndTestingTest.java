@@ -97,4 +97,34 @@ class SwingAndTestingTest {
         assertEquals("COMBAT RING", TestingGroundsGame.resolveZoneLabel(TestingGroundsArenaBuilder.getCombatRingSpawn()));
         assertEquals("CENTER PLAZA", TestingGroundsGame.resolveZoneLabel(TestingGroundsArenaBuilder.getCenterSpawn()));
     }
+
+    @Test
+    void swingHasAllNineBodyFormsSpeedboatCanalAndCleanSyncCodec() {
+        assertEquals(9, SwingBodyForm.values().length, "Swing should expose 9 body forms (Normal + Tank, Finger Gun, Boat, Ball, Wings, Helicopter, Spring Coil, Drill)");
+        assertEquals(SwingBodyForm.TANK, SwingBodyForm.NONE.next());
+        assertEquals(SwingBodyForm.NONE, SwingBodyForm.DRILL.next());
+
+        // Speedboat Water Canal present in West Lagoon
+        Map<BlockPos, BlockState> blocks = SwingArenaBuilder.computeBlocks();
+        assertEquals(Blocks.WATER, blocks.get(new BlockPos(-26, SwingArenaBuilder.ORIGIN_Y, 0)).getBlock(),
+                "Swing Test Plaza should include the Speedboat Water Canal for testing Auto-Boat Form");
+
+        // SwingStateSyncPayload round-trip with Body Form + Swarm Dissolve + Spring Charge
+        var pm = new io.github.landrcy.finlandia.network.SwingStateSyncPayload.PlayerMorph(
+                42, true, 1, 2, 3, false, 0, 0, 0, false, true, 0, 0, 0,
+                1.5f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f,
+                SwingBodyForm.TANK.ordinal(), 1.0f, 3.14f, 0.5f, 0.75f
+        );
+        var payload = new io.github.landrcy.finlandia.network.SwingStateSyncPayload(true, java.util.List.of(pm));
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), null);
+        io.github.landrcy.finlandia.network.SwingStateSyncPayload.CODEC.encode(buf, payload);
+        var decoded = io.github.landrcy.finlandia.network.SwingStateSyncPayload.CODEC.decode(buf);
+        assertEquals(0, buf.readableBytes());
+        assertTrue(decoded.swingEnabled());
+        assertEquals(1, decoded.players().size());
+        assertEquals(SwingBodyForm.TANK.ordinal(), decoded.players().get(0).bodyForm());
+        assertEquals(0.5f, decoded.players().get(0).swarmDissolve(), 1e-5f);
+        assertEquals(0.75f, decoded.players().get(0).springCharge(), 1e-5f);
+        buf.release();
+    }
 }

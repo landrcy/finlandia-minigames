@@ -29,7 +29,12 @@ public record SwingStateSyncPayload(boolean swingEnabled, List<PlayerMorph> play
             float balloonTorso,
             float neckStretch,
             float bigHead,
-            float tinyMode
+            float tinyMode,
+            int bodyForm,
+            float formProgress,
+            float animPhase,
+            float swarmDissolve,
+            float springCharge
     ) {}
 
     public static final Type<SwingStateSyncPayload> TYPE =
@@ -67,6 +72,11 @@ public record SwingStateSyncPayload(boolean swingEnabled, List<PlayerMorph> play
                             buf.writeFloat(m.neckStretch());
                             buf.writeFloat(m.bigHead());
                             buf.writeFloat(m.tinyMode());
+                            buf.writeVarInt(m.bodyForm());
+                            buf.writeFloat(m.formProgress());
+                            buf.writeFloat(m.animPhase());
+                            buf.writeFloat(m.swarmDissolve());
+                            buf.writeFloat(m.springCharge());
                         }
                     },
                     buf -> {
@@ -104,8 +114,14 @@ public record SwingStateSyncPayload(boolean swingEnabled, List<PlayerMorph> play
                             float neck = buf.readFloat();
                             float head = buf.readFloat();
                             float tiny = buf.readFloat();
+                            int form = buf.readVarInt();
+                            float formProg = buf.readFloat();
+                            float animPhase = buf.readFloat();
+                            float swarmDissolve = buf.readFloat();
+                            float springCharge = buf.readFloat();
                             list.add(new PlayerMorph(eid, la, lx, ly, lz, ra, rx, ry, rz,
-                                    pa, pRight, px, py, pz, leg, fists, balloon, neck, head, tiny));
+                                    pa, pRight, px, py, pz, leg, fists, balloon, neck, head, tiny,
+                                    form, formProg, animPhase, swarmDissolve, springCharge));
                         }
                         return new SwingStateSyncPayload(enabled, list);
                     }

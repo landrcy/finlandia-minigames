@@ -27,6 +27,9 @@ public final class SwingClientControls {
     private static boolean rightSwingHeld = false;
     private static boolean reelHeld = false;
     private static boolean jumpWasDown = false;
+    private static boolean formJumpHeld = false;
+    private static boolean formShiftHeld = false;
+    private static boolean rKeyWasDown = false;
     private static boolean neckHeld = false;
 
     private SwingClientControls() {}
@@ -62,6 +65,13 @@ public final class SwingClientControls {
         } else if (shrinkDown && !growDown) {
             ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.LEG_DELTA, -0.22f));
         }
+
+        // 1b. Press R anytime in Swing to cycle individual Swarm clone control (ALL -> #1 -> #2 -> ... -> ALL)!
+        boolean rDown = InputConstants.isKeyDown(InputConstants.KEY_R);
+        if (rDown && !rKeyWasDown) {
+            ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.SWARM_CYCLE_SELECT, 1.0f));
+        }
+        rKeyWasDown = rDown;
 
         ItemStack held = mc.player.getMainHandItem();
         String toolId = SwingEngine.getSwingToolId(held);
@@ -111,6 +121,19 @@ public final class SwingClientControls {
             ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.REEL_SET, shiftNow ? 1.0f : 0.0f));
         }
 
+        // 3b. Active Body Transformation Space/Shift Holds (Wing Flap, Helicopter Hover, Spring Coil Charge, Boat Hop!)
+        boolean hasForm = SwingClientState.getLocalBodyForm() != 0;
+        boolean fJump = hasForm && jumpNow;
+        if (fJump != formJumpHeld) {
+            formJumpHeld = fJump;
+            ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.FORM_JUMP_HOLD, fJump ? 1.0f : 0.0f));
+        }
+        boolean fShift = hasForm && mc.options.keyShift.isDown();
+        if (fShift != formShiftHeld) {
+            formShiftHeld = fShift;
+            ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.FORM_SHIFT_HOLD, fShift ? 1.0f : 0.0f));
+        }
+
         // 4. Giraffe Neck Hold RMB
         boolean neckNow = SwingEngine.TOOL_GIRAFFE_NECK.equals(toolId) && mc.options.keyUse.isDown();
         if (neckNow != neckHeld) {
@@ -127,6 +150,22 @@ public final class SwingClientControls {
                 if (!leftSwingHeld) {
                     leftSwingHeld = true;
                     ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.LEFT_ARM_SHOOT, 1.0f));
+                }
+            }
+            case SwingEngine.TOOL_BODY_MORPHS -> {
+                if (mc.player.isShiftKeyDown()) {
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.FORM_SECONDARY_FIRE, 1.0f));
+                } else {
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.FORM_PRIMARY_FIRE, 1.0f));
+                }
+            }
+            case SwingEngine.TOOL_SWARM_CTRL ->
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.SWARM_COMMAND_ACTION, 1.0f));
+            case SwingEngine.TOOL_SWARM_SPLIT -> {
+                if (mc.player.isShiftKeyDown()) {
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.SWARM_SPECIAL_CYCLE, 1.0f));
+                } else {
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.SWARM_FULL_BODY_TOGGLE, 1.0f));
                 }
             }
             case SwingEngine.TOOL_STRETCH_PUNCH ->
@@ -160,6 +199,27 @@ public final class SwingClientControls {
                     ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.RIGHT_ARM_SHOOT, 1.0f));
                 }
             }
+            case SwingEngine.TOOL_BODY_MORPHS -> {
+                if (mc.player.isShiftKeyDown()) {
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.CYCLE_BODY_FORM, 1.0f));
+                } else {
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.OPEN_MORPH_MENU, 1.0f));
+                }
+            }
+            case SwingEngine.TOOL_SWARM_CTRL -> {
+                if (mc.player.isShiftKeyDown()) {
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.SWARM_OPEN_MENU, 1.0f));
+                } else {
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.SWARM_COMMAND_MOVE, 1.0f));
+                }
+            }
+            case SwingEngine.TOOL_SWARM_SPLIT -> {
+                if (mc.player.isShiftKeyDown()) {
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.SWARM_SPECIAL_CYCLE, 1.0f));
+                } else {
+                    ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.SWARM_FULL_BODY_TOGGLE, 1.0f));
+                }
+            }
             case SwingEngine.TOOL_STRETCH_PUNCH ->
                     ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.STRETCH_GRAB, 1.0f));
             case SwingEngine.TOOL_GIANT_FISTS -> {
@@ -185,11 +245,20 @@ public final class SwingClientControls {
         }
     }
 
+    /** Notifies server Swarm clones when the player swings a Mimic weapon/bow/block in Swing mode. */
+    public static void onNonToolLeftClick(Minecraft mc) {
+        if (!SwingClientState.isSwingEnabled() || mc.player == null || hasOpenScreen(mc)) return;
+        ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.SWARM_MIMIC_ACTION, 1.0f));
+    }
+
     public static void releaseAllHolds() {
         leftSwingHeld = false;
         rightSwingHeld = false;
         reelHeld = false;
         jumpWasDown = false;
+        formJumpHeld = false;
+        formShiftHeld = false;
+        rKeyWasDown = false;
         neckHeld = false;
     }
 }

@@ -1,12 +1,31 @@
-# • finlandia • Minigames Mod (`v5.10.19`)
+# • finlandia • Minigames Mod (`v5.10.20`)
 
-A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul or core rewrite (`4.0.0` → `5.0.0`).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds).
-- **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix (`5.10.18` → **`5.10.19`**).
-- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.10.19`, all 118 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+- **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix (`5.10.19` → **`5.10.20`**).
+- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.10.20`, all 119 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+
+## What's New in `v5.10.20` — Swing Body Transformations & Full-Body Swarm!
+- **Swarm — Miniature Avatar Clones with Individual Control & Item Mimicry (`Slot 3` + `R` key + `Slots 6–8`)**:
+  - Summon up to **10 tiny skinned clones (`0.30×` scale)** of YOUR exact avatar that walk and hop around your legs!
+  - **Individual Clone Control**: Press **`R`** anytime (or use `Shift+RMB` Swarm Command Menu) to switch between **`ALL` clones** and any **single clone (`#1`..`#10`)** highlighted with a glowing cyan selection ring — march, hold, attack, shoot, or build independently!
+  - **Live Held-Item Mimicry**: Clones automatically mirror what you hold — **Swords** (tiny swords that charge & slash!), **Bows** (synchronized mini-arrow volleys!), and **Blocks** (clones scurry over and build scaled-down mini pillars!).
+- **Full-Body Dissolve into Swarm & Reassemble (`Slot 4`)**:
+  - Click once to **dissolve piece-by-piece**: your **Head** splits off first into leaping mini-clones → **Arms** → **Torso** → **Legs**, shrinking you into a tiny Lead Clone inside your 10-clone hive!
+  - Click again to **Reassemble**: all mini-clones leap back into you in reverse order (**Legs → Torso → Arms → Head**) snapping you back into full-size Steve!
+  - **3 Bonus Swarm Hive Specials (`Shift+Click` Slot 4)**: **Swarm Dogpile**, **Living Swarm Tower** (human ladder boost!), and **360° Decoy Scatter**!
+- **8 New Full-Body Transformations (`Slot 2` Body Transformations Menu + `Shift+RMB` quick-cycle)**:
+  1. **Tank Form** — Body shifts into armored hull, chunky treads & rotating 3D cannon barrel (`LMB`: Explosive Tank Cannon Shell, `Shift+LMB`: Smoke Shell)!
+  2. **Finger Gun** — Extended 3D finger-gun arm (`LMB`: Rapid-Fire Elastic Bullets, `Shift+LMB`: Big-Bang Sonic Finger Blast)!
+  3. **Boat Form *(+ Auto-Boat on Water!)* ** — Splash into water (including the new **Speedboat Lagoon** in the Swing Plaza!) and automatically flatten into a living speedboat with paddling oar-arms!
+  4. **Rolling Ball** — Tuck into a spinning rubber sphere that rolls fast, bounces off walls & bowls through enemies (`LMB`: Turbo Spin-Dash, `Space`: Super-Bounce)!
+  5. **Wing Arms** — Giant flat flapping skin-wings (`Space`: Flap & FLY, `LMB`: Wing Gust)!
+  6. **Helicopter Arms** *(Bonus!)* — Overhead spinning rotor arms (`Space`: Hover/Ascend, `Shift`: Descend, `LMB`: Downwash Push)!
+  7. **Spring Coil** *(Bonus!)* — Pogo coil legs (`Hold Shift`: Charge tension → Release to rocket 22+ blocks skyward, `LMB`: Shockwave Slam)!
+  8. **Drill Torpedo** *(Bonus!)* — Horizontal spinning 3D drill cone (`LMB`: Rocket Drill Dash through air or water)!
 
 ## What's New in `v5.10.19`
 - **1 Free Reroll Per Match in ROUNDS Card Draft** — Click **`🎲 REROLL ALL CARDS (1 LEFT) [R]`** (or press **`R`** / `/rounds reroll`) once per match to reroll all offered upgrade cards into a fresh set!

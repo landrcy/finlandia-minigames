@@ -127,14 +127,14 @@ public final class SwingGame implements FinlandiaGame {
 
         SoundHelper.sendTitle(
                 player,
-                Component.literal("SWING").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
-                Component.literal("LMB/RMB Swing Arms • Hold V/C Stilt Legs • 6 Morphs!").withStyle(ChatFormatting.YELLOW),
+                Component.literal("SWING & SWARM").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                Component.literal("Swing Arms • 9 Body Forms • Full-Body Swarm!").withStyle(ChatFormatting.YELLOW),
                 5, 55, 10
         );
         SoundHelper.play(player, SoundEvents.SLIME_JUMP, 0.9f, 1.25f);
         player.sendSystemMessage(Component.literal("[Swing] ")
                 .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
-                .append(Component.literal("Hold LMB/RMB on Slot 1 to shoot Left/Right arms & swing! Space = Launch, Shift = Reel, V/C = Grow/Shrink Stilt Legs, Slots 2-7 = Body Morphs!")
+                .append(Component.literal("Slot 1: Swing Arms | Slot 2: Body Morphs (Tank, Finger Gun, Boat, Ball, Wings, Heli, Spring, Drill!) | Slot 3: Swarm Controller (R = Cycle Clone #1..#10 / ALL) | Slot 4: Full-Body Dissolve / Reassemble | Slots 6-8: Swarm Mimic Sword, Bow & Blocks!")
                         .withStyle(ChatFormatting.GRAY)));
         return true;
     }
@@ -156,13 +156,13 @@ public final class SwingGame implements FinlandiaGame {
 
     @Override
     public boolean startFromLobby(ServerPlayer starter, MinecraftServer server) {
-        starter.sendSystemMessage(Component.literal("Swing is already live! Shoot your arms with LMB / RMB!").withStyle(ChatFormatting.AQUA));
+        starter.sendSystemMessage(Component.literal("Swing is already live! Shoot your arms, morph into a Tank/Boat/Ball/Wings, or dissolve into a Swarm!").withStyle(ChatFormatting.AQUA));
         return true;
     }
 
     @Override
     public void openLobbyConfig(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("Swing Sandbox: Use Slots 1-7 & Hold V/C to customize your elastic body live!").withStyle(ChatFormatting.AQUA));
+        SwingMorphMenu.open(player, engine);
     }
 
     @Override
@@ -251,6 +251,18 @@ public final class SwingGame implements FinlandiaGame {
     }
 
     @Override
+    public InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (stack.getItem() instanceof net.minecraft.world.item.BlockItem
+                && engine.getSwarmManager().getCloneCount(player.getUUID()) > 0
+                && player.level() instanceof ServerLevel sl) {
+            engine.getSwarmManager().commandMimicAction(sl, player);
+            return InteractionResult.SUCCESS;
+        }
+        return InteractionResult.PASS;
+    }
+
+    @Override
     public boolean onAllowDamage(ServerPlayer victim, DamageSource source, float amount) {
         if (source.is(DamageTypes.FALL) || source.is(DamageTypes.FLY_INTO_WALL) || source.is(DamageTypes.IN_WALL)) {
             return false;
@@ -268,14 +280,10 @@ public final class SwingGame implements FinlandiaGame {
     public ServerHudSyncPayload buildHudPayload(ServerPlayer viewer, int totalOnline) {
         SwingEngine.ElasticState st = engine.getState(viewer.getUUID());
         String legStr = st != null ? String.format("%.2fx", st.legScale) : "1.00x";
-        List<String> morphList = new ArrayList<>();
-        if (st != null) {
-            if (st.giantFistsOn) morphList.add("Fists");
-            if (st.balloonOn) morphList.add("Balloon");
-            if (st.neckHolding) morphList.add("Giraffe");
-            if (st.tinyOn) morphList.add("Tiny");
-        }
-        String activeMorphs = morphList.isEmpty() ? "Normal" : String.join("+", morphList);
+        String formName = st != null ? st.bodyForm.getDisplayName() : "Normal Steve";
+        int clones = engine.getSwarmManager().getCloneCount(viewer.getUUID());
+        String sel = engine.getSwarmManager().getSelectionLabel(viewer.getUUID());
+        String swarmStr = clones == 0 ? "0 Clones" : (clones + " (" + sel + ")");
         return ServerHudSyncPayload.minigame(
                 io.github.landrcy.finlandia.FinlandiaMod.SERVER_NAME,
                 io.github.landrcy.finlandia.FinlandiaMod.getModVersion(),
@@ -283,10 +291,10 @@ public final class SwingGame implements FinlandiaGame {
                 "Swing",
                 "TEST PLAZA",
                 List.of(
+                        "§6Form: §f" + formName,
+                        "§dSwarm (R): §b" + swarmStr,
                         "§bLegs (V/C): §e" + legStr,
-                        "§dMorphs: §f" + activeMorphs,
-                        "§aLMB/RMB: §7Swing Arms",
-                        "§eSpace: §7Launch §8| §eShift: §7Reel"
+                        "§aSlot 2: §7Morphs §8| §aSlot 3-4: §7Swarm"
                 )
         );
     }

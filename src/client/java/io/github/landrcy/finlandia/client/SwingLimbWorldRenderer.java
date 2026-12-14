@@ -48,7 +48,10 @@ public final class SwingLimbWorldRenderer {
             float rightExt = morph.getRightExtend(pt);
             float punchExt = morph.getPunchExtend(pt);
             float neck = morph.getNeckStretch(pt);
-            if (leftExt < 0.02f && rightExt < 0.02f && punchExt < 0.02f && neck < 0.02f) {
+            int bodyForm = morph.bodyForm;
+            float fp = morph.getFormProgress(pt);
+            boolean hasFormGeom = (bodyForm == 1 || bodyForm == 2 || bodyForm == 8) && fp > 0.05f;
+            if (leftExt < 0.02f && rightExt < 0.02f && punchExt < 0.02f && neck < 0.02f && !hasFormGeom) {
                 continue;
             }
 
@@ -70,8 +73,8 @@ public final class SwingLimbWorldRenderer {
 
             // If local player in 1st-person, bias shoulders slightly forward/down so the arms visibly shoot from screen edges!
             boolean localFirstPerson = (player == mc.player && mc.options.getCameraType().isFirstPerson());
+            Vec3 look = player.getViewVector(pt).normalize();
             if (localFirstPerson) {
-                Vec3 look = player.getViewVector(pt).normalize();
                 Vec3 camBase = camPos;
                 leftShoulder = camBase.subtract(rightVec.scale(0.32)).add(look.scale(0.28)).add(0, -0.22, 0);
                 rightShoulder = camBase.add(rightVec.scale(0.32)).add(look.scale(0.28)).add(0, -0.22, 0);
@@ -79,6 +82,7 @@ public final class SwingLimbWorldRenderer {
 
             final Vec3 fLeftShoulder = leftShoulder;
             final Vec3 fRightShoulder = rightShoulder;
+            final Vec3 fLook = look;
             final double baseRadius = (0.115 + giantFists * 0.06) * scale;
             final double fistRadius = (0.17 + giantFists * 0.24) * scale;
 
@@ -112,6 +116,31 @@ public final class SwingLimbWorldRenderer {
                             // Skin face/neck tone UV patch (u=10..14/64, v=13..16/64)
                             renderElasticLimb(pose, consumer, camPos, neckBase, neckTop, 0.135 * scale, 0.0,
                                     10f / 64f, 14f / 64f, 13f / 64f, 16f / 64f, 0.0);
+                        }
+                        // TANK FORM: 3D Rotating Skin-Armored Cannon Barrel aiming where the player looks!
+                        if (bodyForm == 1 && fp > 0.05f) {
+                            Vec3 turretOrigin = localFirstPerson
+                                    ? camPos.add(fLook.scale(0.45)).add(0, -0.34, 0)
+                                    : new Vec3(playerPos.x, playerPos.y + 0.92 * scale, playerPos.z);
+                            Vec3 muzzle = turretOrigin.add(fLook.scale(2.15 * fp * scale));
+                            renderElasticLimb(pose, consumer, camPos, turretOrigin, muzzle, 0.21 * scale, 0.27 * scale,
+                                    20f / 64f, 28f / 64f, 20f / 64f, 32f / 64f, 0.0);
+                        }
+                        // FINGER GUN: Extended 3D Skinned Finger-Gun Barrel pointing cleanly from right hand!
+                        if (bodyForm == 2 && fp > 0.05f) {
+                            Vec3 origin = fRightShoulder;
+                            Vec3 fingerTip = origin.add(fLook.scale(1.25 * fp * scale));
+                            renderElasticLimb(pose, consumer, camPos, origin, fingerTip, 0.085 * scale, 0.055 * scale,
+                                    44f / 64f, 48f / 64f, 20f / 64f, 32f / 64f, 0.0);
+                        }
+                        // DRILL TORPEDO: Spinning 3D Conical Skin-Drill out front!
+                        if (bodyForm == 8 && fp > 0.05f) {
+                            Vec3 drillBase = localFirstPerson
+                                    ? camPos.add(fLook.scale(0.55)).add(0, -0.25, 0)
+                                    : new Vec3(playerPos.x, playerPos.y + 0.85 * scale, playerPos.z).add(fLook.scale(0.5 * scale));
+                            Vec3 drillTip = drillBase.add(fLook.scale(1.65 * fp * scale));
+                            renderElasticLimb(pose, consumer, camPos, drillBase, drillTip, 0.28 * scale, 0.04 * scale,
+                                    44f / 64f, 48f / 64f, 20f / 64f, 32f / 64f, 0.0);
                         }
                     }
             );

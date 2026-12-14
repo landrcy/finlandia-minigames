@@ -28,6 +28,21 @@ public record SwingActionPayload(int action, float value) implements CustomPacke
     public static final int GIANT_HEADBUTT = 14;   // LMB on Giraffe Neck / Big Head
     public static final int TOGGLE_TINY = 15;
     public static final int RESET_BODY = 16;
+    // v5.10.20: Body Transformations (Tank, Finger Gun, Boat, Ball, Wings, Helicopter, Spring Coil, Drill) & Full Swarm
+    public static final int OPEN_MORPH_MENU = 17;
+    public static final int SET_BODY_FORM = 18;         // value = SwingBodyForm ordinal (0..8)
+    public static final int CYCLE_BODY_FORM = 19;
+    public static final int FORM_PRIMARY_FIRE = 20;     // LMB active form power (Tank Cannon, Finger Gun, Drill, etc.)
+    public static final int FORM_SECONDARY_FIRE = 21;   // RMB active form secondary power (Big-Bang Finger Blast, etc.)
+    public static final int FORM_JUMP_HOLD = 22;        // value > 0.5 -> holding Space (Wing Flap / Heli Ascend / Ball Hop)
+    public static final int FORM_SHIFT_HOLD = 23;       // value > 0.5 -> holding Shift (Spring Coil charge / Heli Descend)
+    public static final int SWARM_COMMAND_ACTION = 24;  // LMB Swarm: selected clone(s) Attack / Shoot / Build at crosshair
+    public static final int SWARM_COMMAND_MOVE = 25;    // RMB Swarm: march selected clone(s) to crosshair (or summon pack)
+    public static final int SWARM_CYCLE_SELECT = 26;    // R key: cycle individual clone selection (ALL -> #1 -> #2 -> ...)
+    public static final int SWARM_OPEN_MENU = 27;       // Shift+RMB Swarm: open Swarm Command Menu
+    public static final int SWARM_FULL_BODY_TOGGLE = 28;// Dissolve Head->Arms->Torso->Legs into Full Swarm / Reassemble!
+    public static final int SWARM_SPECIAL_CYCLE = 29;   // Trigger Swarm Special (Dogpile / Living Tower / 360 Scatter)
+    public static final int SWARM_MIMIC_ACTION = 30;    // Mirror player Sword/Bow/Block action across selected Swarm clones
 
     public static final Type<SwingActionPayload> TYPE =
             new Type<>(FinlandiaMod.id("swing_action"));

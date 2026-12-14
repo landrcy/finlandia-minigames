@@ -148,6 +148,20 @@ public final class SwingArenaBuilder {
         put(map, 12, ORIGIN_Y + 1, 16, Blocks.GOLD_BLOCK.defaultBlockState());
         put(map, 12, ORIGIN_Y + 2, 16, Blocks.SEA_LANTERN.defaultBlockState());
 
+        // 8. Speedboat Water Canal (West Lagoon: X = -33..-20, Z = -12..+14) for testing Auto-Boat Form!
+        for (int x = -33; x <= -20; x++) {
+            for (int z = -12; z <= 14; z++) {
+                boolean rim = (x == -33 || x == -20 || z == -12 || z == 14);
+                if (rim) {
+                    put(map, x, ORIGIN_Y, z, Blocks.PRISMARINE_BRICKS.defaultBlockState());
+                } else {
+                    put(map, x, ORIGIN_Y - 2, z, Blocks.PRISMARINE.defaultBlockState());
+                    put(map, x, ORIGIN_Y - 1, z, Blocks.WATER.defaultBlockState());
+                    put(map, x, ORIGIN_Y, z, Blocks.WATER.defaultBlockState());
+                }
+            }
+        }
+
         return map;
     }
 

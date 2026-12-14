@@ -60,6 +60,23 @@ public final class SwingClientState {
         public float tinyMode = 0.0f;
         public float targetTinyMode = 0.0f;
 
+        public int bodyForm = 0;
+        public float prevFormProgress = 0.0f;
+        public float formProgress = 0.0f;
+        public float targetFormProgress = 0.0f;
+
+        public float prevAnimPhase = 0.0f;
+        public float animPhase = 0.0f;
+        public float targetAnimPhase = 0.0f;
+
+        public float prevSwarmDissolve = 0.0f;
+        public float swarmDissolve = 0.0f;
+        public float targetSwarmDissolve = 0.0f;
+
+        public float prevSpringCharge = 0.0f;
+        public float springCharge = 0.0f;
+        public float targetSpringCharge = 0.0f;
+
         public ClientMorph(int entityId) {
             this.entityId = entityId;
         }
@@ -73,13 +90,18 @@ public final class SwingClientState {
         public float getLeftExtend(float pt) { return Mth.lerp(pt, prevLeftExtend, leftExtend); }
         public float getRightExtend(float pt) { return Mth.lerp(pt, prevRightExtend, rightExtend); }
         public float getPunchExtend(float pt) { return Mth.lerp(pt, prevPunchExtend, punchExtend); }
+        public float getFormProgress(float pt) { return Mth.lerp(pt, prevFormProgress, formProgress); }
+        public float getAnimPhase(float pt) { return Mth.lerp(pt, prevAnimPhase, animPhase); }
+        public float getSwarmDissolve(float pt) { return Mth.lerp(pt, prevSwarmDissolve, swarmDissolve); }
+        public float getSpringCharge(float pt) { return Mth.lerp(pt, prevSpringCharge, springCharge); }
 
         public boolean hasAnyVisualMorph() {
             return leftAnchored || rightAnchored || punchActive
                     || leftExtend > 0.01f || rightExtend > 0.01f || punchExtend > 0.01f
                     || Math.abs(legScale - 1.0f) > 0.01f
                     || giantFists > 0.01f || balloonTorso > 0.01f
-                    || neckStretch > 0.01f || bigHead > 0.01f || tinyMode > 0.01f;
+                    || neckStretch > 0.01f || bigHead > 0.01f || tinyMode > 0.01f
+                    || bodyForm != 0 || formProgress > 0.01f || swarmDissolve > 0.01f || springCharge > 0.01f;
         }
     }
 
@@ -105,6 +127,13 @@ public final class SwingClientState {
         if (mc.player == null) return false;
         ClientMorph m = morphs.get(mc.player.getId());
         return m != null && (m.leftAnchored || m.rightAnchored);
+    }
+
+    public static int getLocalBodyForm() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return 0;
+        ClientMorph m = morphs.get(mc.player.getId());
+        return m != null ? m.bodyForm : 0;
     }
 
     public static void applySync(SwingStateSyncPayload payload) {
@@ -144,6 +173,11 @@ public final class SwingClientState {
             m.targetNeckStretch = pm.neckStretch();
             m.targetBigHead = pm.bigHead();
             m.targetTinyMode = pm.tinyMode();
+            m.bodyForm = pm.bodyForm();
+            m.targetFormProgress = pm.formProgress();
+            m.targetAnimPhase = pm.animPhase();
+            m.targetSwarmDissolve = pm.swarmDissolve();
+            m.targetSpringCharge = pm.springCharge();
         }
         morphs.keySet().removeIf(id -> !seen.contains(id));
     }
@@ -160,6 +194,10 @@ public final class SwingClientState {
             m.prevLeftExtend = m.leftExtend;
             m.prevRightExtend = m.rightExtend;
             m.prevPunchExtend = m.punchExtend;
+            m.prevFormProgress = m.formProgress;
+            m.prevAnimPhase = m.animPhase;
+            m.prevSwarmDissolve = m.swarmDissolve;
+            m.prevSpringCharge = m.springCharge;
 
             m.legScale = Mth.lerp(0.45f, m.legScale, m.targetLegScale);
             m.giantFists = Mth.lerp(0.42f, m.giantFists, m.targetGiantFists);
@@ -167,6 +205,10 @@ public final class SwingClientState {
             m.neckStretch = Mth.lerp(0.45f, m.neckStretch, m.targetNeckStretch);
             m.bigHead = Mth.lerp(0.45f, m.bigHead, m.targetBigHead);
             m.tinyMode = Mth.lerp(0.42f, m.tinyMode, m.targetTinyMode);
+            m.formProgress = Mth.lerp(0.42f, m.formProgress, m.targetFormProgress);
+            m.animPhase = Mth.lerp(0.65f, m.animPhase, m.targetAnimPhase);
+            m.swarmDissolve = Mth.lerp(0.55f, m.swarmDissolve, m.targetSwarmDissolve);
+            m.springCharge = Mth.lerp(0.45f, m.springCharge, m.targetSpringCharge);
 
             // Fast elastic shoot-out & snap-back for arms!
             m.leftExtend = Mth.lerp(m.leftAnchored ? 0.62f : 0.45f, m.leftExtend, m.leftAnchored ? 1.0f : 0.0f);

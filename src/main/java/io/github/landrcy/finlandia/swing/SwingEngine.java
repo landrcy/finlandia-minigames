@@ -53,6 +53,9 @@ public final class SwingEngine {
     public static final String TOOL_GIRAFFE_NECK = "giraffe_neck";
     public static final String TOOL_TINY_MODE = "tiny_mode";
     public static final String TOOL_RESET_BODY = "reset_body";
+    public static final String TOOL_BODY_MORPHS = "body_morphs";
+    public static final String TOOL_SWARM_CTRL = "swarm_ctrl";
+    public static final String TOOL_SWARM_SPLIT = "swarm_split";
 
     public static final double MAX_ARM_RANGE = 56.0;
     public static final double PUNCH_RANGE = 22.0;
@@ -97,7 +100,26 @@ public final class SwingEngine {
         public boolean tinyOn = false;
         public float tinyMode = 0.0f;
 
-        // Motion history for rubber-ball Balloon bouncing
+        // v5.10.20: Full-Body Transformations (Tank, Finger Gun, Boat, Ball, Wings, Helicopter, Spring Coil, Drill)
+        public SwingBodyForm bodyForm = SwingBodyForm.NONE;
+        public float formProgress = 0.0f;
+        public float animPhase = 0.0f;
+        public boolean autoBoatOnWater = true;
+        public boolean autoBoatActive = false;
+        public SwingBodyForm preWaterForm = SwingBodyForm.NONE;
+        public int outOfWaterTicks = 0;
+
+        public boolean jumpHeld = false;
+        public boolean shiftHeld = false;
+        public float springCharge = 0.0f;
+        public int formPrimaryCd = 0;
+        public int formSecondaryCd = 0;
+        public int wingFlapCd = 0;
+        public int ballRamCd = 0;
+        public int drillDashTicks = 0;
+        public boolean wasFullBodyTiny = false;
+
+        // Motion history for rubber-ball Balloon / Ball bouncing
         public Vec3 prevVel = Vec3.ZERO;
         public boolean prevOnGround = false;
         public int bounceCooldownTicks = 0;
@@ -117,10 +139,20 @@ public final class SwingEngine {
             neckHolding = false;
             headbuttTicks = 0;
             tinyOn = false;
+            bodyForm = SwingBodyForm.NONE;
+            autoBoatActive = false;
+            preWaterForm = SwingBodyForm.NONE;
+            springCharge = 0.0f;
+            drillDashTicks = 0;
         }
     }
 
     private final Map<UUID, ElasticState> states = new HashMap<>();
+    private final SwingSwarmManager swarmManager = new SwingSwarmManager();
+
+    public SwingSwarmManager getSwarmManager() {
+        return swarmManager;
+    }
 
     public void enablePlayer(ServerPlayer player) {
         if (player == null) return;
@@ -132,6 +164,7 @@ public final class SwingEngine {
     public void disablePlayer(ServerPlayer player) {
         if (player == null) return;
         states.remove(player.getUUID());
+        swarmManager.removePlayer(player);
         PlayerStateStore.resetPlayerAttributes(player);
         player.setNoGravity(false);
         player.fallDistance = 0.0;
@@ -144,6 +177,14 @@ public final class SwingEngine {
 
     public ElasticState getState(UUID uuid) {
         return states.get(uuid);
+    }
+
+    public void refreshAttributesForPlayer(ServerPlayer player) {
+        if (player == null) return;
+        ElasticState st = states.get(player.getUUID());
+        if (st != null) {
+            applyBodyAttributes(player, st);
+        }
     }
 
     public void clearAll(MinecraftServer server) {
@@ -180,45 +221,65 @@ public final class SwingEngine {
                         "Hold V / C anytime: Grow / Shrink Stilt Legs!"
                 ), true));
         player.getInventory().setItem(1, createTool(
+                Items.NETHER_STAR, TOOL_BODY_MORPHS,
+                "Body Transformations", ChatFormatting.GOLD,
+                List.of(
+                        "Right-Click: Open 9 Body Forms Menu (Tank, Finger Gun, Boat, Ball, Wings, Heli, Spring, Drill!)",
+                        "Shift+Right-Click: Quick-Cycle Next Form",
+                        "Left-Click: Fire Active Form Power (Tank Cannon / Finger Gun / Drill / Gust!)"
+                ), true));
+        player.getInventory().setItem(2, createTool(
+                Items.ARMOR_STAND, TOOL_SWARM_CTRL,
+                "Swarm Controller", ChatFormatting.LIGHT_PURPLE,
+                List.of(
+                        "Right-Click: Summon Mini-Clones / March Selected Clone(s) to Crosshair",
+                        "Left-Click: Command Attack / Volley / Mini-Pillar Build",
+                        "Press R: Cycle Individual Clone (#1..#10 / ALL) | Shift+RMB: Swarm Menu"
+                ), true));
+        player.getInventory().setItem(3, createTool(
+                Items.ECHO_SHARD, TOOL_SWARM_SPLIT,
+                "Full-Body Swarm Split / Reassemble", ChatFormatting.AQUA,
+                List.of(
+                        "Click: Dissolve Head→Arms→Torso→Legs into tiny clones (or Reassemble!)",
+                        "Shift+Click: Swarm Hive Specials (Dogpile / Living Tower / 360° Scatter!)"
+                ), true));
+        player.getInventory().setItem(4, createTool(
                 Items.PISTON, TOOL_STRETCH_PUNCH,
-                "Stretch Punch & Grab", ChatFormatting.GOLD,
+                "Stretch Punch & Grab", ChatFormatting.YELLOW,
                 List.of(
                         "Left-Click: 22-block Rubber Punch (Huge Knockback)",
                         "Right-Click: 24-block Elastic Yoink Grab!"
                 ), false));
-        player.getInventory().setItem(2, createTool(
-                Items.HONEY_BLOCK, TOOL_GIANT_FISTS,
-                "Giant Fists", ChatFormatting.RED,
-                List.of(
-                        "Toggle giant swollen fists (stays active while swinging!)",
-                        "Left-Click: Heavy Smash | Right-Click: Ground-Pound / Wall-Climb"
-                ), false));
-        player.getInventory().setItem(3, createTool(
-                Items.WIND_CHARGE, TOOL_BALLOON_TORSO,
-                "Balloon Torso", ChatFormatting.LIGHT_PURPLE,
-                List.of(
-                        "Inflate giant rubber torso (stays active while swinging!)",
-                        "Low-gravity float + auto-bounce off floors & walls!"
-                ), false));
-        player.getInventory().setItem(4, createTool(
-                Items.SPYGLASS, TOOL_GIRAFFE_NECK,
-                "Giraffe Neck & Big Head", ChatFormatting.YELLOW,
-                List.of(
-                        "Hold Right-Click: Stretch neck +3.5b up to peek over roofs!",
-                        "Left-Click: Giant Headbutt lunge!"
-                ), false));
-        player.getInventory().setItem(5, createTool(
-                Items.CHORUS_FRUIT, TOOL_TINY_MODE,
-                "Tiny Shrink Mode", ChatFormatting.GREEN,
-                List.of(
-                        "Toggle 0.35x Mini-Steve to squeeze through 1-block vents!"
-                ), false));
-        player.getInventory().setItem(6, createTool(
-                Items.MILK_BUCKET, TOOL_RESET_BODY,
-                "Reset Body", ChatFormatting.WHITE,
-                List.of(
-                        "Smoothly snap all morphs & stilts back to normal Steve."
-                ), false));
+        // Slots 5–7: Swarm Mimic Gear (Hold these so your Mini-Clones mirror Swords, Bows & Mini-Building Blocks!)
+        ItemStack mimicSword = new ItemStack(Items.IRON_SWORD);
+        mimicSword.set(DataComponents.CUSTOM_NAME, Component.literal("Swarm Mimic Sword")
+                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.WHITE).withBold(true)));
+        mimicSword.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Hold to give all your Mini-Clones tiny Iron Swords!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                Component.literal("Swing (LMB) to send selected clones slashing!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+        )));
+        player.getInventory().setItem(5, mimicSword);
+
+        ItemStack mimicBow = new ItemStack(Items.BOW);
+        mimicBow.set(DataComponents.CUSTOM_NAME, Component.literal("Swarm Mimic Bow")
+                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)));
+        mimicBow.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Hold to give all your Mini-Clones tiny Bows!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                Component.literal("LMB or Shoot to unleash a mini-arrow volley!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+        )));
+        player.getInventory().setItem(6, mimicBow);
+
+        ItemStack mimicBlocks = new ItemStack(Items.OAK_PLANKS, 64);
+        mimicBlocks.set(DataComponents.CUSTOM_NAME, Component.literal("Swarm Mimic Blocks")
+                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GREEN).withBold(true)));
+        mimicBlocks.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Hold so your Mini-Clones hold tiny Blocks!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                Component.literal("LMB / RMB to make clones build scaled-down mini pillars!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+        )));
+        player.getInventory().setItem(7, mimicBlocks);
+
+        // Give arrows in backpack so Mimic Bow fires cleanly too
+        player.getInventory().setItem(17, new ItemStack(Items.ARROW, 64));
         player.containerMenu.broadcastChanges();
     }
 
@@ -238,6 +299,74 @@ public final class SwingEngine {
         tag.putString(TOOL_TAG_KEY, id);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         return stack;
+    }
+
+    // --- Public Form & Morph Helpers (used by SwingMorphMenu & handleAction) ---
+
+    public void setBodyForm(ServerPlayer player, SwingBodyForm form, boolean silentAuto) {
+        if (player == null || form == null) return;
+        ElasticState st = states.get(player.getUUID());
+        if (st == null) return;
+        if (st.bodyForm == form) return;
+        st.bodyForm = form;
+        st.formProgress = 0.05f;
+        st.springCharge = 0.0f;
+        st.drillDashTicks = 0;
+        if (!silentAuto) {
+            st.autoBoatActive = false;
+            SoundHelper.play(player, SoundEvents.SLIME_JUMP, 0.85f, form == SwingBodyForm.NONE ? 1.3f : 0.8f);
+            if (player.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.9, player.getZ(), 16, 0.45, 0.55, 0.45, 0.06);
+            }
+            SoundHelper.sendActionBar(player, Component.literal("✦ MORPHED: " + form.getDisplayName() + " — " + form.getTagline())
+                    .withStyle(form.getColor(), ChatFormatting.BOLD));
+        }
+        applyBodyAttributes(player, st);
+    }
+
+    public void toggleGiantFists(ServerPlayer player) {
+        ElasticState st = states.get(player.getUUID());
+        if (st == null) return;
+        st.giantFistsOn = !st.giantFistsOn;
+        SoundHelper.play(player, SoundEvents.SLIME_JUMP, 0.8f, st.giantFistsOn ? 0.65f : 1.3f);
+        player.sendSystemMessage(Component.literal(st.giantFistsOn ? "GIANT FISTS: ON" : "GIANT FISTS: OFF")
+                .withStyle(st.giantFistsOn ? ChatFormatting.RED : ChatFormatting.GRAY, ChatFormatting.BOLD), true);
+    }
+
+    public void toggleBalloon(ServerPlayer player) {
+        ElasticState st = states.get(player.getUUID());
+        if (st == null) return;
+        st.balloonOn = !st.balloonOn;
+        SoundHelper.play(player, SoundEvents.BREEZE_IDLE_AIR, 0.9f, st.balloonOn ? 0.85f : 1.45f);
+        player.sendSystemMessage(Component.literal(st.balloonOn ? "BALLOON TORSO: INFLATED!" : "BALLOON TORSO: DEFLATED")
+                .withStyle(st.balloonOn ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY, ChatFormatting.BOLD), true);
+        applyBodyAttributes(player, st);
+    }
+
+    public void toggleTiny(ServerPlayer player) {
+        ElasticState st = states.get(player.getUUID());
+        if (st == null) return;
+        st.tinyOn = !st.tinyOn;
+        if (st.tinyOn && st.legTarget > 1.2f) {
+            st.legTarget = 1.0f;
+        }
+        SoundHelper.play(player, SoundEvents.CHORUS_FRUIT_TELEPORT, 0.7f, st.tinyOn ? 1.65f : 0.85f);
+        player.sendSystemMessage(Component.literal(st.tinyOn ? "TINY MODE: 0.35x MINI-STEVE!" : "TINY MODE: NORMAL SIZE")
+                .withStyle(st.tinyOn ? ChatFormatting.GREEN : ChatFormatting.GRAY, ChatFormatting.BOLD), true);
+        applyBodyAttributes(player, st);
+    }
+
+    public void resetPlayerBody(ServerPlayer player) {
+        ElasticState st = states.get(player.getUUID());
+        if (st == null) return;
+        st.resetAll();
+        if (player.level() instanceof ServerLevel sl) {
+            swarmManager.dismissAll(sl, player, false);
+        }
+        SoundHelper.play(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f, 1.25f);
+        player.sendSystemMessage(Component.literal("BODY RESET -> Normal Steve")
+                .withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD), true);
+        applyBodyAttributes(player, st);
     }
 
     // --- C2S Action Handling ---
@@ -274,39 +403,38 @@ public final class SwingEngine {
             }
             case SwingActionPayload.STRETCH_PUNCH -> performStretchPunch(level, player, st);
             case SwingActionPayload.STRETCH_GRAB -> performStretchGrab(level, player, st);
-            case SwingActionPayload.TOGGLE_GIANT_FISTS -> {
-                st.giantFistsOn = !st.giantFistsOn;
-                SoundHelper.play(player, SoundEvents.SLIME_JUMP, 0.8f, st.giantFistsOn ? 0.65f : 1.3f);
-                player.sendSystemMessage(Component.literal(st.giantFistsOn ? "GIANT FISTS: ON" : "GIANT FISTS: OFF")
-                        .withStyle(st.giantFistsOn ? ChatFormatting.RED : ChatFormatting.GRAY, ChatFormatting.BOLD), true);
-            }
+            case SwingActionPayload.TOGGLE_GIANT_FISTS -> toggleGiantFists(player);
             case SwingActionPayload.GIANT_FIST_SMASH -> performGiantFistSmash(level, player, st);
             case SwingActionPayload.GIANT_FIST_SLAM -> performGiantFistSlamOrClimb(level, player, st);
-            case SwingActionPayload.TOGGLE_BALLOON -> {
-                st.balloonOn = !st.balloonOn;
-                SoundHelper.play(player, SoundEvents.BREEZE_IDLE_AIR, 0.9f, st.balloonOn ? 0.85f : 1.45f);
-                player.sendSystemMessage(Component.literal(st.balloonOn ? "BALLOON TORSO: INFLATED!" : "BALLOON TORSO: DEFLATED")
-                        .withStyle(st.balloonOn ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY, ChatFormatting.BOLD), true);
-                applyBodyAttributes(player, st);
-            }
+            case SwingActionPayload.TOGGLE_BALLOON -> toggleBalloon(player);
             case SwingActionPayload.NECK_HOLD_SET -> st.neckHolding = payload.value() > 0.5f;
             case SwingActionPayload.GIANT_HEADBUTT -> performGiantHeadbutt(level, player, st);
-            case SwingActionPayload.TOGGLE_TINY -> {
-                st.tinyOn = !st.tinyOn;
-                if (st.tinyOn && st.legTarget > 1.2f) {
-                    st.legTarget = 1.0f;
+            case SwingActionPayload.TOGGLE_TINY -> toggleTiny(player);
+            case SwingActionPayload.RESET_BODY -> resetPlayerBody(player);
+            case SwingActionPayload.OPEN_MORPH_MENU -> SwingMorphMenu.open(player, this);
+            case SwingActionPayload.SET_BODY_FORM -> setBodyForm(player, SwingBodyForm.fromOrdinal((int) payload.value()), false);
+            case SwingActionPayload.CYCLE_BODY_FORM -> setBodyForm(player, st.bodyForm.next(), false);
+            case SwingActionPayload.FORM_PRIMARY_FIRE -> performFormPrimaryPower(level, player, st);
+            case SwingActionPayload.FORM_SECONDARY_FIRE -> performFormSecondaryPower(level, player, st);
+            case SwingActionPayload.FORM_JUMP_HOLD -> st.jumpHeld = payload.value() > 0.5f;
+            case SwingActionPayload.FORM_SHIFT_HOLD -> {
+                boolean wasShift = st.shiftHeld;
+                st.shiftHeld = payload.value() > 0.5f;
+                // Release charged Spring Coil -> rocket launch!
+                if (wasShift && !st.shiftHeld && st.bodyForm == SwingBodyForm.SPRING_COIL && st.springCharge > 0.15f) {
+                    launchSpringCoil(level, player, st);
                 }
-                SoundHelper.play(player, SoundEvents.CHORUS_FRUIT_TELEPORT, 0.7f, st.tinyOn ? 1.65f : 0.85f);
-                player.sendSystemMessage(Component.literal(st.tinyOn ? "TINY MODE: 0.35x MINI-STEVE!" : "TINY MODE: NORMAL SIZE")
-                        .withStyle(st.tinyOn ? ChatFormatting.GREEN : ChatFormatting.GRAY, ChatFormatting.BOLD), true);
-                applyBodyAttributes(player, st);
             }
-            case SwingActionPayload.RESET_BODY -> {
-                st.resetAll();
-                SoundHelper.play(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f, 1.25f);
-                player.sendSystemMessage(Component.literal("BODY RESET -> Normal Steve")
-                        .withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD), true);
-                applyBodyAttributes(player, st);
+            case SwingActionPayload.SWARM_COMMAND_ACTION -> swarmManager.commandMimicAction(level, player);
+            case SwingActionPayload.SWARM_COMMAND_MOVE -> swarmManager.commandMoveOrSummon(level, player);
+            case SwingActionPayload.SWARM_CYCLE_SELECT -> swarmManager.cycleSelection(player);
+            case SwingActionPayload.SWARM_OPEN_MENU -> SwingSwarmMenu.open(player, this);
+            case SwingActionPayload.SWARM_FULL_BODY_TOGGLE -> swarmManager.toggleFullBodySwarm(level, player);
+            case SwingActionPayload.SWARM_SPECIAL_CYCLE -> swarmManager.triggerSwarmSpecial(level, player, -1);
+            case SwingActionPayload.SWARM_MIMIC_ACTION -> {
+                if (swarmManager.getCloneCount(player.getUUID()) > 0) {
+                    swarmManager.commandMimicAction(level, player);
+                }
             }
             default -> {}
         }
@@ -547,6 +675,189 @@ public final class SwingEngine {
         }
     }
 
+    // --- Active Body Transformation Powers (Tank Cannon, Finger Gun, Boat Surge, Ball Dash, Wings, Heli, Spring, Drill) ---
+
+    private void performFormPrimaryPower(ServerLevel level, ServerPlayer player, ElasticState st) {
+        if (st.formPrimaryCd > 0) return;
+        Vec3 eye = getMorphEyePosition(player, st);
+        Vec3 look = player.getLookAngle().normalize();
+
+        switch (st.bodyForm) {
+            case TANK -> {
+                // EXPLOSIVE TANK CANNON SHELL!
+                st.formPrimaryCd = 18;
+                HitResult hit = level.clip(new ClipContext(eye, eye.add(look.scale(48.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                LivingEntity direct = findTargetLiving(level, player, eye, look, 48.0, 0.85);
+                Vec3 impact = direct != null ? direct.getBoundingBox().getCenter()
+                        : (hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : eye.add(look.scale(38.0)));
+                // Blazing cannon shell trail
+                for (int i = 1; i <= 20; i++) {
+                    Vec3 pt = eye.lerp(impact, i / 20.0);
+                    level.sendParticles(ParticleTypes.FLAME, pt.x, pt.y, pt.z, 2, 0.08, 0.08, 0.08, 0.01);
+                    level.sendParticles(ParticleTypes.SMOKE, pt.x, pt.y, pt.z, 1, 0.1, 0.1, 0.1, 0.01);
+                }
+                level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, impact.x, impact.y, impact.z, 1, 0, 0, 0, 0);
+                level.sendParticles(ParticleTypes.LAVA, impact.x, impact.y + 0.3, impact.z, 16, 0.5, 0.5, 0.5, 0.12);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.PLAYERS, 1.0f, 0.65f);
+                level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.PLAYERS, 1.15f, 0.85f);
+                // Tank recoil kickback!
+                Vec3 recoil = look.scale(-0.42);
+                setVelocitySynced(player, player.getDeltaMovement().add(recoil.x, 0.08, recoil.z));
+                // Blast damage & launch
+                AABB blast = new AABB(impact.x - 4.5, impact.y - 3.0, impact.z - 4.5, impact.x + 4.5, impact.y + 4.0, impact.z + 4.5);
+                for (Entity e : level.getEntities(player, blast, ent -> ent instanceof LivingEntity && ent.isAlive() && !ent.isSpectator())) {
+                    Vec3 away = e.position().subtract(impact);
+                    Vec3 push = away.lengthSqr() > 0.01 ? away.normalize().scale(1.25) : new Vec3(0, 0.9, 0);
+                    e.setDeltaMovement(push.x, Math.max(0.75, push.y + 0.45), push.z);
+                    e.syncVelocity = true;
+                    ((LivingEntity) e).hurtServer(level, level.damageSources().explosion(player, player), 10.0f);
+                }
+                SoundHelper.sendActionBar(player, Component.literal("💥 TANK CANNON FIRED!").withStyle(ChatFormatting.DARK_GREEN, ChatFormatting.BOLD));
+            }
+            case FINGER_GUN -> {
+                // RAPID-FIRE ELASTIC FINGER BULLET!
+                st.formPrimaryCd = 4;
+                HitResult hit = level.clip(new ClipContext(eye, eye.add(look.scale(42.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                LivingEntity target = findTargetLiving(level, player, eye, look, 42.0, 0.55);
+                Vec3 end = target != null ? target.getBoundingBox().getCenter()
+                        : (hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : eye.add(look.scale(34.0)));
+                for (int i = 1; i <= 14; i++) {
+                    Vec3 pt = eye.lerp(end, i / 14.0);
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pt.x, pt.y, pt.z, 1, 0.02, 0.02, 0.02, 0.01);
+                }
+                level.sendParticles(ParticleTypes.CRIT, end.x, end.y, end.z, 10, 0.2, 0.2, 0.2, 0.14);
+                SoundHelper.play(player, SoundEvents.BREEZE_SHOOT, 0.85f, 1.75f);
+                if (target != null) {
+                    target.hurtServer(level, level.damageSources().playerAttack(player), 4.5f);
+                    target.setDeltaMovement(look.x * 0.55, 0.28, look.z * 0.55);
+                    target.syncVelocity = true;
+                }
+            }
+            case BOAT -> {
+                // HYDRO-BOOST SURGE!
+                st.formPrimaryCd = 14;
+                Vec3 horiz = new Vec3(look.x, 0, look.z);
+                if (horiz.lengthSqr() > 1e-4) horiz = horiz.normalize();
+                setVelocitySynced(player, horiz.scale(1.45).add(0, player.isInWater() ? 0.18 : 0.28, 0));
+                level.sendParticles(ParticleTypes.SPLASH, player.getX(), player.getY() + 0.25, player.getZ(), 28, 0.6, 0.2, 0.6, 0.25);
+                SoundHelper.play(player, SoundEvents.PLAYER_SPLASH_HIGH_SPEED, 0.9f, 1.25f);
+                SoundHelper.sendActionBar(player, Component.literal("🚤 HYDRO-BOOST SURGE!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            }
+            case BALL -> {
+                // TURBO SPIN-DASH!
+                st.formPrimaryCd = 14;
+                Vec3 horiz = new Vec3(look.x, 0, look.z);
+                if (horiz.lengthSqr() > 1e-4) horiz = horiz.normalize();
+                setVelocitySynced(player, horiz.scale(1.65).add(0, 0.24, 0));
+                level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.4, player.getZ(), 20, 0.45, 0.25, 0.45, 0.12);
+                SoundHelper.play(player, SoundEvents.SLIME_JUMP, 1.0f, 1.35f);
+                SoundHelper.sendActionBar(player, Component.literal("⚽ TURBO SPIN-DASH!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+            }
+            case WINGS -> {
+                // WING GUST PUSH + BOOST!
+                st.formPrimaryCd = 16;
+                setVelocitySynced(player, look.scale(1.15).add(0, 0.35, 0));
+                level.sendParticles(ParticleTypes.GUST, player.getX() + look.x * 2.0, player.getY() + 1.0, player.getZ() + look.z * 2.0, 2, 0.4, 0.4, 0.4, 0.05);
+                SoundHelper.play(player, SoundEvents.WIND_CHARGE_BURST.value(), 0.9f, 1.15f);
+                AABB cone = player.getBoundingBox().expandTowards(look.scale(8.0)).inflate(2.5);
+                for (Entity e : level.getEntities(player, cone, ent -> ent instanceof LivingEntity && ent.isAlive())) {
+                    e.setDeltaMovement(look.x * 1.2, 0.65, look.z * 1.2);
+                    e.syncVelocity = true;
+                }
+            }
+            case HELICOPTER -> {
+                // DOWNWASH WIND PUSH!
+                st.formPrimaryCd = 16;
+                level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, player.getX(), player.getY(), player.getZ(), 1, 0, 0, 0, 0);
+                SoundHelper.play(player, SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 0.95f, 1.25f);
+                AABB area = player.getBoundingBox().inflate(5.5, 4.0, 5.5);
+                for (Entity e : level.getEntities(player, area, ent -> ent instanceof LivingEntity && ent.isAlive())) {
+                    Vec3 away = e.position().subtract(player.position());
+                    Vec3 dir = away.lengthSqr() > 0.01 ? away.normalize() : new Vec3(1, 0, 0);
+                    e.setDeltaMovement(dir.x * 1.35, 0.72, dir.z * 1.35);
+                    e.syncVelocity = true;
+                }
+            }
+            case SPRING_COIL -> {
+                // SHOCKWAVE POGO SLAM!
+                st.formPrimaryCd = 16;
+                if (!player.onGround()) {
+                    setVelocitySynced(player, new Vec3(player.getDeltaMovement().x * 0.4, -1.65, player.getDeltaMovement().z * 0.4));
+                }
+                level.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 0.2, player.getZ(), 5, 1.8, 0.2, 1.8, 0.05);
+                SoundHelper.play(player, SoundEvents.MACE_SMASH_GROUND, 0.9f, 1.1f);
+                AABB area = player.getBoundingBox().inflate(4.5, 2.5, 4.5);
+                for (Entity e : level.getEntities(player, area, ent -> ent instanceof LivingEntity && ent.isAlive())) {
+                    e.setDeltaMovement(0, 1.15, 0);
+                    e.syncVelocity = true;
+                    ((LivingEntity) e).hurtServer(level, level.damageSources().playerAttack(player), 6.0f);
+                }
+            }
+            case DRILL -> {
+                // ROCKET DRILL DASH!
+                st.formPrimaryCd = 18;
+                st.drillDashTicks = 14;
+                setVelocitySynced(player, look.scale(1.85));
+                level.sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 0.8, player.getZ(), 24, 0.4, 0.4, 0.4, 0.2);
+                SoundHelper.play(player, SoundEvents.TRIDENT_RIPTIDE_3.value(), 0.95f, 1.15f);
+                SoundHelper.sendActionBar(player, Component.literal("🔩 DRILL TORPEDO DASH!").withStyle(ChatFormatting.BLUE, ChatFormatting.BOLD));
+            }
+            default -> {
+                // NONE -> Open Morph Menu if they click Body Morphs in normal form!
+                SwingMorphMenu.open(player, this);
+            }
+        }
+    }
+
+    private void performFormSecondaryPower(ServerLevel level, ServerPlayer player, ElasticState st) {
+        if (st.formSecondaryCd > 0) return;
+        Vec3 eye = getMorphEyePosition(player, st);
+        Vec3 look = player.getLookAngle().normalize();
+
+        if (st.bodyForm == SwingBodyForm.FINGER_GUN) {
+            // CHARGED BIG-BANG FINGER BLAST!
+            st.formSecondaryCd = 24;
+            Vec3 end = eye.add(look.scale(38.0));
+            for (int i = 1; i <= 26; i++) {
+                Vec3 pt = eye.lerp(end, i / 26.0);
+                level.sendParticles(ParticleTypes.SONIC_BOOM, pt.x, pt.y, pt.z, 1, 0, 0, 0, 0);
+                if (i % 3 == 0) {
+                    AABB hitBox = new AABB(pt.x - 1.6, pt.y - 1.6, pt.z - 1.6, pt.x + 1.6, pt.y + 1.6, pt.z + 1.6);
+                    for (Entity e : level.getEntities(player, hitBox, ent -> ent instanceof LivingEntity && ent.isAlive())) {
+                        ((LivingEntity) e).hurtServer(level, level.damageSources().sonicBoom(player), 9.0f);
+                        e.setDeltaMovement(look.x * 1.45, 0.72, look.z * 1.45);
+                        e.syncVelocity = true;
+                    }
+                }
+            }
+            SoundHelper.play(player, SoundEvents.WARDEN_SONIC_BOOM, 0.85f, 1.35f);
+            SoundHelper.sendActionBar(player, Component.literal("👉💥 BIG-BANG FINGER BLAST!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        } else if (st.bodyForm == SwingBodyForm.TANK) {
+            // TANK SMOKE SHELL!
+            st.formSecondaryCd = 22;
+            Vec3 burst = eye.add(look.scale(10.0));
+            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, burst.x, burst.y, burst.z, 45, 2.2, 1.3, 2.2, 0.04);
+            SoundHelper.play(player, SoundEvents.FIRE_EXTINGUISH, 0.9f, 0.65f);
+            SoundHelper.sendActionBar(player, Component.literal("💨 TANK SMOKE SHELL!").withStyle(ChatFormatting.GRAY, ChatFormatting.BOLD));
+        } else {
+            SwingMorphMenu.open(player, this);
+        }
+    }
+
+    private void launchSpringCoil(ServerLevel level, ServerPlayer player, ElasticState st) {
+        float charge = Mth.clamp(st.springCharge, 0.15f, 1.0f);
+        st.springCharge = 0.0f;
+        Vec3 look = player.getLookAngle();
+        Vec3 horiz = new Vec3(look.x, 0, look.z);
+        if (horiz.lengthSqr() > 1e-4) horiz = horiz.normalize().scale(0.35 + charge * 0.45);
+        double launchY = 0.85 + charge * 1.35; // up to 2.20 vertical velocity = 22+ blocks skyward!
+        setVelocitySynced(player, new Vec3(horiz.x, launchY, horiz.z));
+        level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.2, player.getZ(), 24, 0.5, 0.15, 0.5, 0.12);
+        SoundHelper.play(player, SoundEvents.SLIME_JUMP, 1.1f, 0.65f + charge * 0.8f);
+        SoundHelper.sendActionBar(player, Component.literal("🌀 BOING! Spring Launch (" + Math.round(charge * 100) + "% power!)")
+                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+    }
+
     // --- Per-Tick Fluid Physics & Sync ---
 
     public void tickPlayers(MinecraftServer server, Collection<ServerPlayer> activePlayers) {
@@ -563,6 +874,11 @@ public final class SwingEngine {
             }
         }
 
+        // Tick Swarm mini-clones, item mimicry & piece-by-piece Dissolve / Reassemble per dimension!
+        for (Map.Entry<ServerLevel, List<ServerPlayer>> entry : byLevel.entrySet()) {
+            swarmManager.tickAll(entry.getKey(), entry.getValue());
+        }
+
         // Broadcast SwingStateSyncPayload to every active player in each dimension
         for (Map.Entry<ServerLevel, List<ServerPlayer>> entry : byLevel.entrySet()) {
             List<ServerPlayer> group = entry.getValue();
@@ -570,6 +886,7 @@ public final class SwingEngine {
             for (ServerPlayer sp : group) {
                 ElasticState st = states.get(sp.getUUID());
                 if (st == null) continue;
+                float dissolve = swarmManager.getDissolveProgress(sp.getUUID());
                 morphs.add(new SwingStateSyncPayload.PlayerMorph(
                         sp.getId(),
                         st.leftAnchored, st.leftAnchor.x, st.leftAnchor.y, st.leftAnchor.z,
@@ -580,7 +897,12 @@ public final class SwingEngine {
                         st.balloonTorso,
                         st.neckStretch,
                         st.bigHead,
-                        st.tinyMode
+                        st.tinyMode,
+                        st.bodyForm.ordinal(),
+                        st.formProgress,
+                        st.animPhase,
+                        dissolve,
+                        st.springCharge
                 ));
             }
             SwingStateSyncPayload payload = new SwingStateSyncPayload(true, morphs);
@@ -597,6 +919,10 @@ public final class SwingEngine {
         if (st.slamCooldownTicks > 0) st.slamCooldownTicks--;
         if (st.headbuttTicks > 0) st.headbuttTicks--;
         if (st.bounceCooldownTicks > 0) st.bounceCooldownTicks--;
+        if (st.formPrimaryCd > 0) st.formPrimaryCd--;
+        if (st.formSecondaryCd > 0) st.formSecondaryCd--;
+        if (st.wingFlapCd > 0) st.wingFlapCd--;
+        if (st.ballRamCd > 0) st.ballRamCd--;
 
         // Smooth springy morph interpolation (gives that fluid rubbery feel!)
         float prevLeg = st.legScale;
@@ -609,25 +935,183 @@ public final class SwingEngine {
         st.bigHead = Mth.lerp(0.28f, st.bigHead, st.headbuttTicks > 0 ? 1.0f : 0.0f);
         st.tinyMode = Mth.lerp(0.25f, st.tinyMode, st.tinyOn ? 1.0f : 0.0f);
 
-        if (Math.abs(st.legScale - prevLeg) > 0.01f) {
+        float targetFormProg = st.bodyForm == SwingBodyForm.NONE ? 0.0f : 1.0f;
+        st.formProgress = Mth.lerp(0.26f, st.formProgress, targetFormProg);
+        if (Math.abs(st.formProgress - targetFormProg) < 0.005f) st.formProgress = targetFormProg;
+
+        // Check Full-Body Swarm tiny scale sync
+        boolean fullTinyNow = swarmManager.isFullBodyTiny(player.getUUID());
+        if (fullTinyNow != st.wasFullBodyTiny || Math.abs(st.legScale - prevLeg) > 0.01f) {
+            st.wasFullBodyTiny = fullTinyNow;
             applyBodyAttributes(player, st);
         }
 
         // Always zero fall damage in Swing / Testing Grounds elastic mode
         player.fallDistance = 0.0;
 
+        // Auto-Boat on Water! Splash into water -> automatically morph into Living Speedboat!
+        if (st.autoBoatOnWater && player.isInWater()) {
+            st.outOfWaterTicks = 0;
+            if (st.bodyForm != SwingBodyForm.BOAT) {
+                st.preWaterForm = st.bodyForm;
+                st.autoBoatActive = true;
+                setBodyForm(player, SwingBodyForm.BOAT, true);
+                SoundHelper.play(player, SoundEvents.PLAYER_SPLASH, 0.8f, 1.25f);
+                SoundHelper.sendActionBar(player, Component.literal("🚤 AUTO-BOAT FORM! Glide across the water!")
+                        .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            }
+        } else if (st.autoBoatActive && st.bodyForm == SwingBodyForm.BOAT && !player.isInWater()) {
+            st.outOfWaterTicks++;
+            if (st.outOfWaterTicks >= 12) {
+                SwingBodyForm restore = st.preWaterForm != null ? st.preWaterForm : SwingBodyForm.NONE;
+                st.autoBoatActive = false;
+                st.preWaterForm = SwingBodyForm.NONE;
+                setBodyForm(player, restore, true);
+            }
+        }
+
         // 1. Dual-Arm Spider-Man Pendulum Physics!
         if (st.isSwinging()) {
             applyPendulumPhysics(player, st);
         }
 
-        // 2. Balloon Torso Rubber-Ball Bounce Physics!
-        if (st.balloonOn && st.bounceCooldownTicks == 0) {
+        // 2. Balloon Torso OR Rolling Ball Rubber Bounce Physics!
+        if ((st.balloonOn || st.bodyForm == SwingBodyForm.BALL) && st.bounceCooldownTicks == 0) {
             applyBalloonBounce(player, st);
+        }
+
+        // 3. Active Body Transformation Tick Physics & Animations!
+        if (player.level() instanceof ServerLevel sl) {
+            tickBodyFormPhysics(sl, player, st);
         }
 
         st.prevVel = player.getDeltaMovement();
         st.prevOnGround = player.onGround();
+    }
+
+    private void tickBodyFormPhysics(ServerLevel level, ServerPlayer player, ElasticState st) {
+        Vec3 vel = player.getDeltaMovement();
+        double horizSpeed = Math.hypot(vel.x, vel.z);
+
+        switch (st.bodyForm) {
+            case TANK -> {
+                st.animPhase += (float) (horizSpeed * 1.4);
+                if (horizSpeed > 0.08 && player.onGround() && level.getGameTime() % 4L == 0L) {
+                    level.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 0.15, player.getZ(), 2, 0.35, 0.05, 0.35, 0.01);
+                }
+            }
+            case FINGER_GUN -> st.animPhase += 0.12f;
+            case BOAT -> {
+                st.animPhase += player.isInWater() ? (float) (0.35 + horizSpeed * 1.6) : 0.12f;
+                if (player.isInWater()) {
+                    Vec3 look = player.getLookAngle();
+                    Vec3 horiz = new Vec3(look.x, 0, look.z);
+                    if (horiz.lengthSqr() > 1e-4) horiz = horiz.normalize();
+                    double boostY = st.jumpHeld ? 0.58 : 0.09; // buoyant surface glide + Space wave-hop!
+                    Vec3 next = new Vec3(
+                            vel.x * 0.82 + horiz.x * 0.22,
+                            Math.max(vel.y * 0.5, boostY),
+                            vel.z * 0.82 + horiz.z * 0.22
+                    );
+                    setVelocitySynced(player, clampSpeed(next, 1.35));
+                    if (level.getGameTime() % 2L == 0L) {
+                        level.sendParticles(ParticleTypes.SPLASH, player.getX() - horiz.x * 0.6, player.getY() + 0.12, player.getZ() - horiz.z * 0.6, 5, 0.35, 0.08, 0.35, 0.08);
+                    }
+                }
+            }
+            case BALL -> {
+                // Spin proportionally to speed + bowling-ball ram!
+                st.animPhase += (float) (0.18 + horizSpeed * 2.4);
+                if (st.jumpHeld && player.onGround() && st.bounceCooldownTicks == 0) {
+                    st.bounceCooldownTicks = 8;
+                    setVelocitySynced(player, new Vec3(vel.x * 1.15, 0.92, vel.z * 1.15));
+                    SoundHelper.play(player, SoundEvents.SLIME_JUMP, 0.9f, 1.15f);
+                }
+                if (horizSpeed > 0.24 && st.ballRamCd == 0) {
+                    AABB ramBox = player.getBoundingBox().inflate(0.65);
+                    for (Entity e : level.getEntities(player, ramBox, ent -> ent instanceof LivingEntity && ent.isAlive() && !ent.entityTags().contains("finlandia_swing_clone"))) {
+                        st.ballRamCd = 10;
+                        Vec3 dir = new Vec3(vel.x, 0, vel.z).normalize();
+                        e.setDeltaMovement(dir.x * 1.35, 0.65, dir.z * 1.35);
+                        e.syncVelocity = true;
+                        ((LivingEntity) e).hurtServer(level, level.damageSources().playerAttack(player), 6.0f);
+                        level.sendParticles(ParticleTypes.EXPLOSION, e.getX(), e.getY(0.5), e.getZ(), 1, 0, 0, 0, 0);
+                        SoundHelper.play(player, SoundEvents.GOAT_RAM_IMPACT, 0.9f, 1.1f);
+                        break;
+                    }
+                }
+            }
+            case WINGS -> {
+                // Smooth Wing-Arm Flight! Hold/tap Space to flap & soar!
+                st.animPhase += st.jumpHeld ? 0.58f : (player.onGround() ? 0.08f : 0.22f);
+                if (st.jumpHeld && st.wingFlapCd == 0) {
+                    st.wingFlapCd = 7;
+                    Vec3 look = player.getLookAngle().normalize();
+                    Vec3 next = new Vec3(vel.x * 0.75 + look.x * 0.38, Math.min(0.75, Math.max(0.48, vel.y + 0.42)), vel.z * 0.75 + look.z * 0.38);
+                    setVelocitySynced(player, clampSpeed(next, 1.55));
+                    level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.4, player.getZ(), 10, 0.9, 0.15, 0.9, 0.04);
+                    SoundHelper.play(player, SoundEvents.ENDER_DRAGON_FLAP, 0.45f, 1.45f);
+                } else if (!player.onGround() && vel.y < -0.18) {
+                    // Gentle feathered glide descent!
+                    Vec3 look = player.getLookAngle();
+                    Vec3 horiz = new Vec3(look.x, 0, look.z);
+                    if (horiz.lengthSqr() > 1e-4) horiz = horiz.normalize().scale(0.06);
+                    setVelocitySynced(player, new Vec3(vel.x + horiz.x, -0.16, vel.z + horiz.z));
+                }
+            }
+            case HELICOPTER -> {
+                // High-speed overhead rotor spin + hover/ascend/descend flight!
+                st.animPhase += 1.45f;
+                double targetVy = st.jumpHeld ? 0.42 : (st.shiftHeld ? -0.32 : 0.02);
+                if (!player.onGround() || st.jumpHeld) {
+                    Vec3 look = player.getLookAngle();
+                    Vec3 horiz = new Vec3(look.x, 0, look.z);
+                    if (horiz.lengthSqr() > 1e-4) horiz = horiz.normalize();
+                    Vec3 next = new Vec3(vel.x * 0.94 + horiz.x * 0.03, Mth.lerp(0.35, vel.y, targetVy), vel.z * 0.94 + horiz.z * 0.03);
+                    setVelocitySynced(player, clampSpeed(next, 1.15));
+                    if (level.getGameTime() % 3L == 0L) {
+                        level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 2.05, player.getZ(), 4, 0.85, 0.05, 0.85, 0.03);
+                    }
+                    if (level.getGameTime() % 8L == 0L) {
+                        SoundHelper.play(player, SoundEvents.BREEZE_IDLE_AIR, 0.35f, 1.65f);
+                    }
+                }
+            }
+            case SPRING_COIL -> {
+                st.animPhase += 0.15f;
+                if (st.shiftHeld && player.onGround()) {
+                    float prev = st.springCharge;
+                    st.springCharge = Math.min(1.0f, st.springCharge + 0.055f);
+                    if ((int) (st.springCharge * 10) > (int) (prev * 10)) {
+                        SoundHelper.play(player, SoundEvents.NOTE_BLOCK_HAT.value(), 0.55f, 0.8f + st.springCharge * 1.1f);
+                        SoundHelper.sendActionBar(player, Component.literal("🌀 SPRING CHARGE: " + Math.round(st.springCharge * 100) + "% (Release Shift to LAUNCH!)")
+                                .withStyle(st.springCharge >= 0.95f ? ChatFormatting.GOLD : ChatFormatting.RED, ChatFormatting.BOLD));
+                    }
+                } else if (st.jumpHeld && player.onGround() && st.springCharge > 0.15f) {
+                    launchSpringCoil(level, player, st);
+                } else if (!st.shiftHeld && st.springCharge > 0.0f) {
+                    st.springCharge = Math.max(0.0f, st.springCharge - 0.12f);
+                }
+            }
+            case DRILL -> {
+                st.animPhase += st.drillDashTicks > 0 ? 1.85f : 0.55f;
+                if (st.drillDashTicks > 0) {
+                    st.drillDashTicks--;
+                    Vec3 look = player.getLookAngle().normalize();
+                    setVelocitySynced(player, look.scale(1.55));
+                    level.sendParticles(ParticleTypes.CRIT, player.getX() + look.x * 1.0, player.getY() + 0.9, player.getZ() + look.z * 1.0, 6, 0.25, 0.25, 0.25, 0.1);
+                    AABB drillBox = player.getBoundingBox().inflate(0.85);
+                    for (Entity e : level.getEntities(player, drillBox, ent -> ent instanceof LivingEntity && ent.isAlive() && !ent.entityTags().contains("finlandia_swing_clone"))) {
+                        e.setDeltaMovement(look.x * 1.4, 0.6, look.z * 1.4);
+                        e.syncVelocity = true;
+                        ((LivingEntity) e).hurtServer(level, level.damageSources().playerAttack(player), 7.5f);
+                        level.sendParticles(ParticleTypes.EXPLOSION, e.getX(), e.getY(0.5), e.getZ(), 1, 0, 0, 0, 0);
+                        SoundHelper.play(player, SoundEvents.ANVIL_LAND, 0.7f, 1.55f);
+                    }
+                }
+            }
+            default -> {}
+        }
     }
 
     /**
@@ -739,7 +1223,8 @@ public final class SwingEngine {
     }
 
     private void applyBodyAttributes(ServerPlayer player, ElasticState st) {
-        float effectiveScale = st.tinyOn ? 0.35f : 1.0f;
+        boolean fullTiny = swarmManager.isFullBodyTiny(player.getUUID());
+        float effectiveScale = fullTiny ? 0.32f : (st.tinyOn ? 0.35f : 1.0f);
         var scaleAttr = player.getAttribute(Attributes.SCALE);
         if (scaleAttr != null && Math.abs(scaleAttr.getBaseValue() - effectiveScale) > 0.001) {
             scaleAttr.setBaseValue(effectiveScale);
@@ -750,25 +1235,40 @@ public final class SwingEngine {
         float legExtra = Math.max(0.0f, st.legScale - 1.0f);
         var stepAttr = player.getAttribute(Attributes.STEP_HEIGHT);
         if (stepAttr != null) {
-            double targetStep = st.tinyOn ? 0.55 : (0.6 + Math.min(2.05, legExtra * 0.42));
+            double targetStep = (st.tinyOn || fullTiny) ? 0.55
+                    : (st.bodyForm == SwingBodyForm.TANK || st.bodyForm == SwingBodyForm.BALL ? 1.15
+                            : (0.6 + Math.min(2.05, legExtra * 0.42)));
             stepAttr.setBaseValue(targetStep);
         }
 
         var jumpAttr = player.getAttribute(Attributes.JUMP_STRENGTH);
         if (jumpAttr != null) {
-            double targetJump = 0.42 + Math.min(0.28, legExtra * 0.052) + (st.balloonOn ? 0.14 : 0.0);
+            double targetJump = 0.42 + Math.min(0.28, legExtra * 0.052)
+                    + (st.balloonOn ? 0.14 : 0.0)
+                    + (st.bodyForm == SwingBodyForm.SPRING_COIL ? 0.25 : 0.0);
             jumpAttr.setBaseValue(targetJump);
         }
 
         var speedAttr = player.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speedAttr != null) {
-            double mult = st.tinyOn ? 1.15 : (1.0 + Math.min(0.55, legExtra * 0.10));
+            double mult = (st.tinyOn || fullTiny) ? 1.25 : (1.0 + Math.min(0.55, legExtra * 0.10));
+            if (st.bodyForm == SwingBodyForm.BALL) mult *= 1.55;
+            else if (st.bodyForm == SwingBodyForm.TANK) mult *= 0.85;
+            else if (st.bodyForm == SwingBodyForm.BOAT) mult *= 1.35;
             speedAttr.setBaseValue(0.10000000149011612 * mult);
         }
 
         var gravityAttr = player.getAttribute(Attributes.GRAVITY);
         if (gravityAttr != null) {
-            gravityAttr.setBaseValue(st.balloonOn ? 0.032 : 0.08);
+            double g = 0.08;
+            if (st.balloonOn || st.bodyForm == SwingBodyForm.WINGS) g = 0.032;
+            else if (st.bodyForm == SwingBodyForm.HELICOPTER) g = 0.02;
+            gravityAttr.setBaseValue(g);
+        }
+
+        var kbResAttr = player.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+        if (kbResAttr != null) {
+            kbResAttr.setBaseValue(st.bodyForm == SwingBodyForm.TANK ? 0.90 : 0.0);
         }
 
         var safeFallAttr = player.getAttribute(Attributes.SAFE_FALL_DISTANCE);
