@@ -1,16 +1,17 @@
 # • finlandia • Minigames — Complete Version Archive & Patch Notes
 
-Every single release from **`v1.0.0`** through **`v5.10.19`** (`118` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
+Every single release from **`v1.0.0`** through **`v5.10.20`** (`119` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
 
 ## Semantic Versioning Guide (`vX.Y.Z`)
 - **`X` (Major)** — Brand-new full overhaul or Minecraft version rewrite (`v4.0.0` → `v5.0.0`).
 - **`Y` (Minor)** — Adding or unvaulting a brand-new minigame (`v5.7.0` ROUNDS, `v5.8.0` Kit Evolution FFA, `v5.9.0` Gun Game, `v5.10.0` Swing + Testing Grounds).
-- **`Z` (Patch)** — Any update, new perks, new maps, balance tweak, or bug fix (`v5.10.18` → `v5.10.19`).
+- **`Z` (Patch)** — Any update, new perks, new maps, balance tweak, or bug fix (`v5.10.19` → `v5.10.20`).
 
 ## All Versions Quick-Download Table
 
 | Version | Date | Direct JAR Download | GitHub Release | Summary |
 |---|---|---|---|---|
+| **v5.10.20** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/43b12bfa/releases/finlandia-minigames-5.10.20-mc26.3-fabric.jar) | [v5.10.20](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.20) | v5.10.20: Swing Swarm Clones (individual control, Sword/Bow/Block mimicry, piece-by-piece Head→Arms→Torso→Legs full-body dissolve/reassemble, Hive specials) + 8 Full-Body Transformations & Speedboat Canal |
 | **v5.10.19** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/b4f67b9c/releases/finlandia-minigames-5.10.19-mc26.3-fabric.jar) | [v5.10.19](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.19) | v5.10.19: Remove Birdy, add 6 new ROUNDS perks (Beehive, Landmine, Venom Blade, Fortress Wall, Crumble, Com… |
 | **v5.10.18** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/77230a49/releases/finlandia-minigames-5.10.18-mc26.3-fabric.jar) | [v5.10.18](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.18) | v5.10.18: Make Ant ROUNDS perk 100% immune to fall damage |
 | **v5.10.17** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/915a972c/releases/finlandia-minigames-5.10.17-mc26.3-fabric.jar) | [v5.10.17](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.17) | v5.10.17: Remove 6 pop-culture ROUNDS perks (Kaioken, Web-Shooters, The Force, Time Stop, Blue Shell, Domai… |
@@ -134,6 +135,43 @@ Every single release from **`v1.0.0`** through **`v5.10.19`** (`118` versions to
 ---
 
 ## Full Patch Notes (Newest → Oldest)
+
+### `v5.10.20` (2026-12-14)
+- **Direct JAR**: [finlandia-minigames-5.10.20-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/43b12bfa/releases/finlandia-minigames-5.10.20-mc26.3-fabric.jar)
+- **GitHub Release**: https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.20
+
+#### What's New in `v5.10.20`
+
+#### Swing — SWARM Clones, Individual Control, Live Mimicry & Piece-by-Piece Full-Body Dissolve!
+- **Summon Mini-Clones (`Slot 3` Swarm Controller)**: Spawn up to **10 tiny (`0.30×`) clones wearing your exact Minecraft skin** that walk around your legs and follow your orders!
+- **Individual Clone Control**: Press **`[R]`** anytime (or pick `#1`–`#10` / `ALL` in the Swarm GUI) to command either the entire pack or a single highlighted clone (`LMB` commands them to sprint to where you aim, `RMB` opens the Swarm Menu).
+- **Live Held-Item Mimicry**: Clones automatically mirror what you hold in your hand!
+  - **Sword (`Slot 6`)**: Every clone equips a miniature sword and leaps/slashes nearby targets on your swing!
+  - **Bow (`Slot 7`)**: Every clone equips a miniature bow and fires a synchronized mini-arrow volley where you aim!
+  - **Blocks (`Slot 8`)**: Every clone equips miniature blocks and builds **scaled-down mini pillars** (`0.30×` `BlockDisplay` stacks!) right where you build!
+- **Full-Body Dissolve into Swarm & Reassemble (`Slot 4` Dissolve / Reassemble)**:
+  - **Piece-by-Piece Dissolve**: Your **Head** splits off first into jumping mini-clones → then your **Arms** → then your **Torso** → then your **Legs**, shrinking you into a **`0.32×` Lead Mini-Clone** blended right into your own pack!
+  - **Piece-by-Piece Reassemble**: Trigger again to watch every mini-clone leap back into your core in reverse order (**Legs → Torso → Arms → Head**) to rebuild full-size Steve!
+- **3 Bonus Swarm Hive Specials** (in Swarm Menu):
+  - **Swarm Dogpile** — All clones rocket-pounce onto the nearest enemy/dummy at once!
+  - **Living Swarm Tower** — Clones stack head-to-foot into a living totem tower and catapult you sky-high!
+  - **360° Decoy Scatter** — Clones sprint out in a full 360° circle around you to confuse opponents!
+
+#### Swing — 8 Full-Body Transformations (`Slot 2` Body Morphs Menu)
+Morph your actual skinned player model (`SwingPlayerModelMixin`) + live 3D world-space attachments (`SwingLimbWorldRenderer`):
+1. **Tank Form** — Flattened armored treads/hull + rotating 3D skin-cannon barrel! `LMB`: Explosive Tank Cannon Shell; `Shift+LMB`: Smoke Shell.
+2. **Finger Gun** — Locked aiming right arm + 3D elastic finger barrel! `LMB`: Rapid-fire Elastic Bullets; `Shift+LMB`: Big-Bang Sonic Finger Blast!
+3. **Boat Form + Auto-Boat on Water** — Automatically morphs into a sleek speedboat hull with paddling oar-arms whenever you splash into water (toggleable in menu)! Blazing water glide, `LMB`: Hydro-Boost, `Space`: Wave Hop!
+4. **Rolling Ball** — Curls into a fast spinning rubber sphere with wall bounces & bowling-ball ram! `LMB`: Turbo Spin-Dash; `Space`: Super-Bounce!
+5. **Wing Arms** — Giant wide flat skin-wings! Tap/hold `Space` to flap & **FLY**, `LMB`: Wing Gust knockback!
+6. **Helicopter Arms *(Bonus)*** — Overhead spinning rotor-blade arms for smooth hover & vertical lift!
+7. **Spring Coil *(Bonus)*** — Hold `Shift` to coil up your legs and launch **22+ blocks** skyward!
+8. **Drill Torpedo *(Bonus)*** — Horizontal spinning 3D drill cone + `LMB` Rocket Drill Dash!
+
+#### Swing Test Plaza — Speedboat Water Canal
+- Added a dedicated **West Lagoon Speedboat Canal** (`X=-33..-20, Z=-12..+14`) right inside the Swing Test Plaza so you can dive straight in and test Auto-Boat Form immediately!
+
+---
 
 ### `v5.10.19` (2026-12-14)
 - **Direct JAR**: [finlandia-minigames-5.10.19-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/b4f67b9c/releases/finlandia-minigames-5.10.19-mc26.3-fabric.jar)
