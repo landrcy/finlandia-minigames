@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.10.0 (MC 26.3) — NEW Swing (fluid dual-arm Spider-Man swinging with your actual skinned arms, smooth continuous Stilt Legs with V/C, plus 6 stackable body morphs: Stretch Punch/Grab, Giant Fists, Balloon Torso rubber bounce, Giraffe Neck roof-peek & Tiny 0.35x crawl mode) + NEW All-Games Testing Grounds (100m Gun Shooting Range, Swing Parkour Towers, Bed Wars Blast Pit, Combat Ring & All-Games Armory), Gun Game (10 randomized 3D weapons, physical bullets, LMB shoot / RMB ADS / R reload, 20 real SFX), ROUNDS FFA, Kit Evolution FFA, Makers Wars II, The Pit, Bed Wars, SkyWars, Pillars of Fortune, TNT Fall, and 15 Active Minigames.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.10.1 (MC 26.3) — Swing (dual-arm Spider-Man swinging, Stilt Legs, 6 stackable morphs), All-Games Testing Grounds (100m Shooting Range, Swing Parkour, Blast Pit, Combat Ring & Armory), Gun Game (10 randomized 3D weapons, physical bullets, LMB shoot / RMB ADS / R reload, 20 real SFX), ROUNDS FFA (airborne +1 midair reach & +1 midair dmg, Berserker's Debt 15% Max HP swing cost), Kit Evolution FFA, Makers Wars II, The Pit, Bed Wars, SkyWars, Pillars of Fortune, TNT Fall, and 15 Active Minigames.",
   "authors": [
     "landrcy"
   ],

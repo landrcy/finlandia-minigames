@@ -85,7 +85,7 @@ public enum RoundsPerk {
     THE_MACE(
             "the_mace", "THE MACE", false, Items.MACE,
             "Sky-high smash & launch",
-            List.of("2-durability Wind Burst I Mace", "+1 Wind Charge every point"),
+            List.of("2-durability Wind Burst I Mace & +1 Wind Charge", "+1 Reach & +1 Overall Damage while midair"),
             List.of()
     ),
     SPIDER(
@@ -97,7 +97,7 @@ public enum RoundsPerk {
     BIRDY(
             "birdy", "Birdy", false, Items.ELYTRA,
             "Rule the skies, fear the floor",
-            List.of("Start wearing an Elytra", "+5 Firework Rockets every point"),
+            List.of("Start wearing an Elytra + 5 Fireworks", "+1 Reach & +1 Overall Damage while midair"),
             List.of("Poisoned while standing on the ground", "-25% Max HP")
     ),
     LEVEL_UP(
@@ -133,7 +133,7 @@ public enum RoundsPerk {
     DOUBLE_JUMP(
             "double_jump", "Double Jump", false, Items.FEATHER,
             "Mid-air burst boost",
-            List.of("Tap Jump in mid-air for Double Jump (5s cd)"),
+            List.of("Tap Jump in mid-air for Double Jump (5s cd)", "+1 Reach & +1 Overall Damage while midair"),
             List.of("-15% Max HP")
     ),
     GHOST(
@@ -169,7 +169,7 @@ public enum RoundsPerk {
     BOUNCY(
             "bouncy", "Bouncy", false, Items.SLIME_BALL,
             "Chaotic ricochets everywhere",
-            List.of("+16 Pink Bouncy Balls (3 wall bounces!)", "YOU bounce on landing (zero fall damage!)"),
+            List.of("+16 Pink Bouncy Balls & YOU bounce on landing!", "+1 Reach & +1 Overall Damage while midair"),
             List.of()
     ),
     ICY(
@@ -303,14 +303,14 @@ public enum RoundsPerk {
     SKYBOUND(
             "skybound", "Skybound", false, true, Items.FEATHER,
             "The floor is molten lava",
-            List.of("Unbreakable Elytra + Infinite Wind Charges", "+40% Damage while airborne"),
+            List.of("Unbreakable Elytra + Infinite Wind Charges", "+40% Dmg, +1 Reach & +1 Overall Dmg while midair"),
             List.of("On ground >1.5s burns you for 2 ❤/sec true dmg!")
     ),
     BERSERKERS_DEBT(
             "berserkers_debt", "Berserker's Debt", false, true, Items.NETHERITE_SWORD,
             "Godlike gear paid in your own blood",
             List.of("Sharpness V Netherite Sword every point", "Full Protection II Diamond Armor"),
-            List.of("Every swing costs 1.5 ❤ HP (even misses!) & NO healing!")
+            List.of("Every swing costs 15% of your Max HP (even misses!) & NO healing!")
     ),
     JUGGERNAUT_TURRET(
             "juggernaut_turret", "Juggernaut Turret", false, true, Items.DISPENSER,
@@ -321,7 +321,7 @@ public enum RoundsPerk {
     GRAVITY_FLIP(
             "gravity_flip", "Gravity Flip", false, true, Items.SHULKER_SHELL,
             "Featherweight sky sniper",
-            List.of("0.25× Gravity, Triple Jump & 0 Fall Dmg", "+60% Ranged Damage while airborne"),
+            List.of("0.25× Gravity, Triple Jump & 0 Fall Dmg", "+60% Ranged Dmg, +1 Reach & +1 Overall Dmg midair"),
             List.of("All incoming knockback launches you 4× farther!")
     ),
     ONE_PUNCH_MAN(
@@ -597,6 +597,14 @@ public enum RoundsPerk {
 
         public double effectiveGravity() {
             return Math.max(0.015, Math.min(0.16, 0.08 * gravityMultiplier));
+        }
+
+        /**
+         * True if the player holds ANY airborne/aerial perk (Birdy, Skybound, Gravity Flip,
+         * Double Jump, Bouncy, or THE MACE) — grants +1.0 Reach and +1.0 Overall Damage while midair!
+         */
+        public boolean hasAirbornePerk() {
+            return birdyElytra || skybound || gravityFlip || doubleJump || bouncyPlayer || theMaceDurability > 0;
         }
     }
 

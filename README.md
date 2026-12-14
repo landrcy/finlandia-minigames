@@ -1,11 +1,17 @@
-# • finlandia • Minigames Mod (`v5.10.0`)
+# • finlandia • Minigames Mod (`v5.10.1`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **15 Active Minigames**, **NEW Swing** (fluid dual-arm Spider-Man swinging using your actual skinned arms, smooth continuous Stilt Legs with `V`/`C`, and 6 stackable body-part morphs), **NEW All-Games Testing Grounds** (100m Gun Shooting Range, Swing Parkour Towers, Bed Wars Blast Pit, Combat Ring & 54-slot All-Games Armory), **Gun Game on Timberbasin Hollow (10 Randomized 3D Weapons + Physical 3D Bullets + True FPS LMB Shoot / RMB ADS / R Reload + 20 Real Studio SFX!)**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas + 51 Fully Stackable Upgrades)**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **15 Active Minigames**, **Swing** (fluid dual-arm Spider-Man swinging, Stilt Legs, and 6 stackable body-part morphs), **All-Games Testing Grounds** (100m Gun Shooting Range, Swing Parkour Towers, Bed Wars Blast Pit, Combat Ring & 54-slot All-Games Armory), **Gun Game on Timberbasin Hollow (10 Randomized 3D Weapons + Physical 3D Bullets + True FPS LMB Shoot / RMB ADS / R Reload + 20 Real Studio SFX!)**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas + 51 Fully Stackable Upgrades)**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.9.1` → `5.9.5`).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → **`5.10.0`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.0` → **`5.10.1`**).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.1`
+- **ROUNDS — Airborne Midair Buff (`+1 Reach` & `+1 Overall Damage` while midair)**:
+  - Every airborne/aerial upgrade (**Birdy**, **Skybound**, **Gravity Flip**, **Double Jump**, **Bouncy**, and **THE MACE**) now dynamically grants **`+1.0` Reach** (`ENTITY_INTERACTION_RANGE`) and **`+1.0` Overall Damage** (both melee & ranged) whenever you are midair!
+- **ROUNDS — Berserker's Debt Rebalance (`15% Max HP` per swing)**:
+  - **Berserker's Debt** no longer deducts a flat `1.5 ❤` (`3.0 HP`) per swing — it now scales dynamically to **`15%` of your Max HP** on every swing (so stacking high HP increases the blood cost, while low-HP builds aren't instantly deleted!).
 
 ## What's New in `v5.10.0`
 - **NEW 14th Minigame — Swing (`/swing` or Game Selector Slot 38)**:

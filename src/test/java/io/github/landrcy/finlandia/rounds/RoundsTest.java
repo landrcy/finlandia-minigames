@@ -262,6 +262,21 @@ class RoundsTest {
                 RoundsPerk.CACTUS, 4
         ), 100);
         assertEquals(2.0, extremeHpDown.effectiveMaxHealth(), 1e-6);
+
+        // All airborne perks trigger hasAirbornePerk() (+1 Reach & +1 Overall Damage while midair)
+        for (RoundsPerk airPerk : List.of(
+                RoundsPerk.BIRDY, RoundsPerk.SKYBOUND, RoundsPerk.GRAVITY_FLIP,
+                RoundsPerk.DOUBLE_JUMP, RoundsPerk.BOUNCY, RoundsPerk.THE_MACE)) {
+            assertTrue(RoundsPerk.computeStats(Map.of(airPerk, 1), 100).hasAirbornePerk(),
+                    airPerk + " should grant airborne midair reach & damage bonus");
+        }
+        assertFalse(RoundsPerk.computeStats(Map.of(RoundsPerk.SHARPENED_SWORDS, 1), 100).hasAirbornePerk());
+
+        // Berserker's Debt deals 15% of Max HP (not a fixed flat number!)
+        assertEquals(3.0f, RoundsGame.computeBerserkersDebtSelfDamage(20.0f), 0.001f);
+        assertEquals(4.2f, RoundsGame.computeBerserkersDebtSelfDamage(28.0f), 0.001f);
+        assertEquals(9.0f, RoundsGame.computeBerserkersDebtSelfDamage(60.0f), 0.001f);
+        assertEquals(0.6f, RoundsGame.computeBerserkersDebtSelfDamage(4.0f), 0.001f);
     }
 
     @Test

@@ -251,6 +251,7 @@ public final class RoundsGame implements FinlandiaGame {
         public int onePunchesUsed = 0;
         public long onePunchHitTick = -100L;
         public double bonusGrowScale = 0.0;
+        public boolean midairBonusActive = false;
 
         DuelistState(UUID uuid, String name, int side) {
             this.uuid = uuid;
@@ -289,6 +290,7 @@ public final class RoundsGame implements FinlandiaGame {
             this.onePunchesUsed = 0;
             this.onePunchHitTick = -100L;
             this.bonusGrowScale = 0.0;
+            this.midairBonusActive = false;
         }
 
         public int totalPerkCount() {
@@ -592,13 +594,19 @@ public final class RoundsGame implements FinlandiaGame {
         }
     }
 
+    public static float computeBerserkersDebtSelfDamage(float maxHealth) {
+        return Math.max(0.25f, maxHealth * 0.15f);
+    }
+
     private void chargeBerserkersDebtSwing(ServerPlayer player, DuelistState d, ServerLevel level) {
         if (tickCount - d.lastBerserkerSwingTick < 5L) return;
         d.lastBerserkerSwingTick = tickCount;
+        float selfDmg = computeBerserkersDebtSelfDamage(player.getMaxHealth());
         level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY() + 1.2, player.getZ(), 4, 0.25, 0.3, 0.25, 0.05);
         SoundHelper.sendActionBar(player,
-                Component.literal("🩸 Blood Debt: -1.5 ❤").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
-        applyTrueDamage(level, player, 3.0f, level.damageSources().magic());
+                Component.literal(String.format("🩸 Blood Debt: -15%% HP (-%.1f ❤)", selfDmg / 2.0f))
+                        .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
+        applyTrueDamage(level, player, selfDmg, level.damageSources().magic());
     }
 
     public static boolean isSniperBow(ItemStack stack) {
@@ -3151,7 +3159,8 @@ public final class RoundsGame implements FinlandiaGame {
                     pendingCritVictimId = null;
                 }
 
-                double scaled = effectiveAmount * dmgMult + atkStats.flatDamageBonus();
+                double airborneFlatBonus = (atkStats.hasAirbornePerk() && !attacker.onGround()) ? 1.0 : 0.0;
+                double scaled = effectiveAmount * dmgMult + atkStats.flatDamageBonus() + airborneFlatBonus;
                 if (Math.abs(scaled - amount) > 0.01) {
                     return (float) Math.max(0.5, scaled);
                 }
@@ -4543,6 +4552,16 @@ public final class RoundsGame implements FinlandiaGame {
                         if (!d.activeRandomizerEffects.contains(MobEffects.POISON)) {
                             sp.removeEffect(MobEffects.POISON);
                         }
+                    }
+                }
+
+                // All Airborne Perks (Birdy, Skybound, Gravity Flip, Double Jump, Bouncy, THE MACE):
+                // +1.0 Reach while midair (reverts cleanly to base reach upon landing!)
+                if (stats.hasAirbornePerk()) {
+                    boolean midair = !sp.onGround();
+                    if (midair != d.midairBonusActive) {
+                        d.midairBonusActive = midair;
+                        setAttr(sp, Attributes.ENTITY_INTERACTION_RANGE, stats.effectiveReach() + (midair ? 1.0 : 0.0));
                     }
                 }
             }
