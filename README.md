@@ -1,11 +1,15 @@
-# • finlandia • Minigames Mod (`v5.10.1`)
+# • finlandia • Minigames Mod (`v5.10.2`)
 
 A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **15 Active Minigames**, **Swing** (fluid dual-arm Spider-Man swinging, Stilt Legs, and 6 stackable body-part morphs), **All-Games Testing Grounds** (100m Gun Shooting Range, Swing Parkour Towers, Bed Wars Blast Pit, Combat Ring & 54-slot All-Games Armory), **Gun Game on Timberbasin Hollow (10 Randomized 3D Weapons + Physical 3D Bullets + True FPS LMB Shoot / RMB ADS / R Reload + 20 Real Studio SFX!)**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas + 51 Fully Stackable Upgrades)**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.0` → **`5.10.1`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.1` → **`5.10.2`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.2`
+- **ROUNDS — Weeping Angel Armor Visibility**:
+  - **Weeping Angel** now stays invisible while **still showing its worn armor** (Helmet, Chestplate/Elytra, Leggings & Boots) to both enemies and yourself in `F5`, while keeping Bed Wars Invisibility potions and ROUNDS Ghost armor-hiding 100% intact!
 
 ## What's New in `v5.10.1`
 - **ROUNDS — Airborne Midair Buff (`+1 Reach` & `+1 Overall Damage` while midair)**:

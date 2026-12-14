@@ -28,7 +28,24 @@ public final class InvisibleArmorHelper {
             EquipmentSlot.FEET
     };
 
+    public static final String KEEP_VISIBLE_TAG = "finlandia_keep_invis_armor";
+
     private InvisibleArmorHelper() {}
+
+    public static void markKeepArmorVisible(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return;
+        net.minecraft.world.item.component.CustomData.update(
+                net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                stack,
+                tag -> tag.putBoolean(KEEP_VISIBLE_TAG, true)
+        );
+    }
+
+    public static boolean hasKeepArmorVisible(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        net.minecraft.world.item.component.CustomData cd = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        return cd != null && cd.copyTag().getBooleanOr(KEEP_VISIBLE_TAG, false);
+    }
 
     public static boolean isArmorSlot(EquipmentSlot slot) {
         return slot == EquipmentSlot.HEAD
@@ -38,12 +55,22 @@ public final class InvisibleArmorHelper {
     }
 
     /**
-     * Returns true ONLY for invisible players (never for non-player mobs/armor stands,
-     * preserving Arbalist's custom invisible-mob armor silhouettes).
+     * Returns true ONLY for invisible players whose armor should be hidden (never for non-player
+     * mobs/armor stands, preserving Arbalist's custom invisible-mob armor silhouettes, and never for
+     * ROUNDS Weeping Angels so their armor stays visible while their body is invisible!).
      */
     public static boolean shouldHideArmor(Entity entity) {
-        return entity instanceof Player player
-                && (player.isInvisible() || player.hasEffect(MobEffects.INVISIBILITY));
+        if (!(entity instanceof Player player)) {
+            return false;
+        }
+        if (!(player.isInvisible() || player.hasEffect(MobEffects.INVISIBILITY))) {
+            return false;
+        }
+        var arcade = io.github.landrcy.finlandia.FinlandiaMod.getArcadeManager();
+        if (arcade != null && arcade.getRoundsGame().shouldKeepArmorVisibleWhileInvisible(player.getUUID())) {
+            return false;
+        }
+        return true;
     }
 
     /**

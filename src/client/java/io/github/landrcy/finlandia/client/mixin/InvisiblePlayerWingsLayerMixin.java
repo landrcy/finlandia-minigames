@@ -31,7 +31,9 @@ public final class InvisiblePlayerWingsLayerMixin {
             CallbackInfo ci
     ) {
         if (state instanceof AvatarRenderState && state.isInvisible) {
-            ci.cancel();
+            if (!io.github.landrcy.finlandia.core.InvisibleArmorHelper.hasKeepArmorVisible(state.chestEquipment)) {
+                ci.cancel();
+            }
         }
     }
 }

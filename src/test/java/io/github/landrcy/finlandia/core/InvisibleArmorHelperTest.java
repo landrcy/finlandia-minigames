@@ -51,5 +51,10 @@ class InvisibleArmorHelperTest {
 
         List<Pair<EquipmentSlot, ItemStack>> visible = InvisibleArmorHelper.maskEquipmentList(input, false);
         assertTrue(visible.get(1).getSecond().is(Items.DIAMOND_CHESTPLATE), "Visible players keep real armor");
+
+        ItemStack angelChest = new ItemStack(Items.IRON_CHESTPLATE);
+        assertFalse(InvisibleArmorHelper.hasKeepArmorVisible(angelChest));
+        InvisibleArmorHelper.markKeepArmorVisible(angelChest);
+        assertTrue(InvisibleArmorHelper.hasKeepArmorVisible(angelChest), "Weeping Angel armor tag must mark armor visible while invisible");
     }
 }

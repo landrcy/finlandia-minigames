@@ -538,6 +538,18 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     /**
+     * Weeping Angels are always invisible, but their worn armor stays visible so enemies can still
+     * spot and lock eyes on the haunting suit of armor (unless they temporarily activate Ghost!).
+     */
+    public boolean shouldKeepArmorVisibleWhileInvisible(UUID playerId) {
+        if (playerId == null || state != State.FIGHTING) {
+            return false;
+        }
+        DuelistState d = getDuelist(playerId);
+        return d != null && !d.eliminatedThisPoint && has(d, RoundsPerk.WEEPING_ANGEL) && d.ghostTicksRemaining <= 0;
+    }
+
+    /**
      * Called by {@link io.github.landrcy.finlandia.mixin.RoundsCombatActionMixin} when a player swings
      * at thin air (missed punch):
      * <ul>
@@ -2623,6 +2635,11 @@ public final class RoundsGame implements FinlandiaGame {
                     Component.literal(wingsName).withStyle(s -> s.withItalic(false)
                             .withColor(stats.skybound() ? ChatFormatting.GOLD : ChatFormatting.AQUA).withBold(true)));
             player.setItemSlot(EquipmentSlot.CHEST, elytra);
+        }
+        if (stats.weepingAngel()) {
+            for (EquipmentSlot slot : io.github.landrcy.finlandia.core.InvisibleArmorHelper.ARMOR_SLOTS) {
+                io.github.landrcy.finlandia.core.InvisibleArmorHelper.markKeepArmorVisible(player.getItemBySlot(slot));
+            }
         }
 
         // 2. Sword (Plain unbreakable Iron Sword at start — Berserker's Debt gives Sharp V Netherite; Giant Sword makes it 2x!)

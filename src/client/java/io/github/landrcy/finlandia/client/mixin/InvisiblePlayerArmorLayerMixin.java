@@ -32,7 +32,13 @@ public final class InvisiblePlayerArmorLayerMixin {
             CallbackInfo ci
     ) {
         if (state instanceof AvatarRenderState && state.isInvisible) {
-            ci.cancel();
+            boolean keepVisible = io.github.landrcy.finlandia.core.InvisibleArmorHelper.hasKeepArmorVisible(state.headEquipment)
+                    || io.github.landrcy.finlandia.core.InvisibleArmorHelper.hasKeepArmorVisible(state.chestEquipment)
+                    || io.github.landrcy.finlandia.core.InvisibleArmorHelper.hasKeepArmorVisible(state.legsEquipment)
+                    || io.github.landrcy.finlandia.core.InvisibleArmorHelper.hasKeepArmorVisible(state.feetEquipment);
+            if (!keepVisible) {
+                ci.cancel();
+            }
         }
     }
 }
