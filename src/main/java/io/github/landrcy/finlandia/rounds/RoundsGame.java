@@ -13,6 +13,7 @@ import io.github.landrcy.finlandia.hub.HubItems;
 import io.github.landrcy.finlandia.mixin.AbstractArrowAccessor;
 import io.github.landrcy.finlandia.mixin.MannequinAccessor;
 import io.github.landrcy.finlandia.network.RoundsCardOfferPayload;
+import io.github.landrcy.finlandia.network.RoundsCardPickPayload;
 import io.github.landrcy.finlandia.network.RoundsScoreHudPayload;
 import io.github.landrcy.finlandia.network.ServerHudSyncPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -49,6 +50,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -56,6 +58,7 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.bee.Bee;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -143,6 +146,9 @@ public final class RoundsGame implements FinlandiaGame {
     public static final String ITEM_FIRECRACKER_BOW = "rounds_firecracker_bow";
     public static final String ITEM_FLASHBANG = "rounds_flashbang";
     public static final String ITEM_HOT_POTATO = "rounds_hot_potato";
+    public static final String ITEM_BEEHIVE_BOMB = "rounds_beehive_bomb";
+    public static final String ITEM_LANDMINE = "rounds_landmine";
+    public static final String ITEM_FORTRESS_WALL = "rounds_fortress_wall";
     public static final int ARROW_REGEN_INTERVAL_TICKS = 10 * 20; // +2 arrows every 10s (when holding a Bow)
     public static final int ARROW_REGEN_AMOUNT = 2;
     public static final int RANDOMIZER_INTERVAL_TICKS = 5 * 20; // Rotate good + bad effect every 5s
@@ -293,6 +299,12 @@ public final class RoundsGame implements FinlandiaGame {
         public long springFallImmunityUntilTick = 0L;
         public int hotPotatoTicks = 0;
         public UUID hotPotatoSourceId = null;
+        /** Each player gets 1 free full-draft reroll per match. */
+        public int rerollsRemaining = 1;
+        public int comboChainHits = 0;
+        public int venomAntiHealTicks = 0;
+        public float lastTrackedHealth = 20.0f;
+        public BlockPos lastCrumblePos = null;
 
         DuelistState(UUID uuid, String name, int side) {
             this.uuid = uuid;
@@ -357,6 +369,10 @@ public final class RoundsGame implements FinlandiaGame {
             this.springFallImmunityUntilTick = 0L;
             this.hotPotatoTicks = 0;
             this.hotPotatoSourceId = null;
+            this.comboChainHits = 0;
+            this.venomAntiHealTicks = 0;
+            this.lastTrackedHealth = 20.0f;
+            this.lastCrumblePos = null;
         }
 
         public int totalPerkCount() {
@@ -603,6 +619,26 @@ public final class RoundsGame implements FinlandiaGame {
     private final Map<BlockPos, Long> tempWebBlocks = new LinkedHashMap<>();
     private record TrackedSmokeCloud(UUID casterId, Vec3 center, long expiresAtTick) {}
     private final List<TrackedSmokeCloud> activeSmokeClouds = new ArrayList<>();
+    private record TrackedBee(UUID ownerId, Bee entity, long expiresAtTick) {}
+    private final List<TrackedBee> activeBees = new ArrayList<>();
+    private record TrackedLandmine(UUID ownerId, Vec3 pos, long armedAtTick, long expiresAtTick) {}
+    private final List<TrackedLandmine> activeLandmines = new ArrayList<>();
+    private static final class TrackedCrumbleBlock {
+        final BlockPos pos;
+        final BlockState originalState;
+        final long vanishAtTick;
+        final long restoreAtTick;
+        boolean vanished;
+
+        TrackedCrumbleBlock(BlockPos pos, BlockState originalState, long vanishAtTick, long restoreAtTick) {
+            this.pos = pos;
+            this.originalState = originalState;
+            this.vanishAtTick = vanishAtTick;
+            this.restoreAtTick = restoreAtTick;
+            this.vanished = false;
+        }
+    }
+    private final Map<BlockPos, TrackedCrumbleBlock> activeCrumbles = new LinkedHashMap<>();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
@@ -1435,6 +1471,15 @@ public final class RoundsGame implements FinlandiaGame {
             if (ITEM_FLASHBANG.equals(tagId)) {
                 return activateFlashbang(player, hand);
             }
+            if (ITEM_BEEHIVE_BOMB.equals(tagId)) {
+                return activateBeehiveBomb(player, hand);
+            }
+            if (ITEM_LANDMINE.equals(tagId)) {
+                return placeLandmine(player, hand, null);
+            }
+            if (ITEM_FORTRESS_WALL.equals(tagId)) {
+                return activateFortressWall(player, hand);
+            }
             if (isAnySword(held) && has(getDuelist(player.getUUID()), RoundsPerk.PARRY_MASTER)) {
                 return activateParryStance(player);
             }
@@ -1503,6 +1548,27 @@ public final class RoundsGame implements FinlandiaGame {
             }
             if (ITEM_DOMAIN_SEAL.equals(tagId)) {
                 return activateDomainExpansion(player, hand);
+            }
+            if (ITEM_SMOKE_BOMB.equals(tagId)) {
+                return activateSmokeBomb(player, hand);
+            }
+            if (ITEM_SPRING_CHARM.equals(tagId)) {
+                return activateSpringLeap(player);
+            }
+            if (ITEM_FIRECRACKER_BOW.equals(tagId)) {
+                return fireFirecrackerRocket(player, hand);
+            }
+            if (ITEM_FLASHBANG.equals(tagId)) {
+                return activateFlashbang(player, hand);
+            }
+            if (ITEM_BEEHIVE_BOMB.equals(tagId)) {
+                return activateBeehiveBomb(player, hand);
+            }
+            if (ITEM_LANDMINE.equals(tagId)) {
+                return placeLandmine(player, hand, hit.getBlockPos().relative(hit.getDirection()));
+            }
+            if (ITEM_FORTRESS_WALL.equals(tagId)) {
+                return activateFortressWall(player, hand);
             }
             if (isAnySword(held) && has(getDuelist(player.getUUID()), RoundsPerk.PARRY_MASTER)) {
                 return activateParryStance(player);
@@ -1916,6 +1982,21 @@ public final class RoundsGame implements FinlandiaGame {
         activeForceGrabs.clear();
         activeTimeStop = null;
         activeBlueShells.clear();
+        for (TrackedBee tb : activeBees) {
+            if (tb.entity() != null && !tb.entity().isRemoved()) {
+                tb.entity().discard();
+            }
+        }
+        activeBees.clear();
+        activeLandmines.clear();
+        if (level != null && !activeCrumbles.isEmpty()) {
+            for (TrackedCrumbleBlock cb : activeCrumbles.values()) {
+                if (cb.vanished) {
+                    level.setBlock(cb.pos, cb.originalState, Block.UPDATE_ALL);
+                }
+            }
+        }
+        activeCrumbles.clear();
         if (level != null) {
             for (BlockPos wb : tempWebBlocks.keySet()) {
                 if (level.getBlockState(wb).is(Blocks.COBWEB)) {
@@ -2522,7 +2603,8 @@ public final class RoundsGame implements FinlandiaGame {
                     entries,
                     d.formatPerkBadges(),
                     oppLabel,
-                    oppBadges
+                    oppBadges,
+                    d.rerollsRemaining
             ));
         } catch (Exception e) {
             FinlandiaMod.LOGGER.error("Failed to send ROUNDS card offer to {}", player.getGameProfile().name(), e);
@@ -2573,6 +2655,54 @@ public final class RoundsGame implements FinlandiaGame {
         player.sendSystemMessage(Component.literal("  [" + totalSlots + "] ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
                 .append(Component.literal("Remove Upgrade").withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
                 .append(Component.literal(" — Shed an unwanted upgrade or curse").withStyle(ChatFormatting.GRAY)));
+        if (d.rerollsRemaining > 0) {
+            player.sendSystemMessage(Component.literal("  [R] ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                    .append(Component.literal("🎲 Reroll All Cards").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
+                    .append(Component.literal(" — " + d.rerollsRemaining + " left this match (/rounds reroll)").withStyle(ChatFormatting.GRAY)));
+        }
+    }
+
+    /**
+     * Uses the player's once-per-match Reroll to replace all offered perk cards with a fresh set.
+     */
+    public boolean handleCardReroll(ServerPlayer player) {
+        if (player == null || state != State.DRAFTING) {
+            return false;
+        }
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.picksRemaining <= 0 || d.removingUpgradeMode || d.currentOffer.isEmpty()) {
+            return false;
+        }
+        if (d.rerollsRemaining <= 0) {
+            SoundHelper.sendActionBar(player,
+                    Component.literal("🎲 You already used your 1 free Reroll this match!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            return false;
+        }
+
+        List<RoundsPerk> previous = d.currentOffer;
+        List<RoundsPerk> fresh = rollOfferFor(d);
+        for (int attempt = 0; attempt < 8; attempt++) {
+            boolean anyOverlap = false;
+            for (RoundsPerk p : fresh) {
+                if (previous.contains(p)) {
+                    anyOverlap = true;
+                    break;
+                }
+            }
+            if (!anyOverlap) {
+                break;
+            }
+            fresh = rollOfferFor(d);
+        }
+
+        d.rerollsRemaining--;
+        d.currentOffer = fresh;
+        SoundHelper.play(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.85f, 1.45f);
+        SoundHelper.sendActionBar(player,
+                Component.literal("🎲 Rerolled all upgrade cards! (0 rerolls left this match)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        sendCardOfferTo(player, d, currentDraftIsOpening);
+        sendChatCardFallback(player, d);
+        return true;
     }
 
     /**
@@ -2580,6 +2710,9 @@ public final class RoundsGame implements FinlandiaGame {
      * ({@code RoundsCardPickPayload}) or the {@code /rounds pick <1..N>} command.
      */
     public boolean handleCardPick(ServerPlayer player, int cardIndex) {
+        if (cardIndex == RoundsCardPickPayload.ACTION_REROLL) {
+            return handleCardReroll(player);
+        }
         if (player == null || state != State.DRAFTING) {
             return false;
         }
@@ -3357,6 +3490,15 @@ public final class RoundsGame implements FinlandiaGame {
         if (stats.hotPotatoStacks() > 0) {
             slot = giveNextSlot(player, slot, createHotPotatoItem(Math.min(8, stats.hotPotatoStacks())));
         }
+        if (stats.beehiveBombs() > 0) {
+            slot = giveNextSlot(player, slot, createBeehiveBombItem(Math.min(12, stats.beehiveBombs())));
+        }
+        if (stats.landmines() > 0) {
+            slot = giveNextSlot(player, slot, createLandmineItem(Math.min(18, stats.landmines())));
+        }
+        if (stats.fortressWalls() > 0) {
+            slot = giveNextSlot(player, slot, createFortressWallItem(Math.min(12, stats.fortressWalls())));
+        }
         d.secondWindCharges = stats.secondWindStacks();
         if (stats.bouncyBalls() > 0) {
             slot = giveNextSlot(player, slot, BedWarsShopCatalog.createBouncyBall(Math.min(64, stats.bouncyBalls())));
@@ -3468,6 +3610,7 @@ public final class RoundsGame implements FinlandiaGame {
         player.setHealth((float) effectiveMaxHp);
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(0.0f);
+        d.lastTrackedHealth = (float) effectiveMaxHp;
         d.lastTrackedY = player.getY();
         d.lastTrackedPos = player.position();
 
@@ -3785,6 +3928,11 @@ public final class RoundsGame implements FinlandiaGame {
                 if (isProjectile && atkStats.gravityFlip() && !attacker.onGround()) {
                     dmgMult *= (1.0 + 0.60 * Math.max(1, stacksOf(atkState, RoundsPerk.GRAVITY_FLIP)));
                 }
+                if (atkStats.comboChainStacks() > 0 && atkState.comboChainHits > 0) {
+                    int maxCombo = 4 + atkStats.comboChainStacks();
+                    int activeCombo = Math.min(maxCombo, atkState.comboChainHits);
+                    dmgMult *= (1.0 + 0.15 * activeCombo);
+                }
 
                 if (atkStats.critChance() > 0.0 && rng.nextDouble() < atkStats.critChance()) {
                     dmgMult *= atkStats.critMultiplier();
@@ -3811,6 +3959,17 @@ public final class RoundsGame implements FinlandiaGame {
         DuelistState victimState = getDuelist(victim.getUUID());
         if (victimState == null || victimState.phoenixRebirthing || victimState.eliminatedThisPoint) {
             return false; // Spectators, eliminated & Phoenix-rebirthing players cannot take damage
+        }
+        // BEEHIVE: Bees NEVER sting their own thrower (or allied Hunters in TITAN mode!)
+        if (source.getEntity() instanceof Bee bee) {
+            for (TrackedBee tb : activeBees) {
+                if (tb.entity() == bee) {
+                    if (tb.ownerId().equals(victim.getUUID()) || areAlliedHunters(tb.ownerId(), victim.getUUID())) {
+                        return false;
+                    }
+                    break;
+                }
+            }
         }
         // TITAN 1-vs-EVERYONE RAID: Allied Hunters CANNOT damage each other!
         if (source.getEntity() instanceof ServerPlayer atkCheck && areAlliedHunters(atkCheck.getUUID(), victim.getUUID())) {
@@ -4243,6 +4402,37 @@ public final class RoundsGame implements FinlandiaGame {
                         Component.literal("🥔 HOT POTATO! Hit someone within " + String.format(java.util.Locale.US, "%.1f", nextTicks / 20.0) + "s or BOOM!")
                                 .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
             }
+        }
+
+        // VENOM BLADE: Melee hits apply light nerfed Poison I (2s) + 50% Anti-Heal for 4s (+1s per extra stack)!
+        if (!isProjectile && atkStats.venomBladeStacks() > 0 && vicDuelist != null && victim.isAlive() && !attacker.getUUID().equals(victim.getUUID())) {
+            int vb = atkStats.venomBladeStacks();
+            victim.addEffect(new MobEffectInstance(MobEffects.POISON, 40, 0, true, true, true));
+            int antiHealTicks = 80 + 20 * (vb - 1);
+            vicDuelist.venomAntiHealTicks = Math.max(vicDuelist.venomAntiHealTicks, antiHealTicks);
+            level.sendParticles(ParticleTypes.ITEM_SLIME, victim.getX(), victim.getY(0.6), victim.getZ(), 10, 0.3, 0.35, 0.3, 0.08);
+            SoundHelper.sendActionBar(victim,
+                    Component.literal("☠ VENOM! Poison I (2s) & -50% Healing (" + (antiHealTicks / 20) + "s)!")
+                            .withStyle(ChatFormatting.DARK_GREEN, ChatFormatting.BOLD));
+        }
+
+        // COMBO CHAIN: Taking a hit from an enemy breaks your combo; landing consecutive hits ramps damage +15%/hit!
+        if (vicDuelist != null && !attacker.getUUID().equals(victim.getUUID()) && vicDuelist.comboChainHits > 0) {
+            vicDuelist.comboChainHits = 0;
+            if (has(vicDuelist, RoundsPerk.COMBO_CHAIN)) {
+                SoundHelper.sendActionBar(victim,
+                        Component.literal("💔 Combo Chain broken!").withStyle(ChatFormatting.GRAY));
+            }
+        }
+        if (atkStats.comboChainStacks() > 0 && !attacker.getUUID().equals(victim.getUUID()) && !applyingExtraDamage) {
+            int maxCombo = 4 + atkStats.comboChainStacks();
+            atkState.comboChainHits = Math.min(maxCombo, atkState.comboChainHits + 1);
+            int pct = atkState.comboChainHits * 15;
+            float pitch = Math.min(2.0f, 1.0f + 0.14f * atkState.comboChainHits);
+            SoundHelper.play(attacker, SoundEvents.NOTE_BLOCK_PLING.value(), 0.7f, pitch);
+            SoundHelper.sendActionBar(attacker,
+                    Component.literal("🔥 COMBO ×" + atkState.comboChainHits + " (+" + pct + "% DMG next hit!)")
+                            .withStyle(atkState.comboChainHits >= maxCombo ? ChatFormatting.GOLD : ChatFormatting.YELLOW, ChatFormatting.BOLD));
         }
 
         // Cactus / Thorns Barrier reflection (on melee hits taken)
@@ -5133,6 +5323,48 @@ public final class RoundsGame implements FinlandiaGame {
                 }
             }
 
+            // VENOM BLADE ANTI-HEAL: Cuts ALL healing by 50% while active!
+            if (d.venomAntiHealTicks > 0) {
+                d.venomAntiHealTicks--;
+                float curHp = sp.getHealth();
+                if (curHp > d.lastTrackedHealth + 0.05f) {
+                    float gain = curHp - d.lastTrackedHealth;
+                    float reduced = Math.max(0.5f, d.lastTrackedHealth + gain * 0.5f);
+                    sp.setHealth(reduced);
+                    curHp = reduced;
+                    level.sendParticles(ParticleTypes.ITEM_SLIME, sp.getX(), sp.getY() + 1.3, sp.getZ(), 4, 0.25, 0.2, 0.25, 0.02);
+                }
+                d.lastTrackedHealth = curHp;
+            } else {
+                d.lastTrackedHealth = sp.getHealth();
+            }
+
+            // CRUMBLE: Blocks you sprint over crack and vanish 1.5s later (respawn after 6s)!
+            if (has(d, RoundsPerk.CRUMBLE) && sp.isSprinting() && sp.onGround() && builtArena != null) {
+                BlockPos under = BlockPos.containing(sp.getX(), sp.getY() - 0.15, sp.getZ());
+                if (!under.equals(d.lastCrumblePos)) {
+                    d.lastCrumblePos = under;
+                    if (!activeCrumbles.containsKey(under)
+                            && under.getY() > builtArena.voidDeathY() + 1
+                            && under.getY() < builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 2) {
+                        BlockState bs = level.getBlockState(under);
+                        if (!bs.isAir()
+                                && !bs.is(Blocks.BEDROCK)
+                                && !bs.is(Blocks.BARRIER)
+                                && bs.getFluidState().isEmpty()
+                                && !bs.getCollisionShape(level, under).isEmpty()) {
+                            int crumbleStacks = Math.max(1, stacksOf(d, RoundsPerk.CRUMBLE));
+                            long delay = Math.max(16L, 30L - 4L * (crumbleStacks - 1));
+                            activeCrumbles.put(under.immutable(), new TrackedCrumbleBlock(under.immutable(), bs, tickCount + delay, tickCount + delay + 120L));
+                            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, bs),
+                                    under.getX() + 0.5, under.getY() + 1.05, under.getZ() + 0.5, 8, 0.25, 0.05, 0.25, 0.04);
+                            level.playSound(null, under.getX() + 0.5, under.getY() + 0.5, under.getZ() + 0.5,
+                                    SoundEvents.STONE_HIT, SoundSource.BLOCKS, 0.45f, 1.3f);
+                        }
+                    }
+                }
+            }
+
             // ONE-PUNCH MAN: Keep weapons/items locked out of hands!
             if (has(d, RoundsPerk.ONE_PUNCH_MAN) && !sp.getMainHandItem().isEmpty()) {
                 sp.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
@@ -5153,6 +5385,134 @@ public final class RoundsGame implements FinlandiaGame {
                             .append(Component.literal(" missed their Sniper shot and paid with their life!").withStyle(ChatFormatting.GRAY)));
                     handleFighterElimination(sp, d, level, server, null, sp.position());
                     if (state != State.FIGHTING) return true;
+                }
+            }
+        }
+
+        // Tick CRUMBLE blocks: crack -> vanish after 1.5s -> respawn after 6s!
+        if (!activeCrumbles.isEmpty()) {
+            Iterator<Map.Entry<BlockPos, TrackedCrumbleBlock>> cit = activeCrumbles.entrySet().iterator();
+            while (cit.hasNext()) {
+                TrackedCrumbleBlock cb = cit.next().getValue();
+                if (!cb.vanished) {
+                    if (tickCount % 6L == 0L) {
+                        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, cb.originalState),
+                                cb.pos.getX() + 0.5, cb.pos.getY() + 1.02, cb.pos.getZ() + 0.5, 4, 0.28, 0.05, 0.28, 0.03);
+                    }
+                    if (tickCount >= cb.vanishAtTick) {
+                        cb.vanished = true;
+                        level.setBlock(cb.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, cb.originalState),
+                                cb.pos.getX() + 0.5, cb.pos.getY() + 0.5, cb.pos.getZ() + 0.5, 16, 0.3, 0.3, 0.3, 0.08);
+                        level.playSound(null, cb.pos.getX() + 0.5, cb.pos.getY() + 0.5, cb.pos.getZ() + 0.5,
+                                SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 0.55f, 0.9f);
+                    }
+                } else if (tickCount >= cb.restoreAtTick) {
+                    if (level.getBlockState(cb.pos).isAir()) {
+                        level.setBlock(cb.pos, cb.originalState, Block.UPDATE_ALL);
+                        level.sendParticles(ParticleTypes.CLOUD, cb.pos.getX() + 0.5, cb.pos.getY() + 1.05, cb.pos.getZ() + 0.5, 4, 0.2, 0.05, 0.2, 0.01);
+                    }
+                    cit.remove();
+                }
+            }
+        }
+
+        // Tick HIDDEN LANDMINES: subtle spark + enemy proximity trigger (3.5 ❤ blast + upward launch!)
+        if (!activeLandmines.isEmpty()) {
+            Iterator<TrackedLandmine> mit = activeLandmines.iterator();
+            while (mit.hasNext()) {
+                TrackedLandmine mine = mit.next();
+                if (tickCount >= mine.expiresAtTick()) {
+                    mit.remove();
+                    continue;
+                }
+                if (tickCount % 10L == 0L) {
+                    level.sendParticles(new DustParticleOptions(0xFF3B30, 0.7f),
+                            mine.pos().x, mine.pos().y + 0.08, mine.pos().z, 1, 0.05, 0.02, 0.05, 0.0);
+                }
+                if (tickCount < mine.armedAtTick()) continue;
+                boolean triggered = false;
+                for (DuelistState other : getAliveDuelists()) {
+                    if (other.uuid.equals(mine.ownerId()) || areAlliedHunters(mine.ownerId(), other.uuid)) continue;
+                    ServerPlayer ep = server.getPlayerList().getPlayer(other.uuid);
+                    if (ep == null || !ep.isAlive()) continue;
+                    double dx = ep.getX() - mine.pos().x;
+                    double dz = ep.getZ() - mine.pos().z;
+                    double dy = Math.abs(ep.getY() - mine.pos().y);
+                    if (dx * dx + dz * dz <= 1.65 * 1.65 && dy <= 1.6) {
+                        triggered = true;
+                        break;
+                    }
+                }
+                if (triggered) {
+                    mit.remove();
+                    Vec3 mp = mine.pos();
+                    ServerPlayer ownerPlayer = server.getPlayerList().getPlayer(mine.ownerId());
+                    level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, mp.x, mp.y + 0.4, mp.z, 1, 0, 0, 0, 0);
+                    level.sendParticles(ParticleTypes.FLAME, mp.x, mp.y + 0.3, mp.z, 24, 0.6, 0.4, 0.6, 0.14);
+                    level.playSound(null, mp.x, mp.y, mp.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0f, 1.2f);
+                    for (DuelistState other : getAliveDuelists()) {
+                        if (other.uuid.equals(mine.ownerId()) || areAlliedHunters(mine.ownerId(), other.uuid)) continue;
+                        ServerPlayer ep = server.getPlayerList().getPlayer(other.uuid);
+                        if (ep == null || !ep.isAlive()) continue;
+                        if (ep.position().distanceToSqr(mp) <= 3.8 * 3.8) {
+                            Vec3 away = ep.position().subtract(mp);
+                            double h = Math.hypot(away.x, away.z);
+                            double nx = h > 1e-4 ? away.x / h : 0.0;
+                            double nz = h > 1e-4 ? away.z / h : 0.0;
+                            double kbMult = getIncomingKnockbackMultiplier(ep.getUUID());
+                            ep.setDeltaMovement(nx * 0.72 * kbMult, 0.78 * Math.min(1.8, kbMult), nz * 0.72 * kbMult);
+                            ep.syncVelocity = true;
+                            if (ep.connection != null) ep.connection.send(new ClientboundSetEntityMotionPacket(ep));
+                            DamageSource ds = ownerPlayer != null
+                                    ? level.damageSources().explosion(ownerPlayer, ownerPlayer)
+                                    : level.damageSources().generic();
+                            applyTrueDamage(level, ep, 7.0f, ds);
+                            SoundHelper.sendActionBar(ep, Component.literal("💣 BOOM! You stepped on a Landmine!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                            if (state != State.FIGHTING) return true;
+                        }
+                    }
+                    if (ownerPlayer != null) {
+                        SoundHelper.sendActionBar(ownerPlayer, Component.literal("💣 Landmine detonated!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                    }
+                }
+            }
+        }
+
+        // Tick BEEHIVE SWARM BEES: relentlessly chase nearest alive enemy (never owner/allies) & expire after 12s!
+        if (!activeBees.isEmpty()) {
+            Iterator<TrackedBee> bit = activeBees.iterator();
+            while (bit.hasNext()) {
+                TrackedBee tb = bit.next();
+                Bee bee = tb.entity();
+                if (bee == null || bee.isRemoved() || !bee.isAlive() || tickCount >= tb.expiresAtTick()) {
+                    if (bee != null && !bee.isRemoved()) bee.discard();
+                    bit.remove();
+                    continue;
+                }
+                if (tickCount % 5L == 0L) {
+                    ServerPlayer nearestEnemy = null;
+                    double bestDistSq = Double.MAX_VALUE;
+                    for (DuelistState other : getAliveDuelists()) {
+                        if (other.uuid.equals(tb.ownerId()) || areAlliedHunters(tb.ownerId(), other.uuid)) continue;
+                        ServerPlayer ep = server.getPlayerList().getPlayer(other.uuid);
+                        if (ep == null || !ep.isAlive()) continue;
+                        double d2 = ep.distanceToSqr(bee);
+                        if (d2 < bestDistSq) {
+                            bestDistSq = d2;
+                            nearestEnemy = ep;
+                        }
+                    }
+                    if (nearestEnemy != null) {
+                        bee.setTarget(nearestEnemy);
+                        bee.setPersistentAngerTarget(EntityReference.of(nearestEnemy));
+                        bee.setPersistentAngerEndTime(level.getGameTime() + 200L);
+                        Vec3 toward = nearestEnemy.getEyePosition().subtract(bee.position());
+                        if (toward.lengthSqr() > 0.4) {
+                            Vec3 step = toward.normalize().scale(0.32);
+                            bee.setDeltaMovement(bee.getDeltaMovement().scale(0.55).add(step));
+                        }
+                    }
                 }
             }
         }
@@ -7316,14 +7676,166 @@ public final class RoundsGame implements FinlandiaGame {
             case FIRECRACKER -> player.getInventory().add(createFirecrackerBowItem(6 * st));
             case FLASHBANG -> player.getInventory().add(createFlashbangItem(4));
             case HOT_POTATO -> player.getInventory().add(createHotPotatoItem(4));
+            case BEEHIVE -> player.getInventory().add(createBeehiveBombItem(4));
+            case LANDMINE -> player.getInventory().add(createLandmineItem(6));
+            case FORTRESS_WALL -> player.getInventory().add(createFortressWallItem(4));
             default -> {}
         }
         player.containerMenu.broadcastChanges();
     }
 
     // =========================================================================
-    //  10 SIMPLE ARCADE UPGRADES (Smoke Bomb, Spring Boots, Firecracker, Flashbang, Hot Potato...)
+    //  SIMPLE ARCADE UPGRADES (Smoke Bomb, Spring Boots, Firecracker, Flashbang, Hot Potato,
+    //  Beehive, Landmine, Fortress Wall...)
     // =========================================================================
+
+    private static ItemStack createBeehiveBombItem(int count) {
+        ItemStack hive = HubItems.tagged(
+                Items.BEE_NEST,
+                ITEM_BEEHIVE_BOMB,
+                Component.literal("🐝 Beehive Bomb").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)),
+                List.of(Component.literal("Right-click: Spawns 3 angry Bees that hunt the nearest enemy!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)))
+        );
+        hive.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        hive.setCount(Math.max(1, Math.min(12, count)));
+        return hive;
+    }
+
+    private static ItemStack createLandmineItem(int count) {
+        ItemStack mine = HubItems.tagged(
+                Items.HEAVY_WEIGHTED_PRESSURE_PLATE,
+                ITEM_LANDMINE,
+                Component.literal("💣 Hidden Landmine").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED).withBold(true)),
+                List.of(Component.literal("Right-click: Arms a hidden floor mine (3.5 ❤ + launch blast!)")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
+        );
+        mine.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        mine.setCount(Math.max(1, Math.min(18, count)));
+        return mine;
+    }
+
+    private static ItemStack createFortressWallItem(int count) {
+        ItemStack wall = HubItems.tagged(
+                Items.COBBLESTONE_WALL,
+                ITEM_FORTRESS_WALL,
+                Component.literal("🏰 Fortress Wall Capsule").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
+                List.of(Component.literal("Right-click: Instantly erupts a 5×3 Cobblestone & Glass Barricade!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
+        );
+        wall.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        wall.setCount(Math.max(1, Math.min(12, count)));
+        return wall;
+    }
+
+    private InteractionResult activateBeehiveBomb(ServerPlayer player, InteractionHand hand) {
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || state != State.FIGHTING) return InteractionResult.PASS;
+        ServerLevel level = player.level();
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+        HitResult hit = level.clip(new ClipContext(eye, eye.add(look.scale(10.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        Vec3 spawnOrigin = hit.getType() == HitResult.Type.BLOCK
+                ? hit.getLocation().subtract(look.scale(0.6)).add(0, 0.4, 0)
+                : eye.add(look.scale(6.0));
+
+        ServerPlayer target = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (DuelistState other : getAliveDuelists()) {
+            if (other.uuid.equals(player.getUUID()) || areAlliedHunters(player.getUUID(), other.uuid)) continue;
+            ServerPlayer ep = level.getServer().getPlayerList().getPlayer(other.uuid);
+            if (ep == null || !ep.isAlive()) continue;
+            double distSq = ep.position().distanceToSqr(spawnOrigin);
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq;
+                target = ep;
+            }
+        }
+
+        // Spawn 3 angry Bees hunting the nearest enemy!
+        for (int i = 0; i < 3; i++) {
+            Bee bee = EntityTypes.BEE.create(level, EntitySpawnReason.MOB_SUMMONED);
+            if (bee == null) continue;
+            double angle = (i * 2.0 * Math.PI) / 3.0;
+            bee.setPos(spawnOrigin.x + Math.cos(angle) * 0.65, spawnOrigin.y + 0.35 + (i % 2) * 0.25, spawnOrigin.z + Math.sin(angle) * 0.65);
+            bee.setCustomName(Component.literal("🐝 Angry Bee").withStyle(ChatFormatting.GOLD));
+            if (target != null) {
+                bee.setTarget(target);
+                bee.setPersistentAngerTarget(EntityReference.of(target));
+                bee.setPersistentAngerEndTime(level.getGameTime() + 260L);
+            }
+            level.addFreshEntity(bee);
+            activeBees.add(new TrackedBee(player.getUUID(), bee, tickCount + 240L));
+        }
+
+        player.getItemInHand(hand).shrink(1);
+        player.containerMenu.broadcastChanges();
+        level.sendParticles(ParticleTypes.FALLING_HONEY, spawnOrigin.x, spawnOrigin.y + 0.4, spawnOrigin.z, 24, 0.7, 0.5, 0.7, 0.05);
+        level.playSound(null, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, SoundEvents.BEEHIVE_EXIT, SoundSource.PLAYERS, 1.0f, 1.0f);
+        SoundHelper.sendActionBar(player, Component.literal("🐝 Released 3 Angry Bees!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult placeLandmine(ServerPlayer player, InteractionHand hand, BlockPos clickedAir) {
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || state != State.FIGHTING) return InteractionResult.PASS;
+        ServerLevel level = player.level();
+        Vec3 minePos;
+        if (clickedAir != null) {
+            minePos = new Vec3(clickedAir.getX() + 0.5, clickedAir.getY() + 0.05, clickedAir.getZ() + 0.5);
+        } else {
+            minePos = new Vec3(player.getX(), player.getY() + 0.05, player.getZ());
+        }
+        activeLandmines.add(new TrackedLandmine(player.getUUID(), minePos, tickCount + 12L, tickCount + 20L * 90L));
+        player.getItemInHand(hand).shrink(1);
+        player.containerMenu.broadcastChanges();
+        level.sendParticles(new DustParticleOptions(0xFF3B30, 1.0f), minePos.x, minePos.y + 0.15, minePos.z, 10, 0.25, 0.08, 0.25, 0.0);
+        SoundHelper.play(player, SoundEvents.METAL_PRESSURE_PLATE_CLICK_ON, 0.9f, 1.4f);
+        SoundHelper.sendActionBar(player, Component.literal("💣 Landmine ARMED! (Hidden to enemies)").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult activateFortressWall(ServerPlayer player, InteractionHand hand) {
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || state != State.FIGHTING || builtArena == null) return InteractionResult.PASS;
+        ServerLevel level = player.level();
+        Direction facing = player.getDirection();
+        Direction right = facing.getClockWise();
+        BlockPos centerBase = player.blockPosition().relative(facing, 2);
+        int maxY = builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 2;
+        int placed = 0;
+
+        // 5-wide × 3-tall Cobblestone & Glass Barricade (glass peep-windows in middle row!)
+        for (int side = -2; side <= 2; side++) {
+            for (int dy = 0; dy < 3; dy++) {
+                BlockPos bp = centerBase.relative(right, side).above(dy);
+                if (bp.getY() <= builtArena.voidDeathY() || bp.getY() >= maxY) continue;
+                BlockState cur = level.getBlockState(bp);
+                if (cur.isAir() || cur.canBeReplaced()) {
+                    BlockState wallState = (dy == 1 && Math.abs(side) == 1)
+                            ? Blocks.GLASS.defaultBlockState()
+                            : (dy == 2 && Math.abs(side) == 2
+                                    ? Blocks.COBBLESTONE_SLAB.defaultBlockState()
+                                    : Blocks.COBBLESTONE.defaultBlockState());
+                    level.setBlock(bp, wallState, Block.UPDATE_ALL);
+                    placedRoundBlocks.add(bp.immutable());
+                    level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, wallState),
+                            bp.getX() + 0.5, bp.getY() + 0.5, bp.getZ() + 0.5, 5, 0.2, 0.2, 0.2, 0.05);
+                    placed++;
+                }
+            }
+        }
+        if (placed <= 0) {
+            SoundHelper.sendActionBar(player, Component.literal("No space in front for Fortress Wall!").withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+        player.getItemInHand(hand).shrink(1);
+        player.containerMenu.broadcastChanges();
+        level.playSound(null, centerBase.getX() + 0.5, centerBase.getY() + 1.0, centerBase.getZ() + 0.5,
+                SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 1.1f, 0.8f);
+        SoundHelper.sendActionBar(player, Component.literal("🏰 FORTRESS WALL deployed!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        return InteractionResult.SUCCESS;
+    }
 
     private static ItemStack createSmokeBombItem(int count) {
         ItemStack sb = HubItems.tagged(

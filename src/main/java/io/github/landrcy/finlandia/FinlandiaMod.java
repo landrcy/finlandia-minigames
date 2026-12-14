@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.10.18");
+                .orElse("5.10.19");
     }
 
     public static Identifier id(String path) {

@@ -95,7 +95,7 @@ public enum RoundsPerk {
             List.of("-25% Max HP", "Enemy gets a Water Bucket")
     ),
     BIRDY(
-            "birdy", "Birdy", false, Items.ELYTRA,
+            "birdy", "Birdy", true, Items.ELYTRA,
             "Rule the skies, fear the floor",
             List.of("Start wearing an Elytra + 5 Fireworks", "+1 Reach & +1 Overall Damage while midair"),
             List.of("Poisoned while standing on the ground", "-25% Max HP")
@@ -411,6 +411,42 @@ public enum RoundsPerk {
             "Butterfingers! Knock their weapon loose",
             List.of("Every 5th melee hit scrambles enemy's held hotbar slot!", "Also deals +1.5 ❤ (3 HP) bonus strike damage!"),
             List.of()
+    ),
+    BEEHIVE(
+            "beehive", "Beehive", false, Items.BEE_NEST,
+            "Release the angry swarm!",
+            List.of("+2 Beehive Bombs every point", "Each bomb spawns 3 angry Bees chasing the nearest enemy!"),
+            List.of()
+    ),
+    LANDMINE(
+            "landmine", "Landmine", false, Items.HEAVY_WEIGHTED_PRESSURE_PLATE,
+            "Watch your step...",
+            List.of("+3 Hidden Landmines every point", "Enemies stepping close trigger a 3.5 ❤ launch blast!"),
+            List.of()
+    ),
+    VENOM_BLADE(
+            "venom_blade", "Venom Blade", false, Items.FERMENTED_SPIDER_EYE,
+            "Tainted steel shuts down healing",
+            List.of("Melee hits apply light Poison I (2s)", "Cuts ALL enemy healing by 50% for 4 seconds!"),
+            List.of()
+    ),
+    FORTRESS_WALL(
+            "fortress_wall", "Fortress Wall", false, Items.COBBLESTONE_WALL,
+            "Instant cover on command",
+            List.of("+2 Wall Capsules every point", "Right-click erupts a 5×3 Cobblestone & Glass Barricade!"),
+            List.of()
+    ),
+    CRUMBLE(
+            "crumble", "Crumble", false, Items.CRACKED_STONE_BRICKS,
+            "Leave nothing but void behind you",
+            List.of("Blocks you sprint over crack & vanish 1.5s later!", "Crumbled blocks respawn after 6s (TNT-Run style!)"),
+            List.of()
+    ),
+    COMBO_CHAIN(
+            "combo_chain", "Combo Chain", false, Items.BLAZE_ROD,
+            "Keep landing hits to ramp up damage!",
+            List.of("Each consecutive hit adds +15% Damage (up to +75% at 5×!)", "Extra stacks increase max combo cap (+15% per stack)"),
+            List.of("Combo resets to 0 if an enemy hits you!")
     ),
 
     // === SUPER RARE CURSED UPGRADES (12 High-Risk / High-Reward — ~12% roll chance per slot + Animated Card VFX!) ===
@@ -802,7 +838,13 @@ public enum RoundsPerk {
             int secondWindStacks,
             int leadBootsStacks,
             int hotPotatoStacks,
-            int disarmStacks
+            int disarmStacks,
+            int beehiveBombs,
+            int landmines,
+            int venomBladeStacks,
+            int fortressWalls,
+            int crumbleStacks,
+            int comboChainStacks
     ) {
         /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! Ant caps at 1 heart (2.0 HP); Glass Titan caps at 2 hearts (4.0 HP). */
         public double effectiveMaxHealth() {
@@ -1160,6 +1202,12 @@ public enum RoundsPerk {
         int leadBootsStacks = 0;
         int hotPotatoStacks = 0;
         int disarmStacks = 0;
+        int beehiveBombs = 0;
+        int landmines = 0;
+        int venomBladeStacks = 0;
+        int fortressWalls = 0;
+        int crumbleStacks = 0;
+        int comboChainStacks = 0;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -1290,6 +1338,12 @@ public enum RoundsPerk {
                     case LEAD_BOOTS -> leadBootsStacks += 1;
                     case HOT_POTATO -> hotPotatoStacks += 1;
                     case DISARM -> disarmStacks += 1;
+                    case BEEHIVE -> beehiveBombs += 2;
+                    case LANDMINE -> landmines += 3;
+                    case VENOM_BLADE -> venomBladeStacks += 1;
+                    case FORTRESS_WALL -> fortressWalls += 2;
+                    case CRUMBLE -> crumbleStacks += 1;
+                    case COMBO_CHAIN -> comboChainStacks += 1;
                     case PYROMANCER -> {
                         pyromancer = true;
                         fireballs += 2;
@@ -1508,7 +1562,8 @@ public enum RoundsPerk {
                 kaiokenStacks, webShooterStacks, theForceStacks, timeStopStacks, blueShellStacks, domainExpansionStacks,
                 titanBoss,
                 bloodlustStacks, smokeBombs, springBootsStacks, firecrackerStacks, heavyHitterStacks,
-                flashbangs, secondWindStacks, leadBootsStacks, hotPotatoStacks, disarmStacks
+                flashbangs, secondWindStacks, leadBootsStacks, hotPotatoStacks, disarmStacks,
+                beehiveBombs, landmines, venomBladeStacks, fortressWalls, crumbleStacks, comboChainStacks
         );
     }
 

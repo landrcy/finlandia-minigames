@@ -1,11 +1,22 @@
-# • finlandia • Minigames Mod (`v5.10.18`)
+# • finlandia • Minigames Mod (`v5.10.19`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.17` → **`5.10.18`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.18` → **`5.10.19`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.19`
+- **1 Free Reroll Per Match in ROUNDS Card Draft** — Click **`🎲 REROLL ALL CARDS (1 LEFT) [R]`** (or press **`R`** / `/rounds reroll`) once per match to reroll all offered upgrade cards into a fresh set!
+- **Removed `Birdy`** — Vaulted from ROUNDS 1v1, FFA, Randomize, and Testing Grounds.
+- **6 New Simple Arcade ROUNDS Perks** *(78 active perks in FFA / 74 in 1v1 — all live-testable in Testing Grounds!)*:
+  1. **Beehive** — `+2` Beehive Bombs per point; each spawns **3 angry Bees** that relentlessly chase the nearest enemy (never stinging their thrower!).
+  2. **Landmine** — `+3` Hidden Landmines per point; enemies stepping close trigger a **3.5 ❤** launch blast!
+  3. **Venom Blade** — Melee hits apply light **Poison I (2s)** and **cut ALL enemy healing by 50% for 4s**!
+  4. **Fortress Wall** — `+2` Wall Capsules per point; right-click instantly erupts a **5×3 Cobblestone & Glass Barricade** in front of you!
+  5. **Crumble** — Arena blocks you sprint over crack and **vanish 1.5s later** (respawning after 6s — TNT-Run style!).
+  6. **Combo Chain** — Every consecutive hit without taking damage adds **`+15%` damage** (up to `+75%` at 5×; resets if hit!).
 
 ## What's New in `v5.10.18`
 - **Ant Fall Damage Immunity (ROUNDS)** — The **Ant** perk (`3×` smaller, `1 ❤` Max HP) is now **100% immune to fall damage** (just like a real ant — raises safe fall distance and cancels all fall damage!).

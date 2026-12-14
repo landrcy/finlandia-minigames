@@ -961,6 +961,47 @@ public final class TestingGroundsGame implements FinlandiaGame {
             SoundHelper.sendActionBar(player, Component.literal("✨ FLASHBANG!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
             return InteractionResult.SUCCESS;
         }
+        if (RoundsGame.ITEM_BEEHIVE_BOMB.equals(tagId)) {
+            Vec3 origin = player.getEyePosition().add(player.getLookAngle().normalize().scale(4.0));
+            LivingEntity dummyTarget = findLookedAtEntity(sl, player, 24.0);
+            for (int i = 0; i < 3; i++) {
+                var bee = EntityTypes.BEE.create(sl, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
+                if (bee == null) continue;
+                double ang = (i * 2.0 * Math.PI) / 3.0;
+                bee.setPos(origin.x + Math.cos(ang) * 0.65, origin.y + 0.3, origin.z + Math.sin(ang) * 0.65);
+                if (dummyTarget != null) {
+                    bee.setTarget(dummyTarget);
+                    bee.setPersistentAngerTarget(net.minecraft.world.entity.EntityReference.of(dummyTarget));
+                    bee.setPersistentAngerEndTime(sl.getGameTime() + 200L);
+                }
+                sl.addFreshEntity(bee);
+            }
+            sl.sendParticles(ParticleTypes.FALLING_HONEY, origin.x, origin.y + 0.4, origin.z, 22, 0.7, 0.5, 0.7, 0.05);
+            SoundHelper.play(player, SoundEvents.BEEHIVE_EXIT, 1.0f, 1.0f);
+            SoundHelper.sendActionBar(player, Component.literal("🐝 Released 3 Angry Bees!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            return InteractionResult.SUCCESS;
+        }
+        if (RoundsGame.ITEM_LANDMINE.equals(tagId)) {
+            Vec3 mp = player.position().add(player.getLookAngle().normalize().scale(3.0));
+            sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, mp.x, mp.y + 0.4, mp.z, 1, 0, 0, 0, 0);
+            sl.sendParticles(ParticleTypes.FLAME, mp.x, mp.y + 0.3, mp.z, 20, 0.6, 0.4, 0.6, 0.12);
+            AABB blast = new AABB(mp.x - 3.8, mp.y - 2.0, mp.z - 3.8, mp.x + 3.8, mp.y + 3.0, mp.z + 3.8);
+            for (Entity e : sl.getEntities(player, blast, ent -> ent instanceof LivingEntity && ent.isAlive())) {
+                e.setDeltaMovement(0, 0.78, 0);
+                e.syncVelocity = true;
+                ((LivingEntity) e).hurtServer(sl, sl.damageSources().explosion(player, player), 7.0f);
+            }
+            SoundHelper.play(player, SoundEvents.GENERIC_EXPLODE.value(), 0.9f, 1.2f);
+            SoundHelper.sendActionBar(player, Component.literal("💣 Landmine test blast (3.5 ❤)!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            return InteractionResult.SUCCESS;
+        }
+        if (RoundsGame.ITEM_FORTRESS_WALL.equals(tagId)) {
+            Vec3 wallPos = player.position().add(player.getLookAngle().normalize().scale(2.5));
+            sl.sendParticles(ParticleTypes.CLOUD, wallPos.x, wallPos.y + 1.2, wallPos.z, 26, 1.8, 1.0, 1.8, 0.04);
+            SoundHelper.play(player, SoundEvents.STONE_PLACE, 1.1f, 0.8f);
+            SoundHelper.sendActionBar(player, Component.literal("🏰 Fortress Wall (5×3 Cobble & Glass in ROUNDS!)").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            return InteractionResult.SUCCESS;
+        }
         return InteractionResult.PASS;
     }
 

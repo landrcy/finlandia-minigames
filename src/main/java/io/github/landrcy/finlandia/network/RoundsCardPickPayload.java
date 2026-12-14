@@ -11,6 +11,9 @@ import net.minecraft.resources.Identifier;
  */
 public record RoundsCardPickPayload(int cardIndex) implements CustomPacketPayload {
 
+    /** Special action index requesting a once-per-match full reroll of all offered cards. */
+    public static final int ACTION_REROLL = -2;
+
     public static final Identifier ID = FinlandiaMod.id("rounds_pick");
     public static final Type<RoundsCardPickPayload> TYPE = new Type<>(ID);
 

@@ -106,11 +106,11 @@ public final class RoundsCardScreen extends Screen {
             this.rowGap = 10;
             int maxAllowedW = Math.max(88, (this.width - 28 - (cols - 1) * cardGap) / cols);
             this.cardWidth = Math.min(164, maxAllowedW);
-            int availableH = Math.max(168, this.height - 96);
-            this.cardHeight = Math.min(228, availableH);
+            int availableH = Math.max(150, this.height - 122);
+            this.cardHeight = Math.min(218, availableH);
             int totalW = cols * cardWidth + (cols - 1) * cardGap;
             this.cardsStartX = (this.width - totalW) / 2;
-            this.cardsTopY = Math.max(40, (this.height - cardHeight - 40) / 2 + 8);
+            this.cardsTopY = Math.max(40, (this.height - cardHeight - 66) / 2 + 6);
         } else {
             // Multi-row sleek grid for Remove Upgrade picker (or 6+ cards)
             this.cols = (n <= 8) ? 4 : (n <= 15 ? 5 : 6);
@@ -127,6 +127,31 @@ public final class RoundsCardScreen extends Screen {
             int totalW = cols * cardWidth + (cols - 1) * cardGap;
             this.cardsStartX = (this.width - totalW) / 2;
         }
+    }
+
+    private boolean isRemovalSubScreen() {
+        if (payload == null || payload.cards() == null || payload.cards().isEmpty()) {
+            return false;
+        }
+        String lastId = payload.cards().get(payload.cards().size() - 1).id();
+        return "__back_to_draft__".equals(lastId);
+    }
+
+    private int rerollBtnWidth() {
+        return 192;
+    }
+
+    private int rerollBtnHeight() {
+        return 20;
+    }
+
+    private int rerollBtnX() {
+        return (this.width - rerollBtnWidth()) / 2;
+    }
+
+    private int rerollBtnY() {
+        int stripY = this.height - 34 - 6;
+        return stripY - rerollBtnHeight() - 6;
     }
 
     private int cardX(int index, int total) {
@@ -209,6 +234,29 @@ public final class RoundsCardScreen extends Screen {
             boolean hovered = isInside(mouseX, mouseY, cx, cy - hoverLift, cardWidth, cardHeight + hoverLift);
             int drawY = hovered ? cy - hoverLift : cy;
             renderCard(graphics, font, card, i, cx, drawY, cardWidth, cardHeight, hovered);
+        }
+
+        // 3b. Once-per-match Reroll All Cards pill button (normal draft only)
+        if (!isRemovalSubScreen()) {
+            int rx = rerollBtnX();
+            int ry = rerollBtnY();
+            int rw = rerollBtnWidth();
+            int rh = rerollBtnHeight();
+            boolean hasReroll = payload.rerollsRemaining() > 0;
+            boolean hovered = hasReroll && isInside(mouseX, mouseY, rx, ry, rw, rh);
+            int fillTop = hasReroll ? (hovered ? 0xF51E3A5F : 0xEB0F243D) : 0xB0111827;
+            int fillBot = hasReroll ? (hovered ? 0xF5132842 : 0xEB091526) : 0xB00B111C;
+            int accent = hasReroll ? (hovered ? 0xFFFBBF24 : 0xFF38BDF8) : 0xFF334155;
+            graphics.fillGradient(rx, ry, rx + rw, ry + rh, fillTop, fillBot);
+            graphics.fill(rx, ry, rx + rw, ry + 1, accent);
+            graphics.fill(rx, ry + rh - 1, rx + rw, ry + rh, accent);
+            graphics.fill(rx, ry, rx + 1, ry + rh, accent);
+            graphics.fill(rx + rw - 1, ry, rx + rw, ry + rh, accent);
+            String label = hasReroll
+                    ? "🎲 REROLL ALL CARDS (" + payload.rerollsRemaining() + " LEFT) [R]"
+                    : "🎲 Match Reroll Used (0/1)";
+            int labelColor = hasReroll ? (hovered ? 0xFFFFE066 : 0xFF7DD3FC) : 0xFF64748B;
+            graphics.text(font, Component.literal(label), rx + (rw - font.width(label)) / 2, ry + (rh - 8) / 2, labelColor);
         }
 
         // 4. Bottom Public Builds Strip (Your Perks vs Opponent's Perks)
@@ -495,6 +543,10 @@ public final class RoundsCardScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
         if ((event.button() == 0 || event.button() == 1) && canClickNow()) {
+            if (!isRemovalSubScreen() && isInside(event.x(), event.y(), rerollBtnX(), rerollBtnY(), rerollBtnWidth(), rerollBtnHeight())) {
+                sendReroll();
+                return true;
+            }
             List<RoundsCardOfferPayload.CardEntry> cards = payload.cards();
             int total = cards.size();
             for (int i = 0; i < total; i++) {
@@ -520,6 +572,11 @@ public final class RoundsCardScreen extends Screen {
                 return true;
             }
         }
+        // 'R' (GLFW 82) triggers once-per-match Reroll All Cards!
+        if (canClickNow() && key == 82 && !isRemovalSubScreen()) {
+            sendReroll();
+            return true;
+        }
         // GLFW keys '1' (49) through '9' (57)
         if (canClickNow() && key >= 49 && key <= 57) {
             int idx = key - 49;
@@ -529,6 +586,34 @@ public final class RoundsCardScreen extends Screen {
             }
         }
         return super.keyPressed(event);
+    }
+
+    private void sendReroll() {
+        Minecraft mc = Minecraft.getInstance();
+        if (payload.rerollsRemaining() <= 0) {
+            transientNotice = "You already used your 1 free Reroll for this match!";
+            transientNoticeUntilMs = System.currentTimeMillis() + 2000L;
+            try {
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.65f));
+            } catch (Exception ignored) {}
+            return;
+        }
+        pickSentAtMs = System.currentTimeMillis();
+        try {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.45f));
+        } catch (Exception ignored) {}
+
+        boolean sentPacket = false;
+        try {
+            if (ClientPlayNetworking.canSend(RoundsCardPickPayload.TYPE)) {
+                ClientPlayNetworking.send(new RoundsCardPickPayload(RoundsCardPickPayload.ACTION_REROLL));
+                sentPacket = true;
+            }
+        } catch (Exception ignored) {}
+
+        if (!sentPacket && mc.player != null && mc.player.connection != null) {
+            mc.player.connection.sendCommand("rounds reroll");
+        }
     }
 
     private void sendPick(int index) {

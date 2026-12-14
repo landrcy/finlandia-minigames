@@ -484,6 +484,15 @@ public final class FinlandiaCommands {
                                     }
                                     return Command.SINGLE_SUCCESS;
                                 })))
+                .then(Commands.literal("reroll").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!rounds.handleCardReroll(player)) {
+                        player.sendSystemMessage(Component.literal("No match reroll available right now!")
+                                .withStyle(ChatFormatting.RED));
+                        return 0;
+                    }
+                    return Command.SINGLE_SUCCESS;
+                }))
                 .then(Commands.literal("perks").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     rounds.showPerksCommand(player);

@@ -23,18 +23,29 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas73ActiveAnd29VaultedPerksWith12FfaSuperRares() {
-        assertEquals(102, RoundsPerk.values().length);
+    void deckHas78ActiveAnd30VaultedPerksWith12FfaSuperRares() {
+        assertEquals(108, RoundsPerk.values().length);
         List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
         List<RoundsPerk> superRaresFfa = RoundsPerk.getSuperRarePerks(true);
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(69, active2p.size(), "Exactly 69 active upgrades should be enabled in 2P duels (58 regular + 11 Super Rare)");
-        assertEquals(73, activeFfa.size(), "Exactly 73 active upgrades should be enabled in 3+P FFA (61 regular + 12 Super Rare incl. TITAN)");
+        assertEquals(74, active2p.size(), "Exactly 74 active upgrades should be enabled in 2P duels (63 regular + 11 Super Rare)");
+        assertEquals(78, activeFfa.size(), "Exactly 78 active upgrades should be enabled in 3+P FFA (66 regular + 12 Super Rare incl. TITAN)");
         assertEquals(11, superRares.size(), "Exactly 11 Super Rare cursed upgrades should exist in 2P");
         assertEquals(12, superRaresFfa.size(), "Exactly 12 Super Rare upgrades should exist in 3+P FFA (incl. Ultra-Rare TITAN)");
-        assertEquals(29, vaulted.size(), "All 29 vaulted upgrades (23 legacy + 6 removed pop-culture perks) should be vaulted");
+        assertEquals(30, vaulted.size(), "All 30 vaulted upgrades (23 legacy + 6 removed pop-culture + Birdy) should be vaulted");
+
+        // v5.10.19: Birdy removed (vaulted) + 6 new perks (Beehive, Landmine, Venom Blade, Fortress Wall, Crumble, Combo Chain)
+        assertTrue(RoundsPerk.BIRDY.isVaulted(), "BIRDY must be vaulted");
+        assertFalse(active2p.contains(RoundsPerk.BIRDY), "BIRDY must NEVER appear in 2P active pool");
+        assertFalse(activeFfa.contains(RoundsPerk.BIRDY), "BIRDY must NEVER appear in FFA active pool or Testing Grounds");
+        assertEquals(2, RoundsPerk.computeStats(Map.of(RoundsPerk.BEEHIVE, 1), 100).beehiveBombs());
+        assertEquals(3, RoundsPerk.computeStats(Map.of(RoundsPerk.LANDMINE, 1), 100).landmines());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.VENOM_BLADE, 1), 100).venomBladeStacks());
+        assertEquals(2, RoundsPerk.computeStats(Map.of(RoundsPerk.FORTRESS_WALL, 1), 100).fortressWalls());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.CRUMBLE, 1), 100).crumbleStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.COMBO_CHAIN, 1), 100).comboChainStacks());
 
         // v5.10.15 Ultra-Rare FFA-Only TITAN Boss Perk + v5.10.16 3 Exclusive Titan Boss Arenas
         assertTrue(RoundsPerk.TITAN.isSuperRare(), "TITAN must be Super Rare");
@@ -97,16 +108,17 @@ class RoundsTest {
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.GRAPPLE_HOOK, 1), 100).grappleHookStacks());
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.PARRY_MASTER, 1), 100).parryMasterStacks());
 
-        // v5.10.17: All 6 Pop-Culture Perks removed/vaulted from all ROUNDS pools & Testing Grounds
-        List<RoundsPerk> removedPopCulture = List.of(
+        // v5.10.17 + v5.10.19: All 6 Pop-Culture Perks & Birdy removed/vaulted from all ROUNDS pools & Testing Grounds
+        List<RoundsPerk> removedPerks = List.of(
                 RoundsPerk.KAIOKEN,
                 RoundsPerk.WEB_SHOOTER,
                 RoundsPerk.THE_FORCE,
                 RoundsPerk.TIME_STOP,
                 RoundsPerk.BLUE_SHELL,
-                RoundsPerk.DOMAIN_EXPANSION
+                RoundsPerk.DOMAIN_EXPANSION,
+                RoundsPerk.BIRDY
         );
-        for (RoundsPerk removed : removedPopCulture) {
+        for (RoundsPerk removed : removedPerks) {
             assertTrue(removed.isVaulted(), removed.getId() + " must be vaulted");
             assertFalse(active2p.contains(removed), removed.getId() + " must NEVER appear in 2P active pool");
             assertFalse(activeFfa.contains(removed), removed.getId() + " must NEVER appear in FFA active pool or Testing Grounds");
@@ -116,7 +128,7 @@ class RoundsTest {
         Random popRng = new Random(2026L);
         for (int trial = 0; trial < 200; trial++) {
             List<RoundsPerk> rolled = RoundsPerk.rollDistinctCards(4, popRng, true, true, true);
-            for (RoundsPerk removed : removedPopCulture) {
+            for (RoundsPerk removed : removedPerks) {
                 assertFalse(rolled.contains(removed), removed.getId() + " must NEVER roll in card drafts");
             }
         }
@@ -614,7 +626,8 @@ class RoundsTest {
                 manyCards,
                 eightyPerks,
                 "O".repeat(120),
-                eightyPerks
+                eightyPerks,
+                1
         );
         var buf1 = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), null);
         io.github.landrcy.finlandia.network.RoundsCardOfferPayload.CODEC.encode(buf1, offer);
@@ -624,6 +637,7 @@ class RoundsTest {
         assertEquals(64, decodedOffer.cards().size());
         assertEquals(64, decodedOffer.yourPerks().size());
         assertEquals(64, decodedOffer.opponentPerks().size());
+        assertEquals(1, decodedOffer.rerollsRemaining());
         buf1.release();
 
         List<io.github.landrcy.finlandia.network.RoundsScoreHudPayload.PlayerScoreEntry> players = new java.util.ArrayList<>();

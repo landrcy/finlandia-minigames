@@ -22,7 +22,8 @@ public record RoundsCardOfferPayload(
         List<CardEntry> cards,
         List<String> yourPerks,
         String opponentName,
-        List<String> opponentPerks
+        List<String> opponentPerks,
+        int rerollsRemaining
 ) implements CustomPacketPayload {
 
     public static final Identifier ID = FinlandiaMod.id("rounds_cards");
@@ -41,7 +42,7 @@ public record RoundsCardOfferPayload(
     ) {}
 
     public static RoundsCardOfferPayload closePacket() {
-        return new RoundsCardOfferPayload(false, "", "", 0, 1, List.of(), List.of(), "", List.of());
+        return new RoundsCardOfferPayload(false, "", "", 0, 1, List.of(), List.of(), "", List.of(), 0);
     }
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RoundsCardOfferPayload> CODEC = StreamCodec.of(
@@ -105,6 +106,7 @@ public record RoundsCardOfferPayload(
         for (int i = 0; i < oppCount; i++) {
             writeSafeUtf(buf, oppPerks.get(i), 256);
         }
+        buf.writeVarInt(Math.max(0, p.rerollsRemaining()));
     }
 
     private static RoundsCardOfferPayload read(RegistryFriendlyByteBuf buf) {
@@ -146,9 +148,10 @@ public record RoundsCardOfferPayload(
         for (int i = 0; i < oppCount; i++) {
             opponentPerks.add(buf.readUtf(256));
         }
+        int rerollsRemaining = Math.max(0, buf.readVarInt());
         return new RoundsCardOfferPayload(
                 open, headerTitle, subtitle, remainingSeconds, maxSeconds,
-                cards, yourPerks, opponentName, opponentPerks
+                cards, yourPerks, opponentName, opponentPerks, rerollsRemaining
         );
     }
 
