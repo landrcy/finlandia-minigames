@@ -1,6 +1,6 @@
 # • finlandia • Minigames — Complete Version Archive & Patch Notes
 
-Every single release from **`v1.0.0`** through **`v5.11.1`** (`123` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
+Every single release from **`v1.0.0`** through **`v5.11.2`** (`124` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
 
 ## Semantic Versioning Guide (`vX.Y.Z`)
 - **`X` (Major)** — Brand-new full overhaul or Minecraft version rewrite (`v4.0.0` → `v5.0.0`).
@@ -11,6 +11,7 @@ Every single release from **`v1.0.0`** through **`v5.11.1`** (`123` versions tot
 
 | Version | Date | Direct JAR Download | GitHub Release | Summary |
 |---|---|---|---|---|
+| **v5.11.2** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/5da40a9f/releases/finlandia-minigames-5.11.2-mc26.3-fabric.jar) | [v5.11.2](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.2) | v5.11.2: Fix universal Class Trees kill tracking across Magic spells, Soul Wraiths, fire burns, falls, traps & void knock-offs + instant HUD kill counter sync |
 | **v5.11.1** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/1dad0294/releases/finlandia-minigames-5.11.1-mc26.3-fabric.jar) | [v5.11.1](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.1) | v5.11.1: True 3D knuckle-fitted Brawler gauntlets worn on BOTH hands + one-click Unlock All Kits button in Class Trees |
 | **v5.11.0** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/bb903779/releases/finlandia-minigames-5.11.0-mc26.3-fabric.jar) | [v5.11.0](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.0) | v5.11.0: Brand-new minigame CLASS TREES — 5 Color-Themed Classes × 3-Tier Branching Evolution Trees (35 Kits), 30 authentic vanilla-style 16×16 custom weapon models, permanent kill unlocks & Prestige Stars, 5-wing Sky Hall, drop-in FFA Arena & 1v1 Duel Pad |
 | **v5.10.22** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/13a669d1/releases/finlandia-minigames-5.10.22-mc26.3-fabric.jar) | [v5.10.22](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.22) | v5.10.22: Always-anchored seamless Swing arms & 1st-person forms (zero cut-offs), Swarm Bow synced to owner Bow draw & release, and zero-lag GPU-blitted 512×512 scopes + frame-rate smooth ADS on all guns |
@@ -139,6 +140,18 @@ Every single release from **`v1.0.0`** through **`v5.11.1`** (`123` versions tot
 ---
 
 ## Full Patch Notes (Newest → Oldest)
+
+### `v5.11.2` (2026-12-14)
+- **Direct JAR**: [finlandia-minigames-5.11.2-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/5da40a9f/releases/finlandia-minigames-5.11.2-mc26.3-fabric.jar)
+- **GitHub Release**: https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.2
+
+#### What's New in `v5.11.2` — Universal Class Trees Kill Tracking Fix!
+- **Fixed Missing Kills on Magic, Fire/Burn, Necromancer Wraiths, Launch/Fall & Void Knock-Offs**:
+  - Updated **Apprentice (Arcane Bolt)**, **Cryomancer (Glacial Spike)**, and **Arcanist (Chain Lightning)** to deal `indirectMagic(player, player)` damage instead of unattributed `magic()`/`freeze()` so spell kills always credit the caster!
+  - Added universal damage-credit tracking (`onLivingDamage` + `resolveKiller`) for **BOTH players AND Arena Challenger bots**, covering **Necromancer Soul Wraith kills**, **Pyromancer/Elementalist fire burn ticks**, **Lumberjack/Titanfist/Heavyweight/Colossus/Monk knockback fall-damage kills**, **Trapper Snare Traps**, **Bow/Crossbow arrows**, and **Void knock-offs** (including 1v1 Duel wins!).
+  - Added instant sidebar HUD refresh on every kill so your Class Kill progress updates with zero delay!
+
+---
 
 ### `v5.11.1` (2026-12-14)
 - **Direct JAR**: [finlandia-minigames-5.11.1-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/1dad0294/releases/finlandia-minigames-5.11.1-mc26.3-fabric.jar)
