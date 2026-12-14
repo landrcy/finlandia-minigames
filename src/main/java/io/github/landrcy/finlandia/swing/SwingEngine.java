@@ -1297,7 +1297,7 @@ public final class SwingEngine {
         AABB search = new AABB(eye, eye.add(dir.scale(maxDist))).inflate(radius + 1.0);
         LivingEntity best = null;
         double bestDist = maxDist;
-        for (Entity e : level.getEntities(shooter, search, ent -> ent instanceof LivingEntity && ent.isAlive() && !ent.isSpectator())) {
+        for (Entity e : level.getEntities(shooter, search, ent -> ent instanceof LivingEntity && ent.isAlive() && !ent.isSpectator() && !SwingSwarmManager.isOwnClone(shooter, ent))) {
             AABB bb = e.getBoundingBox().inflate(radius);
             var hit = bb.clip(eye, eye.add(dir.scale(maxDist)));
             if (hit.isPresent()) {

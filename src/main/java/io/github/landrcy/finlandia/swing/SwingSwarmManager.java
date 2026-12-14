@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -21,6 +22,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.Mannequin;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
@@ -68,6 +70,99 @@ public final class SwingSwarmManager {
     public static final int FULL_BODY_CLONE_TARGET = 9; // + real mini-player = 10 tiny guys!
     public static final int DISSOLVE_TICKS = 36;        // 1.8s Head -> Arms -> Torso -> Legs jump-off!
     public static final int REASSEMBLE_TICKS = 28;      // 1.4s Legs -> Torso -> Arms -> Head rebuild!
+
+    public static final String TAG_CLONE = "finlandia_swing_clone";
+    public static final String TAG_SWARM_ARROW = "finlandia_swarm_arrow";
+    public static final String TAG_OWNER_PREFIX = "finlandia_swing_owner_";
+
+    public static String ownerTag(UUID ownerId) {
+        return TAG_OWNER_PREFIX + ownerId;
+    }
+
+    public static String extractOwnerTag(Entity entity) {
+        if (entity == null) return null;
+        for (String tag : entity.entityTags()) {
+            if (tag.startsWith(TAG_OWNER_PREFIX)) {
+                return tag;
+            }
+        }
+        return null;
+    }
+
+    public static boolean isOwnClone(Entity owner, Entity candidate) {
+        if (owner == null || candidate == null || !candidate.entityTags().contains(TAG_CLONE)) {
+            return false;
+        }
+        String candOwner = extractOwnerTag(candidate);
+        if (candOwner == null) return false;
+        if (candOwner.equals(ownerTag(owner.getUUID()))) {
+            return true;
+        }
+        String srcOwner = extractOwnerTag(owner);
+        return srcOwner != null && srcOwner.equals(candOwner);
+    }
+
+    /**
+     * Prevents Swarm arrows AND the owner's own bow arrows from colliding with or hurting
+     * sibling Swarm clones or the clones' owner.
+     */
+    public static boolean shouldProjectileIgnore(Entity projectile, Entity candidate) {
+        if (projectile == null || candidate == null) return false;
+        // 1. Swarm-fired arrows pass cleanly through sibling clones AND their owner!
+        if (projectile.entityTags().contains(TAG_SWARM_ARROW)) {
+            String projOwner = extractOwnerTag(projectile);
+            if (projOwner != null) {
+                if (projOwner.equals(ownerTag(candidate.getUUID()))) {
+                    return true;
+                }
+                if (candidate.entityTags().contains(TAG_CLONE) && projOwner.equals(extractOwnerTag(candidate))) {
+                    return true;
+                }
+            }
+        }
+        // 2. Owner's own bow/crossbow projectiles pass cleanly through their own Swarm clones!
+        if (projectile instanceof Projectile proj && candidate.entityTags().contains(TAG_CLONE)) {
+            Entity owner = proj.getOwner();
+            if (owner != null && isOwnClone(owner, candidate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Cancels ALL friendly damage between an owner and their Swarm clones (and between sibling clones),
+     * whether from Sword slashes, sweeping attacks, Bow arrows, or Swarm abilities.
+     */
+    public static boolean isFriendlySwarmDamage(LivingEntity victim, DamageSource source) {
+        if (victim == null || source == null) return false;
+        Entity attacker = source.getEntity();
+        Entity direct = source.getDirectEntity();
+
+        if (victim.entityTags().contains(TAG_CLONE)) {
+            String victimOwner = extractOwnerTag(victim);
+            if (victimOwner != null) {
+                if (attacker != null) {
+                    if (victimOwner.equals(ownerTag(attacker.getUUID()))) return true;
+                    if (victimOwner.equals(extractOwnerTag(attacker))) return true;
+                }
+                if (direct != null) {
+                    if (victimOwner.equals(ownerTag(direct.getUUID()))) return true;
+                    if (victimOwner.equals(extractOwnerTag(direct))) return true;
+                }
+            }
+            return false;
+        }
+
+        // Prevent owner from being hurt by their own clones' arrows!
+        if (direct != null && direct.entityTags().contains(TAG_SWARM_ARROW)) {
+            String arrowOwner = extractOwnerTag(direct);
+            if (arrowOwner != null && arrowOwner.equals(ownerTag(victim.getUUID()))) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public enum CloneOrder {
         FOLLOW,
@@ -195,7 +290,8 @@ public final class SwingSwarmManager {
         clone.refreshDimensions();
         clone.setCustomName(Component.literal("#" + num).withStyle(ChatFormatting.AQUA));
         clone.setCustomNameVisible(true);
-        clone.addTag("finlandia_swing_clone");
+        clone.addTag(TAG_CLONE);
+        clone.addTag(ownerTag(owner.getUUID()));
 
         // Mirror owner's currently held item immediately!
         mirrorHeldItem(owner, clone);
@@ -418,11 +514,14 @@ public final class SwingSwarmManager {
             int fired = 0;
             for (MiniClone mc : controlled) {
                 if (mc.entity == null || !mc.entity.isAlive()) continue;
-                Vec3 from = mc.entity.position().add(0, 0.45, 0);
+                Vec3 from = mc.entity.position().add(0, 0.50, 0);
                 Vec3 dir = aimPoint.subtract(from).normalize();
+                Vec3 muzzle = from.add(dir.scale(0.32));
                 Arrow arrow = new Arrow(EntityTypes.ARROW, level);
                 arrow.setOwner(owner);
-                arrow.setPos(from.x, from.y, from.z);
+                arrow.addTag(TAG_SWARM_ARROW);
+                arrow.addTag(ownerTag(owner.getUUID()));
+                arrow.setPos(muzzle.x, muzzle.y, muzzle.z);
                 arrow.shoot(dir.x, dir.y + 0.04, dir.z, 2.35f, 2.4f);
                 arrow.setBaseDamage(1.4);
                 arrow.pickup = Arrow.Pickup.CREATIVE_ONLY;
@@ -781,8 +880,12 @@ public final class SwingSwarmManager {
             ent.setYBodyRot(yaw);
         }
 
-        // Melee mini-slash when attacking a live target!
-        if (attackTarget != null && mc.attackCooldown == 0 && ent.position().distanceToSqr(attackTarget.position()) <= 2.4 * 2.4) {
+        // Melee mini-slash when attacking a live target (NEVER own owner or sibling clones!)
+        if (attackTarget != null
+                && attackTarget != owner
+                && !isOwnClone(owner, attackTarget)
+                && mc.attackCooldown == 0
+                && ent.position().distanceToSqr(attackTarget.position()) <= 2.4 * 2.4) {
             mc.attackCooldown = 14;
             ent.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
             float dmg = isSwordLike(ent.getMainHandItem()) ? 2.2f : 1.2f;

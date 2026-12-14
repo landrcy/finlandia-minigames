@@ -1,12 +1,25 @@
-# • finlandia • Minigames Mod (`v5.10.20`)
+# • finlandia • Minigames Mod (`v5.10.21`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul or core rewrite (`4.0.0` → `5.0.0`).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds).
-- **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix (`5.10.19` → **`5.10.20`**).
-- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.10.20`, all 119 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+- **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix (`5.10.20` → **`5.10.21`**).
+- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.10.21`, all 120 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+
+## What's New in `v5.10.21` — Swarm Friendly-Fire Immunity, Zero 1st-Person Obstruction & Realistic Multi-Segment Body Forms Overhaul!
+- **Swarm Clones Can No Longer Hit Each Other (or You!) with Bow OR Sword**:
+  - Added [`SwingSwarmProjectileMixin`](src/main/java/io/github/landrcy/finlandia/mixin/SwingSwarmProjectileMixin.java) so Swarm arrows AND the owner's own Bow arrows pass cleanly right through sibling clones and the owner without ever colliding, bouncing, or dealing damage!
+  - Protected own Swarm clones in `AttackEntityCallback`, `ServerLivingEntityEvents.ALLOW_DAMAGE`, and `SwingEngine` raycasts so Sword swings, sweeping edge, Bow shots, and ability blasts can NEVER hurt your own clones or let clones hurt each other!
+- **Zero First-Person Obstruction**:
+  - Moved Tank Cannon Barrel, Finger Gun, Drill Torpedo, and Elastic Swing Arms cleanly to **non-obstructive lower-right / outer-corner FPS positions** with **closed 6-face end-caps** (no more giant hollow tube blocking the center of your screen!).
+  - Wings anchor cleanly behind your shoulders, Helicopter spins overhead above eye level, Boat sits cleanly below eye level like a real Minecraft boat, and Rolling Ball hides its opaque shell around the 1st-person camera!
+- **Realistic Multi-Segment Visual Overhaul for All 8 Body Forms**:
+  - **Authentic Minecraft Oak Boat**: Exact vanilla Minecraft Oak Boat hull (`oak_planks`, `spruce_planks` bench & oar shafts, `dark_oak_planks` rim trim & flat paddle blades) + animated rowing oars & authentic seated captain pose!
+  - **Articulated 3-Joint Feathered Wings (Completely Distinct from Helicopter!)**: Shoulder Humerus → bending Elbow Ulna → whipping Wrist Manus with phase-lagged bird-wing wave motion, 4 upper covert plumes, **6 scalloped secondary flight feathers**, and **7 long splayed eagle primary flight feathers** per wing (5.4b wingspan; folds gracefully behind your back when standing on ground!).
+  - **Realistic Multi-Segment Helicopter (Completely Distinct from Wings!)**: Dorsal turbine pack, vertical steel mast, octagonal swashplate hub, **4 long tapered gunmetal main rotor blades with bright yellow warning tips**, **2.1b tapered tail boom**, angled vertical fin, horizontal stabilizers, **spinning 4-blade anti-torque tail rotor**, **twin tubular landing skids with 4 struts**, and seated pilot crouch!
+  - **Upgraded Tank, Finger Gun, Rolling Ball, Spring Coil & Drill Torpedo**: Multi-segment Armored Tank (caterpillar treads, 8 iron road wheels, sloped hull, rotating turret, 4-stage cannon + bore evacuator + muzzle brake), sculpted 5-segment skinned Finger Gun (forearm, palm, index barrel, cocked upright thumb hammer, 3 curled grip fingers), 3-band spinning Rolling Ball, 5-turn compressing 3D steel Spring Coil, and 4-stage Spiral Auger Drill with twin raised helical flutes!
 
 ## What's New in `v5.10.20` — Swing Body Transformations & Full-Body Swarm!
 - **Swarm — Miniature Avatar Clones with Individual Control & Item Mimicry (`Slot 3` + `R` key + `Slots 6–8`)**:

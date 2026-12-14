@@ -126,5 +126,13 @@ class SwingAndTestingTest {
         assertEquals(0.5f, decoded.players().get(0).swarmDissolve(), 1e-5f);
         assertEquals(0.75f, decoded.players().get(0).springCharge(), 1e-5f);
         buf.release();
+
+        // Swarm friendly-fire tagging invariants
+        java.util.UUID ownerId = java.util.UUID.randomUUID();
+        String tag = SwingSwarmManager.ownerTag(ownerId);
+        assertTrue(tag.startsWith(SwingSwarmManager.TAG_OWNER_PREFIX));
+        assertTrue(tag.endsWith(ownerId.toString()));
+        assertFalse(SwingSwarmManager.isFriendlySwarmDamage(null, null));
+        assertFalse(SwingSwarmManager.shouldProjectileIgnore(null, null));
     }
 }

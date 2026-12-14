@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.10.20");
+                .orElse("5.10.21");
     }
 
     public static Identifier id(String path) {
@@ -198,10 +198,13 @@ public final class FinlandiaMod implements ModInitializer {
             return ARCADE.onUseEntity(sp, entity);
         });
 
-        // 6. Protect Villagers, Holograms & Block Ghost Attacks
+        // 6. Protect Villagers, Holograms, Own Swarm Clones & Block Ghost Attacks
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
                 return InteractionResult.PASS;
+            }
+            if (io.github.landrcy.finlandia.swing.SwingSwarmManager.isOwnClone(sp, entity)) {
+                return InteractionResult.FAIL;
             }
             return ARCADE.onAttackEntity(sp, entity);
         });
@@ -272,8 +275,11 @@ public final class FinlandiaMod implements ModInitializer {
             return true;
         });
 
-        // 10. Combat, Katana Samurai Parry, Friendly Fire & Post-Armor Lethal Death Interception
+        // 10. Combat, Swarm Friendly-Fire Immunity, Katana Samurai Parry, Friendly Fire & Post-Armor Lethal Death Interception
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (io.github.landrcy.finlandia.swing.SwingSwarmManager.isFriendlySwarmDamage(entity, source)) {
+                return false;
+            }
             if (!(entity instanceof ServerPlayer sp)) {
                 return true;
             }

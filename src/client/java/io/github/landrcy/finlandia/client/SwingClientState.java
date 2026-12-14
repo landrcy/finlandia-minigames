@@ -77,6 +77,12 @@ public final class SwingClientState {
         public float springCharge = 0.0f;
         public float targetSpringCharge = 0.0f;
 
+        public float prevWingSpread = 0.0f;
+        public float wingSpread = 0.0f;
+
+        public float prevRotorPhase = 0.0f;
+        public float rotorPhase = 0.0f;
+
         public ClientMorph(int entityId) {
             this.entityId = entityId;
         }
@@ -94,6 +100,8 @@ public final class SwingClientState {
         public float getAnimPhase(float pt) { return Mth.lerp(pt, prevAnimPhase, animPhase); }
         public float getSwarmDissolve(float pt) { return Mth.lerp(pt, prevSwarmDissolve, swarmDissolve); }
         public float getSpringCharge(float pt) { return Mth.lerp(pt, prevSpringCharge, springCharge); }
+        public float getWingSpread(float pt) { return Mth.lerp(pt, prevWingSpread, wingSpread); }
+        public float getRotorPhase(float pt) { return Mth.lerp(pt, prevRotorPhase, rotorPhase); }
 
         public boolean hasAnyVisualMorph() {
             return leftAnchored || rightAnchored || punchActive
@@ -198,6 +206,8 @@ public final class SwingClientState {
             m.prevAnimPhase = m.animPhase;
             m.prevSwarmDissolve = m.swarmDissolve;
             m.prevSpringCharge = m.springCharge;
+            m.prevWingSpread = m.wingSpread;
+            m.prevRotorPhase = m.rotorPhase;
 
             m.legScale = Mth.lerp(0.45f, m.legScale, m.targetLegScale);
             m.giantFists = Mth.lerp(0.42f, m.giantFists, m.targetGiantFists);
@@ -209,6 +219,22 @@ public final class SwingClientState {
             m.animPhase = Mth.lerp(0.65f, m.animPhase, m.targetAnimPhase);
             m.swarmDissolve = Mth.lerp(0.55f, m.swarmDissolve, m.targetSwarmDissolve);
             m.springCharge = Mth.lerp(0.45f, m.springCharge, m.targetSpringCharge);
+
+            // Smooth ground-folded -> airborne-spread wing transition & high-RPM rotor spin!
+            var ent = mc.level.getEntity(m.entityId);
+            boolean airborne = ent != null && !ent.onGround();
+            float targetSpread = (m.bodyForm == 5) ? (airborne ? 1.0f : 0.18f) : 0.0f;
+            m.wingSpread = Mth.lerp(0.24f, m.wingSpread, targetSpread);
+
+            float spinRate = switch (m.bodyForm) {
+                case 6 -> airborne ? 1.15f : 0.42f; // Helicopter: fast RPM in flight, idle spin on ground!
+                case 8 -> 0.95f;                     // Drill Torpedo high-speed auger spin!
+                case 4 -> 0.55f;                     // Rolling Ball continuous spin!
+                case 5 -> airborne ? 0.42f : 0.10f;  // Wing flap beat cadence!
+                case 3 -> 0.28f;                     // Boat rowing stroke cadence!
+                default -> 0.15f;
+            };
+            m.rotorPhase += spinRate;
 
             // Fast elastic shoot-out & snap-back for arms!
             m.leftExtend = Mth.lerp(m.leftAnchored ? 0.62f : 0.45f, m.leftExtend, m.leftAnchored ? 1.0f : 0.0f);
