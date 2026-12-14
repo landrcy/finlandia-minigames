@@ -259,7 +259,7 @@ public enum RoundsPerk {
     ANT(
             "ant", "Ant", false, Items.MELON_SEEDS,
             "Microscopic pest. Don't get squished!",
-            List.of("3× smaller body & hitbox (0.33× scale)"),
+            List.of("3× smaller body & hitbox (0.33× scale)", "100% Immune to Fall Damage!"),
             List.of("Capped at 1 ❤ Max HP!")
     ),
     GROW_RAY(
@@ -1304,6 +1304,8 @@ public enum RoundsPerk {
                     case ANT -> {
                         antCap = true;
                         scale /= 3.0;
+                        safeFall *= 100.0;
+                        zeroFallDamage = true;
                     }
                     case PEARLBOUND -> {
                         pearlbound = true;

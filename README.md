@@ -1,11 +1,14 @@
-# • finlandia • Minigames Mod (`v5.10.17`)
+# • finlandia • Minigames Mod (`v5.10.18`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.16` → **`5.10.17`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.17` → **`5.10.18`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.18`
+- **Ant Fall Damage Immunity (ROUNDS)** — The **Ant** perk (`3×` smaller, `1 ❤` Max HP) is now **100% immune to fall damage** (just like a real ant — raises safe fall distance and cancels all fall damage!).
 
 ## What's New in `v5.10.17`
 - **Removed Pop-Culture ROUNDS Perks** — Vaulted all 6 pop-culture crossover upgrades (**Kaioken**, **Web-Shooters**, **The Force**, **Time Stop**, **Blue Shell**, and Super Rare **Domain Expansion**) so they no longer appear in ROUNDS 1v1, ROUNDS FFA, Randomize, or the Testing Grounds Perks Tester (`73` active perks in FFA / `69` active perks in 1v1; **Weeping Angel** and **One-Punch Man** remain active).

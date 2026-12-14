@@ -290,6 +290,9 @@ class RoundsTest {
         var ant = RoundsPerk.computeStats(Map.of(RoundsPerk.ANT, 1), 100);
         assertEquals(1.0 / 3.0, ant.effectiveScale(), 1e-5);
         assertEquals(2.0, ant.effectiveMaxHealth(), 1e-6);
+        assertTrue(ant.zeroFallDamage(), "ANT must be 100% immune to fall damage");
+        assertTrue(ant.safeFallMultiplier() >= 100.0, "ANT must raise SAFE_FALL_DISTANCE");
+        assertTrue(RoundsPerk.ANT.toCardEntry(100).buffs().stream().anyMatch(b -> b.toLowerCase().contains("fall damage")));
         assertTrue(RoundsPerk.getActivePerks().contains(RoundsPerk.GROW_RAY));
         assertTrue(RoundsPerk.GROW_RAY.toCardEntry(100).buffs().stream().anyMatch(b -> b.contains("+10%")));
 
