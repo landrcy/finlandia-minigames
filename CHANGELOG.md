@@ -1,6 +1,6 @@
 # • finlandia • Minigames — Complete Version Archive & Patch Notes
 
-Every single release from **`v1.0.0`** through **`v5.12.0`** (`126` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
+Every single release from **`v1.0.0`** through **`v5.12.1`** (`127` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
 
 ## Semantic Versioning Guide (`vX.Y.Z`)
 - **`X` (Major)** — Brand-new full overhaul or Minecraft version rewrite (`v4.0.0` → `v5.0.0`).
@@ -11,6 +11,7 @@ Every single release from **`v1.0.0`** through **`v5.12.0`** (`126` versions tot
 
 | Version | Date | Direct JAR Download | GitHub Release | Summary |
 |---|---|---|---|---|
+| **v5.12.1** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/d40112d0/releases/finlandia-minigames-5.12.1-mc26.3-fabric.jar) | [v5.12.1](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.12.1) | v5.12.1: Fix Letter Wipe full Survival mode — allow block breaking/placing/crafting, enforce GameType.SURVIVAL on spawn/respawn & wire /ready |
 | **v5.12.0** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/6ca460b6/releases/finlandia-minigames-5.12.0-mc26.3-fabric.jar) | [v5.12.0](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.12.0) | v5.12.0: Brand-new minigame LETTER WIPE (MC 26.3 port) — fresh random-seed Overworld + Nether + End every match, 3×3 chunk vertical letter sweeps, and automatic full world & progress deletion when empty |
 | **v5.11.3** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/1534cdb5/releases/finlandia-minigames-5.11.3-mc26.3-fabric.jar) | [v5.11.3](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.3) | v5.11.3: Vault Class Trees from active rotation (restores 15-game selector; code & assets preserved in repo) |
 | **v5.11.2** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/5da40a9f/releases/finlandia-minigames-5.11.2-mc26.3-fabric.jar) | [v5.11.2](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.2) | v5.11.2: Fix universal Class Trees kill tracking across Magic spells, Soul Wraiths, fire burns, falls, traps & void knock-offs + instant HUD kill counter sync |
@@ -142,6 +143,17 @@ Every single release from **`v1.0.0`** through **`v5.12.0`** (`126` versions tot
 ---
 
 ## Full Patch Notes (Newest → Oldest)
+
+### `v5.12.1` (2026-12-14)
+- **Direct JAR**: [finlandia-minigames-5.12.1-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/d40112d0/releases/finlandia-minigames-5.12.1-mc26.3-fabric.jar)
+- **GitHub Release**: https://github.com/landrcy/finlandia-minigames/releases/tag/v5.12.1
+
+#### What's New in `v5.12.1` — Letter Wipe Full Survival Mode Fix
+- **Fixed Block Breaking & Full Survival Mode in Letter Wipe**:
+  - Added `onBeforeBlockBreak`, `onUseBlock`, and `onAttackEntity` overrides to `LetterWipeGame` so players can freely mine, break, place, craft, and play full vanilla Survival in active Letter Wipe worlds (previously inherited `FinlandiaGame`'s default `onBeforeBlockBreak` returning `false`).
+  - Explicitly enforced `GameType.SURVIVAL` on world spawn and respawn, and wired `/ready` in `FinlandiaArcadeManager.toggleReady` for Letter Wipe.
+
+---
 
 ### `v5.12.0` (2026-12-14)
 - **Direct JAR**: [finlandia-minigames-5.12.0-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/6ca460b6/releases/finlandia-minigames-5.12.0-mc26.3-fabric.jar)
