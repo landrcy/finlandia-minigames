@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "Server + Client minigames hub overhaul for • finlandia • v5.9.5 (MC 26.3) — Gun Game on Timberbasin Hollow with 10 Custom 3D Weapons (SA-35 9mm, Desert Eagle .429, M16A2 Rifle, Barrett .50 BMG, Electromagnetic Railgun, Tactical Compound Bow, Honjo Katana, Energy Plasma Sword, Obsidian Greatsword & Gravity Hammer) + 16 Bespoke OGG Sounds + Visible Skinned 1st-Person Hands Holding Guns + Realistic Supersonic Bullet Tracers, Brass Casings & Block Impact Debris, ROUNDS FFA, Kit Evolution FFA, Makers Wars II, The Pit, Bed Wars, SkyWars, Pillars of Fortune, TNT Fall, and 13 Active Minigames.",
+  "description": "Server + Client minigames hub overhaul for • finlandia • v5.10.0 (MC 26.3) — NEW Swing (fluid dual-arm Spider-Man swinging with your actual skinned arms, smooth continuous Stilt Legs with V/C, plus 6 stackable body morphs: Stretch Punch/Grab, Giant Fists, Balloon Torso rubber bounce, Giraffe Neck roof-peek & Tiny 0.35x crawl mode) + NEW All-Games Testing Grounds (100m Gun Shooting Range, Swing Parkour Towers, Bed Wars Blast Pit, Combat Ring & All-Games Armory), Gun Game (10 randomized 3D weapons, physical bullets, LMB shoot / RMB ADS / R reload, 20 real SFX), ROUNDS FFA, Kit Evolution FFA, Makers Wars II, The Pit, Bed Wars, SkyWars, Pillars of Fortune, TNT Fall, and 15 Active Minigames.",
   "authors": [
     "landrcy"
   ],

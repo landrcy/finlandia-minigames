@@ -1,11 +1,32 @@
-# • finlandia • Minigames Mod (`v5.9.5`)
+# • finlandia • Minigames Mod (`v5.10.0`)
 
-A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **13 Active Minigames**, **Gun Game on Timberbasin Hollow (10 Custom 3D Weapons + 16 Bespoke `.ogg` Sounds + Visible Skinned 1st-Person Hands Holding Guns + Realistic Supersonic Bullet Tracers, Brass Shell Casings & Block Impact Debris!)**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas + 51 Fully Stackable Upgrades)**, **>50% Auto-Ready Across All Games**, **Stay-Open Non-Warping Map Selectors**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A universal **Server + Client Fabric 26.3** minigame hub overhaul featuring **15 Active Minigames**, **NEW Swing** (fluid dual-arm Spider-Man swinging using your actual skinned arms, smooth continuous Stilt Legs with `V`/`C`, and 6 stackable body-part morphs), **NEW All-Games Testing Grounds** (100m Gun Shooting Range, Swing Parkour Towers, Bed Wars Blast Pit, Combat Ring & 54-slot All-Games Armory), **Gun Game on Timberbasin Hollow (10 Randomized 3D Weapons + Physical 3D Bullets + True FPS LMB Shoot / RMB ADS / R Reload + 20 Real Studio SFX!)**, **Unlimited-Player ROUNDS FFA (24 Custom Arenas + 51 Fully Stackable Upgrades)**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.9.1` → **`5.9.5`**).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.8.20` → `5.9.0`).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.9.1` → `5.9.5`).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → **`5.10.0`**).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.0`
+- **NEW 14th Minigame — Swing (`/swing` or Game Selector Slot 38)**:
+  - **Dual-Arm Spider-Man Swinging (Slot 1 — Elastic Swing Hands)**: Hold **Left-Click** to shoot & stick your **actual skinned Left Arm** onto any building/beam up to 56 blocks away; hold **Right-Click** to shoot & stick your **actual skinned Right Arm**! Real tension-pendulum physics with **Space** = release & forward/upward launch and **Shift** = reel-in / dual-arm slingshot zip! Visible in 1st-person, `F5`, and multiplayer via [`SwingLimbWorldRenderer`](src/client/java/io/github/landrcy/finlandia/client/SwingLimbWorldRenderer.java)!
+  - **Smooth Continuous Stilt Legs (Hold `V` to grow / `C` to shrink — works anytime!)**: Fluidly stretches your actual skinned legs from `0.35×` stubby up to `6.5×` tall stilts while keeping feet planted on the ground, smoothly raising your camera eye height ([`SwingCameraMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/SwingCameraMixin.java)), boosting `STEP_HEIGHT` up to `2.65` blocks so you stride straight over walls/hurdles, and adding springy jumps!
+  - **6 Stackable Body-Part Morphs (all visible on your real player skin via [`SwingPlayerModelMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/SwingPlayerModelMixin.java) and stay active while swinging!)**:
+    1. **Tall Stilt Legs** (`V` / `C`)
+    2. **Stretch Punch & Grab** (Slot 2: LMB = 22b rubber knockback punch; RMB = 24b elastic yoink grab!)
+    3. **Giant Fists** (Slot 3: swollen heavy fists; LMB = wide-arc smash, RMB = ground-pound shockwave bounce or skyscraper wall-climb, Shift+Click = toggle!)
+    4. **Balloon Torso** (Slot 4: giant inflated rubber torso with low-gravity float + automatic rubber-ball bouncing off walls & floors!)
+    5. **Giraffe Neck & Big Head** (Slot 5: Hold RMB = smoothly extend skinned neck `+3.5` blocks up with elevated ceiling-safe camera to peek over roofs; LMB = Giant Headbutt lunge!)
+    6. **Tiny Shrink Mode** (Slot 6: toggle `0.35×` Mini-Steve via `Attributes.SCALE` to zip through 1-block vents!)
+    7. **Reset Body** (Slot 7: smoothly snap all morphs & stilts back to normal Steve)
+  - **Swing City Testing Plaza (`finlandia:swing`)**: Built with 6 tall skyscrapers (26–42 blocks), overhead steel swing beams, 2–5b stilt hurdles, 1-block Tiny-Mode crawl vents, Balloon Bounce alley, Giraffe Peek wall, zero fall damage, and player-shaped punching dummies!
+- **NEW 15th Slot — Game-Wide Testing Grounds (`/test` or Game Selector Slot 42)**:
+  - **5-Zone All-in-One Sandbox Complex (`finlandia:testing_grounds`)**:
+    - **North Wing — 100m Gun Game Shooting Range**: Force-loaded 10m / 25m / 45m / 70m / 95m player-shaped armored & unarmored Mannequin dummies, EMP cluster targets, and shatterable glass pane walls!
+    - **East Wing — Swing & Elastic Parkour Towers**: Full Swing mechanics enabled with 4 skyscrapers, swing beams, stilt hurdles, 1-block crawl vents, and bounce walls!
+    - **West Wing — Bed Wars & Explosives Blast Pit**: Editable test walls of Wool, Wood, End Stone, Electric Fence, Bramble Bricks, Aegis Blocks, mock bed bunker, and a void gap for Bridge Eggs & Void Totems!
+    - **South Wing — ROUNDS / The Pit / Melee Combat Ring**: Open sparring ring with pillars and respawning armored/unarmored dummies!
+  - **54-Slot `★ All-Games Armory` GUI (Slot 8 Nether Star)**: One-click grab of ALL 10 Gun Game weapons, full 7-slot Swing Elastic Kit, Bed Wars custom blocks & specials, TNT Fall explosives, Mace + Wind Charges, Netherite Armor, wing teleports, dummy spawner, and instant **Reset Arena / Glass / Dummies**!
 
 ## What's New in `v5.9.5`
 - **Fixed Pistol Size + Visible Skinned 1st-Person Player Hands Holding Every Gun ([`GunFirstPersonRendererMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/GunFirstPersonRendererMixin.java))**:

@@ -117,6 +117,12 @@ public final class FinlandiaArcadeManager {
             new io.github.landrcy.finlandia.kitevolution.KitEvolutionGame(sharedStates);
     private final io.github.landrcy.finlandia.gungame.GunGame gunGame =
             new io.github.landrcy.finlandia.gungame.GunGame(sharedStates);
+    private final io.github.landrcy.finlandia.swing.SwingEngine swingEngine =
+            new io.github.landrcy.finlandia.swing.SwingEngine();
+    private final io.github.landrcy.finlandia.swing.SwingGame swingGame =
+            new io.github.landrcy.finlandia.swing.SwingGame(sharedStates, swingEngine);
+    private final io.github.landrcy.finlandia.testing.TestingGroundsGame testingGroundsGame =
+            new io.github.landrcy.finlandia.testing.TestingGroundsGame(sharedStates, swingEngine);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -139,6 +145,8 @@ public final class FinlandiaArcadeManager {
         registerGame(roundsGame);
         registerGame(kitEvolutionGame);
         registerGame(gunGame);
+        registerGame(swingGame);
+        registerGame(testingGroundsGame);
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -191,6 +199,18 @@ public final class FinlandiaArcadeManager {
 
     public io.github.landrcy.finlandia.gungame.GunGame getGunGame() {
         return gunGame;
+    }
+
+    public io.github.landrcy.finlandia.swing.SwingEngine getSwingEngine() {
+        return swingEngine;
+    }
+
+    public io.github.landrcy.finlandia.swing.SwingGame getSwingGame() {
+        return swingGame;
+    }
+
+    public io.github.landrcy.finlandia.testing.TestingGroundsGame getTestingGroundsGame() {
+        return testingGroundsGame;
     }
 
     public boolean shouldAllowNaturalDayNight() {
@@ -288,6 +308,8 @@ public final class FinlandiaArcadeManager {
             case "round", "1v1", "duel", "roguelike", "cards" -> "rounds";
             case "ke", "evolve", "evolution", "kit_evolution", "baseplate", "evolveffa" -> "kitevolution";
             case "gg", "gun", "gun_game", "pistol", "pistolffa", "sa35" -> "gungame";
+            case "spiderman", "elastic", "stilts", "swingcity" -> "swing";
+            case "test", "testinggrounds", "testing_grounds", "range", "sandbox", "shootingrange", "armory" -> "testing";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));
@@ -1030,6 +1052,7 @@ public final class FinlandiaArcadeManager {
             game.forceStop(server);
         }
         bedWarsManager.shutdownAll();
+        swingEngine.clearAll(server);
         if (server != null && server.getPlayerList() != null) {
             for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
                 cancelLaunch(player);

@@ -16,7 +16,7 @@ class ArcadeRegistrationTest {
         FinlandiaArcadeManager arcade = new FinlandiaArcadeManager();
         Set<String> ids = arcade.getGameIds();
 
-        assertEquals(13, ids.size());
+        assertEquals(15, ids.size());
         assertTrue(ids.contains("bedwars"));
         assertTrue(ids.contains("makerswars"));
         assertTrue(ids.contains("pillars"));
@@ -30,6 +30,8 @@ class ArcadeRegistrationTest {
         assertTrue(ids.contains("rounds"));
         assertTrue(ids.contains("kitevolution"));
         assertTrue(ids.contains("gungame"));
+        assertTrue(ids.contains("swing"));
+        assertTrue(ids.contains("testing"));
 
         // Removed games must not be registered in active rotation
         assertFalse(ids.contains("islandfall"));
@@ -75,6 +77,12 @@ class ArcadeRegistrationTest {
         assertEquals("gungame", arcade.getGame("gun").orElseThrow().id());
         assertEquals("gungame", arcade.getGame("pistol").orElseThrow().id());
         assertEquals("gungame", arcade.getGame("sa35").orElseThrow().id());
+        assertEquals("swing", arcade.getGame("spiderman").orElseThrow().id());
+        assertEquals("swing", arcade.getGame("elastic").orElseThrow().id());
+        assertEquals("swing", arcade.getGame("stilts").orElseThrow().id());
+        assertEquals("testing", arcade.getGame("test").orElseThrow().id());
+        assertEquals("testing", arcade.getGame("range").orElseThrow().id());
+        assertEquals("testing", arcade.getGame("sandbox").orElseThrow().id());
     }
 
     @Test

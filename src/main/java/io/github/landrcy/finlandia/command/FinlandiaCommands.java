@@ -226,6 +226,22 @@ public final class FinlandiaCommands {
         var gunGame = arcade.getGunGame();
         dispatcher.register(buildGunGameTree("gungame", arcade, gunGame));
         dispatcher.register(buildGunGameTree("gg", arcade, gunGame));
+
+        // /swing, /test, /testing shortcuts
+        Command<CommandSourceStack> swingCmd = ctx -> {
+            ServerPlayer player = ctx.getSource().getPlayerOrException();
+            arcade.joinGame(player, "swing", ctx.getSource().getServer());
+            return Command.SINGLE_SUCCESS;
+        };
+        Command<CommandSourceStack> testCmd = ctx -> {
+            ServerPlayer player = ctx.getSource().getPlayerOrException();
+            arcade.joinGame(player, "testing", ctx.getSource().getServer());
+            return Command.SINGLE_SUCCESS;
+        };
+        dispatcher.register(Commands.literal("swing").executes(swingCmd));
+        dispatcher.register(Commands.literal("test").executes(testCmd));
+        dispatcher.register(Commands.literal("testing").executes(testCmd));
+
         dispatcher.register(Commands.literal("done")
                 .executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
@@ -251,6 +267,9 @@ public final class FinlandiaCommands {
                 }))
                 .then(Commands.literal("hub").executes(hubCmd))
                 .then(Commands.literal("survival").executes(survivalCmd))
+                .then(Commands.literal("swing").executes(swingCmd))
+                .then(Commands.literal("test").executes(testCmd))
+                .then(Commands.literal("testing").executes(testCmd))
                 .then(Commands.literal("menu").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     GameSelectorMenu.open(player, arcade);

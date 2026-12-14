@@ -44,8 +44,15 @@ public final class FinlandiaClientMod implements ClientModInitializer {
                 }
         );
 
-        // Wire true FPS gun controls (LMB shoot, RMB hold ADS, R reload) + 1st/3rd-person animations + 3D bullet renderer!
+        ClientPlayNetworking.registerGlobalReceiver(
+                io.github.landrcy.finlandia.network.SwingStateSyncPayload.TYPE,
+                (payload, context) -> context.client().execute(() ->
+                        SwingClientState.applySync(payload))
+        );
+
+        // Wire true FPS gun controls + Swing elastic limb controls + 3D bullet renderer!
         GunClientControls.register();
+        SwingClientControls.register();
         io.github.landrcy.finlandia.gungame.FinlandiaGunItem.registerClientAnimationHooks(
                 GunClientState::triggerLocalShot,
                 GunClientState::triggerLocalReload
@@ -53,6 +60,8 @@ public final class FinlandiaClientMod implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             GunClientControls.tick(mc);
             GunClientState.tick(mc);
+            SwingClientControls.tick(mc);
+            SwingClientState.tick(mc);
         });
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
                 io.github.landrcy.finlandia.gungame.FinlandiaEntities.BULLET,
@@ -63,6 +72,8 @@ public final class FinlandiaClientMod implements ClientModInitializer {
             ClientHudState.reset();
             RoundsScoreHudRenderer.reset();
             GunClientState.reset();
+            SwingClientState.reset();
+            SwingClientControls.releaseAllHolds();
             io.github.landrcy.finlandia.rounds.RoundsSpiderState.clearClient();
             client.execute(() -> RoundsCardScreen.closeIfOpen(client));
         });
@@ -86,5 +97,6 @@ public final class FinlandiaClientMod implements ClientModInitializer {
         );
 
         LevelRenderEvents.COLLECT_SUBMITS.register(NothingBlockClientRenderer::collect);
+        LevelRenderEvents.COLLECT_SUBMITS.register(SwingLimbWorldRenderer::collect);
     }
 }

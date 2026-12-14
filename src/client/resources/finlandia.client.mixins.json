@@ -9,7 +9,10 @@
     "GunPlayerPoseMixin",
     "GunSniperZoomMixin",
     "InvisiblePlayerArmorLayerMixin",
-    "InvisiblePlayerWingsLayerMixin"
+    "InvisiblePlayerWingsLayerMixin",
+    "SwingCameraMixin",
+    "SwingInputMixin",
+    "SwingPlayerModelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

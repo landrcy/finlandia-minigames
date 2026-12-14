@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.9.5");
+                .orElse("5.10.0");
     }
 
     public static Identifier id(String path) {
@@ -77,7 +77,7 @@ public final class FinlandiaMod implements ModInitializer {
         io.github.landrcy.finlandia.gungame.FinlandiaItems.register();
         io.github.landrcy.finlandia.gungame.FinlandiaEntities.register();
 
-        // 1. Register Server <-> Client Networking Payloads (HUD Sync, ROUNDS Card Picker, FPS Gun Controls)
+        // 1. Register Server <-> Client Networking Payloads (HUD Sync, ROUNDS Cards, FPS Guns, Swing Elastic Physics)
         PayloadTypeRegistry.clientboundPlay().register(ServerHudSyncPayload.TYPE, ServerHudSyncPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
                 io.github.landrcy.finlandia.network.RoundsCardOfferPayload.TYPE,
@@ -87,6 +87,10 @@ public final class FinlandiaMod implements ModInitializer {
                 io.github.landrcy.finlandia.network.RoundsScoreHudPayload.TYPE,
                 io.github.landrcy.finlandia.network.RoundsScoreHudPayload.CODEC
         );
+        PayloadTypeRegistry.clientboundPlay().register(
+                io.github.landrcy.finlandia.network.SwingStateSyncPayload.TYPE,
+                io.github.landrcy.finlandia.network.SwingStateSyncPayload.CODEC
+        );
         PayloadTypeRegistry.serverboundPlay().register(
                 io.github.landrcy.finlandia.network.RoundsCardPickPayload.TYPE,
                 io.github.landrcy.finlandia.network.RoundsCardPickPayload.CODEC
@@ -95,10 +99,19 @@ public final class FinlandiaMod implements ModInitializer {
                 io.github.landrcy.finlandia.network.GunActionPayload.TYPE,
                 io.github.landrcy.finlandia.network.GunActionPayload.CODEC
         );
+        PayloadTypeRegistry.serverboundPlay().register(
+                io.github.landrcy.finlandia.network.SwingActionPayload.TYPE,
+                io.github.landrcy.finlandia.network.SwingActionPayload.CODEC
+        );
         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(
                 io.github.landrcy.finlandia.network.RoundsCardPickPayload.TYPE,
                 (payload, context) -> context.server().execute(() ->
                         ARCADE.getRoundsGame().handleCardPick(context.player(), payload.cardIndex()))
+        );
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(
+                io.github.landrcy.finlandia.network.SwingActionPayload.TYPE,
+                (payload, context) -> context.server().execute(() ->
+                        ARCADE.getSwingEngine().handleAction(context.player(), payload))
         );
         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(
                 io.github.landrcy.finlandia.network.GunActionPayload.TYPE,

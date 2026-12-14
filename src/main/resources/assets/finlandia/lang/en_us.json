@@ -15,5 +15,7 @@
   "item.finlandia.greatsword": "Obsidian Greatsword",
   "item.finlandia.gravity_hammer": "Gravity Hammer",
   "entity.finlandia.bullet": "Bullet",
-  "key.finlandia.reload": "Reload Weapon (Gun Game)"
+  "key.finlandia.reload": "Reload Weapon (Gun Game)",
+  "key.finlandia.swing_grow_legs": "Grow Stilt Legs (Swing)",
+  "key.finlandia.swing_shrink_legs": "Shrink Stilt Legs (Swing)"
 }

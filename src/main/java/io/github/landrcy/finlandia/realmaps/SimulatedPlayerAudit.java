@@ -203,6 +203,8 @@ public final class SimulatedPlayerAudit {
         ROUNDS_JOIN,
         KIT_EVOLUTION_JOIN,
         GUN_GAME_JOIN,
+        SWING_JOIN,
+        TESTING_GROUNDS_JOIN,
         SURVIVAL_JOIN,
         RETURN_HUB,
         DONE
@@ -384,9 +386,11 @@ public final class SimulatedPlayerAudit {
                     boolean roundsRegistered = arcadeMgr.getGame("rounds").isPresent();
                     boolean kitEvoRegistered = arcadeMgr.getGame("kitevolution").isPresent();
                     boolean gunGameRegistered = arcadeMgr.getGame("gungame").isPresent();
-                    boolean thirteenGamesOk = arcadeMgr.getGames().size() == 13;
+                    boolean swingRegistered = arcadeMgr.getGame("swing").isPresent();
+                    boolean testingRegistered = arcadeMgr.getGame("testing").isPresent();
+                    boolean fifteenGamesOk = arcadeMgr.getGames().size() == 15;
                     FinlandiaMod.LOGGER.info(
-                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, tntFallLive={}, roundsLive={}, kitEvoLive={}, gunGameLive={}, totalGames={}, encodeErrs={}",
+                            "[VERIFY-SIM] HUB => dim={}, pos=({},{},{}), chunksSent={}, hubChunk={}, speedII={}, jumpBoostII={}, instabreakCured(bbs={})={}, clearWeather={}, arbalistLive={}, ffaLive={}, pitLive={}, advHuntLive={}, manhuntLive={}, tntFallLive={}, roundsLive={}, kitEvoLive={}, gunGameLive={}, swingLive={}, testingLive={}, totalGames={}, encodeErrs={}",
                             simPlayer.level().dimension().identifier(),
                             String.format("%.1f", simPlayer.getX()),
                             String.format("%.1f", simPlayer.getY()),
@@ -407,12 +411,15 @@ public final class SimulatedPlayerAudit {
                             roundsRegistered,
                             kitEvoRegistered,
                             gunGameRegistered,
+                            swingRegistered,
+                            testingRegistered,
                             arcadeMgr.getGames().size(),
                             conn.encodeErrors);
                     if (simPlayer.level() != vl || !hasSpeed || !hasJump || !bbsCured || !clearWeather
                             || !arbalistRegistered || !ffaRegistered || !pitRegistered
                             || !advHuntRegistered || !manhuntRegistered || !tntFallRegistered
-                            || !roundsRegistered || !kitEvoRegistered || !gunGameRegistered || !thirteenGamesOk
+                            || !roundsRegistered || !kitEvoRegistered || !gunGameRegistered
+                            || !swingRegistered || !testingRegistered || !fifteenGamesOk
                             || !conn.receivedChunks.contains(hubChunk) || conn.encodeErrors > 0) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] Hub check failed!");
                         failedChecks++;
@@ -4264,6 +4271,108 @@ public final class SimulatedPlayerAudit {
                     }
                     if (!arenaOk || !equippedOk || !rapidFireOk || !headshotKillOk || !reloadOk) {
                         FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] GUN GAME LIVE verification failed!");
+                        failedChecks++;
+                    }
+                    clickMenuSlot(server, "swing", 38);
+                    transition(Stage.SWING_JOIN);
+                }
+            }
+            case SWING_JOIN -> {
+                ServerLevel swLvl = FinlandiaWorlds.getDimensionLevel(server, FinlandiaWorlds.SWING_DIMENSION);
+                var swingGame = FinlandiaMod.getArcadeManager().getSwingGame();
+                var engine = FinlandiaMod.getArcadeManager().getSwingEngine();
+                ChunkPos sp = chunkOf(new BlockPos(0, io.github.landrcy.finlandia.swing.SwingArenaBuilder.ORIGIN_Y, 0));
+                if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("Swing City Test Plaza", swLvl, sp);
+                    int oy = io.github.landrcy.finlandia.swing.SwingArenaBuilder.ORIGIN_Y;
+                    boolean plazaOk = simPlayer.level() == swLvl
+                            && swingGame.isParticipant(simPlayer.getUUID())
+                            && engine.isEnabled(simPlayer.getUUID())
+                            && !swLvl.getBlockState(new BlockPos(0, oy + 18, 0)).isAir()
+                            && !swLvl.getBlockState(new BlockPos(20, oy + 40, -34)).isAir()
+                            && io.github.landrcy.finlandia.swing.SwingEngine.TOOL_ELASTIC_HANDS.equals(
+                                    io.github.landrcy.finlandia.swing.SwingEngine.getSwingToolId(simPlayer.getInventory().getItem(0)));
+
+                    // Test shooting Left Arm straight up at the central Y+18 overhead swing beam!
+                    simPlayer.setXRot(-90.0f);
+                    engine.handleAction(simPlayer, new io.github.landrcy.finlandia.network.SwingActionPayload(
+                            io.github.landrcy.finlandia.network.SwingActionPayload.LEFT_ARM_SHOOT, 1.0f));
+                    var st = engine.getState(simPlayer.getUUID());
+                    boolean leftAnchorOk = st != null && st.leftAnchored;
+
+                    // Test Space Launch release + Stilt Legs growth + Balloon Torso + Tiny Mode + Reset!
+                    engine.handleAction(simPlayer, new io.github.landrcy.finlandia.network.SwingActionPayload(
+                            io.github.landrcy.finlandia.network.SwingActionPayload.SWING_LAUNCH, 1.0f));
+                    boolean launchReleasedOk = st != null && !st.leftAnchored;
+
+                    for (int i = 0; i < 15; i++) {
+                        engine.handleAction(simPlayer, new io.github.landrcy.finlandia.network.SwingActionPayload(
+                                io.github.landrcy.finlandia.network.SwingActionPayload.LEG_DELTA, 0.25f));
+                        swingGame.tick(server);
+                    }
+                    double stepOnStilts = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT);
+                    boolean stiltsOk = st != null && st.legScale > 2.5f && stepOnStilts > 1.2;
+
+                    engine.handleAction(simPlayer, new io.github.landrcy.finlandia.network.SwingActionPayload(
+                            io.github.landrcy.finlandia.network.SwingActionPayload.TOGGLE_BALLOON, 1.0f));
+                    engine.handleAction(simPlayer, new io.github.landrcy.finlandia.network.SwingActionPayload(
+                            io.github.landrcy.finlandia.network.SwingActionPayload.TOGGLE_TINY, 1.0f));
+                    double tinyScale = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+                    double balloonGrav = simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.GRAVITY);
+                    boolean morphsOk = st != null && st.balloonOn && st.tinyOn
+                            && Math.abs(tinyScale - 0.35) < 0.02 && balloonGrav < 0.05;
+
+                    engine.handleAction(simPlayer, new io.github.landrcy.finlandia.network.SwingActionPayload(
+                            io.github.landrcy.finlandia.network.SwingActionPayload.RESET_BODY, 1.0f));
+                    boolean resetOk = st != null && !st.balloonOn && !st.tinyOn
+                            && Math.abs(simPlayer.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE) - 1.0) < 0.02;
+
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] SWING LIVE => plaza={}, leftArmAnchor={}, spaceLaunch={}, stilts(legScale={},step={})={}, morphs(tiny={},balloonGrav={})={}, reset={}",
+                            plazaOk, leftAnchorOk, launchReleasedOk,
+                            st != null ? String.format("%.2f", st.legScale) : "0",
+                            String.format("%.2f", stepOnStilts), stiltsOk,
+                            String.format("%.2f", tinyScale), String.format("%.3f", balloonGrav),
+                            morphsOk, resetOk);
+                    if (!plazaOk || !leftAnchorOk || !launchReleasedOk || !stiltsOk || !morphsOk || !resetOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] SWING LIVE verification failed!");
+                        failedChecks++;
+                    }
+                    clickMenuSlot(server, "testing", 42);
+                    transition(Stage.TESTING_GROUNDS_JOIN);
+                }
+            }
+            case TESTING_GROUNDS_JOIN -> {
+                ServerLevel tgLvl = FinlandiaWorlds.getDimensionLevel(server, FinlandiaWorlds.TESTING_GROUNDS_DIMENSION);
+                var tg = FinlandiaMod.getArcadeManager().getTestingGroundsGame();
+                var engine = FinlandiaMod.getArcadeManager().getSwingEngine();
+                ChunkPos sp = chunkOf(new BlockPos(0, io.github.landrcy.finlandia.testing.TestingGroundsArenaBuilder.ORIGIN_Y, 0));
+                if (stageTicks >= 5 && (conn.receivedChunks.contains(sp) || stageTicks >= 60)) {
+                    checkChunkDelivery("All-Games Testing Grounds", tgLvl, sp);
+                    int oy = io.github.landrcy.finlandia.testing.TestingGroundsArenaBuilder.ORIGIN_Y;
+                    boolean arenaOk = simPlayer.level() == tgLvl
+                            && tg.isParticipant(simPlayer.getUUID())
+                            && engine.isEnabled(simPlayer.getUUID())
+                            && !tgLvl.getBlockState(new BlockPos(0, oy, -108)).isAir()
+                            && tgLvl.getBlockState(new BlockPos(-9, oy + 2, -32)).is(Blocks.GLASS_PANE)
+                            && tgLvl.getBlockState(new BlockPos(-28, oy + 2, -2)).is(Blocks.END_STONE)
+                            && !tgLvl.getBlockState(new BlockPos(44, oy + 36, -22)).isAir();
+
+                    int dummyCount = tgLvl.getEntities(EntityTypes.MANNEQUIN, e -> e.isAlive()).size();
+                    boolean dummiesOk = dummyCount >= 8;
+                    boolean armoryStarOk = simPlayer.getInventory().getItem(7).is(Items.NETHER_STAR);
+
+                    // Verify Armory Menu opens and Arena Reset executes cleanly
+                    io.github.landrcy.finlandia.testing.TestingGroundsMenu.open(simPlayer, tg);
+                    boolean menuOpenedOk = simPlayer.containerMenu instanceof io.github.landrcy.finlandia.testing.TestingGroundsMenu;
+                    simPlayer.closeContainer();
+                    tg.resetArenaAndDummies(tgLvl);
+
+                    FinlandiaMod.LOGGER.info(
+                            "[VERIFY-SIM] TESTING GROUNDS LIVE => arena5Zones={}, dummies(count={})={}, armoryStar={}, armoryMenu={}, swingEnabled={}",
+                            arenaOk, dummyCount, dummiesOk, armoryStarOk, menuOpenedOk, engine.isEnabled(simPlayer.getUUID()));
+                    if (!arenaOk || !dummiesOk || !armoryStarOk || !menuOpenedOk) {
+                        FinlandiaMod.LOGGER.error("[VERIFY-FAIL] [VERIFY-SIM] TESTING GROUNDS LIVE verification failed!");
                         failedChecks++;
                     }
                     clickMenuSlot(server, "survival", 47);
