@@ -1053,14 +1053,25 @@ public final class RoundsGame implements FinlandiaGame {
                     .append(Component.literal(" joined ").withStyle(ChatFormatting.GRAY))
                     .append(Component.literal("ROUNDS").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
                     .append(Component.literal(" (" + participants.size() + " Players" + poolNote + ")").withStyle(ChatFormatting.YELLOW)));
+        } else if (state == State.FIGHTING) {
+            // Mid-match joiner spectates the arena live in SPECTATOR mode with fighter HP HUD
+            sharedStates.prepareClean(player, GameType.SPECTATOR);
+            Vec3 specPos = new Vec3(
+                    (builtArena.minX() + builtArena.maxX()) * 0.5,
+                    Math.min(builtArena.maxY() + 6.0, builtArena.origin().getY() + 30.0),
+                    (builtArena.minZ() + builtArena.maxZ()) * 0.5
+            );
+            teleport(player, level, specPos, 0.0f, 35.0f);
+            player.sendSystemMessage(Component.literal("👁 Match in progress! You are SPECTATING — fly around the map to watch (live fighter HP shown below).")
+                    .withStyle(ChatFormatting.AQUA));
         } else {
-            // Mid-match joiner watches from the elevated glass observation deck
+            // Drafting/Pause joiner waits inside the enclosed glass lobby (with parkour!)
             sharedStates.prepareClean(player, GameType.ADVENTURE);
             teleport(player, level, builtArena.lobbySpawn(), 0.0f, 35.0f);
             player.getInventory().setItem(4, HubItems.createGameMenuStar());
             player.getInventory().setItem(8, HubItems.createReturnHubBed());
             player.containerMenu.broadcastChanges();
-            player.sendSystemMessage(Component.literal("⚔ Match in progress! Spectating from the glass deck — use /rounds perks to inspect builds.")
+            player.sendSystemMessage(Component.literal("⚔ Match in progress! Try the Lobby Parkour while you wait — use /rounds perks to inspect builds.")
                     .withStyle(ChatFormatting.YELLOW));
         }
 
@@ -2715,7 +2726,12 @@ public final class RoundsGame implements FinlandiaGame {
                     Component.literal("2× Size • 2× Damage • 3× Wind-up")
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
             )));
-            applyGiantSwordAttackSpeed(sword, stats.giantSwordStacks());
+        }
+        int giantPerkStacks = stacksOf(d, RoundsPerk.GIANT);
+        if (stats.giantSwordStacks() > 0 || giantPerkStacks > 0) {
+            double totalCooldownMult = Math.pow(3.0, Math.max(0, stats.giantSwordStacks()))
+                    * Math.pow(5.0, Math.max(0, giantPerkStacks));
+            applyWeaponAttackCooldownMultiplier(sword, totalCooldownMult, Math.max(0.16, 4.0 * stats.attackSpeedMultiplier()));
         }
         player.getInventory().setItem(0, sword);
 
@@ -2975,7 +2991,8 @@ public final class RoundsGame implements FinlandiaGame {
 
         // 10. Apply multiplicative & flat attributes (including FIXED Attributes.SCALE!)
         setAttr(player, Attributes.MAX_HEALTH, stats.effectiveMaxHealth());
-        setAttr(player, Attributes.ATTACK_SPEED, Math.max(1.2, Math.min(16.0, 4.0 * stats.attackSpeedMultiplier())));
+        double playerBaseAtkSpeed = Math.max(0.16, Math.min(16.0, 4.0 * stats.attackSpeedMultiplier()));
+        setAttr(player, Attributes.ATTACK_SPEED, playerBaseAtkSpeed);
         double baseMoveSpeed = stats.noMovement()
                 ? 0.0
                 : Math.max(0.04, Math.min(0.32, 0.10000000149011612 * stats.moveSpeedMultiplier()));
@@ -3007,13 +3024,13 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     /**
-     * Adjusts the <b>Giant Sword</b> item's {@link Attributes#ATTACK_SPEED} modifier so its full
-     * attack wind-up is exactly {@code 3×} longer per stack (vanilla sword 1.6 hits/s → 0.533 hits/s,
-     * i.e. 1.875s wind-up vs 0.625s!), displayed natively on the crosshair cooldown bar!
+     * Adjusts a melee weapon's {@link Attributes#ATTACK_SPEED} modifier so its full attack cooldown
+     * is slowed by {@code cooldownMult} (e.g. {@code 3×} for Giant Sword, {@code 5×} for Giant, or
+     * {@code 15×} when stacked!), accurately displayed on the vanilla crosshair swing bar!
      */
-    private static void applyGiantSwordAttackSpeed(ItemStack sword, int stacks) {
-        double targetSpeed = 1.6 / Math.pow(3.0, Math.max(1, stacks));
-        double newModifierAmount = Math.max(-3.9, targetSpeed - 4.0);
+    private static void applyWeaponAttackCooldownMultiplier(ItemStack sword, double cooldownMult, double playerBaseAttackSpeed) {
+        double targetSpeed = Math.max(0.10, 1.6 / Math.max(1.0, cooldownMult));
+        double newModifierAmount = targetSpeed - playerBaseAttackSpeed;
         ItemAttributeModifiers existing = sword.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
         ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder();
         for (var entry : existing.modifiers()) {
@@ -3570,10 +3587,16 @@ public final class RoundsGame implements FinlandiaGame {
             victim.getAbilities().mayfly = false;
             victim.getAbilities().flying = false;
             victim.onUpdateAbilities();
-            victim.setGameMode(GameType.ADVENTURE);
+            victim.setGameMode(GameType.SPECTATOR);
             resyncExperience(victim);
             if (builtArena != null) {
-                teleport(victim, level, builtArena.lobbySpawn(), 0.0f, 35.0f);
+                double sx = deathPos != null ? Math.max(builtArena.minX(), Math.min(builtArena.maxX(), deathPos.x)) : (builtArena.minX() + builtArena.maxX()) * 0.5;
+                double sz = deathPos != null ? Math.max(builtArena.minZ(), Math.min(builtArena.maxZ(), deathPos.z)) : (builtArena.minZ() + builtArena.maxZ()) * 0.5;
+                double sy = deathPos != null ? Math.max(builtArena.voidDeathY() + 10.0, Math.min(builtArena.maxY() + 12.0, deathPos.y + 3.5)) : builtArena.origin().getY() + 26.0;
+                teleport(victim, level, new Vec3(sx, sy, sz), victim.getYRot(), 30.0f);
+                SoundHelper.sendActionBar(victim,
+                        Component.literal("👁 SPECTATING — Fly around the arena! Live fighter HP shown below.")
+                                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             }
         }
 
@@ -4431,17 +4454,26 @@ public final class RoundsGame implements FinlandiaGame {
                         teleport(sp, level, builtArena.lobbySpawn(), 0.0f, 30.0f);
                     }
                 }
+                tickLobbyParkour(server, level);
             }
-            case DRAFTING -> tickDrafting(server, level);
+            case DRAFTING -> {
+                tickDrafting(server, level);
+                tickLobbyParkour(server, level);
+            }
             case POINT_COUNTDOWN -> tickPointCountdown(server, level);
-            case FIGHTING -> tickFighting(server, level);
+            case FIGHTING -> {
+                tickFighting(server, level);
+                tickSpectatorsAndHealthHud(server, level);
+            }
             case POINT_PAUSE -> {
+                tickLobbyParkour(server, level);
                 phaseTicksRemaining--;
                 if (phaseTicksRemaining <= 0) {
                     beginPointCountdown(server);
                 }
             }
             case ROUND_PAUSE -> {
+                tickLobbyParkour(server, level);
                 phaseTicksRemaining--;
                 if (phaseTicksRemaining > 0 && phaseTicksRemaining % 20 == 0) {
                     updateBossBar(server);
@@ -5330,6 +5362,97 @@ public final class RoundsGame implements FinlandiaGame {
     private void playToAll(MinecraftServer server, net.minecraft.sounds.SoundEvent sound, float vol, float pitch) {
         for (ServerPlayer sp : getOnlineParticipants(server)) {
             SoundHelper.play(sp, sound, vol, pitch);
+        }
+    }
+
+    private final Map<UUID, Long> parkourFinishCooldown = new HashMap<>();
+
+    /**
+     * Keeps eliminated/mid-match spectators cleanly within the arena airspace during combat
+     * AND streams a live color-coded Action Bar displaying every surviving fighter's exact hearts!
+     */
+    private void tickSpectatorsAndHealthHud(MinecraftServer server, ServerLevel level) {
+        if (builtArena == null || state != State.FIGHTING) return;
+
+        // Build live surviving fighters' health summary once every 5 ticks
+        Component healthHud = null;
+        if (tickCount % 5L == 0L) {
+            net.minecraft.network.chat.MutableComponent bar = Component.literal("👁 ")
+                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
+            int shown = 0;
+            for (DuelistState d : getAliveDuelists()) {
+                ServerPlayer aliveSp = server.getPlayerList().getPlayer(d.uuid);
+                if (aliveSp == null || aliveSp.hasDisconnected() || !aliveSp.isAlive()) continue;
+                if (shown > 0) {
+                    bar.append(Component.literal("  •  ").withStyle(ChatFormatting.DARK_GRAY));
+                }
+                float hp = aliveSp.getHealth();
+                float maxHp = Math.max(1.0f, aliveSp.getMaxHealth());
+                float ratio = hp / maxHp;
+                ChatFormatting hpCol = ratio > 0.6f ? ChatFormatting.GREEN : (ratio > 0.3f ? ChatFormatting.YELLOW : ChatFormatting.RED);
+                bar.append(Component.literal(d.name + " ").withStyle(fighterColor(d.side), ChatFormatting.BOLD))
+                        .append(Component.literal(String.format("❤%.1f/%.0f", hp / 2.0f, maxHp / 2.0f)).withStyle(hpCol, ChatFormatting.BOLD));
+                shown++;
+                if (shown >= 5) break;
+            }
+            if (shown > 0) {
+                healthHud = bar;
+            }
+        }
+
+        double minX = builtArena.minX() - 12.0;
+        double maxX = builtArena.maxX() + 12.0;
+        double minZ = builtArena.minZ() - 12.0;
+        double maxZ = builtArena.maxZ() + 12.0;
+        double minY = builtArena.voidDeathY() + 4.0;
+        double maxY = builtArena.maxY() + 28.0;
+
+        for (ServerPlayer sp : getOnlineParticipants(server)) {
+            DuelistState d = getDuelist(sp.getUUID());
+            boolean isSpectating = (d == null || d.eliminatedThisPoint || sp.gameMode() == GameType.SPECTATOR);
+            if (!isSpectating) continue;
+
+            if (sp.gameMode() != GameType.SPECTATOR) {
+                sp.setGameMode(GameType.SPECTATOR);
+            }
+            if (sp.getX() < minX || sp.getX() > maxX || sp.getZ() < minZ || sp.getZ() > maxZ
+                    || sp.getY() < minY || sp.getY() > maxY) {
+                double cx = Math.max(minX + 2.0, Math.min(maxX - 2.0, sp.getX()));
+                double cz = Math.max(minZ + 2.0, Math.min(maxZ - 2.0, sp.getZ()));
+                double cy = Math.max(minY + 2.0, Math.min(maxY - 2.0, sp.getY()));
+                teleport(sp, level, new Vec3(cx, cy, cz), sp.getYRot(), sp.getXRot());
+            }
+            if (healthHud != null) {
+                SoundHelper.sendActionBar(sp, healthHud);
+            }
+        }
+    }
+
+    /**
+     * Celebrates when a player waiting inside the enclosed ROUNDS glass lobby completes
+     * the built-in 10-jump spiraling Lobby Parkour Course and lands on the Golden Finish Pad!
+     */
+    private void tickLobbyParkour(MinecraftServer server, ServerLevel level) {
+        if (builtArena == null || tickCount % 4L != 0L) return;
+        int ox = builtArena.origin().getX();
+        int ly = builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y;
+        int oz = builtArena.origin().getZ();
+        double finX = ox + 4.5;
+        double finY = ly + 6.0;
+        double finZ = oz + 2.5;
+
+        for (ServerPlayer sp : getOnlineParticipants(server)) {
+            if (sp.level() != level || sp.gameMode() == GameType.SPECTATOR) continue;
+            if (Math.abs(sp.getX() - finX) <= 1.3 && Math.abs(sp.getZ() - finZ) <= 1.3 && Math.abs(sp.getY() - finY) <= 0.85) {
+                long last = parkourFinishCooldown.getOrDefault(sp.getUUID(), -200L);
+                if (tickCount - last >= 100L) {
+                    parkourFinishCooldown.put(sp.getUUID(), tickCount);
+                    level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, sp.getX(), sp.getY() + 0.8, sp.getZ(), 24, 0.4, 0.5, 0.4, 0.3);
+                    SoundHelper.play(sp, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
+                    SoundHelper.sendActionBar(sp,
+                            Component.literal("★ LOBBY PARKOUR COMPLETE! ★").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                }
+            }
         }
     }
 

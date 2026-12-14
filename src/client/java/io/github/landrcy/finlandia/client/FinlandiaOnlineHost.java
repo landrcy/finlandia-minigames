@@ -13,6 +13,7 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,12 +28,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Essential-style singleplayer online hosting controller powered by the bundled {@code e4mc}
- * QUIC relay (MIT licensed, by vgskye) + MC 26.3's native {@link IntegratedServer} LAN publishing.
- * <p>
- * Allows any singleplayer host to click <b>✦ Host Online</b> in the Pause Menu (or run {@code /host})
- * to open their world to friends across the internet with a 1-click copyable {@code *.e4mc.link}
- * address, live player list with OP/Kick controls, Friends Whitelist invites, and instant Stop Hosting.
+ * Essential-style singleplayer online hosting controller with dual-relay reliability:
+ * <ol>
+ *   <li><b>Primary Relay ({@code e4mc} QUIC)</b>: Captured instantaneously via
+ *       {@link io.github.landrcy.finlandia.client.mixin.OnlineHostChatCaptureMixin} directly on
+ *       {@code ChatComponent.addClientSystemMessage} (which bypasses Fabric's server message event!).</li>
+ *   <li><b>Automatic Pure-TCP Fallback ({@link BoreTcpTunnel} → {@code bore.pub:7835})</b>:
+ *       Automatically engages if UDP/QUIC is blocked by a firewall/router or {@code e4mc} fails
+ *       to assign a domain within 7 seconds — or manually via the <b>Switch to TCP Relay</b> button!</li>
+ * </ol>
  */
 public final class FinlandiaOnlineHost {
 
@@ -46,23 +50,28 @@ public final class FinlandiaOnlineHost {
     public record GuestInfo(String name, boolean isHost, boolean isOp) {}
 
     private static final Pattern E4MC_DOMAIN_PATTERN = Pattern.compile("([a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)*\\.e4mc\\.link)");
+    private static final long E4MC_FALLBACK_TIMEOUT_MS = 7000L;
 
     private static volatile String publicDomain = "";
+    private static volatile String activeRelayName = "";
     private static volatile String lastError = "";
     private static volatile boolean hideAddress = false;
     private static volatile int localPort = -1;
     private static volatile long copiedAtMs = 0L;
+    private static volatile long hostingStartedAtMs = 0L;
+    private static volatile boolean fallbackAttempted = false;
+    private static volatile BoreTcpTunnel tcpTunnel = null;
 
     private FinlandiaOnlineHost() {}
 
     public static void register() {
-        // 1. Capture live *.e4mc.link domain & relay status messages cleanly via Fabric Message API
+        // 1. Capture any server-dispatched e4mc messages (complementing OnlineHostChatCaptureMixin!)
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (overlay || message == null) return;
-            inspectIncomingMessage(message);
+            onChatComponentMessage(message);
         });
 
-        // 2. Add Essential-style "✦ Host Online" / "● Live Online" + "📋 Copy IP" buttons to Pause Screen
+        // 2. Add Essential-style "✦ Host Online" / "● Live Online" + "Copy Join IP" buttons to Pause Screen
         ScreenEvents.AFTER_INIT.register((mc, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof PauseScreen) || !mc.hasSingleplayerServer()) {
                 return;
@@ -75,7 +84,7 @@ public final class FinlandiaOnlineHost {
                 case OFFLINE -> Component.literal("✦ Host Online").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
             };
 
-            int btnW = 114;
+            int btnW = 116;
             int btnX = Math.max(6, scaledWidth - btnW - 8);
             int btnY = 8;
 
@@ -113,57 +122,88 @@ public final class FinlandiaOnlineHost {
     }
 
     public static void reset() {
+        stopTcpTunnel();
         publicDomain = "";
+        activeRelayName = "";
         lastError = "";
         localPort = -1;
         copiedAtMs = 0L;
+        hostingStartedAtMs = 0L;
+        fallbackAttempted = false;
     }
 
     public static void tick(Minecraft mc) {
         if (mc == null || !mc.hasSingleplayerServer()) {
-            if (!publicDomain.isBlank() || localPort != -1) {
+            if (!publicDomain.isBlank() || localPort != -1 || tcpTunnel != null) {
                 reset();
             }
             return;
         }
         IntegratedServer server = mc.getSingleplayerServer();
         if (server != null && !server.isPublished()) {
-            if (!publicDomain.isBlank()) {
-                publicDomain = "";
+            if (!publicDomain.isBlank() || tcpTunnel != null) {
+                reset();
             }
-            localPort = -1;
+            return;
+        }
+
+        // Auto-fallback to Pure-TCP relay if e4mc QUIC failed or timed out after 7 seconds!
+        if (server != null && server.isPublished() && publicDomain.isBlank() && !fallbackAttempted) {
+            String e4State = readE4mcSessionState();
+            boolean timedOut = hostingStartedAtMs > 0L
+                    && (System.currentTimeMillis() - hostingStartedAtMs) >= E4MC_FALLBACK_TIMEOUT_MS;
+            if ("UNHEALTHY".equals(e4State) || timedOut) {
+                fallbackAttempted = true;
+                int port = server.getPort();
+                if (port > 0) {
+                    FinlandiaMod.LOGGER.info("[Finlandia Online Host] e4mc state={}, falling back to pure-TCP relay (bore.pub) on local port {}", e4State, port);
+                    startTcpFallback(mc, port);
+                }
+            }
         }
     }
 
-    private static void inspectIncomingMessage(Component root) {
-        // Check translation keys emitted by e4mc
+    /**
+     * Called directly from {@link io.github.landrcy.finlandia.client.mixin.OnlineHostChatCaptureMixin}
+     * on {@code ChatComponent.addClientSystemMessage} so e4mc's domain message is ALWAYS captured!
+     */
+    public static void onChatComponentMessage(Component root) {
+        if (root == null) return;
         if (root.getContents() instanceof TranslatableContents tc) {
             String key = tc.getKey();
             if ("text.e4mc_minecraft.domainAssigned".equals(key)) {
                 String extracted = extractCopyClipboardOrDomain(root);
                 if (!extracted.isBlank()) {
                     publicDomain = extracted;
+                    activeRelayName = "e4mc Global Relay";
                     lastError = "";
+                    stopTcpTunnel();
                     FinlandiaMod.LOGGER.info("[Finlandia Online Host] Captured live e4mc domain: {}", extracted);
                 }
                 return;
             }
             if ("text.e4mc_minecraft.closeServer".equals(key)) {
-                publicDomain = "";
-                lastError = "";
+                if (tcpTunnel == null || !tcpTunnel.isRunning()) {
+                    publicDomain = "";
+                    activeRelayName = "";
+                    lastError = "";
+                }
                 return;
             }
             if ("text.e4mc_minecraft.error".equals(key)) {
-                lastError = "Relay connection failed — check your internet or firewall.";
+                if (publicDomain.isBlank()) {
+                    lastError = "e4mc QUIC relay blocked/failed — switching to TCP relay...";
+                }
                 return;
             }
         }
 
-        // Fallback: scan component tree for any CopyToClipboard or *.e4mc.link string
         String extracted = extractCopyClipboardOrDomain(root);
         if (!extracted.isBlank() && extracted.endsWith(".e4mc.link")) {
             publicDomain = extracted;
+            activeRelayName = "e4mc Global Relay";
             lastError = "";
+            stopTcpTunnel();
         }
     }
 
@@ -208,20 +248,23 @@ public final class FinlandiaOnlineHost {
         if (server == null || !server.isPublished()) {
             return Status.OFFLINE;
         }
-        String e4mcState = readE4mcSessionState();
-        if ("UNHEALTHY".equals(e4mcState)) {
-            return Status.ERROR;
+        if (!publicDomain.isBlank()) {
+            return Status.LIVE;
         }
-        if ("STARTED".equals(e4mcState) || !publicDomain.isBlank()) {
+        if (tcpTunnel != null && tcpTunnel.isRunning()) {
+            return Status.CONNECTING;
+        }
+        String e4mcState = readE4mcSessionState();
+        if ("STARTED".equals(e4mcState)) {
             return Status.LIVE;
         }
         if ("STARTING".equals(e4mcState)) {
             return Status.CONNECTING;
         }
-        if ("STOPPED".equals(e4mcState) || "STOPPING".equals(e4mcState)) {
-            return Status.OFFLINE;
+        if ("UNHEALTHY".equals(e4mcState) && fallbackAttempted) {
+            return Status.ERROR;
         }
-        if (!lastError.isBlank()) {
+        if (!lastError.isBlank() && fallbackAttempted) {
             return Status.ERROR;
         }
         return Status.CONNECTING;
@@ -229,6 +272,10 @@ public final class FinlandiaOnlineHost {
 
     public static String getPublicDomain() {
         return publicDomain;
+    }
+
+    public static String getActiveRelayName() {
+        return activeRelayName;
     }
 
     public static String getDisplayDomain() {
@@ -257,11 +304,14 @@ public final class FinlandiaOnlineHost {
     }
 
     public static String getLastError() {
+        if (!lastError.isBlank()) {
+            return lastError;
+        }
         String e4mcFail = readE4mcFailureCause();
         if (!e4mcFail.isBlank()) {
             return e4mcFail;
         }
-        return lastError;
+        return "";
     }
 
     public static boolean recentlyCopied() {
@@ -276,8 +326,8 @@ public final class FinlandiaOnlineHost {
     }
 
     /**
-     * Publishes the singleplayer IntegratedServer to LAN, which automatically triggers the bundled
-     * {@code e4mc} QUIC relay tunnel and assigns a public {@code *.e4mc.link} domain.
+     * Publishes the singleplayer IntegratedServer to LAN (triggering bundled {@code e4mc}),
+     * with automatic pure-TCP ({@code bore.pub}) fallback if UDP/QUIC is blocked!
      */
     public static boolean startOnlineWorld(
             Minecraft mc,
@@ -290,8 +340,18 @@ public final class FinlandiaOnlineHost {
         IntegratedServer server = mc.getSingleplayerServer();
         if (server == null) return false;
 
+        // Cleanly unpublish first if already open so retries never fail!
+        stopTcpTunnel();
+        if (server.isPublished()) {
+            stopE4mcSessionReflectively();
+            server.unpublishServer();
+        }
+
         lastError = "";
         publicDomain = "";
+        activeRelayName = "";
+        fallbackAttempted = false;
+        hostingStartedAtMs = System.currentTimeMillis();
 
         int port = HttpUtil.getAvailablePort();
         localPort = port;
@@ -304,41 +364,101 @@ public final class FinlandiaOnlineHost {
 
         boolean ok = server.publishServer(MinecraftServer.MultiplayerScope.LAN, allowCheats, port);
         if (!ok) {
-            lastError = "Could not open local server port " + port + ".";
+            lastError = "Could not bind local server port " + port + ".";
             return false;
         }
 
-        // Apply whitelist preference on the integrated server thread
-        final String hostName = mc.player != null ? mc.player.getGameProfile().name() : "";
-        server.execute(() -> {
-            if (whitelistOnly && !hostName.isBlank()) {
-                runServerCommand(server, "whitelist add " + hostName);
-            }
-            runServerCommand(server, whitelistOnly ? "whitelist on" : "whitelist off");
-        });
+        try {
+            mc.getPlayerSocialManager().getPresenceHandler().tryUpdatePresence();
+        } catch (Throwable ignored) {
+        }
+
+        if (whitelistOnly) {
+            final String hostName = mc.player != null ? mc.player.getGameProfile().name() : "";
+            server.execute(() -> {
+                if (!hostName.isBlank()) {
+                    runServerCommand(server, "whitelist add " + hostName);
+                }
+                runServerCommand(server, "whitelist on");
+            });
+        }
 
         if (mc.player != null) {
             mc.player.sendSystemMessage(Component.literal("✦ [Finlandia Online] ")
                     .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
-                    .append(Component.literal("Starting online world tunnel... Your shareable link will appear in ~2 seconds!")
+                    .append(Component.literal("Opening world online on LAN :" + port + "... Waiting for public join address!")
                             .withStyle(ChatFormatting.GRAY)));
         }
         return true;
     }
 
     /**
-     * Cleanly closes the online tunnel and unpublishes the LAN world without leaving Singleplayer.
+     * Manually or automatically switches to the pure-Java TCP relay ({@code bore.pub:7835}),
+     * which works even on networks/firewalls that block UDP/QUIC!
+     */
+    public static void switchToTcpRelay(Minecraft mc) {
+        if (mc == null || !mc.hasSingleplayerServer()) return;
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || !server.isPublished()) return;
+        int port = server.getPort();
+        if (port <= 0) return;
+        fallbackAttempted = true;
+        publicDomain = "";
+        activeRelayName = "";
+        lastError = "";
+        startTcpFallback(mc, port);
+    }
+
+    private static void startTcpFallback(Minecraft mc, int port) {
+        stopTcpTunnel();
+        BoreTcpTunnel tunnel = new BoreTcpTunnel(
+                port,
+                addr -> mc.execute(() -> {
+                    publicDomain = addr;
+                    activeRelayName = "bore.pub TCP Relay";
+                    lastError = "";
+                    if (mc.player != null) {
+                        Component copyChip = Component.literal("[" + addr + "]")
+                                .withStyle(s -> s.withColor(ChatFormatting.GREEN)
+                                        .withBold(true)
+                                        .withClickEvent(new ClickEvent.CopyToClipboard(addr))
+                                        .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to copy join address!"))));
+                        mc.player.sendSystemMessage(Component.literal("✦ [Finlandia Online] ")
+                                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                                .append(Component.literal("TCP Relay LIVE! Friends join: ").withStyle(ChatFormatting.WHITE))
+                                .append(copyChip));
+                    }
+                }),
+                err -> mc.execute(() -> {
+                    if (publicDomain.isBlank()) {
+                        lastError = err;
+                    }
+                })
+        );
+        tcpTunnel = tunnel;
+        tunnel.startAsync();
+    }
+
+    private static void stopTcpTunnel() {
+        BoreTcpTunnel t = tcpTunnel;
+        tcpTunnel = null;
+        if (t != null) {
+            t.stop();
+        }
+    }
+
+    /**
+     * Cleanly closes all active relays and unpublishes the LAN world without leaving Singleplayer.
      */
     public static void stopOnlineWorld(Minecraft mc) {
         if (mc == null || !mc.hasSingleplayerServer()) return;
         IntegratedServer server = mc.getSingleplayerServer();
+        stopTcpTunnel();
         stopE4mcSessionReflectively();
         if (server != null && server.isPublished()) {
             server.unpublishServer();
         }
-        publicDomain = "";
-        lastError = "";
-        localPort = -1;
+        reset();
         if (mc.player != null) {
             mc.player.sendSystemMessage(Component.literal("✦ [Finlandia Online] ")
                     .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)

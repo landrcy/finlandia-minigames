@@ -142,17 +142,17 @@ public final class FinlandiaHostWorldScreen extends Screen {
             // LIVE / CONNECTING / ERROR view
             int domainBtnY = 92;
             boolean hasDomain = !FinlandiaOnlineHost.getPublicDomain().isBlank();
-            int copyW = panelW - 96;
+            int copyW = panelW - 156;
 
             Button copyBtn = Button.builder(
                     hasDomain
                             ? (FinlandiaOnlineHost.recentlyCopied()
-                                ? Component.literal("✓ Copied Join Address!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
+                                ? Component.literal("✓ Copied!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
                                 : Component.literal("Copy Join Address").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
-                            : Component.literal("Waiting for public address...").withStyle(ChatFormatting.GRAY),
+                            : Component.literal("Waiting for address...").withStyle(ChatFormatting.GRAY),
                     b -> {
                         if (FinlandiaOnlineHost.copyJoinAddress(mc)) {
-                            b.setMessage(Component.literal("✓ Copied Join Address!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+                            b.setMessage(Component.literal("✓ Copied!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
                         }
                     })
                     .bounds(leftX + 10, domainBtnY, copyW, 20)
@@ -161,12 +161,21 @@ public final class FinlandiaHostWorldScreen extends Screen {
             this.addRenderableWidget(copyBtn);
 
             this.addRenderableWidget(Button.builder(
-                    Component.literal(FinlandiaOnlineHost.isHideAddress() ? "Show IP" : "Hide IP").withStyle(ChatFormatting.AQUA),
+                    Component.literal(FinlandiaOnlineHost.isHideAddress() ? "Show" : "Hide").withStyle(ChatFormatting.AQUA),
                     b -> {
                         FinlandiaOnlineHost.toggleHideAddress();
                         rebuildControls();
                     })
-                    .bounds(leftX + 14 + copyW, domainBtnY, 72, 20)
+                    .bounds(leftX + 14 + copyW, domainBtnY, 46, 20)
+                    .build());
+
+            this.addRenderableWidget(Button.builder(
+                    Component.literal("TCP Relay").withStyle(ChatFormatting.YELLOW),
+                    b -> {
+                        FinlandiaOnlineHost.switchToTcpRelay(mc);
+                        rebuildControls();
+                    })
+                    .bounds(leftX + 64 + copyW, domainBtnY, 82, 20)
                     .build());
 
             // Row 2: Live World Settings + Stop Hosting

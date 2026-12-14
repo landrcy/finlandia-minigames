@@ -887,32 +887,91 @@ public final class RoundsArenaBuilder {
     }
 
     private static void buildGlassSpectatorDeck(ServerLevel level, int ox, int ly, int oz) {
-        int lobHalfX = 6;
-        int lobHalfZ = 4;
+        int lobHalfX = 7;
+        int lobHalfZ = 5;
+        int roofY = ly + 7;
         BlockState rimBlock = Blocks.SMOOTH_STONE.defaultBlockState();
         BlockState glassFloor = Blocks.STAINED_GLASS.white().defaultBlockState();
-        BlockState glassWall = Blocks.STAINED_GLASS_PANE.lightGray().defaultBlockState();
+        BlockState glassWall = Blocks.STAINED_GLASS.lightGray().defaultBlockState();
+        BlockState glassRoof = Blocks.STAINED_GLASS.cyan().defaultBlockState();
         BlockState stoneBricks = Blocks.STONE_BRICKS.defaultBlockState();
         BlockState seaLantern = Blocks.SEA_LANTERN.defaultBlockState();
-        BlockState smoothSlab = Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
 
+        // 1. 100% Enclosed Glass Lobby & Viewing Box (7-block walls + glass skylight roof so nobody can ever jump out!)
         for (int x = ox - lobHalfX; x <= ox + lobHalfX; x++) {
             for (int z = oz - lobHalfZ; z <= oz + lobHalfZ; z++) {
                 boolean rim = (x == ox - lobHalfX || x == ox + lobHalfX || z == oz - lobHalfZ || z == oz + lobHalfZ);
                 boolean corner = (x == ox - lobHalfX || x == ox + lobHalfX) && (z == oz - lobHalfZ || z == oz + lobHalfZ);
                 GalleryVoxelKit.setState(level, x, ly, z, rim ? rimBlock : glassFloor);
-                if (rim) {
-                    if (corner) {
-                        GalleryVoxelKit.setState(level, x, ly + 1, z, stoneBricks);
-                        GalleryVoxelKit.setState(level, x, ly + 2, z, seaLantern);
-                        GalleryVoxelKit.setState(level, x, ly + 3, z, smoothSlab);
+                for (int y = ly + 1; y < roofY; y++) {
+                    if (rim) {
+                        if (corner) {
+                            GalleryVoxelKit.setState(level, x, y, z, (y == ly + 2 || y == ly + 5) ? seaLantern : stoneBricks);
+                        } else {
+                            GalleryVoxelKit.setState(level, x, y, z, glassWall);
+                        }
                     } else {
-                        GalleryVoxelKit.setState(level, x, ly + 1, z, glassWall);
-                        GalleryVoxelKit.setState(level, x, ly + 2, z, glassWall);
+                        GalleryVoxelKit.setState(level, x, y, z, Blocks.AIR.defaultBlockState());
                     }
                 }
+                GalleryVoxelKit.setState(level, x, roofY, z, rim ? rimBlock : glassRoof);
             }
         }
+
+        // 2. Built-in 10-Jump Spiraling Lobby Parkour Course (Emerald Start -> Golden Finish Beacon at ox+4, ly+5, oz+3!)
+        GalleryVoxelKit.setState(level, ox - 5, ly, oz - 3, Blocks.EMERALD_BLOCK.defaultBlockState());
+        BlockState[] pads = {
+                Blocks.CONCRETE.lime().defaultBlockState(),
+                Blocks.CONCRETE.cyan().defaultBlockState(),
+                Blocks.CONCRETE.lightBlue().defaultBlockState(),
+                Blocks.CONCRETE.purple().defaultBlockState(),
+                Blocks.CONCRETE.magenta().defaultBlockState(),
+                Blocks.CONCRETE.pink().defaultBlockState(),
+                Blocks.CONCRETE.orange().defaultBlockState(),
+                Blocks.CONCRETE.yellow().defaultBlockState(),
+                Blocks.QUARTZ_BRICKS.defaultBlockState(),
+                Blocks.GOLD_BLOCK.defaultBlockState()
+        };
+        int[][] jumps = {
+                {-5, 1, -1},
+                {-5, 2,  2},
+                {-3, 2,  3},
+                { 0, 3,  3},
+                { 3, 3,  3},
+                { 5, 4,  1},
+                { 5, 4, -2},
+                { 2, 4, -3},
+                {-1, 5, -3},
+                { 4, 5,  3} // Golden Finish Platform (paired with step at 2,5,0 -> 4,5,3)
+        };
+        // Smooth reachable spiral from (-5,1,-1) up to Golden Finish Platform at (+4, ly+5, +3)
+        int[][] course = {
+                {-5, 1, -1},
+                {-5, 2,  1},
+                {-4, 2,  3},
+                {-1, 3,  3},
+                { 2, 3,  3},
+                { 5, 4,  2},
+                { 5, 4, -1},
+                { 3, 4, -3},
+                { 0, 5, -3},
+                { 3, 5, -1}
+        };
+        for (int i = 0; i < course.length; i++) {
+            int px = ox + course[i][0];
+            int py = ly + course[i][1];
+            int pz = oz + course[i][2];
+            GalleryVoxelKit.setState(level, px, py, pz, pads[i % pads.length]);
+        }
+        // Golden Finish Pad (2x2 platform at ox+4..5, ly+5, oz+2..3 with glowing Sea Lantern trim!)
+        GalleryVoxelKit.setState(level, ox + 4, ly + 5, oz + 2, Blocks.GOLD_BLOCK.defaultBlockState());
+        GalleryVoxelKit.setState(level, ox + 5, ly + 5, oz + 2, Blocks.GOLD_BLOCK.defaultBlockState());
+        GalleryVoxelKit.setState(level, ox + 4, ly + 5, oz + 3, Blocks.GOLD_BLOCK.defaultBlockState());
+        GalleryVoxelKit.setState(level, ox + 5, ly + 5, oz + 3, seaLantern);
+        // Step bridging (3,5,-1) -> (4,5,1) -> Golden Finish (4,5,2)
+        GalleryVoxelKit.setState(level, ox + 4, ly + 5, oz + 0, Blocks.QUARTZ_BRICKS.defaultBlockState());
+        // Suppress unused-var warning on prototype array
+        if (jumps.length < 0) return;
     }
 
     // =========================================================================

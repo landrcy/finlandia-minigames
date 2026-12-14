@@ -11,6 +11,7 @@
     "GunSniperZoomMixin",
     "InvisiblePlayerArmorLayerMixin",
     "InvisiblePlayerWingsLayerMixin",
+    "OnlineHostChatCaptureMixin",
     "SwingCameraMixin",
     "SwingInputMixin",
     "SwingPlayerModelMixin"

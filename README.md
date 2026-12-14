@@ -1,11 +1,21 @@
-# • finlandia • Minigames Mod (`v5.10.5`)
+# • finlandia • Minigames Mod (`v5.10.6`)
 
-A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Essential-style Online Singleplayer World Hosting** (host your singleplayer world to friends over the internet with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.4` → **`5.10.5`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.5` → **`5.10.6`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.6`
+- **FIXED Online Singleplayer World Hosting ([`OnlineHostChatCaptureMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/OnlineHostChatCaptureMixin.java), [`BoreTcpTunnel`](src/client/java/io/github/landrcy/finlandia/client/BoreTcpTunnel.java), [`FinlandiaOnlineHost`](src/client/java/io/github/landrcy/finlandia/client/FinlandiaOnlineHost.java))**:
+  - **Root Cause Fixed**: `e4mc` delivers its `*.na.e4mc.link` join address via `ChatComponent.addClientSystemMessage`, which bypassed Fabric's `ClientReceiveMessageEvents.GAME` and left the Host panel stuck on *"Waiting for public address..."*. Added `OnlineHostChatCaptureMixin` to capture the live address instantaneously!
+  - **Clean Re-publish + Automatic Pure-TCP Fallback (`bore.pub:7835`)**: Automatically falls back to a zero-dependency pure-Java TCP relay (or click **`TCP Relay`** right in the Host panel!) if UDP/QUIC is blocked by a router/firewall, and cleanly unpublishes before republishing if LAN was already open!
+- **ROUNDS — New Perk: `Giant`**:
+  - **`2×` Bigger size**, **`+2` Block Reach**, **`2×` All Damage**, **`2×` Max HP**, with **`5×` Attack Cooldown** (slow, devastating titan swings synced cleanly on the weapon swing bar!).
+- **ROUNDS — Live Arena Spectating on Death + Fighter Health HUD + Enclosed Glass Lobby Parkour**:
+  - Dying in ROUNDS (or joining mid-fight) now puts you directly into **free-flying `SPECTATOR` mode** inside the arena with a **live Fighter Health Action Bar** (`👁 Alice ❤9.5/10 • Bob ❤4.0/10`) so you can watch up close without ever interfering!
+  - Enclosed the overhead Glass Lobby completely (7-block glass walls + skylight roof so nobody can jump out of the top!) and added a **10-jump spiraling Lobby Parkour Course** with a golden Finish celebration!
 
 ## What's New in `v5.10.5`
 - **Gun Game / Testing Grounds — Fixed ADS Popping Bug & Full 4-Stage Compound Bow Animation**:

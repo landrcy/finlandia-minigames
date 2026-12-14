@@ -23,16 +23,23 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas52ActiveAnd25VaultedPerksWith10SuperRares() {
-        assertEquals(77, RoundsPerk.values().length);
+    void deckHas53ActiveAnd25VaultedPerksWith10SuperRares() {
+        assertEquals(78, RoundsPerk.values().length);
         List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(50, active2p.size(), "Exactly 50 active upgrades should be enabled in 2P duels (40 regular + 10 Super Rare)");
-        assertEquals(52, activeFfa.size(), "Exactly 52 active upgrades should be enabled in 3+P FFA (42 regular + 10 Super Rare)");
+        assertEquals(51, active2p.size(), "Exactly 51 active upgrades should be enabled in 2P duels (41 regular + 10 Super Rare)");
+        assertEquals(53, activeFfa.size(), "Exactly 53 active upgrades should be enabled in 3+P FFA (43 regular + 10 Super Rare)");
         assertEquals(10, superRares.size(), "Exactly 10 Super Rare cursed upgrades should exist");
         assertEquals(25, vaulted.size(), "All 25 legacy upgrades should be vaulted");
+        var giantStats = RoundsPerk.computeStats(java.util.Map.of(RoundsPerk.GIANT, 1), 100);
+        assertEquals(2.0, giantStats.effectiveScale(), 0.001, "GIANT must give 2x scale");
+        assertEquals(5.0, giantStats.effectiveReach(), 0.001, "GIANT must give +2 block reach (base 3 + 2 = 5)");
+        assertEquals(2.0, giantStats.meleeDamageMultiplier(), 0.001, "GIANT must give 2x melee damage");
+        assertEquals(2.0, giantStats.bowDamageMultiplier(), 0.001, "GIANT must give 2x bow damage");
+        assertEquals(40.0, giantStats.effectiveMaxHealth(), 0.001, "GIANT must give 2x Max HP (40 HP = 20 hearts)");
+        assertEquals(0.2, giantStats.attackSpeedMultiplier(), 0.001, "GIANT must give 5x attack cooldown (0.2x attack speed)");
         assertFalse(active2p.contains(RoundsPerk.RAGE_QUIT), "Rage Quit is FFA-only (3+ players)");
         assertTrue(activeFfa.contains(RoundsPerk.RAGE_QUIT), "Rage Quit must be active in 3+P FFA");
         assertFalse(active2p.contains(RoundsPerk.VAMPIRE_KILLER), "Vampire is FFA-only (3+ players)");

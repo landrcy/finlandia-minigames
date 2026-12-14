@@ -274,6 +274,12 @@ public enum RoundsPerk {
             List.of("Killing blows SHATTER Last Breath & EXTINGUISH Phoenix!", "+20% Execute Damage vs enemies under 40% HP"),
             List.of()
     ),
+    GIANT(
+            "giant", "Giant", false, Items.IRON_BLOCK,
+            "Colossal titan with crushing slow swings",
+            List.of("2× Bigger size & +2 Block Reach", "2× Damage & 2× Max HP"),
+            List.of("5× Attack Cooldown (very slow swings!)")
+    ),
 
     // === SUPER RARE CURSED UPGRADES (10 High-Risk / High-Reward — ~12% roll chance per slot + Animated Card VFX!) ===
     PEARLBOUND(
@@ -985,6 +991,14 @@ public enum RoundsPerk {
                     case VAMPIRE_BITE -> maxHp *= 0.50;
                     case VAMPIRE_KILLER, RAGE_QUIT, SNIPER_SHOT, RANDOMIZE, DUPLICATE, GROW_RAY, SOUL_BREAKER -> {
                         // Event-driven / kit / instant cards handled in RoundsGame
+                    }
+                    case GIANT -> {
+                        scale *= 2.0;
+                        flatReachBonus += 2.0;
+                        meleeDmg *= 2.0;
+                        bowDmg *= 2.0;
+                        maxHp *= 2.0;
+                        atkSpeed /= 5.0;
                     }
                     case PYROMANCER -> {
                         pyromancer = true;
