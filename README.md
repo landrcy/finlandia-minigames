@@ -1,11 +1,23 @@
-# • finlandia • Minigames Mod (`v5.10.11`)
+# • finlandia • Minigames Mod (`v5.10.12`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.10` → **`5.10.11`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.11` → **`5.10.12`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.12` — Custom Animated Gun Particles & Glowing Yellow VFX Bullets!
+- **Glowing Video-Game Yellow VFX Bullets (`FinlandiaBulletRenderer`)**:
+  - Upgraded all ballistic firearms (**SA-35**, **Desert Eagle**, **M16A2**, **Barrett .50 BMG**) to fire pointed **incandescent white-hot → vivid video-game yellow 3D slugs** with **long tapered 4-plane golden-yellow tracer streaks** (`1.65`–`3.45` blocks) AND **additive emissive yellow glow halos (`RenderTypes.eyes`)** readable from every viewing angle!
+  - Also upgraded the **Electromagnetic Railgun** to a blazing cyan-white plasma lance with additive cyan glow!
+- **6 Custom Animated Gun Particles (`FinlandiaParticles` + `GunCustomParticles` — 35 custom 16×16 pixel-art frames)**:
+  - **`finlandia:muzzle_flash`** (6-frame starburst tactical flash — full-bright white-gold → fiery orange with random roll on every shot)
+  - **`finlandia:bullet_tracer`** (5-frame glowing yellow diamond tracer wake trailing behind every yellow bullet)
+  - **`finlandia:impact_spark`** (6-frame hot fiery yellow-orange ricochet sparks spraying outward along block normals & bouncing off floors/walls with real gravity!)
+  - **`finlandia:shell_casing`** (6-frame tumbling 3D-shaded shiny brass spent shell casings ejected with real velocity out of the breech & bouncing on the ground!)
+  - **`finlandia:railgun_plasma`** (6-frame expanding electric cyan-white plasma shockwave ring on muzzle, trail & EMP impacts)
+  - **`finlandia:gun_smoke`** (6-frame soft translucent wispy cordite gunsmoke rising gently after muzzle blasts & impacts)
 
 ## What's New in `v5.10.11` — Clean Scopes & True 3D Iron-Sight ADS!
 - **Fixed Unscoped Gun ADS Blocking Crosshair (M16A2, Desert Eagle, SA-35)**:

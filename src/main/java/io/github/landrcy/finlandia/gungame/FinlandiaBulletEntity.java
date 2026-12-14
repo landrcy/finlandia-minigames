@@ -51,11 +51,11 @@ import java.util.UUID;
 public final class FinlandiaBulletEntity extends Projectile {
 
     public enum BulletStyle {
-        BULLET_9MM(0, 0xFFD45A, 0xFFF2C2, 0.055f, 0.42f, 3.8, 0.011, 0, false, false, false, 0.12),
-        MAGNUM_429(1, 0xFF9E3D, 0xFFE3A8, 0.075f, 0.52f, 4.3, 0.010, 0, true, false, false, 0.52),
-        RIFLE_556(2, 0xFFE26A, 0xFFFFFF, 0.055f, 0.58f, 5.4, 0.006, 0, false, false, false, 0.14),
-        SNIPER_50BMG(3, 0xFFF099, 0xFFFFFF, 0.080f, 0.85f, 7.0, 0.003, 2, true, false, false, 0.48),
-        RAILGUN_SLUG(4, 0x28EEFF, 0xD8FFFF, 0.095f, 1.15f, 8.5, 0.000, 4, true, true, false, 0.36),
+        BULLET_9MM(0, 0xFFE624, 0xFFAE08, 0.058f, 0.48f, 3.8, 0.011, 0, false, false, false, 0.12),
+        MAGNUM_429(1, 0xFFD818, 0xFF8E00, 0.078f, 0.60f, 4.3, 0.010, 0, true, false, false, 0.52),
+        RIFLE_556(2, 0xFFEE2A, 0xFFB810, 0.062f, 0.64f, 5.4, 0.006, 0, false, false, false, 0.14),
+        SNIPER_50BMG(3, 0xFFF438, 0xFFAA00, 0.085f, 0.92f, 7.0, 0.003, 2, true, false, false, 0.48),
+        RAILGUN_SLUG(4, 0x30F2FF, 0x00A8FF, 0.095f, 1.15f, 8.5, 0.000, 4, true, true, false, 0.36),
         CARBON_ARROW(5, 0x3A434D, 0xFF5252, 0.048f, 0.78f, 4.4, 0.024, 0, false, false, true, 0.24);
 
         public final int id;
@@ -314,7 +314,8 @@ public final class FinlandiaBulletEntity extends Projectile {
 
         sl.playSound(null, deflector.getX(), deflector.getY(), deflector.getZ(),
                 FinlandiaSounds.BULLET_RICOCHET, SoundSource.PLAYERS, 1.1f, 1.35f);
-        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY(), getZ(), 16, 0.25, 0.25, 0.25, 0.22);
+        sl.sendParticles(FinlandiaParticles.IMPACT_SPARK, getX(), getY(), getZ(), 14, 0.22, 0.22, 0.22, 0.26);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY(), getZ(), 10, 0.22, 0.22, 0.22, 0.20);
         if (deflector instanceof ServerPlayer sp) {
             sp.sendOverlayMessage(Component.literal("⚡ DEFLECTED BULLET!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         }
@@ -361,17 +362,19 @@ public final class FinlandiaBulletEntity extends Projectile {
 
         // Electromagnetic Railgun unique EMP Chain-Lightning arc!
         if (style.empChain) {
-            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hitPos.x, hitPos.y, hitPos.z, 22, 0.25, 0.25, 0.25, 0.26);
+            sl.sendParticles(FinlandiaParticles.RAILGUN_PLASMA, hitPos.x, hitPos.y, hitPos.z, 5, 0.16, 0.16, 0.16, 0.05);
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hitPos.x, hitPos.y, hitPos.z, 18, 0.25, 0.25, 0.25, 0.26);
             triggerRailgunEmpChain(sl, living, hitPos, owner);
         }
 
-        // Real recorded impact audio + blood/crit feedback!
+        // Real recorded impact audio + custom sparks & blood/crit feedback!
         sl.playSound(null, hitPos.x, hitPos.y, hitPos.z,
                 FinlandiaSounds.BULLET_HIT_FLESH, SoundSource.PLAYERS, 0.85f, headshot ? 1.25f : 1.0f);
 
         if (headshot) {
-            sl.sendParticles(ParticleTypes.CRIT, hitPos.x, hitPos.y, hitPos.z,
-                    (style == BulletStyle.SNIPER_50BMG || style == BulletStyle.RAILGUN_SLUG) ? 20 : 12, 0.16, 0.16, 0.16, 0.18);
+            int sparkCount = (style == BulletStyle.SNIPER_50BMG || style == BulletStyle.RAILGUN_SLUG) ? 16 : 10;
+            sl.sendParticles(style == BulletStyle.RAILGUN_SLUG ? FinlandiaParticles.RAILGUN_PLASMA : FinlandiaParticles.IMPACT_SPARK,
+                    hitPos.x, hitPos.y, hitPos.z, sparkCount, 0.16, 0.16, 0.16, 0.22);
             sl.sendParticles(HIT_BLOOD_MIST, hitPos.x, hitPos.y, hitPos.z, 10, 0.12, 0.12, 0.12, 0.06);
             if (owner instanceof ServerPlayer sp) {
                 sl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
@@ -380,6 +383,9 @@ public final class FinlandiaBulletEntity extends Projectile {
                         .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             }
         } else {
+            if (style != BulletStyle.CARBON_ARROW && style != BulletStyle.RAILGUN_SLUG) {
+                sl.sendParticles(FinlandiaParticles.IMPACT_SPARK, hitPos.x, hitPos.y, hitPos.z, 4, 0.10, 0.10, 0.10, 0.15);
+            }
             sl.sendParticles(HIT_BLOOD_MIST, hitPos.x, hitPos.y, hitPos.z, 5, 0.10, 0.10, 0.10, 0.05);
             sl.sendParticles(ParticleTypes.DAMAGE_INDICATOR, hitPos.x, hitPos.y, hitPos.z, 2, 0.08, 0.08, 0.08, 0.04);
             if (owner instanceof ServerPlayer sp) {
@@ -409,7 +415,7 @@ public final class FinlandiaBulletEntity extends Projectile {
                 Vec3 p = hitPos.lerp(targetCenter, i / 8.0);
                 sl.sendParticles(RAIL_COIL, p.x, p.y, p.z, 1, 0.04, 0.04, 0.04, 0.0);
                 if (i % 2 == 0) {
-                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0.05);
+                    sl.sendParticles(FinlandiaParticles.RAILGUN_PLASMA, p.x, p.y, p.z, 1, 0.04, 0.04, 0.04, 0.02);
                 }
             }
         }
@@ -417,7 +423,8 @@ public final class FinlandiaBulletEntity extends Projectile {
 
     private void handleBlockImpact(ServerLevel sl, BlockHitResult blockHit, Vec3 impactPos, BlockState hitState, BulletStyle style) {
         Vec3 normal = Vec3.atLowerCornerOf(blockHit.getDirection().getUnitVec3i());
-        Vec3 outPos = impactPos.add(normal.scale(0.05));
+        Vec3 outPos = impactPos.add(normal.scale(0.06));
+        var rng = sl.getRandom();
 
         if (!hitState.isAir()) {
             BlockParticleOption debris = new BlockParticleOption(ParticleTypes.BLOCK, hitState);
@@ -426,22 +433,30 @@ public final class FinlandiaBulletEntity extends Projectile {
             sl.sendParticles(debris, outPos.x, outPos.y, outPos.z, chips, 0.08, 0.08, 0.08, 0.14);
         }
 
-        // Material-authentic real recorded impact SFX!
+        // Material-authentic real recorded impact SFX + custom bouncing ricochet sparks & smoke!
         boolean isWood = hitState.is(BlockTags.LOGS) || hitState.is(BlockTags.PLANKS) || hitState.is(BlockTags.FENCES);
         if (style == BulletStyle.RAILGUN_SLUG) {
-            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, outPos.x, outPos.y, outPos.z, 18, 0.18, 0.18, 0.18, 0.22);
-            sl.sendParticles(RAIL_COIL, outPos.x, outPos.y, outPos.z, 8, 0.14, 0.14, 0.14, 0.04);
+            sl.sendParticles(FinlandiaParticles.RAILGUN_PLASMA, outPos.x, outPos.y, outPos.z, 6, 0.12, 0.12, 0.12, 0.05);
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, outPos.x, outPos.y, outPos.z, 14, 0.18, 0.18, 0.18, 0.22);
             sl.playSound(null, outPos.x, outPos.y, outPos.z, FinlandiaSounds.BULLET_RICOCHET, SoundSource.BLOCKS, 0.9f, 1.3f);
         } else if (style == BulletStyle.CARBON_ARROW) {
             sl.playSound(null, outPos.x, outPos.y, outPos.z,
                     isWood ? FinlandiaSounds.BULLET_IMPACT_WOOD : SoundEvents.ARROW_HIT, SoundSource.BLOCKS, 0.7f, 1.15f);
         } else {
-            int sparks = (style == BulletStyle.SNIPER_50BMG) ? 10 : (style == BulletStyle.MAGNUM_429 ? 6 : 4);
-            sl.sendParticles(ParticleTypes.CRIT, outPos.x, outPos.y, outPos.z, sparks, 0.06, 0.06, 0.06, 0.10);
+            // Spray bouncing fiery golden-orange ricochet sparks outward along the hit face normal!
+            int sparkCount = (style == BulletStyle.SNIPER_50BMG) ? 14 : (style == BulletStyle.MAGNUM_429 ? 10 : 6);
+            for (int i = 0; i < sparkCount; i++) {
+                double vx = normal.x * (0.14 + rng.nextDouble() * 0.18) + (rng.nextDouble() - 0.5) * 0.24;
+                double vy = normal.y * (0.14 + rng.nextDouble() * 0.18) + (rng.nextDouble() - 0.3) * 0.22;
+                double vz = normal.z * (0.14 + rng.nextDouble() * 0.18) + (rng.nextDouble() - 0.5) * 0.24;
+                sl.sendParticles(FinlandiaParticles.IMPACT_SPARK, outPos.x, outPos.y, outPos.z, 0, vx, vy, vz, 1.0);
+            }
+            sl.sendParticles(FinlandiaParticles.GUN_SMOKE, outPos.x, outPos.y, outPos.z,
+                    style == BulletStyle.SNIPER_50BMG ? 4 : 2, 0.05, 0.05, 0.05, 0.02);
             SoundEvent impactSfx = isWood ? FinlandiaSounds.BULLET_IMPACT_WOOD : FinlandiaSounds.BULLET_IMPACT_STONE;
-            sl.playSound(null, outPos.x, outPos.y, outPos.z, impactSfx, SoundSource.BLOCKS, 0.72f, 0.94f + sl.getRandom().nextFloat() * 0.12f);
-            if (!isWood && sl.getRandom().nextFloat() < 0.35f) {
-                sl.playSound(null, outPos.x, outPos.y, outPos.z, FinlandiaSounds.BULLET_RICOCHET, SoundSource.BLOCKS, 0.55f, 0.95f + sl.getRandom().nextFloat() * 0.25f);
+            sl.playSound(null, outPos.x, outPos.y, outPos.z, impactSfx, SoundSource.BLOCKS, 0.72f, 0.94f + rng.nextFloat() * 0.12f);
+            if (!isWood && rng.nextFloat() < 0.35f) {
+                sl.playSound(null, outPos.x, outPos.y, outPos.z, FinlandiaSounds.BULLET_RICOCHET, SoundSource.BLOCKS, 0.55f, 0.95f + rng.nextFloat() * 0.25f);
             }
         }
     }
@@ -449,20 +464,26 @@ public final class FinlandiaBulletEntity extends Projectile {
     private void spawnFlightTrail(ServerLevel sl, Vec3 start, Vec3 end, BulletStyle style) {
         double dist = start.distanceTo(end);
         if (dist < 0.25) return;
-        int steps = Math.min(12, Math.max(2, (int) (dist / (style == BulletStyle.RAILGUN_SLUG ? 0.55 : 1.1))));
+        double spacing = switch (style) {
+            case RAILGUN_SLUG -> 0.55;
+            case SNIPER_50BMG -> 0.75;
+            case CARBON_ARROW -> 1.15;
+            default -> 0.85;
+        };
+        int steps = Math.min(14, Math.max(2, (int) (dist / spacing)));
         for (int i = 1; i <= steps; i++) {
             Vec3 p = start.lerp(end, (double) i / steps);
             switch (style) {
                 case RAILGUN_SLUG -> {
                     sl.sendParticles(RAIL_COIL, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
-                    if (i % 3 == 0) {
-                        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 1, 0.04, 0.04, 0.04, 0.02);
+                    if (i % 2 == 0) {
+                        sl.sendParticles(FinlandiaParticles.RAILGUN_PLASMA, p.x, p.y, p.z, 1, 0.01, 0.01, 0.01, 0.0);
                     }
                 }
                 case SNIPER_50BMG -> {
-                    sl.sendParticles(TRACER_BRASS, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
-                    if (i % 2 == 0) {
-                        sl.sendParticles(TRACER_WAKE, p.x, p.y, p.z, 1, 0.01, 0.01, 0.01, 0.0);
+                    sl.sendParticles(FinlandiaParticles.BULLET_TRACER, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
+                    if (i % 3 == 0) {
+                        sl.sendParticles(FinlandiaParticles.GUN_SMOKE, p.x, p.y, p.z, 1, 0.01, 0.01, 0.01, 0.005);
                     }
                 }
                 case CARBON_ARROW -> {
@@ -471,9 +492,8 @@ public final class FinlandiaBulletEntity extends Projectile {
                     }
                 }
                 default -> {
-                    if (i % 2 == 0) {
-                        sl.sendParticles(this.tickCount <= 2 ? TRACER_BRASS : TRACER_WAKE, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
-                    }
+                    // Crisp luminous video-game yellow tracer particles trailing behind every yellow bullet!
+                    sl.sendParticles(FinlandiaParticles.BULLET_TRACER, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
                 }
             }
         }

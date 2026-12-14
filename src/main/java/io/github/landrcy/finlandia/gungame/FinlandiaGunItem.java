@@ -402,31 +402,36 @@ public abstract class FinlandiaGunItem extends Item {
     ) {
         switch (holdStyle) {
             case PISTOL -> {
-                level.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.015, 0.015, 0.015, 0.015);
-                level.sendParticles(ParticleTypes.SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.025, 0.025, 0.025, 0.02);
+                level.sendParticles(FinlandiaParticles.MUZZLE_FLASH, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.015, 0.015, 0.015, 0.01);
+                level.sendParticles(FinlandiaParticles.IMPACT_SPARK, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.03, 0.03, 0.03, 0.08);
+                level.sendParticles(FinlandiaParticles.GUN_SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.025, 0.025, 0.025, 0.018);
                 spawnBrassCasing(level, eyePos, look, right, up, handSign);
             }
             case HEAVY_PISTOL -> {
-                level.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 5, 0.045, 0.045, 0.045, 0.04);
-                level.sendParticles(ParticleTypes.SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 4, 0.05, 0.05, 0.05, 0.03);
+                level.sendParticles(FinlandiaParticles.MUZZLE_FLASH, muzzlePos.x, muzzlePos.y, muzzlePos.z, 4, 0.04, 0.04, 0.04, 0.025);
+                level.sendParticles(FinlandiaParticles.IMPACT_SPARK, muzzlePos.x, muzzlePos.y, muzzlePos.z, 5, 0.05, 0.05, 0.05, 0.14);
+                level.sendParticles(FinlandiaParticles.GUN_SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 4, 0.05, 0.05, 0.05, 0.026);
                 spawnBrassCasing(level, eyePos, look, right, up, handSign);
             }
             case ASSAULT_RIFLE -> {
-                level.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.02, 0.02, 0.02, 0.025);
-                level.sendParticles(ParticleTypes.SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.03, 0.03, 0.03, 0.025);
+                level.sendParticles(FinlandiaParticles.MUZZLE_FLASH, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.02, 0.02, 0.02, 0.018);
+                level.sendParticles(FinlandiaParticles.IMPACT_SPARK, muzzlePos.x, muzzlePos.y, muzzlePos.z, 3, 0.03, 0.03, 0.03, 0.11);
+                level.sendParticles(FinlandiaParticles.GUN_SMOKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.03, 0.03, 0.03, 0.022);
                 spawnBrassCasing(level, eyePos, look, right, up, handSign);
             }
             case SNIPER_RIFLE -> {
-                level.sendParticles(ParticleTypes.FLAME, muzzlePos.x, muzzlePos.y, muzzlePos.z, 8, 0.07, 0.07, 0.07, 0.055);
-                Vec3 leftVent = muzzlePos.subtract(right.scale(0.35));
-                Vec3 rightVent = muzzlePos.add(right.scale(0.35));
-                level.sendParticles(ParticleTypes.SMOKE, leftVent.x, leftVent.y, leftVent.z, 5, 0.06, 0.04, 0.06, 0.04);
-                level.sendParticles(ParticleTypes.SMOKE, rightVent.x, rightVent.y, rightVent.z, 5, 0.06, 0.04, 0.06, 0.04);
+                level.sendParticles(FinlandiaParticles.MUZZLE_FLASH, muzzlePos.x, muzzlePos.y, muzzlePos.z, 5, 0.06, 0.06, 0.06, 0.035);
+                level.sendParticles(FinlandiaParticles.IMPACT_SPARK, muzzlePos.x, muzzlePos.y, muzzlePos.z, 8, 0.07, 0.07, 0.07, 0.18);
+                Vec3 leftVent = muzzlePos.subtract(right.scale(0.32));
+                Vec3 rightVent = muzzlePos.add(right.scale(0.32));
+                level.sendParticles(FinlandiaParticles.GUN_SMOKE, leftVent.x, leftVent.y, leftVent.z, 4, 0.06, 0.04, 0.06, 0.035);
+                level.sendParticles(FinlandiaParticles.GUN_SMOKE, rightVent.x, rightVent.y, rightVent.z, 4, 0.06, 0.04, 0.06, 0.035);
                 spawnBrassCasing(level, eyePos, look, right, up, handSign);
             }
             case RAILGUN -> {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, muzzlePos.x, muzzlePos.y, muzzlePos.z, 14, 0.12, 0.12, 0.12, 0.20);
-                level.sendParticles(TRACER_RAIL_CORE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 6, 0.08, 0.08, 0.08, 0.04);
+                level.sendParticles(FinlandiaParticles.RAILGUN_PLASMA, muzzlePos.x, muzzlePos.y, muzzlePos.z, 3, 0.05, 0.05, 0.05, 0.04);
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, muzzlePos.x, muzzlePos.y, muzzlePos.z, 10, 0.10, 0.10, 0.10, 0.18);
+                level.sendParticles(TRACER_RAIL_CORE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 4, 0.06, 0.06, 0.06, 0.03);
             }
             case COMPOUND_BOW -> {
                 level.sendParticles(TRACER_ARROW_WAKE, muzzlePos.x, muzzlePos.y, muzzlePos.z, 2, 0.02, 0.02, 0.02, 0.01);
@@ -435,12 +440,13 @@ public abstract class FinlandiaGunItem extends Item {
     }
 
     private void spawnBrassCasing(ServerLevel level, Vec3 eyePos, Vec3 look, Vec3 right, Vec3 up, double handSign) {
-        Vec3 breech = eyePos.add(look.scale(0.50)).add(right.scale(0.24 * handSign)).add(up.scale(-0.08));
-        for (int k = 0; k < 3; k++) {
-            double s = 0.08 * k;
-            Vec3 cp = breech.add(right.scale((0.12 + s) * handSign)).add(up.scale(0.06 - s * 0.45));
-            level.sendParticles(BRASS_CASING, cp.x, cp.y, cp.z, 1, 0.01, 0.01, 0.01, 0.0);
-        }
+        var rng = level.getRandom();
+        Vec3 breech = eyePos.add(look.scale(0.46)).add(right.scale(0.22 * handSign)).add(up.scale(-0.07));
+        // count=0 sends exact (vx, vy, vz) ejection velocity so the custom brass casing arcs & bounces realistically!
+        double vx = right.x * (0.14 + rng.nextDouble() * 0.06) * handSign - look.x * 0.03 + (rng.nextDouble() - 0.5) * 0.02;
+        double vy = up.y * (0.11 + rng.nextDouble() * 0.05) + 0.04;
+        double vz = right.z * (0.14 + rng.nextDouble() * 0.06) * handSign - look.z * 0.03 + (rng.nextDouble() - 0.5) * 0.02;
+        level.sendParticles(FinlandiaParticles.SHELL_CASING, breech.x, breech.y, breech.z, 0, vx, vy, vz, 1.0);
     }
 
     protected void playFireSounds(ServerLevel serverLevel, Player player) {

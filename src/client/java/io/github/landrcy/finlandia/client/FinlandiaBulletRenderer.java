@@ -16,9 +16,14 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 /**
- * 3D physical projectile renderer for {@link FinlandiaBulletEntity}!
- * Renders glowing brass/copper FMJ slugs, chunky .429/.50 BMG rounds, cyan electromagnetic railgun bolts,
- * and dark-carbon broadhead arrows with red fletching oriented along the bullet's exact velocity vector!
+ * Video-game VFX 3D projectile renderer for {@link FinlandiaBulletEntity}!
+ * <ul>
+ *   <li><b>Ballistic Firearms (SA-35, Desert Eagle, M16A2, Barrett .50)</b>: Pointed glowing white-hot &amp;
+ *       vivid video-game yellow bullet slug + long tapered 4-plane golden-yellow tracer streak + additive
+ *       emissive yellow energy bloom ({@link RenderTypes#eyes}) readable from every viewing angle!</li>
+ *   <li><b>Electromagnetic Railgun</b>: Blinding cyan-white hypervelocity plasma lance + additive cyan halo!</li>
+ *   <li><b>Tactical Compound Bow</b>: Sleek dark-carbon broadhead bolt with crisp crimson fletching vanes!</li>
+ * </ul>
  */
 public final class FinlandiaBulletRenderer extends EntityRenderer<FinlandiaBulletEntity, FinlandiaBulletRenderer.BulletRenderState> {
 
@@ -64,41 +69,192 @@ public final class FinlandiaBulletRenderer extends EntityRenderer<FinlandiaBulle
         poseStack.rotateDegrees(Axis.XP, -state.xRot);
 
         FinlandiaBulletEntity.BulletStyle style = state.style;
+        boolean stuck = state.stuck;
+
+        if (style == FinlandiaBulletEntity.BulletStyle.CARBON_ARROW) {
+            submitCarbonArrow(poseStack, submitCollector, style, stuck);
+        } else {
+            submitVideoGameVfxBullet(poseStack, submitCollector, style);
+        }
+
+        poseStack.popPose();
+        super.submit(state, poseStack, submitCollector, cameraState);
+    }
+
+    private static void submitVideoGameVfxBullet(
+            PoseStack poseStack,
+            SubmitNodeCollector submitCollector,
+            FinlandiaBulletEntity.BulletStyle style
+    ) {
+        boolean isRail = (style == FinlandiaBulletEntity.BulletStyle.RAILGUN_SLUG);
         float r = style.radius;
-        float len = state.stuck ? style.length * 0.72f : style.length;
+        float slugLen = style.length;
+        // Long video-game tracer streak length behind the pointed slug
+        float streakLen = switch (style) {
+            case BULLET_9MM -> 1.65f;
+            case MAGNUM_429 -> 2.15f;
+            case RIFLE_556 -> 2.35f;
+            case SNIPER_50BMG -> 3.45f;
+            case RAILGUN_SLUG -> 4.20f;
+            case CARBON_ARROW -> 0.80f;
+        };
+
+        // Vivid video-game yellow palette (or electric cyan for Railgun!)
+        int tipR = isRail ? 235 : 255;
+        int tipG = 255;
+        int tipB = isRail ? 255 : 215;
+
+        int coreR = (style.coreRgb >> 16) & 0xFF;
+        int coreG = (style.coreRgb >> 8) & 0xFF;
+        int coreB = style.coreRgb & 0xFF;
+
+        int trailR = (style.trailRgb >> 16) & 0xFF;
+        int trailG = (style.trailRgb >> 8) & 0xFF;
+        int trailB = style.trailRgb & 0xFF;
+
+        // Layer 1: Emissive pointed 3D bullet slug + razor-sharp inner tracer ribbon
+        submitCollector.submitCustomGeometry(
+                poseStack,
+                RenderTypes.entityTranslucentEmissive(WHITE_TEX),
+                (pose, vc) -> {
+                    float zTip = slugLen * 0.62f;
+                    float zShoulder = slugLen * 0.20f;
+                    float zBase = -slugLen * 0.30f;
+
+                    // Aerodynamic pointed bullet nose cone (4 tapered faces meeting at white-hot tip!)
+                    emitPointedNose(pose, vc, r * 0.92f, zShoulder, zTip, coreR, coreG, coreB, tipR, tipG, tipB, 255);
+                    // Vivid glowing yellow bullet slug jacket
+                    emitBox(pose, vc, -r * 0.92f, -r * 0.92f, zBase, r * 0.92f, r * 0.92f, zShoulder, coreR, coreG, coreB, 255);
+
+                    // Crossed 4-plane tapered video-game tracer streak (visible from EVERY angle!)
+                    float zTail = zBase - streakLen;
+                    emitCrossedStreak(pose, vc, r * 0.88f, r * 0.05f, zBase + 0.04f, zTail,
+                            tipR, tipG, tipB, 235,
+                            trailR, trailG, trailB, 20);
+                }
+        );
+
+        // Layer 2: Additive luminous video-game yellow energy glow halo (RenderTypes.eyes!)
+        submitCollector.submitCustomGeometry(
+                poseStack,
+                RenderTypes.eyes(WHITE_TEX),
+                (pose, vc) -> {
+                    float glowR = r * 2.05f;
+                    float zTip = slugLen * 0.72f;
+                    float zBase = -slugLen * 0.35f;
+                    float zGlowTail = zBase - streakLen * 0.88f;
+
+                    // Soft additive aura wrapping the glowing bullet head
+                    emitBox(pose, vc, -glowR * 0.72f, -glowR * 0.72f, zBase, glowR * 0.72f, glowR * 0.72f, zTip,
+                            coreR, coreG, coreB, 115);
+
+                    // Wide additive golden-yellow tracer bloom fins tapering smoothly to zero
+                    emitCrossedStreak(pose, vc, glowR, r * 0.10f, zTip * 0.65f, zGlowTail,
+                            coreR, coreG, coreB, 145,
+                            trailR, trailG, trailB, 0);
+                }
+        );
+    }
+
+    private static void submitCarbonArrow(
+            PoseStack poseStack,
+            SubmitNodeCollector submitCollector,
+            FinlandiaBulletEntity.BulletStyle style,
+            boolean stuck
+    ) {
+        float r = style.radius;
+        float len = stuck ? style.length * 0.72f : style.length;
         int cr = (style.coreRgb >> 16) & 0xFF;
         int cg = (style.coreRgb >> 8) & 0xFF;
         int cb = style.coreRgb & 0xFF;
         int tr = (style.trailRgb >> 16) & 0xFF;
         int tg = (style.trailRgb >> 8) & 0xFF;
         int tb = style.trailRgb & 0xFF;
-        boolean stuck = state.stuck;
 
         submitCollector.submitCustomGeometry(
                 poseStack,
                 RenderTypes.entityTranslucent(WHITE_TEX),
-                (pose, consumer) -> {
-                    // 1. Solid metallic / glowing bullet slug body (box along Z: [-len*0.35 .. +len*0.45])
-                    float zFront = len * 0.45f;
-                    float zBack = -len * 0.35f;
-                    emitBox(pose, consumer, -r, -r, zBack, r, r, zFront, cr, cg, cb, 255);
-
-                    // 2. Luminous tracer tail behind slug while in flight (or red fletching vanes for carbon arrow!)
-                    if (!stuck) {
-                        float tailBack = -len * 1.35f;
-                        float rt = r * 0.65f;
-                        emitBox(pose, consumer, -rt, -rt, tailBack, rt, rt, zBack, tr, tg, tb, 185);
-                    } else if (style == FinlandiaBulletEntity.BulletStyle.CARBON_ARROW) {
-                        // Crisp red fletching vanes visible on stuck carbon arrows!
-                        float fr = r * 1.9f;
-                        emitBox(pose, consumer, -fr, -r * 0.35f, zBack - 0.16f, fr, r * 0.35f, zBack, tr, tg, tb, 235);
-                        emitBox(pose, consumer, -r * 0.35f, -fr, zBack - 0.16f, r * 0.35f, fr, zBack, tr, tg, tb, 235);
-                    }
+                (pose, vc) -> {
+                    float zFront = len * 0.48f;
+                    float zBack = -len * 0.40f;
+                    // Sleek carbon shaft + silver broadhead tip
+                    emitBox(pose, vc, -r * 0.65f, -r * 0.65f, zBack, r * 0.65f, r * 0.65f, zFront * 0.72f, cr, cg, cb, 255);
+                    emitPointedNose(pose, vc, r * 1.15f, zFront * 0.72f, zFront + 0.14f, 195, 208, 220, 240, 248, 255, 255);
+                    // Crisp crimson fletching vanes
+                    float fr = r * 2.0f;
+                    emitBox(pose, vc, -fr, -r * 0.28f, zBack - 0.14f, fr, r * 0.28f, zBack + 0.04f, tr, tg, tb, 235);
+                    emitBox(pose, vc, -r * 0.28f, -fr, zBack - 0.14f, r * 0.28f, fr, zBack + 0.04f, tr, tg, tb, 235);
                 }
         );
+    }
 
-        poseStack.popPose();
-        super.submit(state, poseStack, submitCollector, cameraState);
+    /** Emits a 4-sided aerodynamic pointed nose tapering from square base {@code [-r..r]} at {@code z0} to tip {@code (0,0,z1)}. */
+    private static void emitPointedNose(
+            PoseStack.Pose pose, VertexConsumer vc,
+            float r, float z0, float z1,
+            int br, int bg, int bb,
+            int tr, int tg, int tb, int a
+    ) {
+        // Top slope
+        emitGradQuad(pose, vc, -r, r, z0, r, r, z0, 0, 0, z1, 0, 0, z1, 0, 1, 0, br, bg, bb, a, tr, tg, tb, a);
+        // Bottom slope
+        emitGradQuad(pose, vc, r, -r, z0, -r, -r, z0, 0, 0, z1, 0, 0, z1, 0, -1, 0, br, bg, bb, a, tr, tg, tb, a);
+        // Right slope
+        emitGradQuad(pose, vc, r, r, z0, r, -r, z0, 0, 0, z1, 0, 0, z1, 1, 0, 0, br, bg, bb, a, tr, tg, tb, a);
+        // Left slope
+        emitGradQuad(pose, vc, -r, -r, z0, -r, r, z0, 0, 0, z1, 0, 0, z1, -1, 0, 0, br, bg, bb, a, tr, tg, tb, a);
+    }
+
+    /**
+     * Emits 4 double-sided tapered tracer ribbons (horizontal, vertical, and both 45° diagonals)
+     * from {@code zFront} back to {@code zBack} so the glowing yellow bullet streak reads crisply from every angle!
+     */
+    private static void emitCrossedStreak(
+            PoseStack.Pose pose, VertexConsumer vc,
+            float frontHalfW, float backHalfW,
+            float zFront, float zBack,
+            int fr, int fg, int fb, int fa,
+            int br, int bg, int bb, int ba
+    ) {
+        float diag = 0.70710678f;
+        float[][] axes = {
+                {1.0f, 0.0f},
+                {0.0f, 1.0f},
+                {diag, diag},
+                {diag, -diag}
+        };
+        for (float[] ax : axes) {
+            float fx = ax[0] * frontHalfW;
+            float fy = ax[1] * frontHalfW;
+            float bx = ax[0] * backHalfW;
+            float by = ax[1] * backHalfW;
+            // Front-facing side
+            emitGradQuad(pose, vc,
+                    -fx, -fy, zFront, fx, fy, zFront,
+                    bx, by, zBack, -bx, -by, zBack,
+                    0, 1, 0, fr, fg, fb, fa, br, bg, bb, ba);
+            // Reverse side (visible from opposite camera angle without culling!)
+            emitGradQuad(pose, vc,
+                    fx, fy, zFront, -fx, -fy, zFront,
+                    -bx, -by, zBack, bx, by, zBack,
+                    0, -1, 0, fr, fg, fb, fa, br, bg, bb, ba);
+        }
+    }
+
+    private static void emitGradQuad(
+            PoseStack.Pose pose, VertexConsumer vc,
+            float x0, float y0, float z0,
+            float x1, float y1, float z1,
+            float x2, float y2, float z2,
+            float x3, float y3, float z3,
+            float nx, float ny, float nz,
+            int r0, int g0, int b0, int a0,
+            int r1, int g1, int b1, int a1
+    ) {
+        vc.addVertex(pose, x0, y0, z0).setColor(r0, g0, b0, a0).setUv(0.0f, 0.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
+        vc.addVertex(pose, x1, y1, z1).setColor(r0, g0, b0, a0).setUv(1.0f, 0.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
+        vc.addVertex(pose, x2, y2, z2).setColor(r1, g1, b1, a1).setUv(1.0f, 1.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
+        vc.addVertex(pose, x3, y3, z3).setColor(r1, g1, b1, a1).setUv(0.0f, 1.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
     }
 
     private static void emitBox(
@@ -106,17 +262,11 @@ public final class FinlandiaBulletRenderer extends EntityRenderer<FinlandiaBulle
             float x0, float y0, float z0, float x1, float y1, float z1,
             int r, int g, int b, int a
     ) {
-        // Front (+Z)
         emitQuad(pose, vc, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1, r, g, b, a);
-        // Back (-Z)
         emitQuad(pose, vc, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1, r, g, b, a);
-        // Top (+Y)
         emitQuad(pose, vc, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0, 1, 0, r, g, b, a);
-        // Bottom (-Y)
         emitQuad(pose, vc, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0, r, g, b, a);
-        // Right (+X)
         emitQuad(pose, vc, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 1, 0, 0, r, g, b, a);
-        // Left (-X)
         emitQuad(pose, vc, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0, r, g, b, a);
     }
 

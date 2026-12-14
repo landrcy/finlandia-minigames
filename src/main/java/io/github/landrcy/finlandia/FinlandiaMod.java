@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.10.11");
+                .orElse("5.10.12");
     }
 
     public static Identifier id(String path) {
@@ -72,8 +72,9 @@ public final class FinlandiaMod implements ModInitializer {
         LOGGER.info("Initializing • {} • Minigames v{} ({} games)",
                 SERVER_NAME, getModVersion(), ARCADE.getGames().size());
 
-        // 0. Register Custom Blocks, Items & Physical Ballistic Entities
+        // 0. Register Custom Blocks, Items, Particles & Physical Ballistic Entities
         FinlandiaBlocks.register();
+        io.github.landrcy.finlandia.gungame.FinlandiaParticles.register();
         io.github.landrcy.finlandia.gungame.FinlandiaItems.register();
         io.github.landrcy.finlandia.gungame.FinlandiaEntities.register();
 

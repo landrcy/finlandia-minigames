@@ -76,6 +76,7 @@ public final class FinlandiaClientMod implements ClientModInitializer {
                 io.github.landrcy.finlandia.gungame.FinlandiaEntities.BULLET,
                 FinlandiaBulletRenderer::new
         );
+        GunCustomParticles.register();
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientHudState.reset();
