@@ -123,6 +123,8 @@ public final class FinlandiaArcadeManager {
             new io.github.landrcy.finlandia.swing.SwingGame(sharedStates, swingEngine);
     private final io.github.landrcy.finlandia.testing.TestingGroundsGame testingGroundsGame =
             new io.github.landrcy.finlandia.testing.TestingGroundsGame(sharedStates, swingEngine);
+    private final io.github.landrcy.finlandia.classtrees.ClassTreesGame classTreesGame =
+            new io.github.landrcy.finlandia.classtrees.ClassTreesGame(sharedStates);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -147,6 +149,7 @@ public final class FinlandiaArcadeManager {
         registerGame(gunGame);
         registerGame(swingGame);
         registerGame(testingGroundsGame);
+        registerGame(classTreesGame);
     }
 
     private void registerGame(FinlandiaGame game) {
@@ -310,6 +313,7 @@ public final class FinlandiaArcadeManager {
             case "gg", "gun", "gun_game", "pistol", "pistolffa", "sa35" -> "gungame";
             case "spiderman", "elastic", "stilts", "swingcity" -> "swing";
             case "test", "testinggrounds", "testing_grounds", "range", "sandbox", "shootingrange", "armory" -> "testing";
+            case "ct", "class", "classes", "class_trees", "trees", "skilltree", "skilltrees" -> "classtrees";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));

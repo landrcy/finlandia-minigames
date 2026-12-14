@@ -1,0 +1,76 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "finlandia:item/ct_dagger"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        55
+      ],
+      "translation": [
+        0.0,
+        2.57,
+        0.5
+      ],
+      "scale": [
+        0.76,
+        0.78,
+        0.88
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -55
+      ],
+      "translation": [
+        0.0,
+        2.57,
+        0.5
+      ],
+      "scale": [
+        0.76,
+        0.78,
+        0.88
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        25
+      ],
+      "translation": [
+        1.13,
+        2.5,
+        1.13
+      ],
+      "scale": [
+        0.78,
+        0.8,
+        0.88
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -25
+      ],
+      "translation": [
+        1.13,
+        2.5,
+        1.13
+      ],
+      "scale": [
+        0.78,
+        0.8,
+        0.88
+      ]
+    }
+  }
+}

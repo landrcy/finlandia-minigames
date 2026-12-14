@@ -1,12 +1,25 @@
-# • finlandia • Minigames Mod (`v5.10.22`)
+# • finlandia • Minigames Mod (`v5.11.0`)
 
-A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **16 Active Minigames**, including **NEW Class Trees**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul or core rewrite (`4.0.0` → `5.0.0`).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds).
-- **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix (`5.10.21` → **`5.10.22`**).
-- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.10.22`, all 121 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds, **`5.11.0` Class Trees**).
+- **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix.
+- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.11.0`, all 122 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+
+## What's New in `v5.11.0` — Brand-New Minigame: **CLASS TREES** (5 Classes × 3-Tier Branching Evolution Trees = 35 Kits!)
+- **5 Color-Themed Classes & 35 Branching Kits** (Tier 1 Starter `0 kills` → 2 Tier 2 Branches `3 kills` → 4 Tier 3 Final Evolutions `10 kills`):
+  1. **Sword (Crimson Red Wing)**: `Swordsman` → `Greatsword` (`Colossus`, `Crusader`) | `Duelist` (`Assassin`, `Blademaster`)
+  2. **Archer (Emerald Green Wing)**: `Archer` → `Marksman` (`Sniper`, `Arbalist`) | `Ranger` (`Scout`, `Trapper`)
+  3. **Axe (Amber Gold Wing)**: `Axeman` → `Executioner` (`Berserker`, `Juggernaut`) | `Viking` (`Raider`, `Lumberjack`)
+  4. **Magic (Arcane Purple Wing)**: `Apprentice` → `Elementalist` (`Pyromancer`, `Cryomancer`) | `Arcanist` (`Stormcaller`, `Necromancer`)
+  5. **Brawler (Electric Cyan Wing)**: `Brawler` → `Heavyweight` (`Titanfist`, `Grappler`) | `Boxer` (`Monk`, `Champion`)
+- **30 Authentic Vanilla-Style Custom Weapon Models (`16×16` Mojang Pixel-Density)**: Thicker Greatswords, broad Colossus Claymore, slim Rapier, compact Dagger, double-headed Battleaxe, jagged Cleaver, curved Viking Axe, 5 animated 4-stage Bows (Longbow, Sniper Bow, Shortbow, Wind-Bow, Hunter Bow), 6 elemental Wands/Staffs, and 7 vanilla knuckle-wraps & boxing gloves!
+- **Floating 5-Wing Pentagonal Sky Hall + Drop-In Multi-Zone FFA Arena + 1v1 Duel Pad**:
+  - Walk to any colored wing (each with a glowing 3D branching tree wall mural + Class Master NPC) or right-click your **Class Evolution Tree** Nether Star to open the interactive 54-slot visual branching skill-tree GUI, then jump straight down the central glass drop-shaft into the multi-zone FFA battleground below!
+  - Step onto the South Gold **1v1 Duel Pad** for instant 1v1 duels (+2 bonus class kills to the winner!).
+  - **Permanent Saved Progression + Prestige Stars** (`config/finlandia_class_trees.json`) + **4 solo-friendly Arena Challengers** so you can grind kills and unlock all 35 kits solo OR in multiplayer!
 
 ## What's New in `v5.10.22` — Always-Anchored Swing Arms, Synced Swarm Bow & Zero-Lag Gun ADS!
 - **Swing Arms & All 1st-Person Body Forms Never Detach or Cut Off**:

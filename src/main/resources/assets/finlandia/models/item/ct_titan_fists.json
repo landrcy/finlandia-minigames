@@ -1,0 +1,76 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "finlandia:item/ct_titan_fists"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        2.0,
+        1.0
+      ],
+      "scale": [
+        0.96,
+        0.96,
+        0.98
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        2.0,
+        1.0
+      ],
+      "scale": [
+        0.96,
+        0.96,
+        0.98
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -18,
+        12
+      ],
+      "translation": [
+        2.2,
+        2.4,
+        0.5
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.88
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        18,
+        -12
+      ],
+      "translation": [
+        2.2,
+        2.4,
+        0.5
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.88
+      ]
+    }
+  }
+}

@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.10.22");
+                .orElse("5.11.0");
     }
 
     public static Identifier id(String path) {
@@ -275,8 +275,11 @@ public final class FinlandiaMod implements ModInitializer {
             return true;
         });
 
-        // 10. Combat, Swarm Friendly-Fire Immunity, Katana Samurai Parry, Friendly Fire & Post-Armor Lethal Death Interception
+        // 10. Combat, Swarm Friendly-Fire Immunity, Sky Hall NPC Protection, Katana Samurai Parry, Friendly Fire & Post-Armor Lethal Death Interception
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (entity.entityTags().contains("finlandia_ct_npc")) {
+                return false;
+            }
             if (io.github.landrcy.finlandia.swing.SwingSwarmManager.isFriendlySwarmDamage(entity, source)) {
                 return false;
             }

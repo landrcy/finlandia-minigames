@@ -51,6 +51,7 @@ public final class FinlandiaWorlds {
     public static final ResourceKey<Level> GUN_GAME_DIMENSION = dim("gun_game");
     public static final ResourceKey<Level> SWING_DIMENSION = dim("swing");
     public static final ResourceKey<Level> TESTING_GROUNDS_DIMENSION = dim("testing_grounds");
+    public static final ResourceKey<Level> CLASS_TREES_DIMENSION = dim("class_trees");
 
     public static final BlockPos HUB_CENTER = new BlockPos(0, 100, 0);
     public static final BlockPos BEDWARS_CENTER = new BlockPos(1000, 100, 0);
