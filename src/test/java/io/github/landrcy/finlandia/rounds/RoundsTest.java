@@ -23,15 +23,15 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas62ActiveAnd24VaultedPerksWith11SuperRares() {
-        assertEquals(86, RoundsPerk.values().length);
+    void deckHas68ActiveAnd24VaultedPerksWith12SuperRares() {
+        assertEquals(92, RoundsPerk.values().length);
         List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(59, active2p.size(), "Exactly 59 active upgrades should be enabled in 2P duels (48 regular + 11 Super Rare)");
-        assertEquals(62, activeFfa.size(), "Exactly 62 active upgrades should be enabled in 3+P FFA (51 regular + 11 Super Rare)");
-        assertEquals(11, superRares.size(), "Exactly 11 Super Rare cursed upgrades should exist");
+        assertEquals(65, active2p.size(), "Exactly 65 active upgrades should be enabled in 2P duels (53 regular + 12 Super Rare)");
+        assertEquals(68, activeFfa.size(), "Exactly 68 active upgrades should be enabled in 3+P FFA (56 regular + 12 Super Rare)");
+        assertEquals(12, superRares.size(), "Exactly 12 Super Rare cursed upgrades should exist");
         assertEquals(24, vaulted.size(), "All 24 remaining legacy upgrades should be vaulted");
         var giantStats = RoundsPerk.computeStats(java.util.Map.of(RoundsPerk.GIANT, 1), 100);
         assertEquals(2.0, giantStats.effectiveScale(), 0.001, "GIANT must give 2x scale");
@@ -41,8 +41,7 @@ class RoundsTest {
         assertEquals(40.0, giantStats.effectiveMaxHealth(), 0.001, "GIANT must give 2x Max HP (40 HP = 20 hearts)");
         assertEquals(0.2, giantStats.attackSpeedMultiplier(), 0.001, "GIANT must give 5x attack cooldown (0.2x attack speed)");
 
-        // v5.10.8 + v5.10.9 perks: Juggernaut Charge, Portal Gun, Magnetizer, Mimic (FFA-only), Mirror Match (Super Rare),
-        // Frostbite (unvaulted & upgraded), Ricochet, Grapple Hook, Parry Master
+        // v5.10.8 + v5.10.9 + v5.10.10 perks
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.JUGGERNAUT_CHARGE, 1), 100).juggernautChargeStacks());
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.PORTAL_GUN, 1), 100).portalGunStacks());
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.MAGNETIZER, 1), 100).magnetizerStacks());
@@ -52,6 +51,18 @@ class RoundsTest {
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.RICOCHET, 1), 100).ricochetStacks());
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.GRAPPLE_HOOK, 1), 100).grappleHookStacks());
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.PARRY_MASTER, 1), 100).parryMasterStacks());
+
+        // v5.10.10 Pop-Culture Perks: Kaioken, Web-Shooters, The Force, Time Stop, Blue Shell & Super Rare Domain Expansion
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.KAIOKEN, 1), 100).kaiokenStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.WEB_SHOOTER, 1), 100).webShooterStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.THE_FORCE, 1), 100).theForceStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.TIME_STOP, 1), 100).timeStopStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.BLUE_SHELL, 1), 100).blueShellStacks());
+        assertTrue(RoundsPerk.DOMAIN_EXPANSION.isSuperRare(), "Domain Expansion must be a Super Rare perk");
+        var domStats = RoundsPerk.computeStats(Map.of(RoundsPerk.DOMAIN_EXPANSION, 1), 100);
+        assertEquals(1, domStats.domainExpansionStacks());
+        assertEquals(15.0, domStats.effectiveMaxHealth(), 1e-6, "Domain Expansion must apply -25% Max HP (15 HP)");
+
         assertFalse(active2p.contains(RoundsPerk.MIMIC), "Mimic is multiplayer FFA-only (3+ players)");
         assertTrue(activeFfa.contains(RoundsPerk.MIMIC), "Mimic must be active in 3+P FFA");
         assertTrue(RoundsPerk.MIRROR_MATCH.isSuperRare(), "Mirror Match must be a Super Rare perk");
@@ -78,7 +89,8 @@ class RoundsTest {
                 RoundsPerk.JUGGERNAUT_TURRET,
                 RoundsPerk.GRAVITY_FLIP,
                 RoundsPerk.ONE_PUNCH_MAN,
-                RoundsPerk.MIRROR_MATCH
+                RoundsPerk.MIRROR_MATCH,
+                RoundsPerk.DOMAIN_EXPANSION
         )));
 
         Set<String> ids = new HashSet<>();

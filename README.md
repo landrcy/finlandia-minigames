@@ -1,11 +1,19 @@
-# • finlandia • Minigames Mod (`v5.10.9`)
+# • finlandia • Minigames Mod (`v5.10.10`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.8` → **`5.10.9`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.9` → **`5.10.10`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.10` — 6 Pop-Culture ROUNDS Perks!
+- **`Kaioken`** *(Dragon Ball)*: Toggle your fiery golden-red Aura **ON/OFF** anytime for **2× All Damage**, **Speed III**, and **+1 Block Reach**, while draining **0.5 ❤/s** (stops at ½ ❤ so it never kills you itself!).
+- **`Web-Shooters`** *(Spider-Man)*: **6 Web Shots** (+2 on FFA kill) — hit an enemy to trap them in a **2.5s auto-clearing Web Prison + Hotbar Disarm**, or shoot a wall/ceiling to **Pendulum Web-Swing** across the arena!
+- **`The Force`** *(Star Wars)*: Telekinetically **GRAB** an enemy (7s cd), lift & hold them right in front of your crosshair for **1.5s** while choking them, then **HURL** them violently wherever you're aiming!
+- **`Time Stop`** *(JoJo — Za Warudo)*: Freeze **ALL enemies & airborne projectiles** for **2.0s** (12s cd) — every hit you land during Time Stop is **STORED** and detonates simultaneously when Time Resumes!
+- **`Blue Shell`** *(Mario Kart)*: Launch a **homing winged Spiny Blue Shell** (+1 on FFA kill) that curves around obstacles to hunt the **1st-place leader** and blast them sky-high for **4 ❤**!
+- **`Domain Expansion`** *(Jujutsu Kaisen — `✦ SUPER RARE ✦`)*: Expand a **10-block Infinite Void Dome** for **4.5s** that **FREEZES & BLINDS** every enemy inside while giving you **Speed II & +35% Damage**, balanced by **-25% Max HP** and **6s Cursed Burnout** (`Weakness II`, `Slowness II`, `+30%` damage taken) after the Domain collapses!
 
 ## What's New in `v5.10.9`
 - **4 More Unique ROUNDS Perks** (joining **Juggernaut Charge** & **Portal Gun** from `v5.10.8`):

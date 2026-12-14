@@ -322,8 +322,38 @@ public enum RoundsPerk {
             List.of("Right-click Sword: 0.5s Parry Stance (4s cd)", "Negates 100% dmg, STUNS attacker 1s & reflects 50% dmg!"),
             List.of()
     ),
+    KAIOKEN(
+            "kaioken", "Kaioken", false, Items.BLAZE_POWDER,
+            "Push your power level way past the limit!",
+            List.of("Right-click Aura to TOGGLE ON/OFF: 2× All Damage!", "Speed III & +1 Block Reach while burning golden-red!"),
+            List.of("Drains 0.5 ❤ per second while toggled ON (stops at ½ ❤)")
+    ),
+    WEB_SHOOTER(
+            "web_shooter", "Web-Shooters", false, Items.STRING,
+            "Friendly neighborhood web-slinging chaos",
+            List.of("6 Web Shots (recharges +2 on FFA kill!)", "Hit Enemy: 2.5s Web Prison + Disarm • Hit Wall: Swing!"),
+            List.of()
+    ),
+    THE_FORCE(
+            "the_force", "The Force", false, Items.END_ROD,
+            "Lift your enemies and hurl them into the void",
+            List.of("Right-click Force Focus (7s cd): Telekinetically GRAB an enemy!", "Suspends them in front of your aim for 1.5s, then HURLS them!"),
+            List.of()
+    ),
+    TIME_STOP(
+            "time_stop", "Time Stop", false, Items.RECOVERY_COMPASS,
+            "ZA WARUDO! Freeze the entire arena for 2 seconds!",
+            List.of("Right-click Watch (12s cd): Freezes ALL enemies & projectiles!", "All hits you land are STORED and detonate when time resumes!"),
+            List.of()
+    ),
+    BLUE_SHELL(
+            "blue_shell", "Blue Shell", false, Items.NAUTILUS_SHELL,
+            "Nobody is safe in 1st place!",
+            List.of("Launches a homing Spiny Blue Shell at the leading enemy!", "Curves around corners for 4 ❤ + massive sky-high blast!"),
+            List.of()
+    ),
 
-    // === SUPER RARE CURSED UPGRADES (11 High-Risk / High-Reward — ~12% roll chance per slot + Animated Card VFX!) ===
+    // === SUPER RARE CURSED UPGRADES (12 High-Risk / High-Reward — ~12% roll chance per slot + Animated Card VFX!) ===
     PEARLBOUND(
             "pearlbound", "Pearlbound", false, true, Items.ENDER_PEARL,
             "Rooted to the earth. Blink to survive.",
@@ -389,6 +419,12 @@ public enum RoundsPerk {
             "Every blow they strike hurts them too",
             List.of("Reflects 50% of ALL damage you take back at the attacker!", "Works on BOTH melee & projectiles!"),
             List.of("You deal 40% LESS outgoing damage!")
+    ),
+    DOMAIN_EXPANSION(
+            "domain_expansion", "Domain Expansion", false, true, Items.END_CRYSTAL,
+            "Infinite Void! Trap foes inside your cursed dome.",
+            List.of("10-block Void Dome FREEZES enemies inside for 4.5s!", "You gain Speed II & +35% Damage inside your Domain!"),
+            List.of("-25% Max HP & 6s Cursed Burnout (Weak/Slow/+30% dmg taken) after!")
     ),
 
     // === VAULTED UPGRADES (26 legacy upgrades — vaulted) ===
@@ -646,7 +682,13 @@ public enum RoundsPerk {
             double mirrorReflectFraction,
             int ricochetStacks,
             int grappleHookStacks,
-            int parryMasterStacks
+            int parryMasterStacks,
+            int kaiokenStacks,
+            int webShooterStacks,
+            int theForceStacks,
+            int timeStopStacks,
+            int blueShellStacks,
+            int domainExpansionStacks
     ) {
         /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! Ant caps at 1 heart (2.0 HP); Glass Titan caps at 2 hearts (4.0 HP). */
         public double effectiveMaxHealth() {
@@ -964,6 +1006,12 @@ public enum RoundsPerk {
         int ricochetStacks = 0;
         int grappleHookStacks = 0;
         int parryMasterStacks = 0;
+        int kaiokenStacks = 0;
+        int webShooterStacks = 0;
+        int theForceStacks = 0;
+        int timeStopStacks = 0;
+        int blueShellStacks = 0;
+        int domainExpansionStacks = 0;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -1071,6 +1119,11 @@ public enum RoundsPerk {
                     case RICOCHET -> ricochetStacks += 1;
                     case GRAPPLE_HOOK -> grappleHookStacks += 1;
                     case PARRY_MASTER -> parryMasterStacks += 1;
+                    case KAIOKEN -> kaiokenStacks += 1;
+                    case WEB_SHOOTER -> webShooterStacks += 1;
+                    case THE_FORCE -> theForceStacks += 1;
+                    case TIME_STOP -> timeStopStacks += 1;
+                    case BLUE_SHELL -> blueShellStacks += 1;
                     case PYROMANCER -> {
                         pyromancer = true;
                         fireballs += 2;
@@ -1142,6 +1195,10 @@ public enum RoundsPerk {
                         mirrorReflect = Math.min(0.85, 1.0 - (1.0 - mirrorReflect) * 0.50);
                         meleeDmg *= 0.60;
                         bowDmg *= 0.60;
+                    }
+                    case DOMAIN_EXPANSION -> {
+                        domainExpansionStacks += 1;
+                        maxHp *= 0.75;
                     }
                     case ARMOR_FORGE -> armorForge++;
                     case BLADE_SMITH -> swordUpgrades++;
@@ -1274,7 +1331,8 @@ public enum RoundsPerk {
                 blindFury, timeBomb, pearlbound, weepingAngel, gravityFlip,
                 pyromancer, gustKnockerDur, decoyClones, gravityWells,
                 juggernautChargeStacks, portalGunStacks, magnetizerStacks, mimicStacks, mirrorReflect,
-                ricochetStacks, grappleHookStacks, parryMasterStacks
+                ricochetStacks, grappleHookStacks, parryMasterStacks,
+                kaiokenStacks, webShooterStacks, theForceStacks, timeStopStacks, blueShellStacks, domainExpansionStacks
         );
     }
 
