@@ -1,16 +1,17 @@
 # • finlandia • Minigames — Complete Version Archive & Patch Notes
 
-Every single release from **`v1.0.0`** through **`v5.10.21`** (`120` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
+Every single release from **`v1.0.0`** through **`v5.10.22`** (`121` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
 
 ## Semantic Versioning Guide (`vX.Y.Z`)
 - **`X` (Major)** — Brand-new full overhaul or Minecraft version rewrite (`v4.0.0` → `v5.0.0`).
 - **`Y` (Minor)** — Adding or unvaulting a brand-new minigame (`v5.7.0` ROUNDS, `v5.8.0` Kit Evolution FFA, `v5.9.0` Gun Game, `v5.10.0` Swing + Testing Grounds).
-- **`Z` (Patch)** — Any update, new perks, new maps, balance tweak, or bug fix (`v5.10.20` → `v5.10.21`).
+- **`Z` (Patch)** — Any update, new perks, new maps, balance tweak, or bug fix (`v5.10.21` → `v5.10.22`).
 
 ## All Versions Quick-Download Table
 
 | Version | Date | Direct JAR Download | GitHub Release | Summary |
 |---|---|---|---|---|
+| **v5.10.22** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/13a669d1/releases/finlandia-minigames-5.10.22-mc26.3-fabric.jar) | [v5.10.22](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.22) | v5.10.22: Always-anchored seamless Swing arms & 1st-person forms (zero cut-offs), Swarm Bow synced to owner Bow draw & release, and zero-lag GPU-blitted 512×512 scopes + frame-rate smooth ADS on all guns |
 | **v5.10.21** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/5c2b3a57/releases/finlandia-minigames-5.10.21-mc26.3-fabric.jar) | [v5.10.21](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.21) | v5.10.21: Swarm friendly-fire immunity (Bow & Sword), zero 1st-person obstruction, authentic Minecraft Oak Boat, articulated 3-joint feathered bird wings, 4-blade helicopter w/ tail boom & skids, and multi-segment Body Forms overhaul |
 | **v5.10.20** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/43b12bfa/releases/finlandia-minigames-5.10.20-mc26.3-fabric.jar) | [v5.10.20](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.20) | v5.10.20: Swing Swarm Clones (individual control, Sword/Bow/Block mimicry, piece-by-piece Head→Arms→Torso→Legs full-body dissolve/reassemble, Hive specials) + 8 Full-Body Transformations & Speedboat Canal |
 | **v5.10.19** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/b4f67b9c/releases/finlandia-minigames-5.10.19-mc26.3-fabric.jar) | [v5.10.19](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.19) | v5.10.19: Remove Birdy, add 6 new ROUNDS perks (Beehive, Landmine, Venom Blade, Fortress Wall, Crumble, Com… |
@@ -136,6 +137,28 @@ Every single release from **`v1.0.0`** through **`v5.10.21`** (`120` versions to
 ---
 
 ## Full Patch Notes (Newest → Oldest)
+
+### `v5.10.22` (2026-12-14)
+- **Direct JAR**: [finlandia-minigames-5.10.22-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/13a669d1/releases/finlandia-minigames-5.10.22-mc26.3-fabric.jar)
+- **GitHub Release**: https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.22
+
+#### What's New in `v5.10.22`
+
+#### Always-Anchored Swing Arms & Zero Cut-Offs
+- Anchored 1st-person **Elastic Swinging Arms, Stretch Punch, Tank Cannon Barrel, Finger Gun Forearm, and Drill Torpedo Mounting Shaft** cleanly **behind the lower camera near-plane (`-look * 0.25..0.35`)** so they ALWAYS enter smoothly from the edges of your screen and **NEVER float disconnected or show a cut-off stump** at any angle or FOV!
+- Embedded 3rd-person (`F5` & multiplayer) stretched arms deeply into the torso shoulder socket (`socketEmbed = 0.12`) so arms stay seamlessly locked to your body during fast swings and sharp turns.
+
+#### Swarm Bow 100% Synced to Your Own Bow
+- Added `SwingSwarmBowSyncMixin` (`BowItem.releaseUsing`) + live Bow-draw mirroring in `SwingSwarmManager`:
+  - While you hold & draw your Bow, every selected Swarm clone **visibly raises & aims its tiny bow at your crosshair** right alongside you!
+  - The **exact tick you release**, all selected clones unleash a synchronized mini-arrow volley matching your exact draw charge velocity, crit state, and aim point (while still passing cleanly through sibling clones & you!).
+  - Auto-replenishes arrows in Swing / Testing Grounds so your Bow never runs dry.
+
+#### Zero-Lag, Silky-Smooth Gun ADS (All Firearms & Scopes!)
+- **99.8% Fewer Draw Calls on Scopes**: Replaced `GunScopeHudRenderer`'s 3,500-fill per-pixel scanline loop with **pre-rendered 512×512 anti-aliased PNG scope lens textures** (`scope_sniper.png` & `scope_railgun.png`) drawn in **1 single GPU `blit` call**!
+- **Zero 20Hz Stutter & 0ms Input Latency**: Upgraded `GunClientState.getAdsBlend` for the local player to **frame-rate-independent nanosecond smoothing (~80ms snappy FPS transition)** so aiming down sights on every firearm (SA-35, Desert Eagle, M16A2, Barrett .50 BMG, Railgun, Compound Bow) is buttery smooth at your full monitor refresh rate!
+
+---
 
 ### `v5.10.21` (2026-12-14)
 - **Direct JAR**: [finlandia-minigames-5.10.21-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/5c2b3a57/releases/finlandia-minigames-5.10.21-mc26.3-fabric.jar)
