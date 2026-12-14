@@ -52,11 +52,15 @@ public final class FinlandiaWorlds {
     public static final ResourceKey<Level> SWING_DIMENSION = dim("swing");
     public static final ResourceKey<Level> TESTING_GROUNDS_DIMENSION = dim("testing_grounds");
     public static final ResourceKey<Level> CLASS_TREES_DIMENSION = dim("class_trees");
+    public static final ResourceKey<Level> LETTERWIPE_OVERWORLD_DIMENSION = dim("letterwipe_overworld");
+    public static final ResourceKey<Level> LETTERWIPE_NETHER_DIMENSION = dim("letterwipe_nether");
+    public static final ResourceKey<Level> LETTERWIPE_END_DIMENSION = dim("letterwipe_end");
 
     public static final BlockPos HUB_CENTER = new BlockPos(0, 100, 0);
     public static final BlockPos BEDWARS_CENTER = new BlockPos(1000, 100, 0);
     public static final BlockPos ADV_LOBBY_CENTER = new BlockPos(-1000, 145, 0);
     public static final BlockPos MANHUNT_LOBBY_CENTER = new BlockPos(0, 145, 1000);
+    public static final BlockPos LETTERWIPE_LOBBY_CENTER = new BlockPos(0, 145, -1000);
     public static final long PERMANENT_DAY_TICKS = 6000L; // Bright sunny noon
 
     private FinlandiaWorlds() {}
@@ -91,6 +95,8 @@ public final class FinlandiaWorlds {
         if (ADV_NETHER_DIMENSION.equals(current)) return ADV_OVERWORLD_DIMENSION;
         if (MANHUNT_OVERWORLD_DIMENSION.equals(current)) return MANHUNT_NETHER_DIMENSION;
         if (MANHUNT_NETHER_DIMENSION.equals(current)) return MANHUNT_OVERWORLD_DIMENSION;
+        if (LETTERWIPE_OVERWORLD_DIMENSION.equals(current)) return LETTERWIPE_NETHER_DIMENSION;
+        if (LETTERWIPE_NETHER_DIMENSION.equals(current)) return LETTERWIPE_OVERWORLD_DIMENSION;
         return null;
     }
 
@@ -103,19 +109,27 @@ public final class FinlandiaWorlds {
         if (ADV_END_DIMENSION.equals(current)) return ADV_OVERWORLD_DIMENSION;
         if (MANHUNT_OVERWORLD_DIMENSION.equals(current)) return MANHUNT_END_DIMENSION;
         if (MANHUNT_END_DIMENSION.equals(current)) return MANHUNT_OVERWORLD_DIMENSION;
+        if (LETTERWIPE_OVERWORLD_DIMENSION.equals(current)) return LETTERWIPE_END_DIMENSION;
+        if (LETTERWIPE_END_DIMENSION.equals(current)) return LETTERWIPE_OVERWORLD_DIMENSION;
         return null;
     }
 
     public static boolean isCustomOverworld(ResourceKey<Level> key) {
-        return ADV_OVERWORLD_DIMENSION.equals(key) || MANHUNT_OVERWORLD_DIMENSION.equals(key);
+        return ADV_OVERWORLD_DIMENSION.equals(key)
+                || MANHUNT_OVERWORLD_DIMENSION.equals(key)
+                || LETTERWIPE_OVERWORLD_DIMENSION.equals(key);
     }
 
     public static boolean isCustomNether(ResourceKey<Level> key) {
-        return ADV_NETHER_DIMENSION.equals(key) || MANHUNT_NETHER_DIMENSION.equals(key);
+        return ADV_NETHER_DIMENSION.equals(key)
+                || MANHUNT_NETHER_DIMENSION.equals(key)
+                || LETTERWIPE_NETHER_DIMENSION.equals(key);
     }
 
     public static boolean isCustomEnd(ResourceKey<Level> key) {
-        return ADV_END_DIMENSION.equals(key) || MANHUNT_END_DIMENSION.equals(key);
+        return ADV_END_DIMENSION.equals(key)
+                || MANHUNT_END_DIMENSION.equals(key)
+                || LETTERWIPE_END_DIMENSION.equals(key);
     }
 
     public static boolean isAdvancementHuntersDimension(ResourceKey<Level> key) {
@@ -124,6 +138,12 @@ public final class FinlandiaWorlds {
 
     public static boolean isManhuntDimension(ResourceKey<Level> key) {
         return MANHUNT_OVERWORLD_DIMENSION.equals(key) || MANHUNT_NETHER_DIMENSION.equals(key) || MANHUNT_END_DIMENSION.equals(key);
+    }
+
+    public static boolean isLetterWipeDimension(ResourceKey<Level> key) {
+        return LETTERWIPE_OVERWORLD_DIMENSION.equals(key)
+                || LETTERWIPE_NETHER_DIMENSION.equals(key)
+                || LETTERWIPE_END_DIMENSION.equals(key);
     }
 
     /**

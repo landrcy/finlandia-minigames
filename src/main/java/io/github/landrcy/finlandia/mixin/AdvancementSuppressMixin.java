@@ -46,7 +46,8 @@ public abstract class AdvancementSuppressMixin {
                 if (this.player != null) {
                     var arcade = FinlandiaMod.getArcadeManager();
                     if (arcade.getAdvancementHuntersGame().shouldAllowVanillaAdvancements(this.player.getUUID())
-                            || arcade.getManhuntGame().shouldAllowVanillaAdvancements(this.player.getUUID())) {
+                            || arcade.getManhuntGame().shouldAllowVanillaAdvancements(this.player.getUUID())
+                            || arcade.getLetterWipeGame().shouldAllowVanillaAdvancements(this.player.getUUID())) {
                         return; // Allow real vanilla advancement progress!
                     }
                 }

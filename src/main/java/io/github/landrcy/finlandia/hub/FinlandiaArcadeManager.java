@@ -125,6 +125,8 @@ public final class FinlandiaArcadeManager {
             new io.github.landrcy.finlandia.testing.TestingGroundsGame(sharedStates, swingEngine);
     private final io.github.landrcy.finlandia.classtrees.ClassTreesGame classTreesGame =
             new io.github.landrcy.finlandia.classtrees.ClassTreesGame(sharedStates);
+    private final io.github.landrcy.finlandia.letterwipe.LetterWipeGame letterWipeGame =
+            new io.github.landrcy.finlandia.letterwipe.LetterWipeGame(sharedStates);
     private final Map<String, FinlandiaGame> games = new LinkedHashMap<>();
     private final Map<UUID, FinlandiaGame> playerGames = new LinkedHashMap<>();
     private final Map<UUID, Long> portalCooldownUntil = new java.util.HashMap<>();
@@ -149,6 +151,7 @@ public final class FinlandiaArcadeManager {
         registerGame(gunGame);
         registerGame(swingGame);
         registerGame(testingGroundsGame);
+        registerGame(letterWipeGame);
         // Vaulted: Class Trees (kept cleanly in codebase for future unvaulting)
     }
 
@@ -216,10 +219,15 @@ public final class FinlandiaArcadeManager {
         return testingGroundsGame;
     }
 
+    public io.github.landrcy.finlandia.letterwipe.LetterWipeGame getLetterWipeGame() {
+        return letterWipeGame;
+    }
+
     public boolean shouldAllowNaturalDayNight() {
         return advancementHuntersGame.getState() == io.github.landrcy.finlandia.advancementhunt.AdvancementHuntersGame.State.ACTIVE
                 || manhuntGame.getState() == io.github.landrcy.finlandia.manhunt.ManhuntGame.State.HEAD_START
-                || manhuntGame.getState() == io.github.landrcy.finlandia.manhunt.ManhuntGame.State.ACTIVE;
+                || manhuntGame.getState() == io.github.landrcy.finlandia.manhunt.ManhuntGame.State.ACTIVE
+                || letterWipeGame.getState() == io.github.landrcy.finlandia.letterwipe.LetterWipeGame.State.ACTIVE;
     }
 
     public boolean isLaunching(UUID playerId) {
@@ -313,6 +321,7 @@ public final class FinlandiaArcadeManager {
             case "gg", "gun", "gun_game", "pistol", "pistolffa", "sa35" -> "gungame";
             case "spiderman", "elastic", "stilts", "swingcity" -> "swing";
             case "test", "testinggrounds", "testing_grounds", "range", "sandbox", "shootingrange", "armory" -> "testing";
+            case "lw", "letter", "letter_wipe", "wipe" -> "letterwipe";
             default -> key;
         };
         return Optional.ofNullable(games.get(key));

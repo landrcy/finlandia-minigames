@@ -1,12 +1,22 @@
-# • finlandia • Minigames Mod (`v5.11.3`)
+# • finlandia • Minigames Mod (`v5.12.0`)
 
-A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, including **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
+A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **16 Active Minigames**, including **NEW Letter Wipe (MC 26.3)**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul or core rewrite (`4.0.0` → `5.0.0`).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds, `5.11.0` Class Trees).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds, `5.11.0` Class Trees, **`5.12.0` Letter Wipe**).
 - **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix.
-- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.11.3`, all 125 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.12.0`, all 126 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+
+## What's New in `v5.12.0` — Brand-New Minigame: **LETTER WIPE (Ported to MC 26.3!)**
+- **Faithful MC 26.3 Port of `letterwipe-1.0.1`**:
+  - Every interval (default **60s**, customizable in the Waiting Lobby: `30s / 45s / 60s / 90s / 120s`), a random letter **`A–Z`** is announced via Title + Chat + Pling sound!
+  - **2 seconds later**, a 3×3-chunk vertical sweep wipes every block layer-by-layer (5 layers/tick) from build limit down to bedrock, pauses 3 seconds at the bottom, then sweeps back up restoring every block & BlockEntity (chests, furnaces, signs, etc.) without dropping loot — **ONLY blocks whose English name starts with that letter survive!**
+- **Brand-New Random-Seed World Every Run + Automatic Full Progress Deletion**:
+  - Every time a match starts, spins up a pristine, isolated **random-seed Overworld + Nether + End trio** (`finlandia:letterwipe_overworld`, `letterwipe_nether`, `letterwipe_end`) with native portal routing, fresh Ender Dragon fight, natural day/night, and snapshotted Survival advancements!
+  - **Auto-Deletes All Progress When Empty**: The moment everyone leaves Letter Wipe, all active sweeps cancel, Survival states/advancements restore cleanly, and `DynamicRandomWorldManager.disposeWorldTrio` closes & **permanently deletes the isolated world folders from disk** so the next game starts 100% fresh!
+- **Sky Parkour Waiting Lobby, Config GUI & Commands**:
+  - Customize **Wipe Interval**, **Shared (Synced) vs Per-Player Letters**, **PvP**, and **Keep Inventory** in the lobby GUI, plus use `/letterwipe now [a-z]`, `/letterwipe toggle|on|off`, `/letterwipe status`, or `/lw`!
 
 ## What's New in `v5.11.3` — Vaulted Class Trees
 - **Class Trees Vaulted**: Removed **Class Trees** from active Game Selector rotation and `/play` aliases (codebase & assets preserved in the repo for easy future unvaulting), restoring the clean **15-game** active selector layout!

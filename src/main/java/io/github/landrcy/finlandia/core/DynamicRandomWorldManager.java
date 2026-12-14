@@ -173,6 +173,55 @@ public final class DynamicRandomWorldManager {
         return new FreshWorldTrio(seed, freshOw, freshNether, freshEnd, spawnPos);
     }
 
+    /**
+     * Evacuates any stray players, closes the isolated world trio without saving, clears seed overrides,
+     * and permanently deletes ONLY their isolated disk directories (never touching vanilla Survival!).
+     */
+    public static void disposeWorldTrio(
+            MinecraftServer server,
+            ResourceKey<Level> overworldKey,
+            ResourceKey<Level> netherKey,
+            ResourceKey<Level> endKey
+    ) {
+        if (server == null) {
+            return;
+        }
+        MinecraftServerLevelsAccessor accessor = (MinecraftServerLevelsAccessor) server;
+        Map<ResourceKey<Level>, ServerLevel> levelsMap = accessor.finlandia$getLevels();
+        LevelStorageSource.LevelStorageAccess storage = accessor.finlandia$getStorageSource();
+
+        ServerLevel safeFallback = FinlandiaWorlds.getVoidLevel(server);
+        Vec3 safePos = io.github.landrcy.finlandia.hub.HubBuilder.getSpawnPos();
+        for (ResourceKey<Level> key : List.of(overworldKey, netherKey, endKey)) {
+            ServerLevel old = levelsMap.get(key);
+            if (old != null) {
+                for (ServerPlayer stray : List.copyOf(old.players())) {
+                    stray.teleportTo(safeFallback, safePos.x, safePos.y, safePos.z, Set.of(), 0.0f, 0.0f, true);
+                }
+            }
+        }
+
+        DISPOSING_OLD_WORLD.set(Boolean.TRUE);
+        try {
+            for (ResourceKey<Level> key : List.of(overworldKey, netherKey, endKey)) {
+                SEED_OVERRIDES.remove(key);
+                ServerLevel old = levelsMap.remove(key);
+                if (old != null) {
+                    try {
+                        old.close();
+                    } catch (IOException ex) {
+                        FinlandiaMod.LOGGER.warn("Failed closing minigame level {}: {}", key.identifier(), ex.getMessage());
+                    }
+                }
+                deleteDirectoryQuietly(storage.getDimensionPath(key));
+            }
+        } finally {
+            DISPOSING_OLD_WORLD.remove();
+        }
+        FinlandiaMod.LOGGER.info("Disposed & deleted world progress for ({}, {}, {})",
+                overworldKey.identifier(), netherKey.identifier(), endKey.identifier());
+    }
+
     private static LevelStem resolveStem(
             Registry<LevelStem> stems,
             ResourceKey<Level> customKey,

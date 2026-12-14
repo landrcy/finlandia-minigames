@@ -71,9 +71,14 @@ public abstract class EndPortalBlockMixin {
             cir.setReturnValue(transition);
         } else {
             // Leaving custom End back to the minigame's own Overworld spawn
-            BlockPos owSpawn = FinlandiaWorlds.isManhuntDimension(targetKey)
-                    ? FinlandiaMod.getArcadeManager().getManhuntGame().getMatchSpawnPos()
-                    : FinlandiaMod.getArcadeManager().getAdvancementHuntersGame().getMatchSpawnPos();
+            BlockPos owSpawn;
+            if (FinlandiaWorlds.isManhuntDimension(targetKey)) {
+                owSpawn = FinlandiaMod.getArcadeManager().getManhuntGame().getMatchSpawnPos();
+            } else if (FinlandiaWorlds.isLetterWipeDimension(targetKey)) {
+                owSpawn = FinlandiaMod.getArcadeManager().getLetterWipeGame().getMatchSpawnPos();
+            } else {
+                owSpawn = FinlandiaMod.getArcadeManager().getAdvancementHuntersGame().getMatchSpawnPos();
+            }
             if (owSpawn == null) {
                 owSpawn = new BlockPos(0, 80, 0);
             }

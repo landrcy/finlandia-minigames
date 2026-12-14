@@ -227,6 +227,11 @@ public final class FinlandiaCommands {
         dispatcher.register(buildGunGameTree("gungame", arcade, gunGame));
         dispatcher.register(buildGunGameTree("gg", arcade, gunGame));
 
+        // /letterwipe & /lw commands (Letter Wipe fresh random-seed survival!)
+        var letterWipe = arcade.getLetterWipeGame();
+        dispatcher.register(buildLetterWipeTree("letterwipe", arcade, letterWipe));
+        dispatcher.register(buildLetterWipeTree("lw", arcade, letterWipe));
+
         // /swing, /test, /testing shortcuts
         Command<CommandSourceStack> swingCmd = ctx -> {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
@@ -1315,5 +1320,88 @@ public final class FinlandiaCommands {
                                             .withStyle(ChatFormatting.GOLD));
                                     return Command.SINGLE_SUCCESS;
                                 })));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildLetterWipeTree(
+            String literal,
+            FinlandiaArcadeManager arcade,
+            io.github.landrcy.finlandia.letterwipe.LetterWipeGame lw
+    ) {
+        LiteralArgumentBuilder<CommandSourceStack> nowCmd = Commands.literal("now")
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!lw.triggerNow(player, null, ctx.getSource().getServer())) {
+                        player.sendSystemMessage(Component.literal("Start a Letter Wipe match first (or wait for the current sweep to finish)!")
+                                .withStyle(ChatFormatting.YELLOW));
+                        return 0;
+                    }
+                    return Command.SINGLE_SUCCESS;
+                });
+        for (char c = 'a'; c <= 'z'; c++) {
+            final char letter = Character.toUpperCase(c);
+            nowCmd.then(Commands.literal(String.valueOf(c)).executes(ctx -> {
+                ServerPlayer player = ctx.getSource().getPlayerOrException();
+                if (!lw.triggerNow(player, letter, ctx.getSource().getServer())) {
+                    player.sendSystemMessage(Component.literal("Start a Letter Wipe match first (or wait for the current sweep to finish)!")
+                            .withStyle(ChatFormatting.YELLOW));
+                    return 0;
+                }
+                return Command.SINGLE_SUCCESS;
+            }));
+        }
+
+        return Commands.literal(literal)
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "letterwipe", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.literal("join").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.joinGame(player, "letterwipe", ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("ready").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    lw.toggleReady(player, ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("start").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!lw.isParticipant(player.getUUID())) {
+                        arcade.joinGame(player, "letterwipe", ctx.getSource().getServer());
+                    }
+                    lw.startMatch(ctx.getSource().getServer());
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("leave").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    arcade.leaveCurrentGame(player, ctx.getSource().getServer(), false);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("toggle").executes(ctx -> {
+                    boolean nowOn = lw.setWipesEnabled(!lw.isWipesEnabled(), ctx.getSource().getServer());
+                    ctx.getSource().sendSuccess(() -> Component.literal("Letter Wipe auto-wipes: " + (nowOn ? "ON" : "OFF"))
+                            .withStyle(nowOn ? ChatFormatting.GREEN : ChatFormatting.YELLOW), true);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("on").executes(ctx -> {
+                    lw.setWipesEnabled(true, ctx.getSource().getServer());
+                    ctx.getSource().sendSuccess(() -> Component.literal("Letter Wipe auto-wipes: ON").withStyle(ChatFormatting.GREEN), true);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("off").executes(ctx -> {
+                    lw.setWipesEnabled(false, ctx.getSource().getServer());
+                    ctx.getSource().sendSuccess(() -> Component.literal("Letter Wipe auto-wipes: OFF").withStyle(ChatFormatting.YELLOW), true);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(Commands.literal("status").executes(ctx -> {
+                    ctx.getSource().sendSuccess(() -> Component.literal("Letter Wipe: "
+                            + lw.getState() + " | Auto-Wipes=" + (lw.isWipesEnabled() ? "ON" : "OFF")
+                            + " | Interval=" + lw.getIntervalSeconds() + "s | Seed=" + lw.getActiveSeed())
+                            .withStyle(ChatFormatting.GOLD), false);
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(nowCmd);
     }
 }
