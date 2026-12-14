@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.10.4 (MC 26.3) — Bundled Fabric API + Built-in Essential-style Online Singleplayer World Hosting (e4mc + 1-click Host Online UI), Swing, All-Games Testing Grounds, Gun Game, ROUNDS FFA (crash-proof perk pick/remove + 1-min Storm Circle), Kit Evolution FFA, Makers Wars II, The Pit, Bed Wars, SkyWars, Pillars of Fortune, TNT Fall, and 15 Active Minigames.",
+  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.10.5 (MC 26.3) — Bundled Fabric API + Built-in Essential-style Online Singleplayer World Hosting (e4mc + 1-click Host Online UI), Gun Game (butter-smooth ADS + 4-stage animated Compound Bow), ROUNDS FFA (8-player spawns, multiplayer kill-chain perk recharges, Soul Breaker & Water/Void/Storm counters to Phoenix & Last Breath, 15s Last Breath cd, 3-dur Dash Spear, flush water pools), Swing, All-Games Testing Grounds, and 15 Active Minigames.",
   "authors": [
     "landrcy"
   ],

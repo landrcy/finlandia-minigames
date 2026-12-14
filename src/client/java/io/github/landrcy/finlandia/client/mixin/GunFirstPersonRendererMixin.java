@@ -105,8 +105,8 @@ public abstract class GunFirstPersonRendererMixin {
                 case ASSAULT_RIFLE -> poseStack.translate(-side * 0.485f * s, 0.125f * s, 0.12f * s);
                 case SNIPER_RIFLE, RAILGUN -> poseStack.translate(-side * 0.495f * s, 0.115f * s, 0.16f * s);
                 case COMPOUND_BOW -> {
-                    poseStack.translate(-side * 0.34f * s, 0.085f * s, 0.05f * s + drawCharge * 0.12f);
-                    poseStack.rotateDegrees(Axis.ZP, side * -6.0f * s);
+                    poseStack.translate(-side * 0.22f * s, 0.04f * s, -0.02f * s);
+                    poseStack.rotateDegrees(Axis.ZP, side * -4.0f * s);
                 }
             }
         }
@@ -152,8 +152,8 @@ public abstract class GunFirstPersonRendererMixin {
                     poseStack.rotateDegrees(Axis.ZP, side * -3.8f * kick);
                 }
                 case COMPOUND_BOW -> {
-                    poseStack.translate(0.0f, -0.010f * kick, 0.065f * kick);
-                    poseStack.rotateDegrees(Axis.XP, 4.5f * kick);
+                    poseStack.translate(0.0f, -0.010f * kick, 0.055f * kick);
+                    poseStack.rotateDegrees(Axis.XP, 4.0f * kick);
                 }
             }
         }
@@ -185,7 +185,7 @@ public abstract class GunFirstPersonRendererMixin {
             boolean showSupportHand = mainHand && handsState.offHandItem.isEmpty();
             finlandia$renderSkinnedWeaponHands(
                     poseStack, submitCollector, packedLight, arm, playerRenderState,
-                    style, showSupportHand, reloading, reloadP
+                    style, showSupportHand, reloading, reloadP, drawCharge
             );
         }
     }
@@ -207,7 +207,8 @@ public abstract class GunFirstPersonRendererMixin {
             FinlandiaGunItem.HoldStyle style,
             boolean showSupportHand,
             boolean reloading,
-            float reloadP
+            float reloadP,
+            float drawCharge
     ) {
         float side = (primaryArm == HumanoidArm.RIGHT) ? 1.0f : -1.0f;
         boolean isLongGun = (style == FinlandiaGunItem.HoldStyle.ASSAULT_RIFLE
@@ -217,7 +218,7 @@ public abstract class GunFirstPersonRendererMixin {
         // --- A. Primary (Trigger / Grip) Hand ---
         // Exact item-space coordinates of each weapon's grip derived from its model elements + firstperson display transform
         float gripX = switch (style) {
-            case COMPOUND_BOW -> side * 0.02f;
+            case COMPOUND_BOW -> side * 0.01f;
             default -> -side * 0.065f;
         };
         float gripY = switch (style) {
@@ -225,7 +226,7 @@ public abstract class GunFirstPersonRendererMixin {
             case ASSAULT_RIFLE -> 0.07f;
             case SNIPER_RIFLE -> 0.05f;
             case RAILGUN -> 0.12f;
-            case COMPOUND_BOW -> 0.10f;
+            case COMPOUND_BOW -> -0.02f;
         };
         float gripZ = switch (style) {
             case PISTOL -> 0.12f;
@@ -233,7 +234,7 @@ public abstract class GunFirstPersonRendererMixin {
             case ASSAULT_RIFLE -> 0.18f;
             case SNIPER_RIFLE -> 0.20f;
             case RAILGUN -> 0.18f;
-            case COMPOUND_BOW -> -0.06f;
+            case COMPOUND_BOW -> -0.22f;
         };
 
         finlandia$placeFistAtAnchor(
@@ -250,10 +251,10 @@ public abstract class GunFirstPersonRendererMixin {
             HumanoidArm supportArm = primaryArm.getOpposite();
             float supSide = -side;
 
-            // Cupped under/beside pistol grip, forward cradling rifle/railgun handguard, or drawing bow string
+            // Cupped under/beside pistol grip, forward cradling rifle/railgun handguard, or dynamically drawing bow string!
             float supX = switch (style) {
                 case PISTOL, HEAVY_PISTOL -> -side * 0.11f;
-                case COMPOUND_BOW -> -side * 0.04f;
+                case COMPOUND_BOW -> -side * 0.03f;
                 default -> -side * 0.10f;
             };
             float supY = switch (style) {
@@ -261,7 +262,7 @@ public abstract class GunFirstPersonRendererMixin {
                 case ASSAULT_RIFLE -> 0.13f;
                 case SNIPER_RIFLE -> 0.12f;
                 case RAILGUN -> 0.16f;
-                case COMPOUND_BOW -> 0.12f;
+                case COMPOUND_BOW -> 0.04f + drawCharge * 0.03f;
             };
             float supZ = switch (style) {
                 case PISTOL -> 0.10f;
@@ -269,7 +270,7 @@ public abstract class GunFirstPersonRendererMixin {
                 case ASSAULT_RIFLE -> -0.22f;
                 case SNIPER_RIFLE -> -0.26f;
                 case RAILGUN -> -0.24f;
-                case COMPOUND_BOW -> 0.16f;
+                case COMPOUND_BOW -> -0.02f + drawCharge * 0.24f;
             };
 
             // Dynamic 1st-person reload support-hand animation: drop for mag -> seat into grip -> rack slide/bolt!

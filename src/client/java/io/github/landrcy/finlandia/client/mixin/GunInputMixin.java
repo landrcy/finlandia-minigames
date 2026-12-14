@@ -39,4 +39,14 @@ public abstract class GunInputMixin {
             ci.cancel();
         }
     }
+
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
+    private void finlandia$interceptRightClickAdsForFirearms(CallbackInfo ci) {
+        if (this.player != null && this.player.getMainHandItem().getItem() instanceof FinlandiaGunItem gun
+                && !gun.isDrawCharged()) {
+            // Right-click on firearms is dedicated to silky-smooth client Hold-to-ADS without
+            // vanilla repeating useItem()/itemUsed() hand-drop pops!
+            ci.cancel();
+        }
+    }
 }

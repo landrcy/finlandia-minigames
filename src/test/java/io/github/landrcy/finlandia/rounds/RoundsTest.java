@@ -23,14 +23,14 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas51ActiveAnd25VaultedPerksWith10SuperRares() {
-        assertEquals(76, RoundsPerk.values().length);
+    void deckHas52ActiveAnd25VaultedPerksWith10SuperRares() {
+        assertEquals(77, RoundsPerk.values().length);
         List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(49, active2p.size(), "Exactly 49 active upgrades should be enabled in 2P duels (39 regular + 10 Super Rare)");
-        assertEquals(51, activeFfa.size(), "Exactly 51 active upgrades should be enabled in 3+P FFA (41 regular + 10 Super Rare)");
+        assertEquals(50, active2p.size(), "Exactly 50 active upgrades should be enabled in 2P duels (40 regular + 10 Super Rare)");
+        assertEquals(52, activeFfa.size(), "Exactly 52 active upgrades should be enabled in 3+P FFA (42 regular + 10 Super Rare)");
         assertEquals(10, superRares.size(), "Exactly 10 Super Rare cursed upgrades should exist");
         assertEquals(25, vaulted.size(), "All 25 legacy upgrades should be vaulted");
         assertFalse(active2p.contains(RoundsPerk.RAGE_QUIT), "Rage Quit is FFA-only (3+ players)");
@@ -527,5 +527,94 @@ class RoundsTest {
         assertEquals(24, decodedScore.players().size());
         assertEquals(64, decodedScore.players().get(0).perks().size());
         buf2.release();
+    }
+
+    @Test
+    void allFfaMapsHaveAtLeastEightClearSpawnsAndNoSunkenWaterTrapsAcrossAllMaps() {
+        List<String> failures = new java.util.ArrayList<>();
+        for (RoundsMap map : RoundsMap.values()) {
+            RoundsArenaBuilder.Canvas c = RoundsArenaBuilder.buildCanvas(map);
+            if (map.isMultiplayer()) {
+                if (c.spawns.size() < 8) {
+                    failures.add(map.getId() + " has only " + c.spawns.size() + " FFA spawns (expected >= 8)");
+                }
+            }
+            for (int i = 0; i < c.spawns.size(); i++) {
+                var sp = c.spawns.get(i);
+                int rx = (int) Math.floor(sp.x - map.getOrigin().getX());
+                int ry = (int) Math.floor(sp.y - map.getOrigin().getY());
+                int rz = (int) Math.floor(sp.z - map.getOrigin().getZ());
+                int floor = c.getB(rx, ry - 1, rz);
+                if (floor == 0 || floor == 40) {
+                    failures.add(map.getId() + " spawn#" + i + " (" + rx + "," + ry + "," + rz + ") has no solid floor (blk=" + floor + ")");
+                }
+                for (int h = 0; h < 3; h++) {
+                    int head = c.getB(rx, ry + h, rz);
+                    if (head != 0) {
+                        failures.add(map.getId() + " spawn#" + i + " (" + rx + "," + (ry + h) + "," + rz + ") obstructed by blk=" + head);
+                    }
+                }
+            }
+            // Audit every open water voxel (water with air directly above) across all 24 maps:
+            // Must NOT be surrounded solely by walls taller than waterY (zero sunken water traps!).
+            for (var entry : c.voxels.entrySet()) {
+                int blk = entry.getValue() & 0xFF;
+                if (blk != 40) continue; // 40 == WATER
+                long packed = entry.getKey();
+                int rx = (int) ((packed >>> 32) & 0xFFFFL) - 256;
+                int ry = (int) ((packed >>> 16) & 0xFFFFL) - 256;
+                int rz = (int) (packed & 0xFFFFL) - 256;
+                if (c.getB(rx, ry + 1, rz) != 0) continue; // sealed under-coral water pocket
+                // Check BFS over connected open water to verify at least one flush dry exit (dry floor at ry with air at ry+1 & ry+2)
+                int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+                for (int[] d : dirs) {
+                    int nx = rx + d[0], nz = rz + d[1];
+                    int nb = c.getB(nx, ry, nz);
+                    if (nb != 40 && nb != 0) {
+                        // Adjacent rim block at same Y as water: verify it's walkable flush (not a 1+ block high wall at ry+1)
+                        int above = c.getB(nx, ry + 1, nz);
+                        if (above != 0 && above != 40) {
+                            // Allowed only if another cardinal edge of the pool is flush; checked via BFS below
+                        }
+                    }
+                }
+            }
+            // Full flood-fill reachability check: every open water voxel must reach a flush dry tile (solid at ry, air at ry+1 & ry+2)
+            Set<Long> visited = new HashSet<>();
+            for (var entry : c.voxels.entrySet()) {
+                if ((entry.getValue() & 0xFF) != 40) continue;
+                long packed = entry.getKey();
+                if (visited.contains(packed)) continue;
+                int rx = (int) ((packed >>> 32) & 0xFFFFL) - 256;
+                int ry = (int) ((packed >>> 16) & 0xFFFFL) - 256;
+                int rz = (int) (packed & 0xFFFFL) - 256;
+                if (c.getB(rx, ry + 1, rz) != 0) continue; // sealed pocket
+                java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
+                q.add(new int[]{rx, ry, rz});
+                visited.add(packed);
+                boolean hasFlushExit = false;
+                while (!q.isEmpty()) {
+                    int[] cur = q.poll();
+                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        int nx = cur[0] + d[0], ny = cur[1], nz = cur[2] + d[1];
+                        int nb = c.getB(nx, ny, nz);
+                        if (nb == 40 && c.getB(nx, ny + 1, nz) == 0) {
+                            long np = (((long) (nx + 256)) << 32) | (((long) (ny + 256)) << 16) | (nz + 256);
+                            if (visited.add(np)) q.add(new int[]{nx, ny, nz});
+                        } else if (nb != 0 && nb != 40
+                                && c.getB(nx, ny + 1, nz) == 0
+                                && c.getB(nx, ny + 2, nz) == 0) {
+                            hasFlushExit = true;
+                        }
+                    }
+                }
+                if (!hasFlushExit) {
+                    failures.add(map.getId() + " has a sunken/trapped water pool at (" + rx + "," + ry + "," + rz + ") with no flush dry exit!");
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), "ROUNDS spawn / water-trap audit failed:\n" + String.join("\n", failures));
+        assertTrue(RoundsPerk.getActivePerks().contains(RoundsPerk.SOUL_BREAKER),
+                "SOUL_BREAKER must be active in ROUNDS perk pool to counter Phoenix & Last Breath");
     }
 }

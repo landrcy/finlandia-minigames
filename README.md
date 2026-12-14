@@ -1,11 +1,26 @@
-# • finlandia • Minigames Mod (`v5.10.4`)
+# • finlandia • Minigames Mod (`v5.10.5`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Essential-style Online Singleplayer World Hosting** (host your singleplayer world to friends over the internet with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.3` → **`5.10.4`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.4` → **`5.10.5`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.5`
+- **Gun Game / Testing Grounds — Fixed ADS Popping Bug & Full 4-Stage Compound Bow Animation**:
+  - Added [`GunHandStabilityMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/GunHandStabilityMixin.java) + `startUseItem` intercept in [`GunInputMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/GunInputMixin.java) so holding Right-Click ADS or firing ammo-updating guns **never drops or pops the gun back up**.
+  - Rebuilt **Tactical Compound Bow** ([`CompoundBowItem`](src/main/java/io/github/landrcy/finlandia/gungame/CompoundBowItem.java)) with **4 animated 3D pullback models** (idle with NO floating arrow → nocked → half-draw V-string → full-draw V-string), fixed upright 1st-person pose + string-pulling support hand, and native **Hold Right-Click to Draw → Release to Fire** (plus Left-Click quick-shot).
+- **ROUNDS — Multiplayer FFA Overhaul (8 Spawns + Kill-Chain Perk Recharges)**:
+  - Expanded **all 6 FFA arenas** (`Space Station`, `Matrix Construct`, `Cyberpunk Rooftops`, `Atlantis Sanctum`, `Steampunk Airship`, `Glacial Canyon`) from 4 → **8 distinct spawn points**!
+  - **One-Punch Man** now **recharges +1 One Punch on every kill** so you can chain kills in multi-player FFA! In 3+ player FFA, kills also recharge **Sniper** (+1 arrow), **THE MACE** (+1 dur / Wind Charge), **Dash Spear** (+1 dur), **Swapper**, **Decoy Clone**, and **Gravity Well**!
+- **ROUNDS — Phoenix & Last Breath Counters + 15s Last Breath Cooldown + 3-Durability Spear**:
+  - **Last Breath** cooldown increased from 6s → **15 seconds** (stacking: `15s → 12s → 9s → 6s`).
+  - **New Perk — Soul Breaker**: Killing blows **shatter Last Breath** AND **extinguish Phoenix rebirth**, plus **+20% execute damage** vs enemies below 40% HP!
+  - **Universal Counters**: **Void knockouts** & **Storm Circle** kills now pierce both **Last Breath** and **Phoenix**, and killing a **Phoenix** player in **Water** extinguishes their flames!
+  - **Dash Spear** now has **3 durability** (up from 1).
+- **ROUNDS — Fixed Water Traps Across All Maps**:
+  - Raised the sunken water pools on **Sakura Torii**, **Amethyst Cavern**, and **Atlantis Sanctum** to be 100% **flush walk-out** with surrounding floors (verified by automated flood-fill JUnit audit across all 24 maps!).
 
 ## What's New in `v5.10.4`
 - **All-in-One Bundled Fabric API (`0.169.0+26.3`)**:

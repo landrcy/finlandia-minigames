@@ -49,7 +49,7 @@ public enum RoundsPerk {
     DASH(
             "dash", "Dash", false, Items.NETHERITE_SPEAR,
             "Explosive forward lunge",
-            List.of("1-Use Lunge III Netherite Spear", "Uses ZERO hunger"),
+            List.of("3-Use Lunge III Netherite Spear", "Uses ZERO hunger • +1 dur on kill in FFA"),
             List.of()
     ),
     RANDOMIZER(
@@ -62,7 +62,7 @@ public enum RoundsPerk {
             "phoenix", "Phoenix", false, Items.BLAZE_POWDER,
             "Rise from the ashes in flame",
             List.of("Death triggers particle convergence explosion", "Revives you back into the fight"),
-            List.of("Revived with 50% less Max HP")
+            List.of("Revived with 50% less Max HP", "Countered by Water, Void, Storm & Soul Breaker")
     ),
     HARD_TO_KILL_DWARF(
             "hard_to_kill_dwarf", "Hard to Kill Dwarf", false, Items.IRON_BOOTS,
@@ -181,8 +181,8 @@ public enum RoundsPerk {
     LAST_BREATH(
             "last_breath", "Last Breath", false, Items.TOTEM_OF_UNDYING,
             "Cheat death by a heartbeat",
-            List.of("Lethal hit? Survive at ½ ❤ (1 HP) instead", "Recharges every 6 seconds"),
-            List.of()
+            List.of("Lethal hit? Survive at ½ ❤ (1 HP) instead", "Recharges every 15 seconds"),
+            List.of("Pierced by Void, Storm & Soul Breaker")
     ),
     VAMPIRE_KILLER(
             "vampire_kill", "Vampire", false, Items.GHAST_TEAR,
@@ -211,7 +211,7 @@ public enum RoundsPerk {
     SNIPER_SHOT(
             "sniper_shot", "Sniper", false, Items.SPYGLASS,
             "One shot. One kill. Don't miss.",
-            List.of("Sniper Rifle: only fires at FULL charge", "A full-charge hit kills instantly (ignores armor)"),
+            List.of("Sniper Rifle: only fires at FULL charge", "Full-charge hit kills instantly (+1 arrow on kill in FFA!)"),
             List.of("A full-charge MISS kills YOU instantly")
     ),
     VAMPIRE_BITE(
@@ -266,6 +266,12 @@ public enum RoundsPerk {
             "grow_ray", "Grow Ray", false, Items.PUFFERFISH,
             "Turn your enemy into a giant target",
             List.of("Every hit makes your enemy grow +5% bigger", "Works for melee & projectiles (stacks!)"),
+            List.of()
+    ),
+    SOUL_BREAKER(
+            "soul_breaker", "Soul Breaker", false, Items.WITHER_SKELETON_SKULL,
+            "Shatter revives & finish the weak",
+            List.of("Killing blows SHATTER Last Breath & EXTINGUISH Phoenix!", "+20% Execute Damage vs enemies under 40% HP"),
             List.of()
     ),
 
@@ -327,8 +333,8 @@ public enum RoundsPerk {
     ONE_PUNCH_MAN(
             "one_punch_man", "One-Punch Man", false, true, Items.GOLD_BLOCK,
             "One punch to end it all. Don't miss.",
-            List.of("Bare fist deals 100 True Dmg (1-SHOT KILL!)", "Massive sonic boom knockback on hit"),
-            List.of("NO weapons, -40% HP & ONLY 1 PUNCH — miss = SKY LAUNCH!")
+            List.of("Bare fist deals 100 True Dmg (1-SHOT KILL!)", "Kills RECHARGE your One Punch for FFA chains!"),
+            List.of("NO weapons, -40% HP & miss = SKY LAUNCH!")
     ),
 
     // === VAULTED UPGRADES (26 legacy upgrades — vaulted) ===
@@ -977,7 +983,7 @@ public enum RoundsPerk {
                     }
                     case LAVA_WALKER -> fireRes = true;
                     case VAMPIRE_BITE -> maxHp *= 0.50;
-                    case VAMPIRE_KILLER, RAGE_QUIT, SNIPER_SHOT, RANDOMIZE, DUPLICATE, GROW_RAY -> {
+                    case VAMPIRE_KILLER, RAGE_QUIT, SNIPER_SHOT, RANDOMIZE, DUPLICATE, GROW_RAY, SOUL_BREAKER -> {
                         // Event-driven / kit / instant cards handled in RoundsGame
                     }
                     case PYROMANCER -> {

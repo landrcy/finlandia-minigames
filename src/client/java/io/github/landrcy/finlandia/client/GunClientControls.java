@@ -123,6 +123,10 @@ public final class GunClientControls {
         boolean ads = GunClientState.isLocalAdsHeld();
         float charge = gun.isDrawCharged() ? Math.max(0.45f, GunClientState.getLocalDrawCharge()) : 1.0f;
 
+        if (gun.isDrawCharged() && mc.player.isUsingItem()) {
+            mc.player.stopUsingItem();
+            GunClientState.resetLocalDrawCharge();
+        }
         ClientPlayNetworking.send(new GunActionPayload(GunActionPayload.ACTION_SHOOT, ads, charge));
         localShotCooldownTicks = Math.max(1, gun.getFireCooldownTicks());
 

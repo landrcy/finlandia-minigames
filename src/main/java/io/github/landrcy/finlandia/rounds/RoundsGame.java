@@ -369,8 +369,9 @@ public final class RoundsGame implements FinlandiaGame {
     private static final int POINT_PAUSE_TICKS = 50; // 2.5s
     public static final int ROUND_PAUSE_TICKS = 60; // 3.0s smooth celebration before Perk Draft!
     private static final int MATCH_END_TICKS = 6 * 20;
-    private static final int LAST_BREATH_COOLDOWN_TICKS = 6 * 20;
+    private static final int LAST_BREATH_COOLDOWN_TICKS = 15 * 20;
     private static final int LAVA_FIRE_MAX = 48;
+    private boolean stormDamageBypassingRevives = false;
     private static final String ITEM_SNIPER_BOW = "rounds_sniper_bow";
     private static final String ITEM_PEARLBOUND_PEARL = "rounds_pearlbound_pearl";
     private static final String ITEM_MACHINE_BOW = "rounds_machine_bow";
@@ -2726,18 +2727,18 @@ public final class RoundsGame implements FinlandiaGame {
             slot = giveNextSlot(player, slot, createOldFaithfulCrossbow(level, faithfulStacks));
         }
 
-        // 4. Dash: 1-use Lunge Netherite Spear(s) — stacking boosts Lunge III -> IV -> V!
+        // 4. Dash: 3-use Lunge Netherite Spear(s) — stacking boosts Lunge III -> IV -> V!
         int dashStacks = stats.dashSpears();
         int lungeLevel = Math.min(5, 2 + dashStacks);
         for (int i = 0; i < Math.min(3, dashStacks); i++) {
             ItemStack spear = new ItemStack(Items.NETHERITE_SPEAR, 1);
             spear.set(DataComponents.CUSTOM_NAME,
                     Component.literal("Dash Spear").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
-            spear.set(DataComponents.MAX_DAMAGE, 1);
+            spear.set(DataComponents.MAX_DAMAGE, 3);
             spear.set(DataComponents.DAMAGE, 0);
             enchant(level, spear, Enchantments.LUNGE, lungeLevel);
             spear.set(DataComponents.LORE, new ItemLore(List.of(
-                    Component.literal("1-use Lunge " + romanNumeral(lungeLevel) + " dash • Uses zero hunger!")
+                    Component.literal("3-use Lunge " + romanNumeral(lungeLevel) + " dash • Uses zero hunger!")
                             .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
             )));
             slot = giveNextSlot(player, slot, spear);
@@ -3444,6 +3445,23 @@ public final class RoundsGame implements FinlandiaGame {
             victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, durTicks, 1, true, false, true));
         }
 
+        // Soul Breaker: +20% execute bonus damage per stack against enemies below 40% HP!
+        int soulBreakerStacks = atkState.pickedPerks.getOrDefault(RoundsPerk.SOUL_BREAKER, 0);
+        if (soulBreakerStacks > 0 && victim.isAlive() && !applyingExtraDamage
+                && victim.getHealth() <= victim.getMaxHealth() * 0.40f) {
+            float execBonus = dealtDamage * (0.20f * soulBreakerStacks);
+            if (execBonus >= 0.4f) {
+                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, victim.getX(), victim.getY(0.5), victim.getZ(), 10, 0.3, 0.4, 0.3, 0.06);
+                SoundHelper.play(attacker, SoundEvents.WITHER_HURT, 0.45f, 1.55f);
+                applyingExtraDamage = true;
+                try {
+                    applyTrueDamage(level, victim, execBonus, level.damageSources().playerAttack(attacker));
+                } finally {
+                    applyingExtraDamage = false;
+                }
+            }
+        }
+
         // Cactus / Thorns Barrier reflection (on melee hits taken)
         if (!isProjectile && vicStats.thornsFraction() > 0.0) {
             float reflect = (float) (dealtDamage * vicStats.thornsFraction());
@@ -3473,21 +3491,54 @@ public final class RoundsGame implements FinlandiaGame {
             victim.setHealth(victim.getMaxHealth());
             return false;
         }
-        // LAST BREATH: Survive a lethal hit at ½ ❤ (1 HP) with a 15-second recharge!
-        if (has(loser, RoundsPerk.LAST_BREATH) && loser.lastBreathCooldownTicks <= 0) {
-            triggerLastBreath(victim, loser);
-            return false;
-        }
-        // PHOENIX UPGRADE: Explode into blazing particles -> converge back together -> rebirth explosion at 50% less Max HP!
-        if (loser.phoenixRevivesRemaining > 0) {
-            startPhoenixRebirth(victim, loser, victim.position(), victim.level(), victim.level().getServer());
-            return false;
-        }
 
         ServerPlayer killer = (source.getEntity() instanceof ServerPlayer atk && !atk.getUUID().equals(victim.getUUID()))
                 ? atk
                 : null;
-        handleFighterElimination(victim, loser, victim.level(), victim.level().getServer(), killer, victim.position());
+        DuelistState killerState = killer != null ? getDuelist(killer.getUUID()) : null;
+        boolean soulBreakerPierce = killerState != null && has(killerState, RoundsPerk.SOUL_BREAKER);
+        boolean stormPierce = stormDamageBypassingRevives;
+        boolean waterExtinguish = victim.isInWater();
+        ServerLevel level = victim.level();
+        MinecraftServer server = level.getServer();
+
+        // LAST BREATH: Survive a lethal hit at ½ ❤ (1 HP) with a 15-second recharge — countered by Storm, Void & Soul Breaker!
+        if (has(loser, RoundsPerk.LAST_BREATH) && loser.lastBreathCooldownTicks <= 0) {
+            if (!stormPierce && !soulBreakerPierce) {
+                triggerLastBreath(victim, loser);
+                return false;
+            }
+            if (server != null) {
+                String cause = soulBreakerPierce ? ("☠ SOUL BREAKER (" + killerState.name + ")") : "⚡ STORM";
+                broadcast(server, Component.literal(cause + " shattered ").withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD)
+                        .append(Component.literal(loser.name).withStyle(fighterColor(loser.side), ChatFormatting.BOLD))
+                        .append(Component.literal("'s Last Breath!").withStyle(ChatFormatting.RED)));
+            }
+            level.sendParticles(ParticleTypes.SOUL, victim.getX(), victim.getY(0.5), victim.getZ(), 24, 0.4, 0.6, 0.4, 0.12);
+            level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 0.65f);
+        }
+        // PHOENIX UPGRADE: Countered by Water (extinguishes flames!), Storm Circle, Void, and Soul Breaker!
+        if (loser.phoenixRevivesRemaining > 0) {
+            if (!stormPierce && !soulBreakerPierce && !waterExtinguish) {
+                startPhoenixRebirth(victim, loser, victim.position(), level, server);
+                return false;
+            }
+            if (server != null) {
+                String cause = soulBreakerPierce
+                        ? ("☠ SOUL BREAKER (" + killerState.name + ") extinguished ")
+                        : (waterExtinguish ? "💧 WATER extinguished " : "⚡ STORM extinguished ");
+                ChatFormatting col = waterExtinguish ? ChatFormatting.AQUA : ChatFormatting.DARK_PURPLE;
+                broadcast(server, Component.literal(cause).withStyle(col, ChatFormatting.BOLD)
+                        .append(Component.literal(loser.name).withStyle(fighterColor(loser.side), ChatFormatting.BOLD))
+                        .append(Component.literal("'s Phoenix rebirth!").withStyle(ChatFormatting.RED)));
+            }
+            level.sendParticles(waterExtinguish ? ParticleTypes.CAMPFIRE_COSY_SMOKE : ParticleTypes.SOUL_FIRE_FLAME,
+                    victim.getX(), victim.getY(0.5), victim.getZ(), 28, 0.45, 0.6, 0.45, 0.08);
+            level.playSound(null, victim.getX(), victim.getY(), victim.getZ(),
+                    waterExtinguish ? SoundEvents.FIRE_EXTINGUISH : SoundEvents.WITHER_DEATH, SoundSource.PLAYERS, 0.9f, 1.15f);
+        }
+
+        handleFighterElimination(victim, loser, level, server, killer, victim.position());
         return false; // Never show vanilla death screen in ROUNDS!
     }
 
@@ -3570,7 +3621,7 @@ public final class RoundsGame implements FinlandiaGame {
 
     private int lastBreathCooldownFor(DuelistState d) {
         int stacks = Math.max(1, stacksOf(d, RoundsPerk.LAST_BREATH));
-        return Math.max(40, LAST_BREATH_COOLDOWN_TICKS - 40 * (stacks - 1)); // 1x = 6s, 2x = 4s, 3x+ = 2s!
+        return Math.max(120, LAST_BREATH_COOLDOWN_TICKS - 60 * (stacks - 1)); // 1x = 15s, 2x = 12s, 3x = 9s, 4x+ = 6s!
     }
 
     private void triggerLastBreath(ServerPlayer player, DuelistState d) {
@@ -3594,7 +3645,7 @@ public final class RoundsGame implements FinlandiaGame {
         if (server != null) {
             broadcast(server, Component.literal("♥ ").withStyle(ChatFormatting.RED)
                     .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
-                    .append(Component.literal(" cheated death with Last Breath!").withStyle(ChatFormatting.GRAY)));
+                    .append(Component.literal(" cheated death with Last Breath! (" + cdSec + "s cd)").withStyle(ChatFormatting.GRAY)));
         }
         pushLastBreathBar(player, d);
     }
@@ -3651,6 +3702,80 @@ public final class RoundsGame implements FinlandiaGame {
             SoundHelper.play(killer, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 1.5f);
             SoundHelper.sendActionBar(killer,
                     Component.literal("⏱ KILL! Time Bomb reset to 15s!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
+        // ONE-PUNCH MAN: Every kill recharges +1 One Punch so you can chain kills in multi-player FFA!
+        if (has(kd, RoundsPerk.ONE_PUNCH_MAN)) {
+            kd.onePunchesUsed = Math.max(0, kd.onePunchesUsed - 1);
+            kd.onePunchUsed = false;
+            level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, killer.getX(), killer.getY(0.5), killer.getZ(), 16, 0.35, 0.5, 0.35, 0.25);
+            SoundHelper.play(killer, SoundEvents.ANVIL_LAND, 0.6f, 1.75f);
+            SoundHelper.sendActionBar(killer,
+                    Component.literal("👊 KILL! ONE PUNCH RECHARGED!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
+        // Multi-player FFA (3+ players) kill-chain recharges for single-use / low-durability perks!
+        if (duelists.size() >= 3) {
+            if (has(kd, RoundsPerk.SNIPER_SHOT)) {
+                killer.getInventory().add(new ItemStack(Items.ARROW, 1));
+                SoundHelper.sendActionBar(killer,
+                        Component.literal("🎯 KILL! +1 Sniper Arrow recharged!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            }
+            if (has(kd, RoundsPerk.THE_MACE)) {
+                boolean repaired = false;
+                for (int i = 0; i < killer.getInventory().getContainerSize(); i++) {
+                    ItemStack st = killer.getInventory().getItem(i);
+                    if (st.is(Items.MACE) && st.getDamageValue() > 0) {
+                        st.setDamageValue(Math.max(0, st.getDamageValue() - 1));
+                        repaired = true;
+                        break;
+                    }
+                }
+                if (!repaired) {
+                    killer.getInventory().add(new ItemStack(Items.WIND_CHARGE, 1));
+                }
+            }
+            if (has(kd, RoundsPerk.DASH)) {
+                for (int i = 0; i < killer.getInventory().getContainerSize(); i++) {
+                    ItemStack st = killer.getInventory().getItem(i);
+                    if (st.is(Items.NETHERITE_SPEAR) && st.getDamageValue() > 0) {
+                        st.setDamageValue(Math.max(0, st.getDamageValue() - 1));
+                        break;
+                    }
+                }
+            }
+            if (has(kd, RoundsPerk.SWAPPER)) {
+                ItemStack orb = HubItems.tagged(
+                        Items.SNOWBALL,
+                        ITEM_SWAPPER_ORB,
+                        Component.literal("Swapper Orb").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)),
+                        List.of(Component.literal("Throw at your enemy to swap positions!")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
+                );
+                orb.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                killer.getInventory().add(orb);
+            }
+            if (has(kd, RoundsPerk.DECOY_CLONE)) {
+                ItemStack decoyOrb = HubItems.tagged(
+                        Items.AMETHYST_SHARD,
+                        ITEM_DECOY_ORB,
+                        Component.literal("Mirror Orb").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
+                        List.of(Component.literal("Right-click: Invis + sprinting clone (EXPLODES if enemy hits it!)")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
+                );
+                decoyOrb.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                killer.getInventory().add(decoyOrb);
+            }
+            if (has(kd, RoundsPerk.GRAVITY_WELL)) {
+                ItemStack vortex = HubItems.tagged(
+                        Items.DRAGON_BREATH,
+                        ITEM_GRAVITY_WELL,
+                        Component.literal("Gravity Well").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_PURPLE).withBold(true)),
+                        List.of(Component.literal("Throw to open a Black Hole sucking enemies inward!")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))
+                );
+                vortex.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                killer.getInventory().add(vortex);
+            }
+            killer.containerMenu.broadcastChanges();
         }
     }
 
@@ -4491,17 +4616,10 @@ public final class RoundsGame implements FinlandiaGame {
 
                 if (sp.getY() < builtArena.voidDeathY()) {
                     launchController.cancel(sp);
-                    if (has(d, RoundsPerk.LAST_BREATH) && d.lastBreathCooldownTicks <= 0) {
-                        triggerLastBreath(sp, d);
-                        teleportDuelistToSpawn(sp, d, level);
-                        sp.setDeltaMovement(Vec3.ZERO);
-                        sp.fallDistance = 0.0;
-                        continue;
-                    }
-                    if (d.phoenixRevivesRemaining > 0) {
-                        Vec3 safeSpawn = builtArena.spawnForIndex(d.side);
-                        startPhoenixRebirth(sp, d, safeSpawn, level, server);
-                        continue;
+                    if ((has(d, RoundsPerk.LAST_BREATH) && d.lastBreathCooldownTicks <= 0) || d.phoenixRevivesRemaining > 0) {
+                        broadcast(server, Component.literal("☠ VOID pierced ").withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD)
+                                .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
+                                .append(Component.literal("'s death-save!").withStyle(ChatFormatting.RED)));
                     }
                     handleFighterElimination(sp, d, level, server, null, sp.position());
                     if (state != State.FIGHTING) return;
@@ -4817,7 +4935,12 @@ public final class RoundsGame implements FinlandiaGame {
                     SoundHelper.sendActionBar(sp,
                             Component.literal(String.format("⚡ STORM DAMAGE! Get inside the circle! (%.1fm)", radius))
                                     .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
-                    applyTrueDamage(level, sp, stormDmg, level.damageSources().magic());
+                    stormDamageBypassingRevives = true;
+                    try {
+                        applyTrueDamage(level, sp, stormDmg, level.damageSources().magic());
+                    } finally {
+                        stormDamageBypassingRevives = false;
+                    }
                     if (state != State.FIGHTING) return;
                 }
             }

@@ -644,7 +644,10 @@ public final class RoundsArenaBuilder {
         }
 
         void placeFFASpawns(int[][] pts, int trimBlk) {
-            int[] centerBlocks = {DIAMOND_BLOCK, REDSTONE_BLOCK, EMERALD_BLOCK, GOLD_BLOCK};
+            int[] centerBlocks = {
+                    DIAMOND_BLOCK, REDSTONE_BLOCK, EMERALD_BLOCK, GOLD_BLOCK,
+                    LAPIS_BLOCK, AMETHYST_BLOCK, COPPER_BLOCK, QUARTZ_BRICKS
+            };
             this.spawns.clear();
             this.spawnYaws.clear();
             for (int i = 0; i < pts.length; i++) {
@@ -918,8 +921,6 @@ public final class RoundsArenaBuilder {
     private static void buildSakuraTorii(Canvas c) {
         int R = 16;
         var topMap = c.buildCompactSlab(R, R, (x, z) -> {
-            double pondDist = Math.abs(x - Math.sin(z * 0.22) * 1.6);
-            if (pondDist < 2.6 && Math.abs(z) < 13) return 18;
             if (Math.abs(x) > 10) return 20;
             return 19;
         }, (x, y, z, d) -> {
@@ -932,10 +933,10 @@ public final class RoundsArenaBuilder {
         }, (x, y, z) -> hash3(x, y, z, 13) < 0.5 ? COBBLE : STONE,
            (x, y, z) -> hash3(x, y, z, 14) < 0.5 ? DEEPSLATE_BRICKS : STONE_BRICKS, 1.80);
 
-        // Glowing sea-lantern pebbles & lily pads in Koi Pond
+        // Glowing sea-lantern pebbles & lily pads in flush Y=19 Koi Pond (zero sunken water traps!)
         for (int[] pt : new int[][]{{0, -6}, {1, -9}, {-1, 6}, {0, 9}, {1, -4}, {-1, 4}}) {
-            c.setB(pt[0], 17, pt[1], SEA_LANTERN);
-            if (Math.abs(pt[1]) >= 6) c.setB(pt[0], 19, pt[1], LILY_PAD);
+            c.setB(pt[0], 18, pt[1], SEA_LANTERN);
+            if (Math.abs(pt[1]) >= 6) c.setB(pt[0], 20, pt[1], LILY_PAD);
         }
 
         // Sub-Pond Stone Culvert Tunnels (Y=13..16, safely below Y=18 Koi Pond with watertight Y=17 ceiling!)
@@ -1229,7 +1230,7 @@ public final class RoundsArenaBuilder {
             for (int z = -R; z <= R; z++) {
                 double distXZ = Math.hypot(x, z);
                 if (distXZ > R + 0.4) continue;
-                int floorY = distXZ < 4.2 ? 18 : (distXZ < 9.5 ? 19 : (distXZ < 12.8 ? 20 : 21));
+                int floorY = distXZ < 9.5 ? 19 : (distXZ < 12.8 ? 20 : 21);
                 for (int y = 10; y <= 34; y++) {
                     double warp = 0.7 * Math.sin(x * 0.28 + z * 0.22) + 0.5 * Math.cos(y * 0.35 - x * 0.2);
                     double dy = (y - CY) * 1.18;
@@ -1264,21 +1265,21 @@ public final class RoundsArenaBuilder {
         c.carveTunnelStair(0, -12, 0,  1, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
         c.carveTunnelStair(0,  12, 0, -1, 20, 13, DEEPSLATE_BRICKS, OBSIDIAN);
 
-        // Central subterranean glowing crystal pool + center stepping stone (re-sealed AFTER tunnels for 100% watertightness!)
+        // Central flush glowing crystal pool at Y=19 + center stepping stone (zero sunken water traps!)
         for (int dx = -4; dx <= 4; dx++) {
             for (int dz = -4; dz <= 4; dz++) {
                 double dist = Math.hypot(dx, dz);
                 if (dist <= 3.6) {
-                    c.setB(dx, 17, dz, ((Math.abs(dx) + Math.abs(dz)) & 1) == 0 ? SEA_LANTERN : AMETHYST_GLOW);
-                    c.setB(dx, 18, dz, WATER);
+                    c.setB(dx, 18, dz, ((Math.abs(dx) + Math.abs(dz)) & 1) == 0 ? SEA_LANTERN : AMETHYST_GLOW);
+                    c.setB(dx, 19, dz, WATER);
                 } else if (dist <= 4.6) {
-                    c.setB(dx, 17, dz, DEEPSLATE);
-                    c.setB(dx, 18, dz, CALCITE);
+                    c.setB(dx, 18, dz, DEEPSLATE);
+                    c.setB(dx, 19, dz, CALCITE);
                 }
             }
         }
-        c.fillBox(-1, 18, -1, 1, 18, 1, CALCITE);
-        c.setB(0, 18, 0, AMETHYST_GLOW);
+        c.fillBox(-1, 19, -1, 1, 19, 1, CALCITE);
+        c.setB(0, 19, 0, AMETHYST_GLOW);
 
         // Diagonal 3D Amethyst Crystal Spikes + Hanging Stalactites
         c.buildCrystalSpike(-6, 19, -5,  0.42, 0.85,  0.32, 6.2, 1.35, AMETHYST_BLOCK, AMETHYST_GLOW);
@@ -1638,7 +1639,10 @@ public final class RoundsArenaBuilder {
             }
         }
 
-        c.placeFFASpawns(new int[][]{{-22, 19, 0}, {22, 19, 0}, {0, 19, -22}, {0, 19, 22}}, QUARTZ_BRICKS);
+        c.placeFFASpawns(new int[][]{
+                {-22, 19, 0}, {22, 19, 0}, {0, 19, -22}, {0, 19, 22},
+                {-10, 19, -18}, {10, 19, 18}, {10, 19, -18}, {-10, 19, 18}
+        }, QUARTZ_BRICKS);
     }
 
     private static int spaceDomeY(int x, int z) {
@@ -1784,7 +1788,10 @@ public final class RoundsArenaBuilder {
             }
         }
 
-        c.placeFFASpawns(new int[][]{{-19, 18, -19}, {19, 18, 19}, {19, 18, -19}, {-19, 18, 19}}, EMERALD_BLOCK);
+        c.placeFFASpawns(new int[][]{
+                {-19, 18, -19}, {19, 18, 19}, {19, 18, -19}, {-19, 18, 19},
+                {-19, 18, -9}, {19, 18, 9}, {19, 18, -9}, {-19, 18, 9}
+        }, EMERALD_BLOCK);
     }
 
     // =========================================================================
@@ -1879,7 +1886,10 @@ public final class RoundsArenaBuilder {
         c.placeSlimeBouncePad( 14, 20, -12,  5, 27, -18, 31, MAGENTA_CONCRETE, "North Sniper Roof", ChatFormatting.AQUA);
         c.placeSlimeBouncePad( 14, 20,  12,  5, 27,  18, 31, MAGENTA_CONCRETE, "South Sniper Roof", ChatFormatting.LIGHT_PURPLE);
 
-        c.placeFFASpawns(new int[][]{{-21, 20, -10}, {21, 20, 10}, {21, 20, -10}, {-21, 20, 10}}, IRON_BLOCK);
+        c.placeFFASpawns(new int[][]{
+                {-21, 20, -10}, {21, 20, 10}, {21, 20, -10}, {-21, 20, 10},
+                {-21, 20, 0}, {21, 20, 0}, {0, 26, -18}, {0, 26, 18}
+        }, IRON_BLOCK);
     }
 
     private static void buildCyberSkyscraper(
@@ -1937,7 +1947,7 @@ public final class RoundsArenaBuilder {
         int[] deepSub = {DEEPSLATE_BRICKS, DARK_PRISMARINE};
         int[] galMix = {PRISMARINE_BRICKS, OXIDIZED_CUT_COPPER, DARK_PRISMARINE};
 
-        // 1) Circular Temple Floor (Y=19/20) with 4 Strictly Wall-Contained Water Basins (Y=18)
+        // 1) Circular Temple Floor (Y=19/20) with 4 Flush Walk-Out Water Basins (Y=19 water on Y=18 glowing bed!)
         for (int x = -R; x <= R; x++) {
             for (int z = -R; z <= R; z++) {
                 double d = Math.hypot(x, z);
@@ -1947,10 +1957,9 @@ public final class RoundsArenaBuilder {
                 int topY = raisedOuter ? 20 : 19;
                 int bot = d > R - 2 ? 13 : 10;
                 for (int y = bot; y <= topY; y++) {
-                    if (isPool && y == 19) continue;
                     int blk;
-                    if (isPool && y == 18) blk = WATER;
-                    else if (isPool && y == 17) blk = Math.floorMod(x + z, 3) == 0 ? SEA_LANTERN : c.pickTex(x, y, z, 40, poolSub);
+                    if (isPool && y == 19) blk = WATER;
+                    else if (isPool && y == 18) blk = Math.floorMod(x + z, 3) == 0 ? SEA_LANTERN : c.pickTex(x, y, z, 40, poolSub);
                     else if (y == topY) {
                         if (d < 2.2) blk = ((x + z) & 1) == 0 ? GOLD_BLOCK : RAW_GOLD_BLOCK;
                         else if (Math.abs(x) <= 2 || Math.abs(z) <= 2) blk = c.pickTex(x, y, z, 41, pathMix);
@@ -2040,7 +2049,10 @@ public final class RoundsArenaBuilder {
             }
         }
 
-        c.placeFFASpawns(new int[][]{{-20, 20, 0}, {20, 20, 0}, {0, 20, -20}, {0, 20, 20}}, GOLD_BLOCK);
+        c.placeFFASpawns(new int[][]{
+                {-20, 20, 0}, {20, 20, 0}, {0, 20, -20}, {0, 20, 20},
+                {-11, 19, -11}, {11, 19, 11}, {11, 19, -11}, {-11, 19, 11}
+        }, GOLD_BLOCK);
     }
 
     private static int atlantisDomeY(int x, int z, int R) {
@@ -2186,7 +2198,10 @@ public final class RoundsArenaBuilder {
             c.setB(x, 38, 0, CUT_COPPER); c.setB(x, 39, 0, GOLD_BLOCK);
         }
 
-        c.placeFFASpawns(new int[][]{{-23, 20, -14}, {23, 20, 14}, {23, 20, -14}, {-23, 20, 14}}, GOLD_BLOCK);
+        c.placeFFASpawns(new int[][]{
+                {-23, 20, -14}, {23, 20, 14}, {23, 20, -14}, {-23, 20, 14},
+                {-23, 20, 0}, {23, 20, 0}, {-8, 21, 0}, {8, 21, 0}
+        }, GOLD_BLOCK);
     }
 
     // =========================================================================
@@ -2312,7 +2327,10 @@ public final class RoundsArenaBuilder {
             }
         }
 
-        c.placeFFASpawns(new int[][]{{-20, 21, -9}, {20, 21, 9}, {20, 21, -9}, {-20, 21, 9}}, PACKED_ICE);
+        c.placeFFASpawns(new int[][]{
+                {-20, 21, -9}, {20, 21, 9}, {20, 21, -9}, {-20, 21, 9},
+                {-20, 21, 0}, {20, 21, 0}, {-12, 21, -18}, {12, 21, 18}
+        }, PACKED_ICE);
     }
 
     // =========================================================================
