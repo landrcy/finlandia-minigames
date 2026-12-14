@@ -1,6 +1,6 @@
 # • finlandia • Minigames — Complete Version Archive & Patch Notes
 
-Every single release from **`v1.0.0`** through **`v5.11.0`** (`122` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
+Every single release from **`v1.0.0`** through **`v5.11.1`** (`123` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
 
 ## Semantic Versioning Guide (`vX.Y.Z`)
 - **`X` (Major)** — Brand-new full overhaul or Minecraft version rewrite (`v4.0.0` → `v5.0.0`).
@@ -11,6 +11,7 @@ Every single release from **`v1.0.0`** through **`v5.11.0`** (`122` versions tot
 
 | Version | Date | Direct JAR Download | GitHub Release | Summary |
 |---|---|---|---|---|
+| **v5.11.1** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/1dad0294/releases/finlandia-minigames-5.11.1-mc26.3-fabric.jar) | [v5.11.1](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.1) | v5.11.1: True 3D knuckle-fitted Brawler gauntlets worn on BOTH hands + one-click Unlock All Kits button in Class Trees |
 | **v5.11.0** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/bb903779/releases/finlandia-minigames-5.11.0-mc26.3-fabric.jar) | [v5.11.0](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.0) | v5.11.0: Brand-new minigame CLASS TREES — 5 Color-Themed Classes × 3-Tier Branching Evolution Trees (35 Kits), 30 authentic vanilla-style 16×16 custom weapon models, permanent kill unlocks & Prestige Stars, 5-wing Sky Hall, drop-in FFA Arena & 1v1 Duel Pad |
 | **v5.10.22** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/13a669d1/releases/finlandia-minigames-5.10.22-mc26.3-fabric.jar) | [v5.10.22](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.22) | v5.10.22: Always-anchored seamless Swing arms & 1st-person forms (zero cut-offs), Swarm Bow synced to owner Bow draw & release, and zero-lag GPU-blitted 512×512 scopes + frame-rate smooth ADS on all guns |
 | **v5.10.21** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/5c2b3a57/releases/finlandia-minigames-5.10.21-mc26.3-fabric.jar) | [v5.10.21](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.21) | v5.10.21: Swarm friendly-fire immunity (Bow & Sword), zero 1st-person obstruction, authentic Minecraft Oak Boat, articulated 3-joint feathered bird wings, 4-blade helicopter w/ tail boom & skids, and multi-segment Body Forms overhaul |
@@ -138,6 +139,19 @@ Every single release from **`v1.0.0`** through **`v5.11.0`** (`122` versions tot
 ---
 
 ## Full Patch Notes (Newest → Oldest)
+
+### `v5.11.1` (2026-12-14)
+- **Direct JAR**: [finlandia-minigames-5.11.1-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/1dad0294/releases/finlandia-minigames-5.11.1-mc26.3-fabric.jar)
+- **GitHub Release**: https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.1
+
+#### What's New in `v5.11.1` — True 3D Knuckle-Fitted Dual Brawler Gauntlets & One-Click `Unlock All Kits`!
+- **True 3D Knuckle-Fitted Brawler Gauntlets (Both Hands!)**:
+  - Rebuilt all 7 Brawler fist models (`ct_brawler_wraps`, `ct_heavy_gauntlets`, `ct_titan_fists`, `ct_grappler_wraps`, `ct_boxer_gloves`, `ct_monk_wraps`, `ct_champ_gloves`) from flat 2D sprites into **true multi-element 3D knuckle-encasing gauntlets** (sleeve, wrist cuff, front raised knuckle bar, punch cap, and thumb guard) mathematically centered directly over the player's actual 3D knuckles (`translation: [0.0, -2.0, 1.5]`) with a clean boxing-guard FPS pose!
+  - All Brawler kits now equip a **matching left-knuckle 3D gauntlet in your Offhand** in both Battle Arena and Sky Hall preview (and on the Sky Hall Brawler Master NPC & Cyan Challenger bot!).
+- **One-Click `✦ Unlock All Kits` Button in Class Trees**:
+  - Added an enchanted Emerald **`✦ Unlock All Kits`** button on the top bar (**Slot 5**) of the Class Evolution Tree GUI (`ClassTreeMenu`): 1 click unlocks all **35/35 kits across all 5 classes** permanently, while keeping Shift-Click Prestige/Reset available anytime!
+
+---
 
 ### `v5.11.0` (2026-12-14)
 - **Direct JAR**: [finlandia-minigames-5.11.0-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/bb903779/releases/finlandia-minigames-5.11.0-mc26.3-fabric.jar)
