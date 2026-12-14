@@ -277,6 +277,17 @@ class RoundsTest {
         assertEquals(4.2f, RoundsGame.computeBerserkersDebtSelfDamage(28.0f), 0.001f);
         assertEquals(9.0f, RoundsGame.computeBerserkersDebtSelfDamage(60.0f), 0.001f);
         assertEquals(0.6f, RoundsGame.computeBerserkersDebtSelfDamage(4.0f), 0.001f);
+
+        // Airborne bonus requires >1.45 blocks above solid ground (exceeds vanilla 1.252-block jump peak!)
+        assertTrue(RoundsGame.AIRBORNE_MIN_CLEARANCE > 1.35 && RoundsGame.AIRBORNE_MIN_CLEARANCE < 1.8);
+
+        // Shrinking Storm Circle activates at exactly 1:00 (1200 ticks), shrinks to 3.0m at 1:45, crushes to 0.5m at 2:00!
+        assertTrue(RoundsGame.computeStormRadius(0, 26.0) < 0.0);
+        assertTrue(RoundsGame.computeStormRadius(RoundsGame.STORM_START_TICKS - 1, 26.0) < 0.0);
+        assertEquals(26.0, RoundsGame.computeStormRadius(RoundsGame.STORM_START_TICKS, 26.0), 0.001);
+        assertEquals(14.5, RoundsGame.computeStormRadius(RoundsGame.STORM_START_TICKS + RoundsGame.STORM_MAIN_SHRINK_TICKS / 2, 26.0), 0.01);
+        assertEquals(3.0, RoundsGame.computeStormRadius(RoundsGame.STORM_START_TICKS + RoundsGame.STORM_MAIN_SHRINK_TICKS, 26.0), 0.001);
+        assertEquals(0.5, RoundsGame.computeStormRadius(RoundsGame.STORM_START_TICKS + RoundsGame.STORM_MAIN_SHRINK_TICKS + RoundsGame.STORM_FINAL_CRUSH_TICKS, 26.0), 0.001);
     }
 
     @Test

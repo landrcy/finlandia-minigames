@@ -3176,7 +3176,7 @@ public final class RoundsGame implements FinlandiaGame {
                     pendingCritVictimId = null;
                 }
 
-                double airborneFlatBonus = (atkStats.hasAirbornePerk() && !attacker.onGround()) ? 1.0 : 0.0;
+                double airborneFlatBonus = (atkStats.hasAirbornePerk() && isHighMidair(attacker)) ? 1.0 : 0.0;
                 double scaled = effectiveAmount * dmgMult + atkStats.flatDamageBonus() + airborneFlatBonus;
                 if (Math.abs(scaled - amount) > 0.01) {
                     return (float) Math.max(0.5, scaled);
@@ -4573,9 +4573,9 @@ public final class RoundsGame implements FinlandiaGame {
                 }
 
                 // All Airborne Perks (Birdy, Skybound, Gravity Flip, Double Jump, Bouncy, THE MACE):
-                // +1.0 Reach while midair (reverts cleanly to base reach upon landing!)
+                // +1.0 Reach ONLY while high midair (>1.45 blocks above ground, so normal jumps can't cheese it!)
                 if (stats.hasAirbornePerk()) {
-                    boolean midair = !sp.onGround();
+                    boolean midair = isHighMidair(sp);
                     if (midair != d.midairBonusActive) {
                         d.midairBonusActive = midair;
                         setAttr(sp, Attributes.ENTITY_INTERACTION_RANGE, stats.effectiveReach() + (midair ? 1.0 : 0.0));
@@ -4642,6 +4642,156 @@ public final class RoundsGame implements FinlandiaGame {
                         syncPlayerAttributesAndDimensions(sp, server);
                     }
                 }
+            }
+        }
+
+        // 5. Shrinking Storm Circle Barrier after 1 minute (1200 ticks)!
+        tickStormCircle(level, server);
+    }
+
+    public static final int STORM_START_TICKS = 60 * 20;      // 1 minute (1200 ticks)
+    public static final int STORM_WARN_TICKS = 50 * 20;       // 10-second warning at 0:50
+    public static final int STORM_MAIN_SHRINK_TICKS = 45 * 20; // Shrinks to 3.0m over 45s (1:00 -> 1:45)
+    public static final int STORM_FINAL_CRUSH_TICKS = 15 * 20; // Final crush 3.0m -> 0.5m over 15s (1:45 -> 2:00)
+    public static final double AIRBORNE_MIN_CLEARANCE = 1.45;  // Exceeds normal vanilla jump peak (1.252b)!
+
+    /**
+     * Returns true ONLY when the player is genuinely high midair (at least {@code 1.45} blocks of
+     * clear air below their feet — above a normal vanilla jump's {@code 1.252}-block peak so players
+     * cannot cheese airborne reach/damage bonuses by regular jumping!).
+     */
+    public static boolean isHighMidair(ServerPlayer player) {
+        if (player == null || player.onGround()) {
+            return false;
+        }
+        Vec3 feet = player.position();
+        var hit = player.level().clip(new net.minecraft.world.level.ClipContext(
+                feet.add(0.0, 0.05, 0.0),
+                feet.subtract(0.0, AIRBORNE_MIN_CLEARANCE, 0.0),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                player
+        ));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+    }
+
+    /**
+     * Deterministic shrinking storm radius solver:
+     * <ul>
+     *   <li>{@code < 1:00}: returns {@code -1.0} (storm inactive)</li>
+     *   <li>{@code 1:00 -> 1:45}: smoothly shrinks from {@code initialRadius} down to {@code 3.0} blocks</li>
+     *   <li>{@code 1:45 -> 2:00}: final crush from {@code 3.0} blocks down to {@code 0.5} blocks</li>
+     * </ul>
+     */
+    public static double computeStormRadius(int elapsedTicks, double initialRadius) {
+        if (elapsedTicks < STORM_START_TICKS) {
+            return -1.0;
+        }
+        int stormElapsed = elapsedTicks - STORM_START_TICKS;
+        double startR = Math.max(8.0, initialRadius);
+        if (stormElapsed <= STORM_MAIN_SHRINK_TICKS) {
+            double t = stormElapsed / (double) STORM_MAIN_SHRINK_TICKS;
+            return startR + (3.0 - startR) * t;
+        }
+        int crushElapsed = stormElapsed - STORM_MAIN_SHRINK_TICKS;
+        double t = Math.min(1.0, crushElapsed / (double) STORM_FINAL_CRUSH_TICKS);
+        return 3.0 + (0.5 - 3.0) * t;
+    }
+
+    private void tickStormCircle(ServerLevel level, MinecraftServer server) {
+        if (builtArena == null || state != State.FIGHTING) {
+            return;
+        }
+        double cx = (builtArena.minX() + builtArena.maxX() + 1.0) * 0.5;
+        double cz = (builtArena.minZ() + builtArena.maxZ() + 1.0) * 0.5;
+        double initialRadius = Math.max(18.0, Math.hypot(builtArena.maxX() - builtArena.minX(), builtArena.maxZ() - builtArena.minZ()) * 0.52);
+        double minY = builtArena.voidDeathY() - 2.0;
+        double maxY = builtArena.maxY() + 18.0;
+
+        // 10-second warning at 0:50
+        if (fightElapsedTicks == STORM_WARN_TICKS) {
+            broadcast(server, Component.literal("⚡ STORM CIRCLE ")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
+                    .append(Component.literal("closing in 10 seconds! Move toward the center!").withStyle(ChatFormatting.YELLOW)));
+            for (ServerPlayer sp : getOnlineParticipants(server)) {
+                SoundHelper.play(sp, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.45f, 1.35f);
+            }
+        }
+
+        // Countdown banner sync during 0:50..0:59
+        if (fightElapsedTicks >= STORM_WARN_TICKS && fightElapsedTicks < STORM_START_TICKS) {
+            if (fightElapsedTicks % 10 == 0) {
+                int secsLeft = (int) Math.ceil((STORM_START_TICKS - fightElapsedTicks) / 20.0);
+                broadcastStormSync(server, new io.github.landrcy.finlandia.network.RoundsStormSyncPayload(
+                        false, cx, cz, minY, maxY, initialRadius, secsLeft));
+            }
+            return;
+        }
+
+        double radius = computeStormRadius(fightElapsedTicks, initialRadius);
+        if (radius < 0.0) {
+            return;
+        }
+
+        // Storm Activation at exactly 1:00!
+        if (fightElapsedTicks == STORM_START_TICKS) {
+            broadcast(server, Component.literal("⚡ THE STORM CIRCLE IS CLOSING! ")
+                    .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD)
+                    .append(Component.literal("Stay inside the glowing purple ring!").withStyle(ChatFormatting.LIGHT_PURPLE)));
+            for (ServerPlayer sp : getOnlineParticipants(server)) {
+                SoundHelper.sendTitle(sp,
+                        Component.literal("⚡ STORM CLOSING").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD),
+                        Component.literal("Stay inside the safe circle!").withStyle(ChatFormatting.YELLOW),
+                        5, 40, 10);
+                SoundHelper.play(sp, SoundEvents.WARDEN_SONIC_BOOM, 0.7f, 0.85f);
+            }
+        }
+
+        // Sync 3D translucent Storm Wall smoothly every 2 ticks to all ROUNDS clients
+        if (fightElapsedTicks % 2 == 0) {
+            broadcastStormSync(server, new io.github.landrcy.finlandia.network.RoundsStormSyncPayload(
+                    true, cx, cz, minY, maxY, radius, 0));
+        }
+
+        // Ambient glowing storm sparks along the circular perimeter every 6 ticks
+        if (fightElapsedTicks % 6 == 0) {
+            var stormDust = new net.minecraft.core.particles.DustParticleOptions(0xA855F7, 1.35f);
+            int ringSamples = Math.max(12, Math.min(32, (int) (radius * 1.4)));
+            double baseY = builtArena.origin().getY() + 1.5;
+            for (int i = 0; i < ringSamples; i++) {
+                double ang = (i / (double) ringSamples) * Math.PI * 2.0 + (fightElapsedTicks * 0.03);
+                double px = cx + Math.cos(ang) * radius;
+                double pz = cz + Math.sin(ang) * radius;
+                level.sendParticles(stormDust, px, baseY + (i % 4) * 1.8, pz, 1, 0.05, 0.35, 0.05, 0.0);
+            }
+        }
+
+        // Damage fighters caught OUTSIDE the storm circle every 1 second (20 ticks)
+        if (fightElapsedTicks % 20 == 0) {
+            float stormDmg = radius <= 6.0 ? 3.0f : 2.0f; // 1.0 ❤/s normal -> 1.5 ❤/s endgame crush!
+            for (DuelistState d : getAliveDuelists()) {
+                if (d.eliminatedThisPoint || d.phoenixRebirthing) continue;
+                ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
+                if (sp == null || sp.hasDisconnected() || !sp.isAlive() || sp.level() != level) continue;
+                double dist = Math.hypot(sp.getX() - cx, sp.getZ() - cz);
+                if (dist > radius) {
+                    level.sendParticles(ParticleTypes.WITCH, sp.getX(), sp.getY() + 1.0, sp.getZ(), 10, 0.3, 0.5, 0.3, 0.06);
+                    SoundHelper.play(sp, SoundEvents.GUARDIAN_ATTACK, 0.7f, 1.45f);
+                    SoundHelper.sendActionBar(sp,
+                            Component.literal(String.format("⚡ STORM DAMAGE! Get inside the circle! (%.1fm)", radius))
+                                    .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+                    applyTrueDamage(level, sp, stormDmg, level.damageSources().magic());
+                    if (state != State.FIGHTING) return;
+                }
+            }
+        }
+    }
+
+    private void broadcastStormSync(MinecraftServer server, io.github.landrcy.finlandia.network.RoundsStormSyncPayload payload) {
+        if (server == null) return;
+        for (ServerPlayer sp : getOnlineParticipants(server)) {
+            if (ServerPlayNetworking.canSend(sp, io.github.landrcy.finlandia.network.RoundsStormSyncPayload.TYPE)) {
+                ServerPlayNetworking.send(sp, payload);
             }
         }
     }
@@ -4798,6 +4948,9 @@ public final class RoundsGame implements FinlandiaGame {
     private void syncRoundsScoreHud(MinecraftServer server) {
         if (server == null) return;
         boolean show = (state != State.LOBBY && !duelists.isEmpty());
+        if (state != State.FIGHTING) {
+            broadcastStormSync(server, io.github.landrcy.finlandia.network.RoundsStormSyncPayload.inactive());
+        }
         for (ServerPlayer sp : getOnlineParticipants(server)) {
             if (!ServerPlayNetworking.canSend(sp, RoundsScoreHudPayload.TYPE)) {
                 continue;
@@ -4835,6 +4988,9 @@ public final class RoundsGame implements FinlandiaGame {
     private void sendHideScoreHud(ServerPlayer player) {
         if (player != null && ServerPlayNetworking.canSend(player, RoundsScoreHudPayload.TYPE)) {
             ServerPlayNetworking.send(player, RoundsScoreHudPayload.hidePacket());
+        }
+        if (player != null && ServerPlayNetworking.canSend(player, io.github.landrcy.finlandia.network.RoundsStormSyncPayload.TYPE)) {
+            ServerPlayNetworking.send(player, io.github.landrcy.finlandia.network.RoundsStormSyncPayload.inactive());
         }
     }
 

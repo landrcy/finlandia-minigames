@@ -45,6 +45,12 @@ public final class FinlandiaClientMod implements ClientModInitializer {
         );
 
         ClientPlayNetworking.registerGlobalReceiver(
+                io.github.landrcy.finlandia.network.RoundsStormSyncPayload.TYPE,
+                (payload, context) -> context.client().execute(() ->
+                        RoundsStormRenderer.update(payload))
+        );
+
+        ClientPlayNetworking.registerGlobalReceiver(
                 io.github.landrcy.finlandia.network.SwingStateSyncPayload.TYPE,
                 (payload, context) -> context.client().execute(() ->
                         SwingClientState.applySync(payload))
@@ -62,6 +68,7 @@ public final class FinlandiaClientMod implements ClientModInitializer {
             GunClientState.tick(mc);
             SwingClientControls.tick(mc);
             SwingClientState.tick(mc);
+            RoundsStormRenderer.tick(mc);
         });
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
                 io.github.landrcy.finlandia.gungame.FinlandiaEntities.BULLET,
@@ -71,6 +78,7 @@ public final class FinlandiaClientMod implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientHudState.reset();
             RoundsScoreHudRenderer.reset();
+            RoundsStormRenderer.reset();
             GunClientState.reset();
             SwingClientState.reset();
             SwingClientControls.releaseAllHolds();
@@ -82,6 +90,12 @@ public final class FinlandiaClientMod implements ClientModInitializer {
                 VanillaHudElements.CHAT,
                 FinlandiaMod.id("gun_scope_overlay"),
                 GunScopeHudRenderer::render
+        );
+
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.CHAT,
+                FinlandiaMod.id("rounds_storm_hud"),
+                RoundsStormRenderer::renderHud
         );
 
         HudElementRegistry.attachElementBefore(
@@ -98,5 +112,6 @@ public final class FinlandiaClientMod implements ClientModInitializer {
 
         LevelRenderEvents.COLLECT_SUBMITS.register(NothingBlockClientRenderer::collect);
         LevelRenderEvents.COLLECT_SUBMITS.register(SwingLimbWorldRenderer::collect);
+        LevelRenderEvents.COLLECT_SUBMITS.register(RoundsStormRenderer::collectWorld);
     }
 }

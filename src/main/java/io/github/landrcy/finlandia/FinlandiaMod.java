@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.10.2");
+                .orElse("5.10.3");
     }
 
     public static Identifier id(String path) {
@@ -77,7 +77,7 @@ public final class FinlandiaMod implements ModInitializer {
         io.github.landrcy.finlandia.gungame.FinlandiaItems.register();
         io.github.landrcy.finlandia.gungame.FinlandiaEntities.register();
 
-        // 1. Register Server <-> Client Networking Payloads (HUD Sync, ROUNDS Cards, FPS Guns, Swing Elastic Physics)
+        // 1. Register Server <-> Client Networking Payloads (HUD Sync, ROUNDS Cards/Storm, FPS Guns, Swing Elastic Physics)
         PayloadTypeRegistry.clientboundPlay().register(ServerHudSyncPayload.TYPE, ServerHudSyncPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
                 io.github.landrcy.finlandia.network.RoundsCardOfferPayload.TYPE,
@@ -86,6 +86,10 @@ public final class FinlandiaMod implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(
                 io.github.landrcy.finlandia.network.RoundsScoreHudPayload.TYPE,
                 io.github.landrcy.finlandia.network.RoundsScoreHudPayload.CODEC
+        );
+        PayloadTypeRegistry.clientboundPlay().register(
+                io.github.landrcy.finlandia.network.RoundsStormSyncPayload.TYPE,
+                io.github.landrcy.finlandia.network.RoundsStormSyncPayload.CODEC
         );
         PayloadTypeRegistry.clientboundPlay().register(
                 io.github.landrcy.finlandia.network.SwingStateSyncPayload.TYPE,
