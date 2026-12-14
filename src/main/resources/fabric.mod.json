@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.10.6 (MC 26.3) — Bundled Fabric API + Fixed Dual-Relay Online Singleplayer World Hosting (e4mc ChatComponent capture + automatic pure-TCP bore.pub fallback), ROUNDS FFA (new Giant perk, free-flying arena Spectator mode on death with live fighter HP HUD, enclosed Glass Lobby + 10-jump Lobby Parkour), Gun Game, Swing, All-Games Testing Grounds, and 15 Active Minigames.",
+  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.10.7 (MC 26.3) — Bundled Fabric API + Dual-Relay Online Singleplayer World Hosting, ROUNDS FFA (Grow Ray +10% per hit, Giant perk, live arena Spectator + HP HUD, enclosed Glass Lobby + Parkour), zero-collision Spectator Mode across all minigames, Gun Game, Swing, All-Games Testing Grounds, and 15 Active Minigames.",
   "authors": [
     "landrcy"
   ],

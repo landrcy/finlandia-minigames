@@ -1315,6 +1315,7 @@ public final class PitGame implements FinlandiaGame {
         AABB box = new AABB(impact.x - radius, impact.y - radius, impact.z - radius,
                 impact.x + radius, impact.y + radius, impact.z + radius);
         for (ServerPlayer target : level.getEntitiesOfClass(ServerPlayer.class, box)) {
+            if (target.isSpectator()) continue;
             ActivePitPlayer tState = activePlayers.get(target.getUUID());
             if (tState == null || tState.inSkyDome) continue;
             double dist = target.position().distanceTo(impact);

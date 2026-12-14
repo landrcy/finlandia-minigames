@@ -938,6 +938,19 @@ public final class TntFallGame implements FinlandiaGame {
                 eliminatePlayer(sp, server, level, true);
             }
         }
+        for (UUID sid : spectatorGhosts) {
+            ServerPlayer spec = server.getPlayerList().getPlayer(sid);
+            if (spec != null && !spec.isRemoved()) {
+                if (spec.gameMode() != GameType.SPECTATOR) {
+                    spec.setGameMode(GameType.SPECTATOR);
+                }
+                if (spec.level() == level && spec.getY() < TntFallArenaBuilder.VOID_Y) {
+                    Vec3 specPos = builtArena != null ? builtArena.lobbySpawn()
+                            : new Vec3(0.5, TntFallArenaBuilder.ARENA_ORIGIN.getY() + 20.0, 0.5);
+                    spec.teleportTo(level, specPos.x, specPos.y, specPos.z, Set.of(), spec.getYRot(), spec.getXRot(), true);
+                }
+            }
+        }
 
         // 9. Per-second timer events (60s Chest Refill, 35s & 90s Collapse announcements, BossBar)
         if ((tickCount % 20L) == 0L) {

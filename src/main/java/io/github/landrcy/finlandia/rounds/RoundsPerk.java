@@ -265,7 +265,7 @@ public enum RoundsPerk {
     GROW_RAY(
             "grow_ray", "Grow Ray", false, Items.PUFFERFISH,
             "Turn your enemy into a giant target",
-            List.of("Every hit makes your enemy grow +5% bigger", "Works for melee & projectiles (stacks!)"),
+            List.of("Every hit makes your enemy grow +10% bigger", "Works for melee & projectiles (stacks!)"),
             List.of()
     ),
     SOUL_BREAKER(

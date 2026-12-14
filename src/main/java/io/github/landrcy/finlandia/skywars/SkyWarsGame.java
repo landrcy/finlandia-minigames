@@ -1217,32 +1217,19 @@ public final class SkyWarsGame implements FinlandiaGame {
 
     private void enterGhostMode(ServerPlayer player, ServerLevel level) {
         player.closeContainer();
-        sharedStates.prepareClean(player, GameType.ADVENTURE);
+        sharedStates.prepareClean(player, GameType.SPECTATOR);
         PlayerStateStore.resetPlayerAttributes(player);
         player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
         player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
         player.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
         player.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
 
-        player.getAbilities().mayfly = true;
-        player.getAbilities().flying = true;
-        player.onUpdateAbilities();
-        applyGhostEffects(player);
-
-        player.getInventory().setItem(4, HubItems.createGameMenuStar());
-        player.getInventory().setItem(8, HubItems.createReturnHubBed());
-        player.containerMenu.broadcastChanges();
-
         player.teleportTo(level, 0.5, SkyWarsArenaBuilder.MAIN_ISLAND_Y + 18.0, 0.5, Set.of(), 0.0f, 35.0f, true);
     }
 
     private static void maintainGhostState(ServerPlayer player, ServerLevel level) {
-        if (!player.getAbilities().mayfly) {
-            player.getAbilities().mayfly = true;
-            player.onUpdateAbilities();
-        }
-        if (!player.hasEffect(MobEffects.INVISIBILITY) || !player.hasEffect(MobEffects.WEAKNESS)) {
-            applyGhostEffects(player);
+        if (player.gameMode() != GameType.SPECTATOR) {
+            player.setGameMode(GameType.SPECTATOR);
         }
         player.fallDistance = 0.0;
         double limit = SkyWarsArenaBuilder.ARENA_HORIZONTAL_LIMIT + 10.0;

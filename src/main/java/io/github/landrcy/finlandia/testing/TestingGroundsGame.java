@@ -411,7 +411,7 @@ public final class TestingGroundsGame implements FinlandiaGame {
                 Vec3 pt = eye.add(look.scale(d));
                 sl.sendParticles(ParticleTypes.SONIC_BOOM, pt.x, pt.y, pt.z, 1, 0, 0, 0, 0);
                 AABB hitBox = new AABB(pt.x - 1.4, pt.y - 1.4, pt.z - 1.4, pt.x + 1.4, pt.y + 1.4, pt.z + 1.4);
-                for (Entity e : sl.getEntities(player, hitBox, ent -> ent instanceof LivingEntity && ent.isAlive())) {
+                for (Entity e : sl.getEntities(player, hitBox, ent -> ent instanceof LivingEntity && ent.isAlive() && !ent.isSpectator())) {
                     ((LivingEntity) e).hurtServer(sl, sl.damageSources().sonicBoom(player), 12.0f);
                     e.setDeltaMovement(look.scale(1.6).add(0, 0.45, 0));
                     e.syncVelocity = true;

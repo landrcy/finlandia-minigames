@@ -245,7 +245,11 @@ public final class KitEvolutionGame implements FinlandiaGame {
         }
         bossBar.addPlayer(player);
 
-        sendToLobbyDeck(player, level);
+        if (state == State.FIGHTING) {
+            enterArenaSpectator(player, level);
+        } else {
+            sendToLobbyDeck(player, level);
+        }
 
         player.sendSystemMessage(Component.literal("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━").withStyle(ChatFormatting.GOLD));
         player.sendSystemMessage(Component.literal("⚔ KIT EVOLUTION FFA ⚔").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -322,6 +326,13 @@ public final class KitEvolutionGame implements FinlandiaGame {
         player.getInventory().setItem(8, HubItems.createGameMenuStar());
         player.containerMenu.broadcastChanges();
         teleport(player, level, KitEvolutionArenaBuilder.getLobbySpawn(), 0.0f, 35.0f);
+    }
+
+    private void enterArenaSpectator(ServerPlayer player, ServerLevel level) {
+        sharedStates.prepareClean(player, GameType.SPECTATOR);
+        teleport(player, level, new Vec3(0.5, KitEvolutionArenaBuilder.BASE_Y + 14.0, 0.5), 0.0f, 30.0f);
+        SoundHelper.sendActionBar(player,
+                Component.literal("👁 SPECTATING — Free-fly spectator mode (no collision)").withStyle(ChatFormatting.AQUA));
     }
 
     // --- Lobby Controls & Round Lifecycle ---
@@ -460,7 +471,7 @@ public final class KitEvolutionGame implements FinlandiaGame {
         aliveFighters.remove(victim.getUUID());
         victim.setHealth(victim.getMaxHealth());
         victim.clearFire();
-        sendToLobbyDeck(victim, level);
+        enterArenaSpectator(victim, level);
         SoundHelper.play(victim, SoundEvents.PLAYER_HURT, 0.8f, 0.8f);
 
         String vName = victim.getGameProfile().name();
@@ -827,8 +838,13 @@ public final class KitEvolutionGame implements FinlandiaGame {
                             if (state != State.FIGHTING) return;
                         }
                     } else {
-                        if (sp.getY() < KitEvolutionArenaBuilder.LOBBY_Y - 4) {
-                            teleport(sp, level, KitEvolutionArenaBuilder.getLobbySpawn(), 0.0f, 35.0f);
+                        if (sp.gameMode() != GameType.SPECTATOR) {
+                            sp.setGameMode(GameType.SPECTATOR);
+                        }
+                        if (Math.abs(sp.getX()) > 52.0 || Math.abs(sp.getZ()) > 52.0
+                                || sp.getY() < KitEvolutionArenaBuilder.VOID_DEATH_Y + 6.0
+                                || sp.getY() > KitEvolutionArenaBuilder.LOBBY_Y + 24.0) {
+                            teleport(sp, level, new Vec3(0.5, KitEvolutionArenaBuilder.BASE_Y + 14.0, 0.5), sp.getYRot(), 30.0f);
                         }
                     }
                 }

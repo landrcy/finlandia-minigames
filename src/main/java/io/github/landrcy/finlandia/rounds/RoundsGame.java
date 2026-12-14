@@ -1834,7 +1834,8 @@ public final class RoundsGame implements FinlandiaGame {
                 ? level.getServer().getPlayerList().getPlayer(ownerId)
                 : null;
         for (ServerPlayer target : level.getEntitiesOfClass(ServerPlayer.class, box)) {
-            if (getDuelist(target.getUUID()) == null || state != State.FIGHTING) continue;
+            DuelistState tState = getDuelist(target.getUUID());
+            if (tState == null || tState.eliminatedThisPoint || target.isSpectator() || state != State.FIGHTING) continue;
             double dist = target.position().distanceTo(impact);
             if (dist > entityRadius) continue;
             float dmg = (float) Math.max(1.5, 11.0 * (1.0 - (dist / (entityRadius + 0.8))));
@@ -1842,7 +1843,7 @@ public final class RoundsGame implements FinlandiaGame {
                     ? level.damageSources().explosion(owner, owner)
                     : level.damageSources().explosion(null, null);
             target.hurtServer(level, src, dmg);
-            if (state == State.FIGHTING) {
+            if (state == State.FIGHTING && !tState.eliminatedThisPoint && !target.isSpectator()) {
                 FireballRules.applyFireballKnockback(target, impact, entityRadius, 1.55, 0.95);
             }
         }
@@ -1862,6 +1863,7 @@ public final class RoundsGame implements FinlandiaGame {
         LargeFireball fireball = new LargeFireball(level, player, look.scale(0.1), 0) {
             @Override
             protected boolean canHitEntity(Entity target) {
+                if (target.isSpectator()) return false;
                 if (target == player && this.tickCount <= 3) return false;
                 return super.canHitEntity(target);
             }
@@ -1874,7 +1876,7 @@ public final class RoundsGame implements FinlandiaGame {
             @Override
             protected void onHit(HitResult hitResult) {
                 if (!this.level().isClientSide()) {
-                    if (hitResult instanceof EntityHitResult ehr && ehr.getEntity() == player && this.tickCount <= 3) {
+                    if (hitResult instanceof EntityHitResult ehr && (ehr.getEntity().isSpectator() || (ehr.getEntity() == player && this.tickCount <= 3))) {
                         return;
                     }
                     detonateRoundsFireball((ServerLevel) this.level(), this.position(), player);
@@ -1909,12 +1911,13 @@ public final class RoundsGame implements FinlandiaGame {
         AABB box = new AABB(impact.x - radius, impact.y - radius, impact.z - radius,
                 impact.x + radius, impact.y + radius, impact.z + radius);
         for (ServerPlayer target : level.getEntitiesOfClass(ServerPlayer.class, box)) {
-            if (getDuelist(target.getUUID()) == null || state != State.FIGHTING) continue;
+            DuelistState tState = getDuelist(target.getUUID());
+            if (tState == null || tState.eliminatedThisPoint || target.isSpectator() || state != State.FIGHTING) continue;
             double dist = target.position().distanceTo(impact);
             if (dist > radius) continue;
             float dmg = target.getUUID().equals(shooter.getUUID()) ? 2.0f : (float) (5.5 * (1.0 - (dist / (radius + 1.0))));
             target.hurtServer(level, level.damageSources().explosion(shooter, shooter), Math.max(1.0f, dmg));
-            if (state == State.FIGHTING) {
+            if (state == State.FIGHTING && !tState.eliminatedThisPoint && !target.isSpectator()) {
                 FireballRules.applyFireballKnockback(target, impact, radius, 1.40, 0.92);
             }
         }
@@ -3423,11 +3426,11 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
 
-        // Grow Ray: every hit (melee or projectile) makes the enemy grow +5% per stack for this point!
+        // Grow Ray: every hit (melee or projectile) makes the enemy grow +10% per stack for this point!
         int growStacks = atkState.pickedPerks.getOrDefault(RoundsPerk.GROW_RAY, 0);
         DuelistState growVicState = growStacks > 0 ? getDuelist(victim.getUUID()) : null;
         if (growStacks > 0 && growVicState != null && !attacker.getUUID().equals(victim.getUUID()) && victim.isAlive()) {
-            growVicState.bonusGrowScale = Math.min(3.0, growVicState.bonusGrowScale + 0.05 * growStacks);
+            growVicState.bonusGrowScale = Math.min(3.0, growVicState.bonusGrowScale + 0.10 * growStacks);
             RoundsPerk.ComputedStats vicStatsNow = RoundsPerk.computeStats(growVicState.pickedPerks, settings.getPerkStrengthPercent());
             double newScale = Math.min(4.0, vicStatsNow.effectiveScale() + growVicState.bonusGrowScale);
             setAttr(victim, Attributes.SCALE, newScale);
@@ -5081,7 +5084,8 @@ public final class RoundsGame implements FinlandiaGame {
             AABB blastBox = new AABB(center.x - 4.5, center.y - 3.0, center.z - 4.5,
                     center.x + 4.5, center.y + 3.5, center.z + 4.5);
             for (ServerPlayer other : level.getEntitiesOfClass(ServerPlayer.class, blastBox)) {
-                if (!other.getUUID().equals(player.getUUID()) && getDuelist(other.getUUID()) != null) {
+                DuelistState oState = getDuelist(other.getUUID());
+                if (!other.getUUID().equals(player.getUUID()) && oState != null && !oState.eliminatedThisPoint && !other.isSpectator()) {
                     FireballRules.applyFireballKnockback(other, center, 4.5, 1.15, 0.55);
                 }
             }

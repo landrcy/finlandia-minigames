@@ -198,6 +198,7 @@ class RoundsTest {
         assertEquals(1.0 / 3.0, ant.effectiveScale(), 1e-5);
         assertEquals(2.0, ant.effectiveMaxHealth(), 1e-6);
         assertTrue(RoundsPerk.getActivePerks().contains(RoundsPerk.GROW_RAY));
+        assertTrue(RoundsPerk.GROW_RAY.toCardEntry(100).buffs().stream().anyMatch(b -> b.contains("+10%")));
 
         // 40-49. 10 Super Rare High-Risk / High-Reward Upgrades
         var pb = RoundsPerk.computeStats(Map.of(RoundsPerk.PEARLBOUND, 1), 100);

@@ -1,11 +1,15 @@
-# • finlandia • Minigames Mod (`v5.10.6`)
+# • finlandia • Minigames Mod (`v5.10.7`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.5` → **`5.10.6`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.6` → **`5.10.7`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.7`
+- **ROUNDS — Grow Ray Buffed to `+10%` Per Hit**: Every melee or projectile hit now grows the target by **+10% base scale** per stack (up from +5%).
+- **Zero-Collision Spectators Across ALL Minigames**: Converted all legacy Adventure/Invisibility "Ghost Mode" spectators (**Bed Wars**, **SkyWars**, **Pillars of Fortune**, **Manhunt**, and **Kit Evolution FFA**) to true zero-collision **`GameType.SPECTATOR`** (no player, block, projectile, item, or placement collision), reinforced **TNT Fall** & **ROUNDS** spectators, and filtered spectators out of every custom AOE blast/deflect check (ROUNDS TNT/Fireball/Phoenix, Gun Game bullet deflect, Pit Fireball, Testing Grounds Sonic Boom).
 
 ## What's New in `v5.10.6`
 - **FIXED Online Singleplayer World Hosting ([`OnlineHostChatCaptureMixin`](src/client/java/io/github/landrcy/finlandia/client/mixin/OnlineHostChatCaptureMixin.java), [`BoreTcpTunnel`](src/client/java/io/github/landrcy/finlandia/client/BoreTcpTunnel.java), [`FinlandiaOnlineHost`](src/client/java/io/github/landrcy/finlandia/client/FinlandiaOnlineHost.java))**:

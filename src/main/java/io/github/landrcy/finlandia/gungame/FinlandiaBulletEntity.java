@@ -299,7 +299,7 @@ public final class FinlandiaBulletEntity extends Projectile {
     private boolean tryMeleeDeflect(ServerLevel sl, Vec3 start, Vec3 end, Vec3 vel) {
         AABB box = new AABB(start, end).inflate(2.4);
         List<Player> deflectors = sl.getEntitiesOfClass(Player.class, box,
-                p -> p.isAlive() && p != getOwner() && FinlandiaMeleeWeaponItem.isDeflecting(p.getUUID(), sl.getGameTime()));
+                p -> p.isAlive() && !p.isSpectator() && p != getOwner() && FinlandiaMeleeWeaponItem.isDeflecting(p.getUUID(), sl.getGameTime()));
         if (deflectors.isEmpty()) {
             return false;
         }

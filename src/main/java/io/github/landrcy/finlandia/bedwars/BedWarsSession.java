@@ -2623,33 +2623,24 @@ public final class BedWarsSession {
     }
 
     /**
-     * Transitions a BedWars player into Ghost Mode:
-     * Adventure mode, flight enabled, 100% invisible (no armor visible), Weakness 255, and item pickup blocked.
+     * Transitions a BedWars player into true zero-collision Spectator Mode
+     * (no entity, block, projectile, item, or placement collision).
      */
     private void enterGhostMode(ServerPlayer player) {
         player.closeContainer();
-        playerStates.prepareClean(player, GameType.ADVENTURE);
+        playerStates.prepareClean(player, GameType.SPECTATOR);
         player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
         player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
         player.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
         player.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
-
-        player.getAbilities().mayfly = true;
-        player.getAbilities().flying = true;
-        player.onUpdateAbilities();
-        applyGhostEffects(player);
 
         Vec3 spectatePos = new Vec3(arena.getCenter().getX() + 0.5, arena.getCenter().getY() + 14.0, arena.getCenter().getZ() + 0.5);
         player.teleportTo(getLevel(), spectatePos.x, spectatePos.y, spectatePos.z, Set.of(), 0.0f, 35.0f, true);
     }
 
     private void maintainGhostState(ServerPlayer player) {
-        if (!player.getAbilities().mayfly) {
-            player.getAbilities().mayfly = true;
-            player.onUpdateAbilities();
-        }
-        if (!player.hasEffect(MobEffects.INVISIBILITY) || !player.hasEffect(MobEffects.WEAKNESS)) {
-            applyGhostEffects(player);
+        if (player.gameMode() != GameType.SPECTATOR) {
+            player.setGameMode(GameType.SPECTATOR);
         }
         player.fallDistance = 0.0;
 

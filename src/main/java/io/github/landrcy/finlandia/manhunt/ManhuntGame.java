@@ -1065,16 +1065,12 @@ public final class ManhuntGame implements FinlandiaGame {
                 }
             }
 
-            // Maintain ghost state for eliminated Runners
+            // Maintain zero-collision Spectator Mode for eliminated Runners
             for (UUID gid : spectatorGhosts) {
                 ServerPlayer ghost = server.getPlayerList().getPlayer(gid);
                 if (ghost != null && !ghost.isRemoved()) {
-                    if (!ghost.getAbilities().mayfly) {
-                        ghost.getAbilities().mayfly = true;
-                        ghost.onUpdateAbilities();
-                    }
-                    if (!ghost.hasEffect(MobEffects.INVISIBILITY)) {
-                        ghost.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 100, 0, true, false, false));
+                    if (ghost.gameMode() != GameType.SPECTATOR) {
+                        ghost.setGameMode(GameType.SPECTATOR);
                     }
                     ghost.fallDistance = 0.0;
                 }
@@ -1216,19 +1212,11 @@ public final class ManhuntGame implements FinlandiaGame {
 
     private void enterGhostMode(ServerPlayer player, MinecraftServer server) {
         spectatorGhosts.add(player.getUUID());
-        sharedStates.prepareClean(player, GameType.ADVENTURE);
-        player.getAbilities().mayfly = true;
-        player.getAbilities().flying = true;
-        player.onUpdateAbilities();
-        player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 200, 0, true, false, false));
-        player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200, 255, true, false, false));
-        player.getInventory().setItem(4, HubItems.createGameMenuStar());
-        player.getInventory().setItem(8, HubItems.createReturnHubBed());
-        player.containerMenu.broadcastChanges();
+        sharedStates.prepareClean(player, GameType.SPECTATOR);
         SoundHelper.sendTitle(
                 player,
                 Component.literal("☠ ELIMINATED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
-                Component.literal("Spectating Manhunt in Ghost Mode").withStyle(ChatFormatting.GRAY),
+                Component.literal("Spectating Manhunt (No Collision)").withStyle(ChatFormatting.GRAY),
                 5, 50, 10
         );
     }
