@@ -1,6 +1,6 @@
 # • finlandia • Minigames — Complete Version Archive & Patch Notes
 
-Every single release from **`v1.0.0`** through **`v5.12.1`** (`127` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
+Every single release from **`v1.0.0`** through **`v5.12.2`** (`128` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
 
 ## Semantic Versioning Guide (`vX.Y.Z`)
 - **`X` (Major)** — Brand-new full overhaul or Minecraft version rewrite (`v4.0.0` → `v5.0.0`).
@@ -11,6 +11,7 @@ Every single release from **`v1.0.0`** through **`v5.12.1`** (`127` versions tot
 
 | Version | Date | Direct JAR Download | GitHub Release | Summary |
 |---|---|---|---|---|
+| **v5.12.2** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/f1b482c6/releases/finlandia-minigames-5.12.2-mc26.3-fabric.jar) | [v5.12.2](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.12.2) | v5.12.2: Tighten parry window to 0.3s (ROUNDS Parry Master + Katana Samurai Parry) & make Letter Wipe delete non-matching blocks forever |
 | **v5.12.1** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/d40112d0/releases/finlandia-minigames-5.12.1-mc26.3-fabric.jar) | [v5.12.1](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.12.1) | v5.12.1: Fix Letter Wipe full Survival mode — allow block breaking/placing/crafting, enforce GameType.SURVIVAL on spawn/respawn & wire /ready |
 | **v5.12.0** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/6ca460b6/releases/finlandia-minigames-5.12.0-mc26.3-fabric.jar) | [v5.12.0](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.12.0) | v5.12.0: Brand-new minigame LETTER WIPE (MC 26.3 port) — fresh random-seed Overworld + Nether + End every match, 3×3 chunk vertical letter sweeps, and automatic full world & progress deletion when empty |
 | **v5.11.3** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/1534cdb5/releases/finlandia-minigames-5.11.3-mc26.3-fabric.jar) | [v5.11.3](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.11.3) | v5.11.3: Vault Class Trees from active rotation (restores 15-game selector; code & assets preserved in repo) |
@@ -143,6 +144,19 @@ Every single release from **`v1.0.0`** through **`v5.12.1`** (`127` versions tot
 ---
 
 ## Full Patch Notes (Newest → Oldest)
+
+### `v5.12.2` (2026-12-14)
+- **Direct JAR**: [finlandia-minigames-5.12.2-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/f1b482c6/releases/finlandia-minigames-5.12.2-mc26.3-fabric.jar)
+- **GitHub Release**: https://github.com/landrcy/finlandia-minigames/releases/tag/v5.12.2
+
+#### What's New in `v5.12.2` — `0.3s` Parry Window & Permanent Letter Wipe Blocks
+- **Tighter `0.3s` (`6`-tick) Parry Window**:
+  - Updated **ROUNDS `Parry Master`** base parry window from `0.5s` → **`0.3s`** (`6` ticks, scaling `+0.1s` per extra stack) and updated card lore & overlay text.
+  - Updated **Katana Samurai Parry** (Gun Game / Testing Grounds) from `0.6s` → **`0.3s`** (`6` ticks) and updated tooltip & overlay text.
+- **Letter Wipe — Wiped Blocks Disappear Forever**:
+  - Removed the restore-up pass in `LetterWipeCycle` so every non-matching block wiped during a Letter Wipe sweep disappears **permanently**!
+
+---
 
 ### `v5.12.1` (2026-12-14)
 - **Direct JAR**: [finlandia-minigames-5.12.1-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/d40112d0/releases/finlandia-minigames-5.12.1-mc26.3-fabric.jar)
