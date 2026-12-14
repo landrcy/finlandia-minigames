@@ -1,6 +1,6 @@
 # • finlandia • Minigames — Complete Version Archive & Patch Notes
 
-Every single release from **`v4.0.0`** through **`v5.10.19`** (`112` versions total), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
+Every single release from **`v1.0.0`** through **`v5.10.19`** (`118` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
 
 ## Semantic Versioning Guide (`vX.Y.Z`)
 - **`X` (Major)** — Brand-new full overhaul or Minecraft version rewrite (`v4.0.0` → `v5.0.0`).
@@ -123,6 +123,13 @@ Every single release from **`v4.0.0`** through **`v5.10.19`** (`112` versions to
 | **v5.0.1** | 2026-12-07 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/5d871318/releases/finlandia-minigames-5.0.1-mc26.3-fabric.jar) | [v5.0.1](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.0.1) | Release • finlandia • Minigames v5.0.1 (MC 26.3 Fabric): underground flush Hub beacon & full-sky leaf/anima… |
 | **v5.0.0** | 2026-12-07 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/64ba3e05/releases/finlandia-minigames-5.0.0-mc26.3-fabric.jar) | [v5.0.0](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.0.0) | Release • finlandia • Minigames v5.0.0 (MC 26.3 Fabric) |
 | **v4.0.0** | 2026-12-07 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/5b26b2ff/releases/finlandia-minigames-4.0.0-mc26.3-fabric.jar) | [v4.0.0](https://github.com/landrcy/finlandia-minigames/releases/tag/v4.0.0) | Add finlandia-minigames-4.0.0-mc26.3-fabric.jar (93 MB) direct download |
+
+| **v3.0.2** | 2026-12-07 | [Download `.jar`](https://github.com/landrcy/minecraft-mods/raw/658b0d29/mods/finlandia-minigames-3.0.2-mc26.3-fabric.jar) | [Commit `658b0d29`](https://github.com/landrcy/minecraft-mods/commit/658b0d29) | Fix Bed Wars darkness, Island Fall maps, Makers Wars multi-round & respawn, Arbalist raycasts/forceload/NBT, and lobby exit star |
+| **v3.0.1** | 2026-12-07 | [Download `.jar`](https://github.com/landrcy/minecraft-mods/raw/4f328680/mods/finlandia-minigames-3.0.1-mc26.3-fabric.jar) | [Commit `4f328680`](https://github.com/landrcy/minecraft-mods/commit/4f328680) | 2/3 rounded-up Bed Wars Ready-Up + bigger Small/Medium/Large maps |
+| **v3.0.0** | 2026-12-07 | [Download `.jar`](https://github.com/landrcy/minecraft-mods/raw/b62a19bb/mods/finlandia-minigames-3.0.0-mc26.3-fabric.jar) | [Commit `b62a19bb`](https://github.com/landrcy/minecraft-mods/commit/b62a19bb) | 4 authentic imported MC 26.3 Realms/Community maps + Void Bed Wars |
+| **v2.0.1** | 2026-12-07 | [Download `.jar`](https://github.com/landrcy/minecraft-mods/raw/a8a8ef0a/mods/finlandia-minigames-2.0.1-mc26.3-fabric.jar) | [Commit `a8a8ef0a`](https://github.com/landrcy/minecraft-mods/commit/a8a8ef0a) | Bed Wars bug run, Ghost Mode, Nothing Block border, no crafting/advancements |
+| **v2.0.0** | 2026-12-07 | [Download `.jar`](https://github.com/landrcy/minecraft-mods/raw/bae549d8/mods/finlandia-minigames-2.0.0-mc26.3-fabric.jar) | [Commit `bae549d8`](https://github.com/landrcy/minecraft-mods/commit/bae549d8) | Right-side HUD, Void Dimension, Star Selector & 6 Realms Minigames |
+| **v1.0.0** | 2026-12-07 | [Download `.jar`](https://github.com/landrcy/minecraft-mods/raw/685d7997/mods/finlandia-minigames-1.0.0-mc26.3-fabric.jar) | [Commit `685d7997`](https://github.com/landrcy/minecraft-mods/commit/685d7997) | Original Finlandia Minigames release — Fabric 26.3 server+client HUD + Bed Wars! |
 
 ---
 
@@ -2428,5 +2435,187 @@ Drop into your Minecraft **26.3** Fabric `mods/` folder (requires Fabric Loader 
 1. Install **Fabric Loader `0.20.1+`** + **Fabric API `0.169.0+26.3`** for **Minecraft 26.3** (Java 25).
 2. Download `finlandia-minigames-4.0.0-mc26.3-fabric.jar` using the direct link above and drop it into `mods/` on both client and server.
 3. Start a **fresh world** so Minecraft registers all 11 custom minigame dimensions cleanly.
+
+---
+
+### `v3.0.2` (2026-12-07) *(Archived in `landrcy/minecraft-mods`)*
+- **Direct JAR**: [finlandia-minigames-3.0.2-mc26.3-fabric.jar](https://github.com/landrcy/minecraft-mods/raw/658b0d29/mods/finlandia-minigames-3.0.2-mc26.3-fabric.jar)
+- **Commit**: https://github.com/landrcy/minecraft-mods/commit/658b0d29
+
+**Summary**: Fix Bed Wars darkness, Island Fall maps, Makers Wars multi-round & respawn, Arbalist raycasts/forceload/NBT, and lobby exit star
+
+#### • finlandia • Minigames Mod (`v3.0.2`)
+
+A universal **Server + Client Fabric 26.3** minigame hub mod featuring a **Right-Side HUD Panel**, a **Pure Void Sky Hub + Bed Wars** (`finlandia:void_arena` with **Small / Medium / Large** maps, **2/3 Ready-Up Start**, custom proximity-visible **`Nothing Block`** border & Adventure Ghost Mode), a **Nether Star Game Selector**, and **4 authentic, full community-created Minecraft Realms / Planet Minecraft minigame maps** upgraded & ported to **Minecraft 26.3** inside their own dedicated isolated custom dimensions!
+
+#### Versioning Policy (`X.Y.Z`)
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`3.0.1` → **`3.0.2`**).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
+- **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul.
+
+#### What's New in `v3.0.2` (Major Bug-Fix Pass Across All 5 Games)
+- **Bed Wars Pitch-Black Darkness Fixed**: [`NothingBlock`](src/main/java/io/github/landrcy/finlandia/block/NothingBlock.java) now propagates 100% of skylight (`propagatesSkylightDown = true`, `getShadeBrightness = 1.0f`, empty visual shape) so the Nothing Block roof never shadows the Bed Wars arena.
+- **Island Fall (& Beaconators) Map Artworks Fixed**: Bundled & remapped all Island Fall (`+1000`) and Beaconators (`+2000`) custom `minecraft:map_id` artworks so lobby wall maps display cleanly with zero ID collision against Arbalist (`0..56`).
+- **Makers Wars II Multi-Round & Respawn Fixes**:
+  - Replaced bounding-box `@e[x=...,dx=...]` scoping with `distance=0..` across all 4 imported maps so `sort=nearest` sorts from exact execution coordinates (fixing duplicated/stacked `"Right click me"` statues after Round 1!) and `tp @e 0 -1000 0; kill @e` cleanly removes old entities.
+  - Set per-dimension forced `RespawnConfig` + `ServerPlayerEvents.AFTER_RESPAWN` safeguard (saving/restoring personal respawn beds in `PlayerSnapshot`) so dying inside Makers Wars II or any imported map NEVER sends you back to the Overworld!
+- **Dungeon of the Arbalist Fixes**:
+  - Fixed `sort=nearest` across all 995 functions (unbreaking raycast doors, shop items, boss buttons, and enemy spawning!).
+
+*(Full archived README available at commit `658b0d29`.)*
+
+---
+
+### `v3.0.1` (2026-12-07) *(Archived in `landrcy/minecraft-mods`)*
+- **Direct JAR**: [finlandia-minigames-3.0.1-mc26.3-fabric.jar](https://github.com/landrcy/minecraft-mods/raw/4f328680/mods/finlandia-minigames-3.0.1-mc26.3-fabric.jar)
+- **Commit**: https://github.com/landrcy/minecraft-mods/commit/4f328680
+
+**Summary**: 2/3 rounded-up Bed Wars Ready-Up + bigger Small/Medium/Large maps
+
+#### • finlandia • Minigames Mod (`v3.0.1`)
+
+A universal **Server + Client Fabric 26.3** minigame hub mod featuring a **Right-Side HUD Panel**, a **Pure Void Sky Hub + Bed Wars** (`finlandia:void_arena` with **Small / Medium / Large** maps, **2/3 Ready-Up Start**, custom proximity-visible **`Nothing Block`** border & Adventure Ghost Mode), a **Nether Star Game Selector**, and **4 authentic, full community-created Minecraft Realms / Planet Minecraft minigame maps** upgraded & ported to **Minecraft 26.3** inside their own dedicated isolated custom dimensions!
+
+#### Versioning Policy (`X.Y.Z`)
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`3.0.0` → **`3.0.1`**).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
+- **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul.
+
+#### What's New in `v3.0.1` (Bed Wars Ready-Up + Bigger Small / Medium / Large Maps)
+- **2/3 Rounded-Up Ready-Up System**: Matches no longer auto-start before everyone is set. Right-click your lobby **`★ Ready Up`** star (or type `/ready` / `/bw ready`) to toggle ready (glows bright green **`✔ READY! ★`**). The countdown starts automatically once at least **⌈2/3 × players⌉** are ready (e.g. 1/1, 2/2, 2/3, 3/4, 4/5, 4/6, 6/8, 11/16) and pauses cleanly if someone unreadies or new unready players join.
+- **Bigger Bed Wars Arenas & Larger Islands (Small / Medium / Large)**:
+  - **Small** (`153×153`): Fast rush battles — `17×19` team islands, `27×27` Mid (2 Emerald gens), `13×13` Diamond islands (~32-block bridge gap).
+  - **Medium** (`197×197`, default): Spacious classic — `21×23` team islands, `35×35` Mid (4 Emerald gens), `15×15` Diamond islands (~44-block bridge gap).
+  - **Large** (`249×249`): Massive tournament arena — `25×27` team islands, `45×45` Mid (4 Emerald gens + outer PvP cover walls), `19×19` Diamond islands (~59-block bridge gap).
+- **In-Lobby Map Size GUI & Commands**: Right-click the **`Map Size`** item in slot 1 of the Bed Wars waiting lobby (or run `/bw size <small|medium|large>`) to rebuild the arena live to Small, Medium, or Large, complete with its scaled hollow **`Nothing Block`** border shell.
+
+
+*(Full archived README available at commit `4f328680`.)*
+
+---
+
+### `v3.0.0` (2026-12-07) *(Archived in `landrcy/minecraft-mods`)*
+- **Direct JAR**: [finlandia-minigames-3.0.0-mc26.3-fabric.jar](https://github.com/landrcy/minecraft-mods/raw/b62a19bb/mods/finlandia-minigames-3.0.0-mc26.3-fabric.jar)
+- **Commit**: https://github.com/landrcy/minecraft-mods/commit/b62a19bb
+
+**Summary**: 4 authentic imported MC 26.3 Realms/Community maps + Void Bed Wars
+
+#### • finlandia • Minigames Mod (`v3.0.0`)
+
+A universal **Server + Client Fabric 26.3** minigame hub mod featuring a **Right-Side HUD Panel**, a **Pure Void Sky Hub + Bed Wars** (`finlandia:void_arena` with custom proximity-visible **`Nothing Block`** border & Adventure Ghost Mode), a **Nether Star Game Selector**, and **4 authentic, full community-created Minecraft Realms / Planet Minecraft minigame maps** upgraded & ported to **Minecraft 26.3** inside their own dedicated isolated custom dimensions!
+
+#### Versioning Policy (`X.Y.Z`)
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak.
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
+- **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`2.0.1` → **`3.0.0`** for importing the real, full original minigame maps, pre-upgraded via Mojang's official Minecraft 26.3 upgrader & bundled into one self-contained `.jar`).
+
+#### What's New in `v3.0.0` (Real Imported Official Minigame Maps)
+Removed all placeholder Java recreations and bundled **4 REAL, FULL official minigame maps** — downloaded directly from their original creators, upgraded to **Minecraft 26.3 (`DataVersion 5023`)** via Mojang's DataFixerUpper, ported & dimension-isolated so all 4 run side-by-side cleanly with **Bed Wars** and the **Sky Hub**:
+
+1. **Makers Wars II** (`finlandia:makers_wars` — *Official MineMakers Team `v2.4.0`*)
+   - Native MC 26.3 world, 168 datapack functions, 16 custom advancements, 9 arenas (Canyon, Desert, End, Inferno, Outpost, Plains, Ruins, Village, Winter), full Market phase, 8 teams, and custom Hazards — dimension-scoped so it never interferes with Hub or Bed Wars.
+2. **Dungeon of the Arbalist** (`finlandia:arbalist` — *Official Command Realm `v1.1.4`*)
+   - Complete roguelite crossbow dungeon ported from `1.20.1` → `26.3`: all 231 procedural dungeon room structures, 995 datapack functions, 241 loot tables, 134 custom advancements, 57 custom map artworks, 249 scoreboard objectives, 92 teams, and 4 command storages.
+3. **Island Fall** (`finlandia:island_fall` — *Official Minermen Team Realms Map*)
+
+*(Full archived README available at commit `b62a19bb`.)*
+
+---
+
+### `v2.0.1` (2026-12-07) *(Archived in `landrcy/minecraft-mods`)*
+- **Direct JAR**: [finlandia-minigames-2.0.1-mc26.3-fabric.jar](https://github.com/landrcy/minecraft-mods/raw/a8a8ef0a/mods/finlandia-minigames-2.0.1-mc26.3-fabric.jar)
+- **Commit**: https://github.com/landrcy/minecraft-mods/commit/a8a8ef0a
+
+**Summary**: Bed Wars bug run, Ghost Mode, Nothing Block border, no crafting/advancements
+
+#### • finlandia • Minigames Mod (`v2.0.1`)
+
+A universal **Server + Client Fabric 26.3** minigame hub mod featuring a **Right-Side HUD Panel**, a **Pure Void Arena Dimension** (`finlandia:void_arena`), a **Nether Star Game Selector**, **Lobby Start Star scenes**, the custom proximity-visible **`Nothing Block`** border, and **7 complete playable minigames** (Hypixel Bed Wars + 6 classic Minecraft Realms favorites rebuilt natively for Minecraft 26.3).
+
+#### Versioning Policy (`X.Y.Z`)
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`2.0.0` → `2.0.1` for the Bed Wars bug run, Ghost Mode, Nothing Block border, no crafting, and no advancements).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
+- **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`1.0.0` → `2.0.0` for the Void Dimension, Hub Star Selector, Right-Side HUD & Realms Arcade Pack).
+
+#### What's New in `v2.0.1` (Bed Wars Bug Run & Nothing Block Border)
+1. **New Custom Block — `Nothing Block` (`finlandia:nothing_block`)**:
+   - **Tinted red and transparent**, **invisible beyond 5 blocks**, and smoothly **fades into view when within 5 blocks** on the client.
+   - **Cannot place blocks or liquids on it** and **touching any face kills you instantly** (with Bed Wars kill credit, 5s Ghost respawn, or `FINAL KILL!`; ghosts/lobby/creative safely immune).
+   - **Strict 3-Step Bed Wars Map Build Order**:
+     1. Removes **all blocks inside** the Nothing Block boundary first.
+     2. Places the complete 6-sided hollow **Nothing Block** border shell surrounding the arena.
+     3. Builds the Bed Wars islands, Mid, Diamond generators, Beds, and Waiting Lobby inside.
+2. **Bed Wars Fire Charge Bug Fix**:
+   - Right-clicking any block (or air) with a Fire Charge launches a Bed Wars Fireball cleanly and **never creates fire on blocks**, with anti-double-fire cooldown, self-clip grace when sprinting, and zero teammate knockback griefing.
+3. **Bed Wars Adventure Ghost Mode**:
+
+*(Full archived README available at commit `a8a8ef0a`.)*
+
+---
+
+### `v2.0.0` (2026-12-07) *(Archived in `landrcy/minecraft-mods`)*
+- **Direct JAR**: [finlandia-minigames-2.0.0-mc26.3-fabric.jar](https://github.com/landrcy/minecraft-mods/raw/bae549d8/mods/finlandia-minigames-2.0.0-mc26.3-fabric.jar)
+- **Commit**: https://github.com/landrcy/minecraft-mods/commit/bae549d8
+
+**Summary**: Right-side HUD, Void Dimension, Star Selector & 6 Realms Minigames
+
+#### • finlandia • Minigames Mod (`v2.0.0`)
+
+A universal **Server + Client Fabric 26.3** minigame hub mod featuring a **Right-Side HUD Panel**, a **Pure Void Arena Dimension** (`finlandia:void_arena`), a **Nether Star Game Selector**, **Lobby Start Star scenes**, and **7 complete playable minigames** (Hypixel Bed Wars + 6 classic Minecraft Realms favorites rebuilt natively for Minecraft 26.3).
+
+#### Versioning Policy (`X.Y.Z`)
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak.
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding a new minigame.
+- **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`1.0.0` → `2.0.0` for the Void Dimension, Hub Star Selector, Right-Side HUD & Realms Arcade Pack).
+
+#### What's New in `v2.0.0`
+1. **Right-Side HUD Panel**:
+   - Anchored cleanly on the **right side** of the screen showing **`• finlandia •`**, green **`players online: <count>`**, **`version: 2.0.0`**, and live stats for whichever minigame you're playing!
+2. **Pure Void Dimension (`finlandia:void_arena`)**:
+   - Official Minecraft 26.3 empty flat void dimension — Bed Wars and all Realms arenas float over **true endless void sky** with zero normal terrain beneath!
+3. **Finlandia Sky Hub + Nether Star Game Selector + Lobby Start Star**:
+   - Join or run `/hub` (`/lobby`) to warp to the floating sky hub and receive your **`★ Game Selector`** Nether Star.
+   - Right-click the Star to open the **54-slot Game Selector GUI** and warp straight into any minigame's waiting scene.
+   - In every waiting lobby, right-click the **`★ Start <Game>`** Star to launch the match (solo or with friends!) — plus a Team/Kit Config item and Return-to-Hub bed.
+4. **7 Playable Minigames (Rebuilt Natively for MC 26.3 — Zero Broken Legacy Command Blocks!)**:
+   - **Bed Wars** (`bedwars`): Pure-void geometric stone islands, Base Forges + spinning Diamond/Emerald holograms, 2 custom tabbed Villager GUIs (Item Shop + Diamond Team Upgrades/Traps), spawn/villager/generator build protection, Fireballs, auto-TNT, Ender Dragon bed-break roar, and 5s respawn.
+
+*(Full archived README available at commit `bae549d8`.)*
+
+---
+
+### `v1.0.0` (2026-12-07) *(Archived in `landrcy/minecraft-mods`)*
+- **Direct JAR**: [finlandia-minigames-1.0.0-mc26.3-fabric.jar](https://github.com/landrcy/minecraft-mods/raw/685d7997/mods/finlandia-minigames-1.0.0-mc26.3-fabric.jar)
+- **Commit**: https://github.com/landrcy/minecraft-mods/commit/685d7997
+
+**Summary**: Original Finlandia Minigames release — Fabric 26.3 server+client HUD + Bed Wars!
+
+#### • finlandia • Minigames Mod (`v1.0.0`)
+
+A universal **Server + Client Fabric 26.3** minigames mod for the **Finlandia** Minecraft server.
+
+#### Versioning Policy (`X.Y.Z` — starting at `1.0.0`)
+- **Patch (`+0.0.1`)**: Bump on **any** update, tweak, or fix.
+- **Minor (`+0.1.0`, reset patch to `0`)**: Bump whenever **adding a new minigame**.
+- **Major (`+1.0.0`, reset minor & patch to `0`)**: Bump for a **brand-new major overhaul**.
+
+#### Features (`v1.0.0`)
+#### 1. Custom Left-Side HUD Panel (Client + Server Synced)
+- Displays on the **left side** of the screen:
+  - **`• finlandia •`** header with dots on both sides
+  - **`players online: <count>`** in bright green (live server sync)
+  - **`version: 1.0.0`** synced from the server mod version
+- Automatically expands during BedWars matches to show the match clock, next generator/bed event countdown, all 4 team bed/alive indicators (`✔` / alive count / `✗` + `YOU`), personal kills/final kills/beds broken, and respawn timer.
+
+#### 2. Bare-Bones Hypixel BedWars (`/bw`)
+- **Procedural Geometric Stone Arena** (`/bw create <name>`): builds 4 symmetrical stone-variant team islands (Red, Blue, Green, Yellow), 4 diagonal Diamond islands, a central stone Mid island with 2 Emerald generators, and an overhead glass waiting lobby box.
+- **Resource Generators**:
+  - Team base Iron & Gold Forge pits (+ Emeralds at Forge Tier III+)
+  - Floating spinning Diamond & Emerald block displays with live 3-line countdown holograms (`Tier I` / `Diamond` / `Spawns in Ns`) and timed Tier II / III match upgrades.
+- **Two Custom Villager Shop GUIs per Base** (intercepts right-click so vanilla villager trading never opens):
+  - **`ITEM SHOP`** (Iron / Gold / Emeralds) — 8 category tabs (`Quick Buy`, `Blocks`, `Melee`, `Armor`, `Tools`, `Ranged`, `Potions`, `Utility`), hover pricing & live affordability feedback, click-to-buy, permanent armor/shears, upgradeable tools, Fireballs, and auto-igniting TNT.
+  - **`TEAM UPGRADES`** (Diamonds) — tabbed **Player Upgrades** (`Sharpened Swords`, `Reinforced Armor I-IV`, `Maniac Miner I-II`) and **Base & Traps** (`Iron Forge I-IV`, `Heal Pool`, and 4 base traps with a 3-slot queue).
+
+*(Full archived README available at commit `685d7997`.)*
 
 ---

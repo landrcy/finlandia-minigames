@@ -6,7 +6,7 @@ A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fab
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul or core rewrite (`4.0.0` → `5.0.0`).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds).
 - **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix (`5.10.18` → **`5.10.19`**).
-- **Full Version Archive & Patch Notes (`v4.0.0` – `v5.10.19`, all 112 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.10.19`, all 118 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
 
 ## What's New in `v5.10.19`
 - **1 Free Reroll Per Match in ROUNDS Card Draft** — Click **`🎲 REROLL ALL CARDS (1 LEFT) [R]`** (or press **`R`** / `/rounds reroll`) once per match to reroll all offered upgrade cards into a fresh set!
