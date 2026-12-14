@@ -1,16 +1,17 @@
 # • finlandia • Minigames — Complete Version Archive & Patch Notes
 
-Every single release from **`v1.0.0`** through **`v5.10.20`** (`119` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
+Every single release from **`v1.0.0`** through **`v5.10.21`** (`120` versions total — including the 6 original `v1.0.0`–`v3.0.2` builds archived in `landrcy/minecraft-mods`), with permanent direct `.jar` downloads pinned to their exact GitHub commit and full patch notes!
 
 ## Semantic Versioning Guide (`vX.Y.Z`)
 - **`X` (Major)** — Brand-new full overhaul or Minecraft version rewrite (`v4.0.0` → `v5.0.0`).
 - **`Y` (Minor)** — Adding or unvaulting a brand-new minigame (`v5.7.0` ROUNDS, `v5.8.0` Kit Evolution FFA, `v5.9.0` Gun Game, `v5.10.0` Swing + Testing Grounds).
-- **`Z` (Patch)** — Any update, new perks, new maps, balance tweak, or bug fix (`v5.10.19` → `v5.10.20`).
+- **`Z` (Patch)** — Any update, new perks, new maps, balance tweak, or bug fix (`v5.10.20` → `v5.10.21`).
 
 ## All Versions Quick-Download Table
 
 | Version | Date | Direct JAR Download | GitHub Release | Summary |
 |---|---|---|---|---|
+| **v5.10.21** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/5c2b3a57/releases/finlandia-minigames-5.10.21-mc26.3-fabric.jar) | [v5.10.21](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.21) | v5.10.21: Swarm friendly-fire immunity (Bow & Sword), zero 1st-person obstruction, authentic Minecraft Oak Boat, articulated 3-joint feathered bird wings, 4-blade helicopter w/ tail boom & skids, and multi-segment Body Forms overhaul |
 | **v5.10.20** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/43b12bfa/releases/finlandia-minigames-5.10.20-mc26.3-fabric.jar) | [v5.10.20](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.20) | v5.10.20: Swing Swarm Clones (individual control, Sword/Bow/Block mimicry, piece-by-piece Head→Arms→Torso→Legs full-body dissolve/reassemble, Hive specials) + 8 Full-Body Transformations & Speedboat Canal |
 | **v5.10.19** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/b4f67b9c/releases/finlandia-minigames-5.10.19-mc26.3-fabric.jar) | [v5.10.19](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.19) | v5.10.19: Remove Birdy, add 6 new ROUNDS perks (Beehive, Landmine, Venom Blade, Fortress Wall, Crumble, Com… |
 | **v5.10.18** | 2026-12-14 | [Download `.jar`](https://github.com/landrcy/finlandia-minigames/raw/77230a49/releases/finlandia-minigames-5.10.18-mc26.3-fabric.jar) | [v5.10.18](https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.18) | v5.10.18: Make Ant ROUNDS perk 100% immune to fall damage |
@@ -135,6 +136,29 @@ Every single release from **`v1.0.0`** through **`v5.10.20`** (`119` versions to
 ---
 
 ## Full Patch Notes (Newest → Oldest)
+
+### `v5.10.21` (2026-12-14)
+- **Direct JAR**: [finlandia-minigames-5.10.21-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/5c2b3a57/releases/finlandia-minigames-5.10.21-mc26.3-fabric.jar)
+- **GitHub Release**: https://github.com/landrcy/finlandia-minigames/releases/tag/v5.10.21
+
+#### What's New in `v5.10.21`
+
+#### Swarm Friendly-Fire Immunity (Bow & Sword!)
+- **Zero Clone-on-Clone or Owner-on-Clone Hits**: Added `SwingSwarmProjectileMixin` (`Projectile.canHitEntity`) so arrows fired by Swarm clones AND your own Bow pass cleanly right through sibling clones and you without ever colliding, bouncing, or dealing damage!
+- Blocked Sword swings, sweeping attacks, explosions, and Swing ability raycasts from targeting or hurting your own Swarm clones (via owner UUID tags checked in `AttackEntityCallback`, `ALLOW_DAMAGE`, `SwingSwarmManager`, and `SwingEngine`).
+
+#### Zero First-Person Obstruction
+- Replaced all open-ended boxes with **closed 6-face directional-shaded 3D geometry** so cameras can never look inside hollow tubes!
+- **Tank Cannon Barrel, Finger Gun, Drill Torpedo & Elastic Swing Arms** moved cleanly into **lower-right / outer-corner FPS positions** leaving the center reticle completely unobstructed!
+- **Minecraft Boat** sits cleanly down at waterline below eye level, **Wings** anchor behind your shoulders (sweeping cleanly at peripheral edges), **Helicopter** spins overhead above eye level, and **Rolling Ball** hides its opaque shell around the 1st-person camera!
+
+#### Multi-Segment Realistic Visual Overhaul (All 8 Body Forms!)
+- **Authentic Minecraft Oak Boat**: Exact vanilla Minecraft Oak Boat hull (`oak_planks`, `spruce_planks` bench & oar shafts, `dark_oak_planks` gunwale rail trim, oarlocks & flat paddle blades), animated elliptical rowing oars, and authentic seated vanilla boat captain pose!
+- **Realistic Multi-Segment Articulated Feathered Wings *(Distinct from Helicopter!)***: True 3-joint skeletal wing anatomy per side (**Humerus → Elbow Ulna → Wrist Manus**) with phase-lagged bird-wing wave motion, 4 upper covert plumes, **6 scalloped secondary flight feathers**, and **7 long splayed eagle primary flight feathers** (~5.4b wingspan; smoothly folds back behind your shoulders when standing on ground!).
+- **Realistic Multi-Segment Helicopter *(Distinct from Wings!)***: Dorsal turbine backpack, vertical steel mast, octagonal swashplate hub, **4 long tapered gunmetal main rotor blades with bright yellow warning tip stripes**, **2.1b tapered rear tail boom**, angled vertical tail fin, horizontal stabilizers, **rapidly spinning 4-blade anti-torque tail rotor**, **twin tubular steel landing skids with 4 strut legs**, and compact seated pilot crouch!
+- **Multi-Segment Upgrades for Tank, Finger Gun, Rolling Ball, Spring Coil & Drill Torpedo**: Armored Tank (caterpillar treads, 8 iron road wheels, sloped hull, rotating turret, 4-stage cannon + bore evacuator + muzzle brake), sculpted 5-part skinned Finger Gun (forearm, palm, pointed index barrel, cocked upright thumb hammer, 3 curled grip fingers), 3-band spinning Rolling Ball, 5-turn compressing 3D steel Spring Coil, and 4-stage Spiral Auger Drill with twin raised helical cutting flutes!
+
+---
 
 ### `v5.10.20` (2026-12-14)
 - **Direct JAR**: [finlandia-minigames-5.10.20-mc26.3-fabric.jar](https://github.com/landrcy/finlandia-minigames/raw/43b12bfa/releases/finlandia-minigames-5.10.20-mc26.3-fabric.jar)
