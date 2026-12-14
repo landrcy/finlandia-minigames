@@ -4,19 +4,47 @@ import io.github.landrcy.finlandia.gungame.FinlandiaGunItem;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Renders tactile FPS optics &amp; weapon HUD overlays when aiming down sights (Right-Click Hold):
+ * Renders crisp, clean FPS optics &amp; iron-sight overlays when aiming down sights (Right-Click Hold):
  * <ul>
- *   <li><b>Barrett M82A1 .50 BMG</b>: Crisp full-screen Mil-Dot Sniper Scope with dark outer vignette</li>
- *   <li><b>Electromagnetic Railgun</b>: Futuristic Cyan Holographic Rail-Optic reticle + charge chevrons</li>
+ *   <li><b>Barrett M82A1 .50 BMG</b>: Smooth 1px circular Mil-Dot Sniper Scope with bezel housing &amp; crimson center dot</li>
+ *   <li><b>Electromagnetic Railgun</b>: Smooth circular Cyan Holographic Gauss Optic with open-center reticle</li>
+ *   <li><b>Unscoped Firearms (SA-35, Desert Eagle, M16A2)</b>: Clean 3D iron sights paired with a razor-sharp
+ *       2×2 glowing fiber-optic front-sight pip (replacing the clunky vanilla '+' crosshair while ADS)</li>
  *   <li><b>Tactical Compound Bow</b>: Live draw-charge power gauge beneath the crosshair</li>
  * </ul>
  */
 public final class GunScopeHudRenderer {
 
+    public static final float SCOPE_ACTIVATE_ADS = 0.48f;
+    public static final float IRON_SIGHT_PIP_ADS = 0.72f;
+
     private GunScopeHudRenderer() {}
+
+    /**
+     * Returns true when the vanilla Minecraft '+' crosshair should be suppressed so our clean
+     * full-screen sniper/railgun scope or fiber-optic iron-sight pip sits completely unobstructed.
+     */
+    public static boolean shouldHideVanillaCrosshair(Minecraft mc, float partialTick) {
+        if (mc == null || mc.player == null || !mc.options.getCameraType().isFirstPerson()) {
+            return false;
+        }
+        ItemStack held = mc.player.getMainHandItem();
+        if (!(held.getItem() instanceof FinlandiaGunItem gun)) {
+            return false;
+        }
+        if (gun.isDrawCharged() || GunClientState.isReloading(mc.player.getId())) {
+            return false;
+        }
+        float ads = GunClientState.getAdsBlend(mc.player.getId(), partialTick);
+        if (gun.hasScopeOverlay()) {
+            return ads >= SCOPE_ACTIVATE_ADS;
+        }
+        return ads >= IRON_SIGHT_PIP_ADS;
+    }
 
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
@@ -25,6 +53,9 @@ public final class GunScopeHudRenderer {
         }
         ItemStack held = mc.player.getMainHandItem();
         if (!(held.getItem() instanceof FinlandiaGunItem gun)) {
+            return;
+        }
+        if (GunClientState.isReloading(mc.player.getId())) {
             return;
         }
 
@@ -51,81 +82,156 @@ public final class GunScopeHudRenderer {
             return;
         }
 
-        // 2. Full-Screen Scoped Optics (Barrett .50 BMG & Electromagnetic Railgun)
-        if (!gun.hasScopeOverlay() || ads < 0.68f) {
+        // 2. Unscoped Firearms (SA-35, Desert Eagle, M16A2): Subtle illuminated fiber-optic front-sight pip!
+        if (!gun.hasScopeOverlay()) {
+            if (ads < IRON_SIGHT_PIP_ADS) {
+                return;
+            }
+            float pipAlpha = Mth.clamp((ads - IRON_SIGHT_PIP_ADS) / (1.0f - IRON_SIGHT_PIP_ADS), 0.0f, 1.0f);
+            int a = Math.round(pipAlpha * 235.0f);
+            int darkA = Math.round(pipAlpha * 170.0f);
+            int rgb = (gun.getHoldStyle() == FinlandiaGunItem.HoldStyle.HEAVY_PISTOL) ? 0xFFC830 : 0x3CFF80;
+            int pipColor = (a << 24) | rgb;
+            int outlineColor = (darkA << 24) | 0x080A0C;
+            // Crisp 2x2 glowing tritium center dot with subtle 1px contrast frame right on the 3D front sight tip!
+            graphics.fill(cx - 1, cy - 2, cx + 1, cy - 1, outlineColor);
+            graphics.fill(cx - 1, cy + 1, cx + 1, cy + 2, outlineColor);
+            graphics.fill(cx - 2, cy - 1, cx - 1, cy + 1, outlineColor);
+            graphics.fill(cx + 1, cy - 1, cx + 2, cy + 1, outlineColor);
+            graphics.fill(cx - 1, cy - 1, cx + 1, cy + 1, pipColor);
             return;
         }
 
+        // 3. Full-Screen Clean Scoped Optics (Barrett .50 BMG & Electromagnetic Railgun)
+        if (ads < SCOPE_ACTIVATE_ADS) {
+            return;
+        }
+
+        float fade = Mth.clamp((ads - SCOPE_ACTIVATE_ADS) / 0.24f, 0.0f, 1.0f);
         boolean isRail = gun.getHoldStyle() == FinlandiaGunItem.HoldStyle.RAILGUN;
-        int scopeR = Math.max(64, (int) (Math.min(w, h) * (isRail ? 0.36f : 0.41f)));
+        int scopeR = Math.max(70, (int) (Math.min(w, h) * (isRail ? 0.39f : 0.43f)));
+        int bezelOuterR = scopeR + 4;
 
-        // Dark outer scope vignette framing the circular optic lens
-        int frameColor = isRail ? 0xDD031018 : 0xEE050608;
-        int topEdge = Math.max(0, cy - scopeR);
-        int botEdge = Math.min(h, cy + scopeR);
-        int leftEdge = Math.max(0, cx - scopeR);
-        int rightEdge = Math.min(w, cx + scopeR);
+        int hoodAlpha = Math.round(fade * (isRail ? 242.0f : 252.0f));
+        int frameColor = (hoodAlpha << 24) | (isRail ? 0x030B12 : 0x040507);
+        int bezelColor = (Math.round(fade * (isRail ? 175.0f : 235.0f)) << 24) | (isRail ? 0x22D6F2 : 0x1A1E24);
+        int innerShadow = (Math.round(fade * 70.0f) << 24) | 0x000000;
 
+        int topEdge = Math.max(0, cy - bezelOuterR);
+        int botEdge = Math.min(h, cy + bezelOuterR);
+        int leftEdge = Math.max(0, cx - bezelOuterR);
+        int rightEdge = Math.min(w, cx + bezelOuterR);
+
+        // Outer solid scope hood rectangles
         graphics.fill(0, 0, w, topEdge, frameColor);
         graphics.fill(0, botEdge, w, h, frameColor);
         graphics.fill(0, topEdge, leftEdge, botEdge, frameColor);
         graphics.fill(rightEdge, topEdge, w, botEdge, frameColor);
 
-        // Stepped circular aperture mask corners inside the bounding square
-        for (int dy = -scopeR; dy < scopeR; dy += 2) {
-            double inside = Math.max(0.0, (double) scopeR * scopeR - (double) dy * dy);
-            int chord = (int) Math.sqrt(inside);
-            int y0 = cy + dy;
-            int y1 = Math.min(botEdge, y0 + 2);
-            if (cx - chord > leftEdge) {
-                graphics.fill(leftEdge, y0, cx - chord, y1, frameColor);
+        // Smooth 1-pixel circular aperture mask + sleek metallic/cyan scope housing bezel
+        double rInnerSq = (double) scopeR * scopeR;
+        double rOuterSq = (double) bezelOuterR * bezelOuterR;
+        double rShadowSq = (double) (scopeR - 2) * (scopeR - 2);
+        for (int dy = -bezelOuterR; dy < bezelOuterR; dy++) {
+            int y = cy + dy;
+            if (y < topEdge || y >= botEdge) {
+                continue;
             }
-            if (cx + chord < rightEdge) {
-                graphics.fill(cx + chord, y0, rightEdge, y1, frameColor);
+            double dy2 = (double) dy * dy;
+            int outerChord = dy2 < rOuterSq ? (int) Math.round(Math.sqrt(rOuterSq - dy2)) : 0;
+            int innerChord = dy2 < rInnerSq ? (int) Math.round(Math.sqrt(rInnerSq - dy2)) : 0;
+            int shadowChord = dy2 < rShadowSq ? (int) Math.round(Math.sqrt(rShadowSq - dy2)) : 0;
+
+            // Black hood corners outside outer bezel
+            if (cx - outerChord > leftEdge) {
+                graphics.fill(leftEdge, y, cx - outerChord, y + 1, frameColor);
+            }
+            if (cx + outerChord < rightEdge) {
+                graphics.fill(cx + outerChord, y, rightEdge, y + 1, frameColor);
+            }
+
+            // Circular bezel housing ring between innerChord and outerChord
+            if (outerChord > innerChord) {
+                graphics.fill(cx - outerChord, y, cx - innerChord, y + 1, bezelColor);
+                graphics.fill(cx + innerChord, y, cx + outerChord, y + 1, bezelColor);
+            }
+
+            // Subtle inner lens edge vignette ring (2px)
+            if (innerChord > shadowChord) {
+                graphics.fill(cx - innerChord, y, cx - shadowChord, y + 1, innerShadow);
+                graphics.fill(cx + shadowChord, y, cx + innerChord, y + 1, innerShadow);
             }
         }
 
         if (isRail) {
-            // Cyan Holographic Railgun Optic!
-            int cyan = 0xCC30EEFF;
-            int bright = 0xFF98FFFF;
-            // Subtle cyan lens wash
-            graphics.fill(cx - 22, cy, cx - 5, cy + 1, cyan);
-            graphics.fill(cx + 6, cy, cx + 23, cy + 1, cyan);
-            graphics.fill(cx, cy - 22, cx + 1, cy - 5, cyan);
-            graphics.fill(cx, cy + 6, cx + 1, cy + 23, cyan);
-            // Precision center dot
-            graphics.fill(cx - 1, cy - 1, cx + 2, cy + 2, bright);
-            // Outer tactical holo brackets
-            int b = Math.min(54, scopeR - 18);
-            graphics.fill(cx - b, cy - 12, cx - b + 2, cy + 12, cyan);
-            graphics.fill(cx + b - 2, cy - 12, cx + b, cy + 12, cyan);
-            graphics.fill(cx - b, cy - 12, cx - b + 10, cy - 10, cyan);
-            graphics.fill(cx - b, cy + 10, cx - b + 10, cy + 12, cyan);
-            graphics.fill(cx + b - 10, cy - 12, cx + b, cy - 10, cyan);
-            graphics.fill(cx + b - 10, cy + 10, cx + b, cy + 12, cyan);
+            // Clean Futuristic Cyan Holographic Gauss Optic
+            int cyan = (Math.round(fade * 215.0f) << 24) | 0x30EEFF;
+            int cyanSoft = (Math.round(fade * 105.0f) << 24) | 0x30EEFF;
+            int bright = (Math.round(fade * 255.0f) << 24) | 0xA8FFFF;
+
+            // Clean segmented crosshairs with unobstructed center gap
+            graphics.fill(cx - 28, cy, cx - 6, cy + 1, cyan);
+            graphics.fill(cx + 6, cy, cx + 28, cy + 1, cyan);
+            graphics.fill(cx, cy - 28, cx + 1, cy - 6, cyan);
+            graphics.fill(cx, cy + 6, cx + 1, cy + 28, cyan);
+
+            // Faint outer alignment ticks
+            graphics.fill(cx - scopeR + 10, cy, cx - 42, cy + 1, cyanSoft);
+            graphics.fill(cx + 42, cy, cx + scopeR - 10, cy + 1, cyanSoft);
+
+            // Precision 2x2 glowing center dot
+            graphics.fill(cx - 1, cy - 1, cx + 1, cy + 1, bright);
+
+            // Sleek tactical holo brackets
+            int b = Math.min(58, scopeR - 20);
+            graphics.fill(cx - b, cy - 14, cx - b + 1, cy + 15, cyan);
+            graphics.fill(cx + b - 1, cy - 14, cx + b, cy + 15, cyan);
+            graphics.fill(cx - b, cy - 14, cx - b + 9, cy - 13, cyan);
+            graphics.fill(cx - b, cy + 14, cx - b + 9, cy + 15, cyan);
+            graphics.fill(cx + b - 9, cy - 14, cx + b, cy - 13, cyan);
+            graphics.fill(cx + b - 9, cy + 14, cx + b, cy + 15, cyan);
+
+            if (fade > 0.6f) {
+                int labelColor = (Math.round(fade * 190.0f) << 24) | 0x60F0FF;
+                String tag = "2.1x  GAUSS";
+                int tw = mc.font.width(tag);
+                graphics.text(mc.font, tag, cx - tw / 2, cy + scopeR - 18, labelColor, false);
+            }
         } else {
-            // Classic Barrett .50 BMG Black Mil-Dot Sniper Crosshair + Crimson Center Dot!
-            int wire = 0xDD0A0A0C;
-            int thick = 0xEE050507;
-            // Thin hairlines across lens
-            graphics.fill(leftEdge, cy, rightEdge, cy + 1, wire);
-            graphics.fill(cx, topEdge, cx + 1, botEdge, wire);
-            // Thick outer stadia posts
-            int postStart = scopeR / 2;
-            graphics.fill(leftEdge, cy - 1, cx - postStart, cy + 2, thick);
-            graphics.fill(cx + postStart, cy - 1, rightEdge, cy + 2, thick);
-            graphics.fill(cx - 1, cy + postStart, cx + 2, botEdge, thick);
-            // Mil-dot rangefinder ticks along all 4 axes
-            for (int m = 1; m <= 4; m++) {
-                int off = m * 12;
+            // Ultra-Clean Barrett .50 BMG Mil-Dot Duplex Sniper Scope
+            int wire = (Math.round(fade * 225.0f) << 24) | 0x080A0C;
+            int thick = (Math.round(fade * 245.0f) << 24) | 0x040507;
+            int dot = (Math.round(fade * 255.0f) << 24) | 0xFF2828;
+
+            // Razor-thin 1px full-lens hairlines
+            graphics.fill(cx - scopeR + 2, cy, cx + scopeR - 2, cy + 1, wire);
+            graphics.fill(cx, cy - scopeR + 2, cx + 1, cy + scopeR - 2, wire);
+
+            // Classic duplex outer thick stadia posts (left, right, bottom — upper kept open & thin!)
+            int postStart = Math.max(36, (int) (scopeR * 0.54f));
+            graphics.fill(cx - scopeR + 2, cy - 1, cx - postStart, cy + 2, thick);
+            graphics.fill(cx + postStart, cy - 1, cx + scopeR - 2, cy + 2, thick);
+            graphics.fill(cx - 1, cy + postStart, cx + 2, cy + scopeR - 2, thick);
+
+            // Precision Mil-Dot rangefinder hash ticks along all 4 axes
+            int step = Math.max(10, postStart / 4);
+            for (int m = 1; m <= 3; m++) {
+                int off = m * step;
                 graphics.fill(cx - off, cy - 2, cx - off + 1, cy + 3, wire);
                 graphics.fill(cx + off, cy - 2, cx + off + 1, cy + 3, wire);
                 graphics.fill(cx - 2, cy + off, cx + 3, cy + off + 1, wire);
                 graphics.fill(cx - 2, cy - off, cx + 3, cy - off + 1, wire);
             }
-            // Crisp illuminated crimson center dot
-            graphics.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFFFF3838);
+
+            // Crisp 2x2 illuminated crimson center dot
+            graphics.fill(cx - 1, cy - 1, cx + 1, cy + 1, dot);
+
+            if (fade > 0.6f) {
+                int labelColor = (Math.round(fade * 165.0f) << 24) | 0x9AA4B2;
+                String tag = "3.2x  .50 BMG";
+                int tw = mc.font.width(tag);
+                graphics.text(mc.font, tag, cx - tw / 2, cy + scopeR - 18, labelColor, false);
+            }
         }
     }
 }

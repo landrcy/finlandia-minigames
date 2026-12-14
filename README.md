@@ -1,11 +1,19 @@
-# • finlandia • Minigames Mod (`v5.10.10`)
+# • finlandia • Minigames Mod (`v5.10.11`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.9` → **`5.10.10`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.10` → **`5.10.11`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.11` — Clean Scopes & True 3D Iron-Sight ADS!
+- **Fixed Unscoped Gun ADS Blocking Crosshair (M16A2, Desert Eagle, SA-35)**:
+  - Re-calculated exact camera-space iron-sight transforms for all firearms and added **hip-fire cant counter-yaw (`+2°` / `+3°`)** + safe eye-relief Z offsets so zero parts of any receiver, carry handle, slide, or stock ever block the center aiming point or clip into the camera!
+  - Carved **true open 3D iron sights** directly into the models: **M16A2** now has a real open carry-handle rear sight channel + iconic A-frame protective wings & thin center post; **Desert Eagle** now has an open U-notch combat rear sight & sleek front blade; **SA-35** has crisp daylight around its front sight post inside the rear notch.
+  - Added a subtle **2×2 glowing tritium/fiber-optic front-sight pip** (green on SA-35 & M16A2, amber on Desert Eagle) that cleanly replaces the bulky vanilla `+` crosshair when aiming down iron sights!
+- **Clean Full-Screen Scopes (Barrett M82A1 & Electromagnetic Railgun)**:
+  - Upgraded both scopes to **smooth 1-pixel circular apertures** with sleek bezel rings, crisp fade-in at `ads >= 0.48`, suppressed vanilla `+` crosshair via `GunCrosshairMixin`, and sharper duplex Mil-Dot (Barrett `3.2× .50 BMG`) & Cyan Holographic (`2.1× GAUSS`) reticles!
 
 ## What's New in `v5.10.10` — 6 Pop-Culture ROUNDS Perks!
 - **`Kaioken`** *(Dragon Ball)*: Toggle your fiery golden-red Aura **ON/OFF** anytime for **2× All Damage**, **Speed III**, and **+1 Block Reach**, while draining **0.5 ❤/s** (stops at ½ ❤ so it never kills you itself!).

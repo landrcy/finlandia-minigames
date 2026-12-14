@@ -3,7 +3,7 @@
   "id": "finlandia",
   "version": "${version}",
   "name": "Finlandia Minigames",
-  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.10.10 (MC 26.3) — Bundled Fabric API + Dual-Relay Online Singleplayer World Hosting, ROUNDS FFA (68 active perks including 6 new Pop-Culture Perks: Kaioken, Web-Shooters, The Force, Time Stop, Blue Shell & Super Rare Domain Expansion; Frostbite, Ricochet, Grapple Hook, Parry Master, Juggernaut Charge, Portal Gun, Magnetizer, FFA Mimic & Mirror Match), zero-collision Spectators across all minigames, Gun Game, Swing, All-Games Testing Grounds, and 15 Active Minigames.",
+  "description": "All-in-one single-JAR minigames hub for • finlandia • v5.10.11 (MC 26.3) — Bundled Fabric API + Dual-Relay Online Singleplayer World Hosting, Gun Game (Clean 1px Sniper & Railgun Scopes + True Open 3D Iron Sights on M16A2, Desert Eagle & SA-35), ROUNDS FFA (68 active perks including Pop-Culture Perks), zero-collision Spectators across all minigames, Swing, All-Games Testing Grounds, and 15 Active Minigames.",
   "authors": [
     "landrcy"
   ],

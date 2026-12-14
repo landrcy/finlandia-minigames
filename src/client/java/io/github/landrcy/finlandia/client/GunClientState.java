@@ -160,11 +160,11 @@ public final class GunClientState {
             }
             s.lastReloadSeq = reloadSeq;
 
-            // Smooth Right-Click Hold ADS blend (0 -> 1 in ~4 ticks; suppressed while reloading)
+            // Smooth Right-Click Hold ADS blend (0 -> 1 in ~3 ticks; suppressed while reloading)
             s.prevAds = s.ads;
             boolean wantAds = (id == localId) && localAdsHeld && s.reloadRemaining <= 0;
             float targetAds = wantAds ? 1.0f : 0.0f;
-            float adsRate = (gun.getHoldStyle() == FinlandiaGunItem.HoldStyle.SNIPER_RIFLE) ? 0.30f : 0.42f;
+            float adsRate = gun.hasScopeOverlay() ? 0.38f : 0.44f;
             s.ads = Mth.lerp(adsRate, s.ads, targetAds);
             if (Math.abs(s.ads - targetAds) < 0.004f) {
                 s.ads = targetAds;
