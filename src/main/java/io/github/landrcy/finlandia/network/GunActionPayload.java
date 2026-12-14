@@ -19,6 +19,8 @@ public record GunActionPayload(int action, boolean adsActive, float charge) impl
     public static final int ACTION_RELOAD = 1;
     public static final int ACTION_ADS_START = 2;
     public static final int ACTION_ADS_STOP = 3;
+    public static final int ACTION_KATANA_TOGGLE_SHEATH = 4;
+    public static final int ACTION_KATANA_IAIDO_SLASH = 5;
 
     public static final Type<GunActionPayload> TYPE =
             new Type<>(FinlandiaMod.id("gun_action"));

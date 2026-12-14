@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.10.14");
+                .orElse("5.10.15");
     }
 
     public static Identifier id(String path) {
@@ -125,11 +125,25 @@ public final class FinlandiaMod implements ModInitializer {
                     if (sp == null || sp.isRemoved() || !sp.isAlive() || sp.isSpectator()) {
                         return;
                     }
-                    net.minecraft.world.item.ItemStack held = sp.getMainHandItem();
-                    if (!(held.getItem() instanceof io.github.landrcy.finlandia.gungame.FinlandiaGunItem gun)) {
+                    if (!(sp.level() instanceof net.minecraft.server.level.ServerLevel sl)) {
                         return;
                     }
-                    if (!(sp.level() instanceof net.minecraft.server.level.ServerLevel sl)) {
+                    net.minecraft.world.item.ItemStack held = sp.getMainHandItem();
+                    if (payload.action() == io.github.landrcy.finlandia.network.GunActionPayload.ACTION_KATANA_TOGGLE_SHEATH) {
+                        if (io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.isKatana(held)) {
+                            io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.toggleKatanaSheath(sl, sp, held);
+                        }
+                        return;
+                    }
+                    if (payload.action() == io.github.landrcy.finlandia.network.GunActionPayload.ACTION_KATANA_IAIDO_SLASH) {
+                        if (held.getItem() instanceof io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem melee
+                                && melee.getStyle() == io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.Style.KATANA
+                                && !io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.isKatanaDrawn(held)) {
+                            melee.performKatanaIaidoQuickSlash(sl, sp, held);
+                        }
+                        return;
+                    }
+                    if (!(held.getItem() instanceof io.github.landrcy.finlandia.gungame.FinlandiaGunItem gun)) {
                         return;
                     }
                     if (payload.action() == io.github.landrcy.finlandia.network.GunActionPayload.ACTION_SHOOT) {
@@ -258,10 +272,13 @@ public final class FinlandiaMod implements ModInitializer {
             return true;
         });
 
-        // 10. Combat, Friendly Fire & Post-Armor Lethal Death Interception
+        // 10. Combat, Katana Samurai Parry, Friendly Fire & Post-Armor Lethal Death Interception
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (!(entity instanceof ServerPlayer sp)) {
                 return true;
+            }
+            if (io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.tryConsumeKatanaParry(sp, source, amount)) {
+                return false;
             }
             return ARCADE.onAllowDamage(sp, source, amount);
         });

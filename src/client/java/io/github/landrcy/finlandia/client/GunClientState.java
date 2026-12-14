@@ -43,6 +43,10 @@ public final class GunClientState {
     private static int localRailChargeTicks = 0;
     private static int prevLocalRailChargeTicks = 0;
     private static int localRailMaxTicks = 22;
+    private static int localKatanaParryTicks = 0;
+    private static int prevLocalKatanaParryTicks = 0;
+    private static int localKatanaIaidoTicks = 0;
+    private static int prevLocalKatanaIaidoTicks = 0;
 
     private GunClientState() {}
 
@@ -53,6 +57,39 @@ public final class GunClientState {
         localRailCharging = false;
         localRailChargeTicks = 0;
         prevLocalRailChargeTicks = 0;
+        localKatanaParryTicks = 0;
+        prevLocalKatanaParryTicks = 0;
+        localKatanaIaidoTicks = 0;
+        prevLocalKatanaIaidoTicks = 0;
+    }
+
+    public static void triggerLocalKatanaParry() {
+        localKatanaParryTicks = 12;
+        prevLocalKatanaParryTicks = 12;
+    }
+
+    public static void triggerLocalKatanaIaido() {
+        localKatanaIaidoTicks = 7;
+        prevLocalKatanaIaidoTicks = 7;
+    }
+
+    public static void tickLocalKatanaTimers() {
+        prevLocalKatanaParryTicks = localKatanaParryTicks;
+        if (localKatanaParryTicks > 0) localKatanaParryTicks--;
+        prevLocalKatanaIaidoTicks = localKatanaIaidoTicks;
+        if (localKatanaIaidoTicks > 0) localKatanaIaidoTicks--;
+    }
+
+    public static float getLocalKatanaParryBlend(float partialTick) {
+        if (localKatanaParryTicks <= 0 && prevLocalKatanaParryTicks <= 0) return 0.0f;
+        float rem = Mth.lerp(partialTick, (float) prevLocalKatanaParryTicks, (float) localKatanaParryTicks);
+        return Mth.clamp(rem / 3.0f, 0.0f, 1.0f);
+    }
+
+    public static float getLocalKatanaIaidoProgress(float partialTick) {
+        if (localKatanaIaidoTicks <= 0 && prevLocalKatanaIaidoTicks <= 0) return 0.0f;
+        float rem = Mth.lerp(partialTick, (float) prevLocalKatanaIaidoTicks, (float) localKatanaIaidoTicks);
+        return Mth.clamp(1.0f - rem / 7.0f, 0.0f, 1.0f);
     }
 
     public static boolean isLocalAdsHeld() {

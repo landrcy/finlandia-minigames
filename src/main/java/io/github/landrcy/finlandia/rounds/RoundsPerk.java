@@ -561,10 +561,14 @@ public enum RoundsPerk {
             List.of("-{15}% Max HP")
     ),
     TITAN(
-            "titan", "TITAN", true, Items.GOLDEN_CHESTPLATE,
-            "Tower over the battlefield",
-            List.of("+{35}% Body Size & +{25}% Reach", "+{45}% Max HP & +{25}% Damage"),
-            List.of("-{20}% Move Speed", "-{15}% Attack Speed")
+            "titan", "TITAN", false, true, Items.NETHERITE_CHESTPLATE,
+            "1 vs. EVERYONE! Become the Colossal Raid Boss!",
+            List.of(
+                    "Colossal body, Huge Titan Greatsword & Huge Titan Greatbow",
+                    "Massive HP, Netherite Armor & Buffs scaling with opponent count!",
+                    "Seismic Stomp shockwave • ONLY spawns in 3+ Player FFA (Ultra Rare)"
+            ),
+            List.of("1 vs. EVERYONE — ALL other players ally against you!")
     ),
     TINY_DEMON(
             "tiny_demon", "Tiny Demon", true, Items.NETHER_STAR,
@@ -586,6 +590,45 @@ public enum RoundsPerk {
     /** Molten gold-crimson accent color & ~12% per-slot drop rate for SUPER RARE cursed upgrades! */
     public static final int SUPER_RARE_CARD_ARGB = 0xFFFFB703;
     public static final double SUPER_RARE_SLOT_CHANCE = 0.12;
+    /** Ultra-rare per-slot roll chance (~2.5%) for the 1-vs-EVERYONE TITAN boss card in 3+ player FFA! */
+    public static final double TITAN_ULTRA_RARE_SLOT_CHANCE = 0.025;
+
+    /**
+     * Dynamic boss scaling for {@link #TITAN} based on how many allied Hunters they are up against!
+     */
+    public record TitanScaling(
+            int opponents,
+            double maxHealth,
+            double scale,
+            double flatReachBonus,
+            double meleeDamageMult,
+            double bowDamageMult,
+            double knockbackResistance,
+            int protectionLevel,
+            int swordSharpness,
+            int bowPower,
+            int strengthAmplifier,
+            int resistanceAmplifier,
+            double stompDamage
+    ) {}
+
+    public static TitanScaling computeTitanScaling(int opponentCount) {
+        int opp = Math.max(2, opponentCount);
+        double maxHp = Math.min(360.0, 48.0 + 26.0 * opp);            // 2 opp = 100 HP (50❤), 3 opp = 126 HP (63❤), 5 opp = 178 HP (89❤)
+        double scale = Math.min(3.2, 2.15 + 0.15 * opp);              // 2 opp = 2.45x, 3 opp = 2.60x, 5 opp = 2.90x
+        double reachBonus = Math.min(5.5, 2.2 + 0.30 * opp);          // +2.8b vs 2, +3.1b vs 3, +3.7b vs 5
+        double meleeMult = Math.min(3.2, 1.35 + 0.18 * opp);          // 1.71x vs 2, 1.89x vs 3, 2.25x vs 5
+        double bowMult = Math.min(3.0, 1.30 + 0.15 * opp);            // 1.60x vs 2, 1.75x vs 3, 2.05x vs 5
+        double kbRes = Math.min(0.95, 0.55 + 0.06 * opp);             // 67%..95% KB resist
+        int protLvl = Math.min(4, 1 + (opp / 2));                     // Prot II vs 2-3, Prot III vs 4-5, Prot IV vs 6+
+        int sharpLvl = Math.min(5, 1 + (opp / 2));                    // Sharp II vs 2-3, Sharp III vs 4-5
+        int bowPwr = Math.min(5, 2 + (opp / 2));                      // Power III vs 2-3, Power IV vs 4-5
+        int strAmp = opp >= 4 ? 1 : 0;                                // Strength I (II at 4+ opp)
+        int resAmp = opp >= 4 ? 0 : -1;                               // Resistance I at 4+ opp
+        double stompDmg = Math.min(16.0, 6.0 + 1.5 * opp);            // 9..16 dmg seismic landing shockwave!
+        return new TitanScaling(opp, maxHp, scale, reachBonus, meleeMult, bowMult, kbRes,
+                protLvl, sharpLvl, bowPwr, strAmp, resAmp, stompDmg);
+    }
 
     /**
      * Aggregated multiplicative & additive combat stats computed from a player's picked perks
@@ -688,21 +731,22 @@ public enum RoundsPerk {
             int theForceStacks,
             int timeStopStacks,
             int blueShellStacks,
-            int domainExpansionStacks
+            int domainExpansionStacks,
+            boolean titanBoss
     ) {
         /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! Ant caps at 1 heart (2.0 HP); Glass Titan caps at 2 hearts (4.0 HP). */
         public double effectiveMaxHealth() {
             if (antCap) return 2.0;
-            double raw = Math.max(2.0, Math.min(200.0, 20.0 * maxHealthMultiplier + flatMaxHealthBonus));
+            double raw = Math.max(2.0, Math.min(400.0, 20.0 * maxHealthMultiplier + flatMaxHealthBonus));
             return glassTitanCap ? Math.min(4.0, raw) : raw;
         }
 
         public double effectiveReach() {
-            return Math.max(1.5, Math.min(8.0, 3.0 * reachMultiplier + flatReachBonus));
+            return Math.max(1.5, Math.min(10.0, 3.0 * reachMultiplier + flatReachBonus));
         }
 
         public double effectiveScale() {
-            return Math.max(0.12, Math.min(2.5, scaleMultiplier));
+            return Math.max(0.12, Math.min(3.6, scaleMultiplier));
         }
 
         public double effectiveGravity() {
@@ -788,7 +832,11 @@ public enum RoundsPerk {
     }
 
     public boolean isFfaOnly() {
-        return this == RAGE_QUIT || this == VAMPIRE_KILLER || this == MIMIC;
+        return this == RAGE_QUIT || this == VAMPIRE_KILLER || this == MIMIC || this == TITAN;
+    }
+
+    public boolean isUltraRare() {
+        return this == TITAN;
     }
 
     public static List<RoundsPerk> getActivePerks() {
@@ -816,9 +864,13 @@ public enum RoundsPerk {
     }
 
     public static List<RoundsPerk> getSuperRarePerks() {
+        return getSuperRarePerks(false);
+    }
+
+    public static List<RoundsPerk> getSuperRarePerks(boolean includeFfaOnly) {
         List<RoundsPerk> list = new ArrayList<>();
         for (RoundsPerk p : values()) {
-            if (!p.vaulted && p.superRare) {
+            if (!p.vaulted && p.superRare && (includeFfaOnly || !p.isFfaOnly())) {
                 list.add(p);
             }
         }
@@ -877,25 +929,40 @@ public enum RoundsPerk {
 
     /**
      * Draws {@code count} distinct active upgrades: regular upgrades are equal-odds among themselves,
-     * while each card slot has a {@link #SUPER_RARE_SLOT_CHANCE} (12%) chance to roll one of the
-     * 10 high-risk / high-reward <b>SUPER RARE</b> cards!
+     * while each card slot has a {@link #SUPER_RARE_SLOT_CHANCE} (12%) chance to roll a
+     * <b>SUPER RARE</b> card — and in 3+ player FFA (when no Titan exists yet), an ultra-rare
+     * {@link #TITAN_ULTRA_RARE_SLOT_CHANCE} (2.5%) chance to roll the 1-vs-ALL {@link #TITAN} boss card!
      */
     public static List<RoundsPerk> rollDistinctCards(int count, Random rng) {
-        return rollDistinctCards(count, rng, false, false);
+        return rollDistinctCards(count, rng, false, false, false);
     }
 
     public static List<RoundsPerk> rollDistinctCards(int count, Random rng, boolean includeFfaOnly) {
-        return rollDistinctCards(count, rng, includeFfaOnly, false);
+        return rollDistinctCards(count, rng, includeFfaOnly, false, includeFfaOnly);
     }
 
     public static List<RoundsPerk> rollDistinctCards(int count, Random rng, boolean includeFfaOnly, boolean canDuplicate) {
+        return rollDistinctCards(count, rng, includeFfaOnly, canDuplicate, includeFfaOnly);
+    }
+
+    public static List<RoundsPerk> rollDistinctCards(int count, Random rng, boolean includeFfaOnly, boolean canDuplicate, boolean allowTitan) {
         List<RoundsPerk> regularPool = getRegularActivePerks(includeFfaOnly);
         if (!canDuplicate) {
             regularPool.remove(DUPLICATE);
         }
-        List<RoundsPerk> superRarePool = getSuperRarePerks();
-        List<RoundsPerk> picked = new ArrayList<>(Math.min(count, regularPool.size() + superRarePool.size()));
+        // Keep TITAN out of the standard 12% super-rare pool — it rolls ONLY on its ultra-rare 2.5% chance in 3+P FFA!
+        List<RoundsPerk> superRarePool = new ArrayList<>(getSuperRarePerks(includeFfaOnly));
+        superRarePool.remove(TITAN);
+        boolean titanEligible = includeFfaOnly && allowTitan && !TITAN.vaulted;
+        boolean titanOffered = false;
+
+        List<RoundsPerk> picked = new ArrayList<>(Math.min(count, regularPool.size() + superRarePool.size() + (titanEligible ? 1 : 0)));
         for (int k = 0; k < count && (!regularPool.isEmpty() || !superRarePool.isEmpty()); k++) {
+            if (titanEligible && !titanOffered && rng.nextDouble() < TITAN_ULTRA_RARE_SLOT_CHANCE) {
+                picked.add(TITAN);
+                titanOffered = true;
+                continue;
+            }
             boolean wantSuperRare = !superRarePool.isEmpty() && (regularPool.isEmpty() || rng.nextDouble() < SUPER_RARE_SLOT_CHANCE);
             List<RoundsPerk> chosenPool = wantSuperRare ? superRarePool : regularPool;
             int idx = rng.nextInt(chosenPool.size());
@@ -1012,6 +1079,7 @@ public enum RoundsPerk {
         int timeStopStacks = 0;
         int blueShellStacks = 0;
         int domainExpansionStacks = 0;
+        boolean titanBoss = false;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -1283,12 +1351,17 @@ public enum RoundsPerk {
                         maxHp *= clampFactor(1.0 - 0.15 * s);
                     }
                     case TITAN -> {
-                        scale *= (1.0 + 0.35 * s);
-                        reach *= (1.0 + 0.25 * s);
-                        maxHp *= (1.0 + 0.45 * s);
-                        meleeDmg *= (1.0 + 0.25 * s);
-                        moveSpeed *= clampFactor(1.0 - 0.20 * s);
-                        atkSpeed *= clampFactor(1.0 - 0.15 * s);
+                        titanBoss = true;
+                        TitanScaling base = computeTitanScaling(2);
+                        scale = Math.max(scale, base.scale());
+                        flatReachBonus += base.flatReachBonus();
+                        maxHp = Math.max(maxHp, base.maxHealth() / 20.0);
+                        meleeDmg *= base.meleeDamageMult();
+                        bowDmg *= base.bowDamageMult();
+                        kbRes = Math.max(kbRes, base.knockbackResistance());
+                        toughness = Math.max(toughness, 4.0);
+                        fireRes = true;
+                        jumpBoost = Math.max(jumpBoost, 1);
                     }
                     case TINY_DEMON -> {
                         scale *= clampFactor(1.0 - 0.28 * s);
@@ -1332,7 +1405,8 @@ public enum RoundsPerk {
                 pyromancer, gustKnockerDur, decoyClones, gravityWells,
                 juggernautChargeStacks, portalGunStacks, magnetizerStacks, mimicStacks, mirrorReflect,
                 ricochetStacks, grappleHookStacks, parryMasterStacks,
-                kaiokenStacks, webShooterStacks, theForceStacks, timeStopStacks, blueShellStacks, domainExpansionStacks
+                kaiokenStacks, webShooterStacks, theForceStacks, timeStopStacks, blueShellStacks, domainExpansionStacks,
+                titanBoss
         );
     }
 

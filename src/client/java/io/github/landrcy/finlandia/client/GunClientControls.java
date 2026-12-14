@@ -44,6 +44,7 @@ public final class GunClientControls {
         if (localShotCooldownTicks > 0) {
             localShotCooldownTicks--;
         }
+        GunClientState.tickLocalKatanaTimers();
         if (mc == null || mc.player == null || mc.level == null || hasOpenScreen(mc)) {
             GunClientState.setLocalAdsInput(false, false);
             GunClientState.resetLocalRailCharge();
@@ -55,8 +56,13 @@ public final class GunClientControls {
             GunClientState.setLocalAdsInput(false, false);
             GunClientState.resetLocalRailCharge();
             if (reloadKey != null) {
+                boolean pressedR = false;
                 while (reloadKey.consumeClick()) {
-                    // drain stray presses when not holding a gun
+                    pressedR = true;
+                }
+                // R key while holding Honjo Katana cleanly toggles Draw / Sheathe!
+                if (pressedR && io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.isKatana(held)) {
+                    ClientPlayNetworking.send(new GunActionPayload(GunActionPayload.ACTION_KATANA_TOGGLE_SHEATH, false, 0.0f));
                 }
             }
             return;
@@ -117,6 +123,19 @@ public final class GunClientControls {
         if (gun.isFullAuto() && mc.options.keyAttack.isDown()) {
             tryShoot(mc, gun, held, 1.0f);
         }
+    }
+
+    /** Called by {@link io.github.landrcy.finlandia.client.mixin.GunInputMixin} when Left-Clicking a Sheathed Katana. */
+    public static void onKatanaSheathedLeftClick(Minecraft mc) {
+        if (mc == null || mc.player == null || hasOpenScreen(mc) || mc.player.isSpectator()) {
+            return;
+        }
+        ItemStack held = mc.player.getMainHandItem();
+        if (mc.player.getCooldowns().isOnCooldown(held)) {
+            return;
+        }
+        GunClientState.triggerLocalKatanaIaido();
+        ClientPlayNetworking.send(new GunActionPayload(GunActionPayload.ACTION_KATANA_IAIDO_SLASH, false, 1.0f));
     }
 
     /** Called by {@link io.github.landrcy.finlandia.client.mixin.GunInputMixin} on initial Left-Click press. */

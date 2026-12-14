@@ -1,11 +1,25 @@
-# • finlandia • Minigames Mod (`v5.10.14`)
+# • finlandia • Minigames Mod (`v5.10.15`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.13` → **`5.10.14`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.14` → **`5.10.15`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.15`
+- **Bigger, Clearly Visible Compound Bow**: Scaled up all 4 Compound Bow models across 1st-person (`0.36 → 0.62`), 3rd-person (`0.64`), and GUI (`0.50`), and removed the giant horizontal forearm overlay that blocked the view — with smooth draw-pullback animation!
+- **Samurai Katana Overhaul (Sheathed at Side, Draw/Unsheathe, Iaido Quick-Slash & Parry)**:
+  - Split Katana into clean `katana_sheathed` (carried at your hip/side with zero floating side-by-side scabbard!) and `katana` (clean bare blade + hilt).
+  - Press **`R`** or **`Shift + Right-Click`** to smoothly **unsheathe** (keep drawn) or **re-sheathe** your blade!
+  - **Left-Click while Sheathed** performs a blazing **Iaido Quick-Slash** (flash-draw dash + crescent slash for 10.5 dmg, snapping right back into the sheath!).
+  - **Right-Click** raises a **0.6s Samurai Parry Stance** (auto-draws if sheathed) that negates 100% incoming damage, stuns melee attackers, reflects 50% damage, and refunds half cooldown!
+- **All ROUNDS Perks in Testing Grounds**: Added a glowing **`✦ ROUNDS Perks Tester`** button in Slot 54 of the Testing Grounds Armory — browse, stack, remove, and live-test all **69 active ROUNDS perks** (including Super Rares & TITAN Boss!) right in the range.
+- **Ultra-Rare FFA-Only Super-OP Perk: `TITAN` (1 vs. EVERYONE Raid Boss!)**:
+  - Only rolls in **3+ player FFA** matches at an ultra-rare drop rate (max 1 Titan per match).
+  - Transforms the match into **1 vs. EVERYONE** (all other players become **Allied Hunters** with friendly fire OFF!).
+  - Dynamic Boss scaling based on opponent count: colossal size, huge reach, massive Boss HP + live **RED Titan Boss Bar**, Protection Netherite Titan Armor, **Huge Titan Greatsword**, **Huge Titan Greatbow** (Power/Punch II/Flame/Infinity), Strength/Resistance buffs, and **Seismic Stomp** landing shockwaves!
+  - Ready-made **Titan-only map pool hook** (`RoundsMap.getTitanMaps()`) so custom Titan maps automatically unlock ONLY once a Titan spawns.
 
 ## What's New in `v5.10.14`
 - **Fixed Game Selector Menu Title Overflow**: Trimmed `(15 Games)` from the chest menu header (`• finlandia • Game Selector`) so the title fits cleanly inside the GUI border.

@@ -65,11 +65,37 @@ public abstract class GunFirstPersonRendererMixin {
             int packedLight,
             CallbackInfo ci
     ) {
-        if (!(stack.getItem() instanceof FinlandiaGunItem gun)) {
-            return;
-        }
         AvatarRenderState avatar = playerRenderState.avatarRenderState;
         if (avatar == null) {
+            return;
+        }
+
+        // 0. Honjo Katana 1st-person Samurai Parry Guard & Iaido Flash-Draw Slash animations!
+        if (io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.isKatana(stack)) {
+            boolean mainHand = hand == InteractionHand.MAIN_HAND;
+            HumanoidArm arm = mainHand ? avatar.mainArm : avatar.mainArm.getOpposite();
+            float side = (arm == HumanoidArm.RIGHT) ? 1.0f : -1.0f;
+            float parry = GunClientState.getLocalKatanaParryBlend(partialTick);
+            if (parry > 0.001f) {
+                float p = smoothstep(parry);
+                // Crisp horizontal samurai guard blade held cleanly across lower-center blocking attacks!
+                poseStack.translate(-side * 0.28f * p, 0.06f * p, -0.04f * p);
+                poseStack.rotateDegrees(Axis.ZP, side * 56.0f * p);
+                poseStack.rotateDegrees(Axis.YP, side * 32.0f * p);
+                poseStack.rotateDegrees(Axis.XP, -18.0f * p);
+            }
+            float iaido = GunClientState.getLocalKatanaIaidoProgress(partialTick);
+            if (iaido > 0.001f && iaido < 0.999f) {
+                float sweep = Mth.sin(iaido * (float) Math.PI);
+                poseStack.translate(-side * 0.42f * sweep, 0.14f * sweep, -0.18f * sweep);
+                poseStack.rotateDegrees(Axis.YP, side * 95.0f * sweep);
+                poseStack.rotateDegrees(Axis.XP, -42.0f * sweep);
+                poseStack.rotateDegrees(Axis.ZP, side * -38.0f * sweep);
+            }
+            return;
+        }
+
+        if (!(stack.getItem() instanceof FinlandiaGunItem gun)) {
             return;
         }
 
@@ -123,8 +149,8 @@ public abstract class GunFirstPersonRendererMixin {
                     poseStack.rotateDegrees(Axis.YP, side * 3.0f * s);
                 }
                 case COMPOUND_BOW -> {
-                    poseStack.translate(-side * 0.22f * s, 0.04f * s, -0.02f * s);
-                    poseStack.rotateDegrees(Axis.ZP, side * -4.0f * s);
+                    poseStack.translate(-side * 0.14f * s, 0.03f * s, 0.06f * drawCharge);
+                    poseStack.rotateDegrees(Axis.ZP, side * -3.5f * s);
                 }
             }
         }
@@ -209,8 +235,8 @@ public abstract class GunFirstPersonRendererMixin {
             poseStack.rotateDegrees(Axis.YP, side * 14.0f * env);
         }
 
-        // 5. Render visible 1st-person skinned player hands gripping the weapon!
-        if (!avatar.isInvisible) {
+        // 5. Render visible 1st-person skinned player hands gripping firearms (skip on Compound Bow so the bow stays 100% unobstructed!)
+        if (!avatar.isInvisible && style != FinlandiaGunItem.HoldStyle.COMPOUND_BOW) {
             boolean showSupportHand = mainHand && handsState.offHandItem.isEmpty();
             finlandia$renderSkinnedWeaponHands(
                     poseStack, submitCollector, packedLight, arm, playerRenderState,

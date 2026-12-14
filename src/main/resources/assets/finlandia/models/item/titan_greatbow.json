@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "minecraft:item/bow"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [-80, 260, -40],
+      "translation": [-1.5, -2.5, 4.0],
+      "scale": [1.95, 1.95, 1.95]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [-80, -280, 40],
+      "translation": [-1.5, -2.5, 4.0],
+      "scale": [1.95, 1.95, 1.95]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, -90, 25],
+      "translation": [2.2, 4.2, 1.2],
+      "scale": [1.45, 1.45, 1.45]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 90, -25],
+      "translation": [2.2, 4.2, 1.2],
+      "scale": [1.45, 1.45, 1.45]
+    },
+    "ground": {
+      "translation": [0, 4, 0],
+      "scale": [1.2, 1.2, 1.2]
+    }
+  }
+}

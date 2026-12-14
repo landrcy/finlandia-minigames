@@ -216,9 +216,22 @@ public final class TestingGroundsMenu extends ChestMenu {
                     TestingGroundsGame.ensureUtilitySlots(p);
                     SoundHelper.play(p, SoundEvents.UI_BUTTON_CLICK, 0.8f, 0.9f);
                 });
-        addButton(53, Items.NETHER_STAR, "Close Armory", ChatFormatting.GRAY,
-                List.of("Back to testing!"),
-                ServerPlayer::closeContainer);
+        int totalPerks = io.github.landrcy.finlandia.rounds.RoundsPerk.getActivePerks(true).size();
+        int equippedCount = game.getActiveTestPerks(viewer.getUUID()).size();
+        addButton(53, Items.ENCHANTED_BOOK, "✦ ROUNDS Perks Tester (" + totalPerks + " Perks)", ChatFormatting.LIGHT_PURPLE,
+                List.of(
+                        "Test EVERY ROUNDS perk, Super Rare & TITAN Boss!",
+                        "Active right now: " + equippedCount + " perk" + (equippedCount == 1 ? "" : "s"),
+                        "Click to open the full ROUNDS Perk Picker!"
+                ),
+                p -> {
+                    SoundHelper.play(p, SoundEvents.BOOK_PAGE_TURN, 0.9f, 1.15f);
+                    TestingPerksMenu.open(p, game, 0);
+                });
+        ItemStack perksBtn = container.getItem(53);
+        if (!perksBtn.isEmpty()) {
+            perksBtn.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        }
 
         broadcastChanges();
     }

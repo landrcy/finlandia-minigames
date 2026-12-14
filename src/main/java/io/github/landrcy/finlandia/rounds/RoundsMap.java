@@ -249,11 +249,15 @@ public enum RoundsMap {
     public static final int BASE_ORIGIN_Y = 80; // Blueprint Y=20 maps cleanly to world Y=100
 
     private static final List<RoundsMap> DUEL_MAPS = Arrays.stream(values())
-            .filter(m -> !m.multiplayer)
+            .filter(m -> !m.multiplayer && !m.titanOnly)
             .toList();
 
     private static final List<RoundsMap> MULTIPLAYER_MAPS = Arrays.stream(values())
-            .filter(m -> m.multiplayer)
+            .filter(m -> m.multiplayer && !m.titanOnly)
+            .toList();
+
+    private static final List<RoundsMap> TITAN_MAPS = Arrays.stream(values())
+            .filter(m -> m.titanOnly)
             .toList();
 
     private final String id;
@@ -263,6 +267,7 @@ public enum RoundsMap {
     private final int originX;
     private final boolean voidArena;
     private final boolean multiplayer;
+    private final boolean titanOnly;
 
     RoundsMap(
             String id,
@@ -273,6 +278,19 @@ public enum RoundsMap {
             boolean voidArena,
             boolean multiplayer
     ) {
+        this(id, displayName, styleBadge, color, originX, voidArena, multiplayer, false);
+    }
+
+    RoundsMap(
+            String id,
+            String displayName,
+            String styleBadge,
+            ChatFormatting color,
+            int originX,
+            boolean voidArena,
+            boolean multiplayer,
+            boolean titanOnly
+    ) {
         this.id = id;
         this.displayName = displayName;
         this.styleBadge = styleBadge;
@@ -280,6 +298,7 @@ public enum RoundsMap {
         this.originX = originX;
         this.voidArena = voidArena;
         this.multiplayer = multiplayer;
+        this.titanOnly = titanOnly;
     }
 
     public String getId() {
@@ -310,12 +329,20 @@ public enum RoundsMap {
         return multiplayer;
     }
 
+    public boolean isTitanOnly() {
+        return titanOnly;
+    }
+
     public static List<RoundsMap> getDuelMaps() {
         return DUEL_MAPS;
     }
 
     public static List<RoundsMap> getMultiplayerMaps() {
         return MULTIPLAYER_MAPS;
+    }
+
+    public static List<RoundsMap> getTitanMaps() {
+        return TITAN_MAPS;
     }
 
     public static Optional<RoundsMap> fromName(String raw) {

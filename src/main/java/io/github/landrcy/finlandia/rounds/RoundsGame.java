@@ -278,6 +278,7 @@ public final class RoundsGame implements FinlandiaGame {
         public long timeStopCooldownUntilTick = 0L;
         public long webCooldownUntilTick = 0L;
         public long webFallImmunityUntilTick = 0L;
+        public double titanPeakFallDistance = 0.0;
 
         DuelistState(UUID uuid, String name, int side) {
             this.uuid = uuid;
@@ -332,6 +333,7 @@ public final class RoundsGame implements FinlandiaGame {
             this.timeStopCooldownUntilTick = 0L;
             this.webCooldownUntilTick = 0L;
             this.webFallImmunityUntilTick = 0L;
+            this.titanPeakFallDistance = 0.0;
         }
 
         public int totalPerkCount() {
@@ -602,6 +604,31 @@ public final class RoundsGame implements FinlandiaGame {
     private boolean applyingExtraDamage = false;
     private UUID pendingCritVictimId = null;
     private UUID rageExploderId = null;
+    private UUID activeTitanId = null;
+    private boolean pendingHunterTeamRoundWin = false;
+
+    public UUID getActiveTitanId() {
+        return activeTitanId;
+    }
+
+    private boolean isTitanModeActive() {
+        return activeTitanId != null && getDuelist(activeTitanId) != null;
+    }
+
+    /** True when Titan 1-vs-ALL Raid Mode is active and BOTH players are allied Hunters! */
+    private boolean areAlliedHunters(UUID a, UUID b) {
+        if (!isTitanModeActive() || a == null || b == null || a.equals(b)) return false;
+        return !a.equals(activeTitanId) && !b.equals(activeTitanId);
+    }
+
+    private boolean isEnemyOf(UUID a, UUID b) {
+        if (a == null || b == null || a.equals(b)) return false;
+        return !areAlliedHunters(a, b);
+    }
+
+    private int getTitanOpponentCount() {
+        return Math.max(2, duelists.size() - 1);
+    }
 
     private boolean has(DuelistState d, RoundsPerk perk) {
         return stacksOf(d, perk) > 0;
@@ -1116,13 +1143,27 @@ public final class RoundsGame implements FinlandiaGame {
      * arenas for 3+P) — guarantees every round plays on a random map with zero back-to-back repeats!
      */
     public RoundsMap rollNextRandomMap(RoundsMap exclude) {
-        return rollNextRandomMap(exclude, duelists.size() > 2);
+        return rollNextRandomMap(exclude, duelists.size() > 2, isTitanModeActive());
     }
 
     public RoundsMap rollNextRandomMap(RoundsMap exclude, boolean multiplayerPool) {
-        List<RoundsMap> pool = multiplayerPool ? RoundsMap.getMultiplayerMaps() : RoundsMap.getDuelMaps();
-        if (!mapBag.isEmpty() && mapBag.peekFirst().isMultiplayer() != multiplayerPool) {
-            mapBag.clear();
+        return rollNextRandomMap(exclude, multiplayerPool, false);
+    }
+
+    public RoundsMap rollNextRandomMap(RoundsMap exclude, boolean multiplayerPool, boolean titanMode) {
+        List<RoundsMap> titanMaps = RoundsMap.getTitanMaps();
+        boolean useTitanPool = titanMode && !titanMaps.isEmpty();
+        List<RoundsMap> pool = useTitanPool
+                ? titanMaps
+                : (multiplayerPool ? RoundsMap.getMultiplayerMaps() : RoundsMap.getDuelMaps());
+        if (!mapBag.isEmpty()) {
+            RoundsMap head = mapBag.peekFirst();
+            boolean poolMismatch = useTitanPool
+                    ? !head.isTitanOnly()
+                    : (head.isTitanOnly() || head.isMultiplayer() != multiplayerPool);
+            if (poolMismatch) {
+                mapBag.clear();
+            }
         }
         if (mapBag.isEmpty()) {
             List<RoundsMap> shuffled = new ArrayList<>(pool);
@@ -1147,7 +1188,7 @@ public final class RoundsGame implements FinlandiaGame {
             RoundsArenaBuilder.clearArenaEntities(level, builtArena);
         }
         boolean useLargerFfa = duelists.size() > 2;
-        currentMap = rollNextRandomMap(currentMap, useLargerFfa);
+        currentMap = rollNextRandomMap(currentMap, useLargerFfa, isTitanModeActive());
         builtArena = getOrBuildArena(level, currentMap);
         RoundsArenaBuilder.clearArenaEntities(level, builtArena);
 
@@ -1159,7 +1200,8 @@ public final class RoundsGame implements FinlandiaGame {
         }
 
         if (announce) {
-            broadcast(server, Component.literal("🗺 Round " + currentRoundNumber + " Arena: ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+            String prefix = isTitanModeActive() ? "☠ Round " + currentRoundNumber + " TITAN RAID ARENA: " : "🗺 Round " + currentRoundNumber + " Arena: ";
+            broadcast(server, Component.literal(prefix).withStyle(isTitanModeActive() ? ChatFormatting.DARK_RED : ChatFormatting.GOLD, ChatFormatting.BOLD)
                     .append(Component.literal(currentMap.getDisplayName()).withStyle(currentMap.getColor(), ChatFormatting.BOLD))
                     .append(Component.literal(" [" + currentMap.getStyleBadge() + "]").withStyle(ChatFormatting.GRAY)));
         }
@@ -1248,6 +1290,14 @@ public final class RoundsGame implements FinlandiaGame {
         DuelistState leaving = getDuelist(id);
         if (state != State.LOBBY && leaving != null) {
             duelists.remove(leaving);
+            if (id.equals(activeTitanId)) {
+                activeTitanId = null;
+                pendingHunterTeamRoundWin = false;
+                broadcast(server, Component.literal("☠ The TITAN disconnected — normal FFA battle resumes!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            } else if (isTitanModeActive() && duelists.size() < 3) {
+                activeTitanId = null;
+                pendingHunterTeamRoundWin = false;
+            }
             if (duelists.isEmpty()) {
                 resetToLobby(server);
             } else if (!soloPractice && duelists.size() == 1) {
@@ -1262,9 +1312,17 @@ public final class RoundsGame implements FinlandiaGame {
                 if (state == State.DRAFTING && allPicksDone()) {
                     beginPointCountdown(server);
                 } else if (state == State.FIGHTING) {
-                    List<DuelistState> alive = getAliveDuelists();
-                    if (alive.size() == 1) {
-                        awardPoint(alive.get(0), leaving, server);
+                    if (isTitanModeActive()) {
+                        DuelistState titan = getDuelist(activeTitanId);
+                        boolean anyHunterAlive = getAliveDuelists().stream().anyMatch(d -> !d.uuid.equals(activeTitanId));
+                        if (!anyHunterAlive && titan != null) {
+                            awardPoint(titan, leaving, server);
+                        }
+                    } else {
+                        List<DuelistState> alive = getAliveDuelists();
+                        if (alive.size() == 1) {
+                            awardPoint(alive.get(0), leaving, server);
+                        }
                     }
                 }
             }
@@ -2189,6 +2247,8 @@ public final class RoundsGame implements FinlandiaGame {
         currentRoundNumber = 1;
         openingDraftPending = settings.isOpeningPerk();
         pendingRoundWinnerId = null;
+        activeTitanId = null;
+        pendingHunterTeamRoundWin = false;
         mapBag.clear();
         switchRoundMap(level, server, false);
 
@@ -2259,9 +2319,18 @@ public final class RoundsGame implements FinlandiaGame {
             return;
         }
 
+        boolean huntersWonRound = pendingHunterTeamRoundWin && isTitanModeActive();
+        pendingHunterTeamRoundWin = false;
         for (DuelistState d : activeDuelists()) {
-            // In LOSER_ONLY mode, EVERY loser (anyone whose UUID != roundWinnerId) gets to draft perks!
-            boolean drafts = everyoneDrafts || (roundWinnerId == null || !roundWinnerId.equals(d.uuid));
+            // In LOSER_ONLY mode, EVERY loser drafts (or ONLY the Titan if the allied Hunter team won the round!)
+            boolean drafts;
+            if (everyoneDrafts) {
+                drafts = true;
+            } else if (huntersWonRound) {
+                drafts = d.uuid.equals(activeTitanId);
+            } else {
+                drafts = (roundWinnerId == null || !roundWinnerId.equals(d.uuid));
+            }
             d.picksRemaining = drafts ? settings.getPerksPerDraft() : 0;
             d.currentOffer = drafts ? rollOfferFor(d) : List.of();
             d.removingUpgradeMode = false;
@@ -2576,6 +2645,12 @@ public final class RoundsGame implements FinlandiaGame {
         d.removalOptions = List.of();
         d.picksRemaining = Math.max(0, d.picksRemaining - 1);
         int remainingStacks = d.pickedPerks.getOrDefault(target, 0);
+        if (target == RoundsPerk.TITAN && remainingStacks <= 0 && d.uuid.equals(activeTitanId)) {
+            activeTitanId = null;
+            pendingHunterTeamRoundWin = false;
+            broadcast(server, Component.literal("☠ " + d.name + " surrendered TITAN power — normal FFA battle resumes!")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
 
         Component removeMsg = Component.literal("✕ ")
                 .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
@@ -2637,9 +2712,49 @@ public final class RoundsGame implements FinlandiaGame {
 
         notifyInstantGrant(player, d, pickedCard, chosen, via, stackCount);
 
+        boolean isTitanAwakening = (chosen == RoundsPerk.TITAN && activeTitanId == null && duelists.size() >= 3);
+        if (isTitanAwakening) {
+            activeTitanId = d.uuid;
+            // Ensure no other player still has TITAN sitting in their open draft offer!
+            for (DuelistState other : activeDuelists()) {
+                if (other != d && other.currentOffer.contains(RoundsPerk.TITAN)) {
+                    other.currentOffer = rollOfferFor(other);
+                }
+            }
+            int oppCount = getTitanOpponentCount();
+            RoundsPerk.TitanScaling ts = RoundsPerk.computeTitanScaling(oppCount);
+            broadcast(server, Component.literal("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━").withStyle(ChatFormatting.DARK_RED));
+            broadcast(server, Component.literal("☠ A TITAN HAS AWAKENED! ☠ ").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)
+                    .append(Component.literal(d.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                    .append(Component.literal(" vs. ALL " + oppCount + " HUNTERS!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
+            broadcast(server, Component.literal("All other players are now ALLIED HUNTERS (friendly fire OFF)! Take down the "
+                    + (int) Math.round(ts.maxHealth() / 2.0) + " ❤ TITAN together!")
+                    .withStyle(ChatFormatting.YELLOW));
+            broadcast(server, Component.literal("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━").withStyle(ChatFormatting.DARK_RED));
+            for (ServerPlayer sp : getOnlineParticipants(server)) {
+                SoundHelper.sendTitle(sp,
+                        Component.literal("☠ TITAN AWAKENED! ☠").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD),
+                        Component.literal(d.name + " vs. EVERYONE! Hunters, unite!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                        8, 70, 15);
+                SoundHelper.play(sp, SoundEvents.WITHER_SPAWN, 0.7f, 0.75f);
+                SoundHelper.play(sp, SoundEvents.ENDER_DRAGON_GROWL, 0.65f, 0.85f);
+            }
+            // If dedicated Titan-only maps exist, immediately switch onto one!
+            if (!RoundsMap.getTitanMaps().isEmpty() && !currentMap.isTitanOnly()) {
+                ServerLevel lvl = resolveLevel(server);
+                switchRoundMap(lvl, server, true);
+                for (DuelistState du : activeDuelists()) {
+                    ServerPlayer sp = server.getPlayerList().getPlayer(du.uuid);
+                    if (sp != null) {
+                        teleportDuelistToSpawn(sp, du, lvl);
+                    }
+                }
+            }
+        }
+
         boolean isSuperRare = chosen.isSuperRare();
-        Component pickMsg = Component.literal(isSuperRare ? "✦ SUPER RARE ✦ " : "✦ ")
-                .withStyle(isSuperRare ? ChatFormatting.GOLD : ChatFormatting.GOLD, ChatFormatting.BOLD)
+        Component pickMsg = Component.literal(chosen == RoundsPerk.TITAN ? "☠ ULTRA RARE ☠ " : (isSuperRare ? "✦ SUPER RARE ✦ " : "✦ "))
+                .withStyle(chosen == RoundsPerk.TITAN ? ChatFormatting.DARK_RED : ChatFormatting.GOLD, ChatFormatting.BOLD)
                 .append(Component.literal(d.name).withStyle(fighterColor(d.side), ChatFormatting.BOLD))
                 .append(Component.literal(autoPicked ? " auto-picked " : " picked ").withStyle(ChatFormatting.GRAY))
                 .append(pickedCard != chosen
@@ -2650,11 +2765,11 @@ public final class RoundsGame implements FinlandiaGame {
                 .append(Component.literal("!").withStyle(ChatFormatting.GOLD));
         broadcast(server, pickMsg);
 
-        if (isSuperRare) {
+        if (isSuperRare && !isTitanAwakening) {
             for (ServerPlayer sp : getOnlineParticipants(server)) {
                 SoundHelper.play(sp, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.75f, 1.1f);
             }
-        } else if (player != null) {
+        } else if (!isTitanAwakening && player != null) {
             SoundHelper.play(player, SoundEvents.PLAYER_LEVELUP, 0.8f, 1.35f);
         }
 
@@ -2690,11 +2805,14 @@ public final class RoundsGame implements FinlandiaGame {
     }
 
     private List<RoundsPerk> rollOfferFor(DuelistState d) {
+        boolean isFfa = duelists.size() >= 3;
+        boolean allowTitan = isFfa && activeTitanId == null;
         return RoundsPerk.rollDistinctCards(
                 settings.getCardsOffered(),
                 rng,
-                duelists.size() >= 3,
-                d.totalPerkCount() > 0
+                isFfa,
+                d.totalPerkCount() > 0,
+                allowTitan
         );
     }
 
@@ -2710,7 +2828,7 @@ public final class RoundsGame implements FinlandiaGame {
     private RoundsPerk pickToDuplicate(DuelistState d) {
         List<RoundsPerk> owned = new ArrayList<>();
         for (var entry : d.pickedPerks.entrySet()) {
-            if (entry.getValue() > 0 && !entry.getKey().isInstantCard()) {
+            if (entry.getValue() > 0 && !entry.getKey().isInstantCard() && entry.getKey() != RoundsPerk.TITAN) {
                 owned.add(entry.getKey());
             }
         }
@@ -2719,7 +2837,10 @@ public final class RoundsGame implements FinlandiaGame {
 
     private CardGrant resolveInstantCard(DuelistState d, RoundsPerk card) {
         if (card == RoundsPerk.RANDOMIZE) {
-            List<RoundsPerk> superRare = RoundsPerk.getSuperRarePerks();
+            if (duelists.size() >= 3 && activeTitanId == null && rng.nextDouble() < RoundsPerk.TITAN_ULTRA_RARE_SLOT_CHANCE) {
+                return new CardGrant(RoundsPerk.TITAN, "Randomize");
+            }
+            List<RoundsPerk> superRare = new ArrayList<>(RoundsPerk.getSuperRarePerks(false));
             if (!superRare.isEmpty() && rng.nextDouble() < RoundsPerk.SUPER_RARE_SLOT_CHANCE) {
                 return new CardGrant(superRare.get(rng.nextInt(superRare.size())), "Randomize");
             }
@@ -2853,8 +2974,16 @@ public final class RoundsGame implements FinlandiaGame {
             if (oStats.spiderAbility()) anyOpponentHasSpider = true;
         }
 
-        // 1. Armor (Full Iron base — Berserker's Debt gives Full Prot II Diamond; Bedwars removes Head & Chest; Birdy/Skybound equip Elytra!)
-        if (stats.berserkersDebt()) {
+        // 1. Armor (Full Iron base — TITAN gets scaled Full Prot Netherite; Berserker's Debt gives Full Prot II Diamond; Bedwars removes Head & Chest; Birdy/Skybound equip Elytra!)
+        RoundsPerk.TitanScaling titanScaling = stats.titanBoss()
+                ? RoundsPerk.computeTitanScaling(getTitanOpponentCount())
+                : null;
+        if (titanScaling != null) {
+            equipTitanArmor(player, level, titanScaling, stats.birdyElytra() || stats.skybound());
+            if (stats.blastProtBoots()) {
+                enchant(level, player.getItemBySlot(EquipmentSlot.FEET), Enchantments.BLAST_PROTECTION, 4);
+            }
+        } else if (stats.berserkersDebt()) {
             ItemStack dHelm = makeUnbreakable(Items.DIAMOND_HELMET, 1);
             ItemStack dChest = makeUnbreakable(Items.DIAMOND_CHESTPLATE, 1);
             ItemStack dLegs = makeUnbreakable(Items.DIAMOND_LEGGINGS, 1);
@@ -2899,41 +3028,50 @@ public final class RoundsGame implements FinlandiaGame {
             }
         }
 
-        // 2. Sword (Plain unbreakable Iron Sword at start — Berserker's Debt gives Sharp V Netherite; Giant Sword makes it 2x!)
-        Item swordItem = stats.berserkersDebt()
-                ? Items.NETHERITE_SWORD
-                : switch (Math.min(2, stats.swordUpgradeStacks())) {
-                    case 0 -> Items.IRON_SWORD;
-                    case 1 -> Items.DIAMOND_SWORD;
-                    default -> Items.NETHERITE_SWORD;
-                };
-        ItemStack sword = makeUnbreakable(swordItem, 1);
-        int totalSharp = stats.swordUpgradeStacks() + stats.swordSharpnessBonus();
-        if (stats.berserkersDebt()) {
-            int debtStacks = Math.max(1, stacksOf(d, RoundsPerk.BERSERKERS_DEBT));
-            totalSharp = Math.max(5 + (debtStacks - 1), totalSharp);
-            sword.set(DataComponents.CUSTOM_NAME,
-                    Component.literal("✦ Blood-Debt Blade ✦").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)));
-        }
-        if (totalSharp > 0) {
-            enchant(level, sword, Enchantments.SHARPNESS, Math.min(8, totalSharp));
-        }
-        if (stats.swordKnockbackStacks() > 0) {
-            enchant(level, sword, Enchantments.KNOCKBACK, Math.min(6, stats.swordKnockbackStacks()));
-        }
-        if (stats.swordFireAspect()) {
-            enchant(level, sword, Enchantments.FIRE_ASPECT, 2);
-        }
-        if (stats.giantSwordStacks() > 0) {
-            String modelName = swordItem == Items.NETHERITE_SWORD ? "giant_netherite_sword"
-                    : (swordItem == Items.DIAMOND_SWORD ? "giant_diamond_sword" : "giant_iron_sword");
-            sword.set(DataComponents.ITEM_MODEL, FinlandiaMod.id(modelName));
-            sword.set(DataComponents.CUSTOM_NAME,
-                    Component.literal("Giant Sword").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
-            sword.set(DataComponents.LORE, new ItemLore(List.of(
-                    Component.literal("2× Size • 2× Damage • 3× Wind-up")
-                            .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
-            )));
+        // 2. Sword (Plain unbreakable Iron Sword at start — TITAN gets Huge Titan Greatsword; Berserker's Debt gives Sharp V Netherite; Giant Sword makes it 2x!)
+        ItemStack sword;
+        if (titanScaling != null) {
+            sword = createTitanGreatsword(level, titanScaling);
+            int extraSharp = stats.swordUpgradeStacks() + stats.swordSharpnessBonus();
+            if (extraSharp > 0) {
+                enchant(level, sword, Enchantments.SHARPNESS, Math.min(8, titanScaling.swordSharpness() + extraSharp));
+            }
+        } else {
+            Item swordItem = stats.berserkersDebt()
+                    ? Items.NETHERITE_SWORD
+                    : switch (Math.min(2, stats.swordUpgradeStacks())) {
+                        case 0 -> Items.IRON_SWORD;
+                        case 1 -> Items.DIAMOND_SWORD;
+                        default -> Items.NETHERITE_SWORD;
+                    };
+            sword = makeUnbreakable(swordItem, 1);
+            int totalSharp = stats.swordUpgradeStacks() + stats.swordSharpnessBonus();
+            if (stats.berserkersDebt()) {
+                int debtStacks = Math.max(1, stacksOf(d, RoundsPerk.BERSERKERS_DEBT));
+                totalSharp = Math.max(5 + (debtStacks - 1), totalSharp);
+                sword.set(DataComponents.CUSTOM_NAME,
+                        Component.literal("✦ Blood-Debt Blade ✦").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)));
+            }
+            if (totalSharp > 0) {
+                enchant(level, sword, Enchantments.SHARPNESS, Math.min(8, totalSharp));
+            }
+            if (stats.swordKnockbackStacks() > 0) {
+                enchant(level, sword, Enchantments.KNOCKBACK, Math.min(6, stats.swordKnockbackStacks()));
+            }
+            if (stats.swordFireAspect()) {
+                enchant(level, sword, Enchantments.FIRE_ASPECT, 2);
+            }
+            if (stats.giantSwordStacks() > 0) {
+                String modelName = swordItem == Items.NETHERITE_SWORD ? "giant_netherite_sword"
+                        : (swordItem == Items.DIAMOND_SWORD ? "giant_diamond_sword" : "giant_iron_sword");
+                sword.set(DataComponents.ITEM_MODEL, FinlandiaMod.id(modelName));
+                sword.set(DataComponents.CUSTOM_NAME,
+                        Component.literal("Giant Sword").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+                sword.set(DataComponents.LORE, new ItemLore(List.of(
+                        Component.literal("2× Size • 2× Damage • 3× Wind-up")
+                                .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))
+                )));
+            }
         }
         int giantPerkStacks = stacksOf(d, RoundsPerk.GIANT);
         if (stats.giantSwordStacks() > 0 || giantPerkStacks > 0) {
@@ -2944,6 +3082,10 @@ public final class RoundsGame implements FinlandiaGame {
         player.getInventory().setItem(0, sword);
 
         int slot = 1;
+        if (titanScaling != null) {
+            slot = giveNextSlot(player, slot, createTitanGreatbow(level, titanScaling));
+            player.getInventory().setItem(8, new ItemStack(Items.ARROW, 1));
+        }
 
         // 3. Old Faithful: 1-Dur Pre-loaded Crossbow ↔ 1-Dur Iron Axe infinite cycle (stacking adds Piercing/Sharpness!)
         int faithfulStacks = stats.loadedCrossbows();
@@ -3233,28 +3375,43 @@ public final class RoundsGame implements FinlandiaGame {
             player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
         }
 
-        // 10. Apply multiplicative & flat attributes (including FIXED Attributes.SCALE!)
-        setAttr(player, Attributes.MAX_HEALTH, stats.effectiveMaxHealth());
+        // 10. Apply multiplicative & flat attributes (including FIXED Attributes.SCALE & dynamic TITAN scaling!)
+        double effectiveMaxHp = stats.effectiveMaxHealth();
+        double effectiveReach = stats.effectiveReach();
+        double effectiveScale = stats.effectiveScale();
+        double effectiveKbRes = stats.knockbackResistance();
+        double effectiveSafeFall = Math.max(3.0, 3.0 * stats.safeFallMultiplier());
+        if (titanScaling != null) {
+            effectiveMaxHp = Math.max(effectiveMaxHp, titanScaling.maxHealth());
+            effectiveScale = Math.max(effectiveScale, titanScaling.scale());
+            effectiveReach = Math.max(effectiveReach, 3.0 + titanScaling.flatReachBonus());
+            effectiveKbRes = Math.max(effectiveKbRes, titanScaling.knockbackResistance());
+            effectiveSafeFall = Math.max(effectiveSafeFall, 10.0);
+            setAttr(player, Attributes.STEP_HEIGHT, 1.5);
+        } else {
+            setAttr(player, Attributes.STEP_HEIGHT, 0.6);
+        }
+        setAttr(player, Attributes.MAX_HEALTH, effectiveMaxHp);
         double playerBaseAtkSpeed = Math.max(0.16, Math.min(16.0, 4.0 * stats.attackSpeedMultiplier()));
         setAttr(player, Attributes.ATTACK_SPEED, playerBaseAtkSpeed);
         double baseMoveSpeed = stats.noMovement()
                 ? 0.0
                 : Math.max(0.04, Math.min(0.32, 0.10000000149011612 * stats.moveSpeedMultiplier()));
         setAttr(player, Attributes.MOVEMENT_SPEED, baseMoveSpeed);
-        setAttr(player, Attributes.ENTITY_INTERACTION_RANGE, stats.effectiveReach());
-        setAttr(player, Attributes.SCALE, stats.effectiveScale());
+        setAttr(player, Attributes.ENTITY_INTERACTION_RANGE, effectiveReach);
+        setAttr(player, Attributes.SCALE, effectiveScale);
         setAttr(player, Attributes.GRAVITY, stats.effectiveGravity());
         double baseJumpStrength = stats.noJump()
                 ? 0.0
                 : Math.max(0.25, Math.min(0.95, 0.41999998688697815 * stats.jumpMultiplier()));
         setAttr(player, Attributes.JUMP_STRENGTH, baseJumpStrength);
-        setAttr(player, Attributes.SAFE_FALL_DISTANCE, Math.max(3.0, 3.0 * stats.safeFallMultiplier()));
-        setAttr(player, Attributes.KNOCKBACK_RESISTANCE, stats.knockbackResistance());
+        setAttr(player, Attributes.SAFE_FALL_DISTANCE, effectiveSafeFall);
+        setAttr(player, Attributes.KNOCKBACK_RESISTANCE, effectiveKbRes);
         setAttr(player, Attributes.ARMOR_TOUGHNESS, stats.armorToughnessBonus());
         player.refreshDimensions();
 
         // CRITICAL FIX: Set saturation to 0.0f so neither player EVER gets rapid-saturation invincibility!
-        player.setHealth((float) stats.effectiveMaxHealth());
+        player.setHealth((float) effectiveMaxHp);
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(0.0f);
         d.lastTrackedY = player.getY();
@@ -3262,9 +3419,74 @@ public final class RoundsGame implements FinlandiaGame {
 
         // 11. Apply permanent perk potion effects & force immediate sword/armor attribute modifier resync!
         applyPermanentEffects(player, stats);
+        if (titanScaling != null) {
+            player.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 20 * 600, titanScaling.strengthAmplifier(), true, false, true));
+            if (titanScaling.resistanceAmplifier() >= 0) {
+                player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 600, titanScaling.resistanceAmplifier(), true, false, true));
+            }
+            player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 20 * 600, 0, true, false, false));
+        }
         PlayerStateStore.resyncEquipmentAttributes(player);
 
         player.containerMenu.broadcastChanges();
+    }
+
+    public static ItemStack createTitanGreatsword(ServerLevel level, RoundsPerk.TitanScaling ts) {
+        ItemStack sword = makeUnbreakable(Items.NETHERITE_SWORD, 1);
+        sword.set(DataComponents.ITEM_MODEL, FinlandiaMod.id("titan_greatsword"));
+        sword.set(DataComponents.CUSTOM_NAME,
+                Component.literal("☠ TITAN GREATSWORD ☠").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)));
+        enchant(level, sword, Enchantments.SHARPNESS, ts.swordSharpness());
+        enchant(level, sword, Enchantments.SWEEPING_EDGE, 3);
+        enchant(level, sword, Enchantments.KNOCKBACK, 1);
+        enchant(level, sword, Enchantments.FIRE_ASPECT, 1);
+        sword.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Colossal Raid Boss Blade (Scaled for " + ts.opponents() + " Hunters!)")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD)),
+                Component.literal(String.format(java.util.Locale.US, "%.2fx Melee Dmg • +%.1f Block Reach", ts.meleeDamageMult(), ts.flatReachBonus()))
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED))
+        )));
+        return sword;
+    }
+
+    public static ItemStack createTitanGreatbow(ServerLevel level, RoundsPerk.TitanScaling ts) {
+        ItemStack bow = makeUnbreakable(Items.BOW, 1);
+        bow.set(DataComponents.ITEM_MODEL, FinlandiaMod.id("titan_greatbow"));
+        bow.set(DataComponents.CUSTOM_NAME,
+                Component.literal("☠ TITAN GREATBOW ☠").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+        enchant(level, bow, Enchantments.POWER, ts.bowPower());
+        enchant(level, bow, Enchantments.PUNCH, 2);
+        enchant(level, bow, Enchantments.FLAME, 1);
+        enchant(level, bow, Enchantments.INFINITY, 1);
+        bow.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Colossal Siege Bow • Infinite Flaming Arrows!")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.literal(String.format(java.util.Locale.US, "%.2fx Bow Dmg • Power %s • Punch II", ts.bowDamageMult(), romanNumeral(ts.bowPower())))
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED))
+        )));
+        return bow;
+    }
+
+    public static void equipTitanArmor(ServerPlayer player, ServerLevel level, RoundsPerk.TitanScaling ts, boolean keepElytra) {
+        ItemStack helm = makeUnbreakable(Items.NETHERITE_HELMET, 1);
+        ItemStack chest = makeUnbreakable(Items.NETHERITE_CHESTPLATE, 1);
+        ItemStack legs = makeUnbreakable(Items.NETHERITE_LEGGINGS, 1);
+        ItemStack boots = makeUnbreakable(Items.NETHERITE_BOOTS, 1);
+        helm.set(DataComponents.CUSTOM_NAME, Component.literal("☠ Titan's Crown").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)));
+        chest.set(DataComponents.CUSTOM_NAME, Component.literal("☠ Titan's Warplate").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)));
+        legs.set(DataComponents.CUSTOM_NAME, Component.literal("☠ Titan's Greaves").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)));
+        boots.set(DataComponents.CUSTOM_NAME, Component.literal("☠ Titan's Sabatons").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)));
+        enchant(level, helm, Enchantments.PROTECTION, ts.protectionLevel());
+        enchant(level, chest, Enchantments.PROTECTION, ts.protectionLevel());
+        enchant(level, legs, Enchantments.PROTECTION, ts.protectionLevel());
+        enchant(level, boots, Enchantments.PROTECTION, ts.protectionLevel());
+        enchant(level, boots, Enchantments.FEATHER_FALLING, 4);
+        player.setItemSlot(EquipmentSlot.HEAD, helm);
+        if (!keepElytra) {
+            player.setItemSlot(EquipmentSlot.CHEST, chest);
+        }
+        player.setItemSlot(EquipmentSlot.LEGS, legs);
+        player.setItemSlot(EquipmentSlot.FEET, boots);
     }
 
     /**
@@ -3447,11 +3669,24 @@ public final class RoundsGame implements FinlandiaGame {
         }
         Entity attackerEntity = source.getEntity();
         if (attackerEntity instanceof ServerPlayer attacker && !attacker.getUUID().equals(victim.getUUID())) {
+            if (areAlliedHunters(attacker.getUUID(), victim.getUUID())) {
+                return amount;
+            }
             DuelistState atkState = getDuelist(attacker.getUUID());
             if (atkState != null && !atkState.phoenixRebirthing) {
                 RoundsPerk.ComputedStats atkStats = RoundsPerk.computeStats(atkState.pickedPerks, settings.getPerkStrengthPercent());
                 boolean isProjectile = source.getDirectEntity() instanceof AbstractArrow;
                 double dmgMult = isProjectile ? atkStats.bowDamageMultiplier() : atkStats.meleeDamageMultiplier();
+
+                // TITAN dynamic damage scaling when facing 3+ Hunters (beyond baseline 2-Hunter scaling)
+                if (atkStats.titanBoss()) {
+                    RoundsPerk.TitanScaling baseTs = RoundsPerk.computeTitanScaling(2);
+                    RoundsPerk.TitanScaling liveTs = RoundsPerk.computeTitanScaling(getTitanOpponentCount());
+                    double ratio = isProjectile
+                            ? (liveTs.bowDamageMult() / Math.max(0.1, baseTs.bowDamageMult()))
+                            : (liveTs.meleeDamageMult() / Math.max(0.1, baseTs.meleeDamageMult()));
+                    dmgMult *= ratio;
+                }
 
                 if (atkState.kaiokenActive && atkStats.kaiokenStacks() > 0) {
                     dmgMult *= (2.0 + 0.50 * (atkStats.kaiokenStacks() - 1));
@@ -3503,6 +3738,12 @@ public final class RoundsGame implements FinlandiaGame {
         DuelistState victimState = getDuelist(victim.getUUID());
         if (victimState == null || victimState.phoenixRebirthing || victimState.eliminatedThisPoint) {
             return false; // Spectators, eliminated & Phoenix-rebirthing players cannot take damage
+        }
+        // TITAN 1-vs-EVERYONE RAID: Allied Hunters CANNOT damage each other!
+        if (source.getEntity() instanceof ServerPlayer atkCheck && areAlliedHunters(atkCheck.getUUID(), victim.getUUID())) {
+            SoundHelper.sendActionBar(atkCheck,
+                    Component.literal("🛡 Allied Hunter! Focus your attacks on the TITAN!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            return false;
         }
         // SNIPER: Full-charge Sniper Rifle arrow kills instantly (ignores armor)!
         if (source.getDirectEntity() instanceof AbstractArrow arrow
@@ -3985,6 +4226,36 @@ public final class RoundsGame implements FinlandiaGame {
             return;
         }
 
+        // TITAN 1-vs-EVERYONE RAID MODE:
+        //  • If the TITAN dies → ALL HUNTERS win the point!
+        //  • If all Hunters die → TITAN wins the point!
+        if (isTitanModeActive()) {
+            DuelistState titanState = getDuelist(activeTitanId);
+            if (loser.uuid.equals(activeTitanId)) {
+                DuelistState slayer = (killer != null && !killer.getUUID().equals(activeTitanId))
+                        ? getDuelist(killer.getUUID())
+                        : null;
+                awardTitanHunterTeamPoint(slayer, loser, server);
+                return;
+            }
+            List<DuelistState> aliveHunters = getAliveDuelists().stream()
+                    .filter(d -> !d.uuid.equals(activeTitanId))
+                    .toList();
+            if (aliveHunters.isEmpty() && titanState != null) {
+                awardPoint(titanState, loser, server);
+            } else {
+                broadcast(server, Component.literal("☠ ").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)
+                        .append(Component.literal(loser.name).withStyle(fighterColor(loser.side), ChatFormatting.BOLD))
+                        .append(Component.literal(" was crushed by the TITAN! ").withStyle(ChatFormatting.GRAY))
+                        .append(Component.literal("(" + aliveHunters.size() + " Hunter" + (aliveHunters.size() == 1 ? "" : "s") + " left)")
+                                .withStyle(ChatFormatting.YELLOW)));
+                updateBossBar(server);
+                syncRoundsScoreHud(server);
+                FinlandiaMod.getArcadeManager().syncHudToAll(server);
+            }
+            return;
+        }
+
         List<DuelistState> alive = getAliveDuelists();
         if (alive.size() == 1) {
             awardPoint(alive.get(0), loser, server);
@@ -3998,6 +4269,90 @@ public final class RoundsGame implements FinlandiaGame {
             syncRoundsScoreHud(server);
             FinlandiaMod.getArcadeManager().syncHudToAll(server);
         }
+    }
+
+    /**
+     * Called when the Allied Hunters slay the {@link RoundsPerk#TITAN}: EVERY Hunter scores +1 point!
+     */
+    private void awardTitanHunterTeamPoint(DuelistState slayer, DuelistState titanState, MinecraftServer server) {
+        if (server == null) return;
+        ServerLevel level = resolveLevel(server);
+        List<DuelistState> hunters = activeDuelists().stream()
+                .filter(d -> !d.uuid.equals(activeTitanId))
+                .toList();
+        if (hunters.isEmpty()) {
+            awardPoint(titanState, titanState, server);
+            return;
+        }
+        for (DuelistState d : activeDuelists()) {
+            ServerPlayer sp = server.getPlayerList().getPlayer(d.uuid);
+            if (sp != null && (sp.getAbilities().mayfly || sp.getAbilities().flying)) {
+                sp.getAbilities().mayfly = false;
+                sp.getAbilities().flying = false;
+                sp.onUpdateAbilities();
+            }
+        }
+
+        DuelistState topHunter = slayer != null ? slayer : hunters.get(0);
+        boolean roundClaimed = false;
+        for (DuelistState h : hunters) {
+            h.pointWins++;
+            if (h.pointWins >= settings.getPointsPerRound()) {
+                roundClaimed = true;
+            }
+            ServerPlayer hsp = server.getPlayerList().getPlayer(h.uuid);
+            if (hsp != null) {
+                level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, hsp.getX(), hsp.getY() + 1.0, hsp.getZ(), 18, 0.4, 0.5, 0.4, 0.15);
+                SoundHelper.play(hsp, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.15f);
+            }
+        }
+        String slayerNote = slayer != null ? ("Slain by " + slayer.name + "!") : "The Raid Boss fell!";
+
+        if (roundClaimed) {
+            DuelistState champion = null;
+            for (DuelistState h : hunters) {
+                h.roundWins++;
+                if (h.roundWins >= settings.getRoundsToWin() && (champion == null || h == topHunter)) {
+                    champion = h;
+                }
+            }
+            for (DuelistState d : activeDuelists()) {
+                d.pointWins = 0;
+            }
+            broadcast(server, Component.literal("⚔ THE TITAN HAS FALLEN! ⚔ ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                    .append(Component.literal(slayerNote + " ALL HUNTERS won Round " + currentRoundNumber + "! ").withStyle(ChatFormatting.GREEN))
+                    .append(Component.literal("(" + formatRoundScore() + ")").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
+            if (champion != null) {
+                finishMatch(champion, server);
+                return;
+            }
+            pendingRoundWinnerId = topHunter.uuid;
+            pendingHunterTeamRoundWin = true;
+            roundPauseWinnerName = "HUNTERS";
+            state = State.ROUND_PAUSE;
+            phaseTicksRemaining = ROUND_PAUSE_TICKS;
+            launchController.clearAll(server);
+            playToAll(server, SoundEvents.PLAYER_LEVELUP, 0.9f, 1.15f);
+            String draftNote = settings.getDraftMode() == RoundsSettings.DraftMode.LOSER_ONLY
+                    ? (titanState.name + " (TITAN) drafts a comeback Perk next...")
+                    : "Perk Draft next...";
+            broadcastScoreTitle(server, "⚔ THE TITAN HAS FALLEN! ⚔", slayerNote + " • " + draftNote);
+            updateBossBar(server);
+            syncRoundsScoreHud(server);
+            FinlandiaMod.getArcadeManager().syncHudToAll(server);
+            return;
+        }
+
+        state = State.POINT_PAUSE;
+        phaseTicksRemaining = POINT_PAUSE_TICKS;
+        launchController.clearAll(server);
+        broadcastScoreTitle(server, "⚔ TITAN SLAIN! ⚔", slayerNote + " • All Hunters score +1!");
+        broadcast(server, Component.literal("⚔ THE TITAN FELL! " + slayerNote + " All Hunters scored a point! ")
+                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                .append(Component.literal("(Points: " + formatPointScore() + ")").withStyle(ChatFormatting.GRAY)));
+        updateBossBar(server);
+        syncRoundsScoreHud(server);
+        FinlandiaMod.getArcadeManager().syncHudToAll(server);
     }
 
     private void applyTrueDamage(ServerLevel level, ServerPlayer victim, float amount, DamageSource source) {
@@ -4500,6 +4855,47 @@ public final class RoundsGame implements FinlandiaGame {
                 }
             }
 
+            // TITAN RAID BOSS: Seismic Stomp shockwave when landing from a 2.8+ block drop + live Boss Bar HP refresh!
+            if (has(d, RoundsPerk.TITAN)) {
+                if (!sp.onGround()) {
+                    d.titanPeakFallDistance = Math.max(d.titanPeakFallDistance, sp.fallDistance);
+                } else {
+                    if (d.titanPeakFallDistance >= 2.8) {
+                        RoundsPerk.TitanScaling ts = RoundsPerk.computeTitanScaling(getTitanOpponentCount());
+                        double stompRadius = 5.5;
+                        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, sp.getX(), sp.getY() + 0.3, sp.getZ(), 1, 0, 0, 0, 0);
+                        level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, sp.getX(), sp.getY() + 0.25, sp.getZ(), 28, 2.2, 0.2, 2.2, 0.08);
+                        level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.1f, 0.55f);
+                        level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.85f, 0.7f);
+                        for (DuelistState other : getAliveDuelists()) {
+                            if (other == d || other.eliminatedThisPoint || other.phoenixRebirthing) continue;
+                            ServerPlayer hunter = server.getPlayerList().getPlayer(other.uuid);
+                            if (hunter == null || hunter.hasDisconnected() || !hunter.isAlive() || hunter.level() != level) continue;
+                            double dist = hunter.position().distanceTo(sp.position());
+                            if (dist <= stompRadius) {
+                                double falloff = Math.max(0.35, 1.0 - (dist / (stompRadius + 1.0)));
+                                float dmg = (float) (ts.stompDamage() * falloff);
+                                Vec3 away = hunter.position().subtract(sp.position());
+                                double hLen = Math.hypot(away.x, away.z);
+                                double nx = hLen > 1e-4 ? away.x / hLen : 0.0;
+                                double nz = hLen > 1e-4 ? away.z / hLen : 0.0;
+                                hunter.setDeltaMovement(nx * 1.15 * falloff, 0.65 * falloff + 0.25, nz * 1.15 * falloff);
+                                hunter.syncVelocity = true;
+                                if (hunter.connection != null) {
+                                    hunter.connection.send(new ClientboundSetEntityMotionPacket(hunter));
+                                }
+                                hunter.hurtServer(level, level.damageSources().playerAttack(sp), dmg);
+                                if (state != State.FIGHTING) return true;
+                            }
+                        }
+                    }
+                    d.titanPeakFallDistance = 0.0;
+                }
+                if (tickCount % 5L == 0L) {
+                    updateBossBar(server);
+                }
+            }
+
             // ONE-PUNCH MAN: Keep weapons/items locked out of hands!
             if (has(d, RoundsPerk.ONE_PUNCH_MAN) && !sp.getMainHandItem().isEmpty()) {
                 sp.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
@@ -4695,6 +5091,8 @@ public final class RoundsGame implements FinlandiaGame {
         duelists.clear();
         soloPractice = false;
         pendingRoundWinnerId = null;
+        activeTitanId = null;
+        pendingHunterTeamRoundWin = false;
         roundPauseWinnerName = "";
         currentRoundNumber = 1;
         phaseTicksRemaining = 0;
@@ -4718,6 +5116,8 @@ public final class RoundsGame implements FinlandiaGame {
     public void forceStop(MinecraftServer server) {
         launchController.clearAll(server);
         activeShards.clear();
+        activeTitanId = null;
+        pendingHunterTeamRoundWin = false;
         clearPlacedRoundBlocks(resolveLevel(server));
         for (ServerPlayer sp : getOnlineParticipants(server)) {
             sendCloseCardScreen(sp);
@@ -5730,6 +6130,18 @@ public final class RoundsGame implements FinlandiaGame {
                 bossBar.setProgress(Math.max(0.0f, Math.min(1.0f, phaseTicksRemaining / (float) Math.max(1, draftMaxTicks))));
             }
             bossBar.setColor(BossEvent.BossBarColor.PURPLE);
+        } else if (isTitanModeActive() && (state == State.FIGHTING || state == State.POINT_COUNTDOWN)) {
+            DuelistState titanState = getDuelist(activeTitanId);
+            ServerPlayer titanSp = server.getPlayerList().getPlayer(activeTitanId);
+            long aliveHunters = getAliveDuelists().stream().filter(d -> !d.uuid.equals(activeTitanId)).count();
+            float hp = titanSp != null ? titanSp.getHealth() : 0.0f;
+            float maxHp = titanSp != null ? Math.max(1.0f, titanSp.getMaxHealth()) : 1.0f;
+            String hpStr = String.format(java.util.Locale.US, "%.0f/%.0f ❤", hp / 2.0f, maxHp / 2.0f);
+            bossBar.setName(Component.literal("☠ TITAN RAID: " + (titanState != null ? titanState.name : "TITAN")
+                    + " • " + hpStr + " • " + aliveHunters + " Hunter" + (aliveHunters == 1 ? "" : "s") + " Left ☠")
+                    .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            bossBar.setColor(BossEvent.BossBarColor.RED);
+            bossBar.setProgress(Math.max(0.0f, Math.min(1.0f, hp / maxHp)));
         } else {
             bossBar.setName(Component.literal("⚔ ROUNDS • " + currentMap.getDisplayName()
                     + " • Rounds " + truncate(formatRoundScore(), 32) + " • Pts " + truncate(formatPointScore(), 20) + " ⚔")
@@ -6293,7 +6705,7 @@ public final class RoundsGame implements FinlandiaGame {
         for (var entry : loser.pickedPerks.entrySet()) {
             RoundsPerk p = entry.getKey();
             int c = entry.getValue() != null ? entry.getValue() : 0;
-            if (c > 0 && p != RoundsPerk.MIMIC && !p.isInstantCard()) {
+            if (c > 0 && p != RoundsPerk.MIMIC && p != RoundsPerk.TITAN && !p.isInstantCard()) {
                 for (int i = 0; i < c; i++) {
                     stealable.add(p);
                 }
@@ -6461,6 +6873,175 @@ public final class RoundsGame implements FinlandiaGame {
             case SKYBOUND -> {
                 player.setItemSlot(EquipmentSlot.CHEST, makeUnbreakable(Items.ELYTRA, 1));
                 player.getInventory().add(new ItemStack(Items.WIND_CHARGE, 4));
+            }
+            case JUGGERNAUT_TURRET -> {
+                player.getInventory().add(createMachineBow(level));
+                player.getInventory().add(new ItemStack(Items.ARROW, 1));
+            }
+            default -> {}
+        }
+        player.containerMenu.broadcastChanges();
+    }
+
+    /**
+     * Grants a {@link RoundsPerk}'s exact signature weapon(s), armor, or gadgets for sandbox testing
+     * inside {@link io.github.landrcy.finlandia.testing.TestingGroundsGame}!
+     */
+    public static void grantSandboxPerkItems(ServerPlayer player, ServerLevel level, RoundsPerk perk, int stacks) {
+        int st = Math.max(1, stacks);
+        switch (perk) {
+            case TITAN -> {
+                RoundsPerk.TitanScaling ts = RoundsPerk.computeTitanScaling(3);
+                equipTitanArmor(player, level, ts, false);
+                player.getInventory().add(createTitanGreatsword(level, ts));
+                player.getInventory().add(createTitanGreatbow(level, ts));
+                player.getInventory().add(new ItemStack(Items.ARROW, 1));
+            }
+            case PERKS_PACK -> {
+                player.getInventory().add(new ItemStack(Items.GOLDEN_APPLE, 1));
+                player.getInventory().add(new ItemStack(Items.WIND_CHARGE, 8));
+            }
+            case OLD_FAITHFUL -> player.getInventory().add(createOldFaithfulCrossbow(level, st));
+            case SHARPENED_SWORDS -> {
+                ItemStack sw = makeUnbreakable(Items.IRON_SWORD, 1);
+                enchant(level, sw, Enchantments.SHARPNESS, Math.min(8, st));
+                player.getInventory().add(sw);
+            }
+            case BEDWARS -> {
+                player.getInventory().add(new ItemStack(Items.WOOL.red(), 32));
+                player.getInventory().add(io.github.landrcy.finlandia.testing.TestingGroundsGame.createTestFireball(4));
+            }
+            case DASH -> {
+                ItemStack spear = new ItemStack(Items.NETHERITE_SPEAR, 1);
+                spear.set(DataComponents.CUSTOM_NAME,
+                        Component.literal("Dash Spear").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+                spear.set(DataComponents.MAX_DAMAGE, 3);
+                spear.set(DataComponents.DAMAGE, 0);
+                enchant(level, spear, Enchantments.LUNGE, Math.min(5, 2 + st));
+                player.getInventory().add(spear);
+            }
+            case SHARP_SHOOTER -> {
+                ItemStack bow = makeUnbreakable(Items.BOW, 1);
+                if (st > 1) enchant(level, bow, Enchantments.POWER, Math.min(5, st - 1));
+                player.getInventory().add(bow);
+                player.getInventory().add(new ItemStack(Items.ARROW, 16));
+            }
+            case PROTECTOR -> player.setItemSlot(EquipmentSlot.OFFHAND, createProtectorShield(3 * st));
+            case THE_MACE -> {
+                ItemStack mace = new ItemStack(Items.MACE, 1);
+                mace.set(DataComponents.CUSTOM_NAME,
+                        Component.literal("THE MACE").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)));
+                mace.set(DataComponents.MAX_DAMAGE, 2 * st);
+                mace.set(DataComponents.DAMAGE, 0);
+                enchant(level, mace, Enchantments.WIND_BURST, Math.min(3, st));
+                player.getInventory().add(mace);
+                player.getInventory().add(new ItemStack(Items.WIND_CHARGE, 4));
+            }
+            case SPIDER -> player.getInventory().add(new ItemStack(Items.COBWEB, 8));
+            case BIRDY -> {
+                ItemStack elytra = makeUnbreakable(Items.ELYTRA, 1);
+                elytra.set(DataComponents.CUSTOM_NAME, Component.literal("Birdy Wings").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+                player.setItemSlot(EquipmentSlot.CHEST, elytra);
+                ItemStack fw = new ItemStack(Items.FIREWORK_ROCKET, 16);
+                fw.set(DataComponents.FIREWORKS, new Fireworks(1, List.of()));
+                player.getInventory().add(fw);
+            }
+            case DEMOLITIONIST -> {
+                ItemStack tnt = HubItems.tagged(Items.TNT, ITEM_INSTANT_TNT,
+                        Component.literal("Instant TNT").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.RED).withBold(true)),
+                        List.of(Component.literal("Right-click or place to ignite!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))));
+                tnt.setCount(4);
+                player.getInventory().add(tnt);
+            }
+            case WITCHS_BREW -> {
+                player.getInventory().add(PotionContents.createItemStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+                player.getInventory().add(PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HARMING));
+                player.getInventory().add(createWitchSlownessSplash());
+            }
+            case GHOST -> {
+                ItemStack veil = HubItems.tagged(Items.PHANTOM_MEMBRANE, ITEM_GHOST_VEIL,
+                        Component.literal("Ghost Veil").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
+                        List.of(Component.literal("Right-click: 4s Invis + Speed II!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))));
+                veil.setCount(4);
+                player.getInventory().add(veil);
+            }
+            case BLINK -> player.getInventory().add(new ItemStack(Items.ENDER_PEARL, 8));
+            case SWAPPER -> {
+                ItemStack orb = HubItems.tagged(Items.SNOWBALL, ITEM_SWAPPER_ORB,
+                        Component.literal("Swapper Orb").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)),
+                        List.of(Component.literal("Throw at a dummy or player to swap positions!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))));
+                orb.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                orb.setCount(4);
+                player.getInventory().add(orb);
+            }
+            case GIANT_SWORD -> {
+                ItemStack gs = makeUnbreakable(Items.IRON_SWORD, 1);
+                gs.set(DataComponents.ITEM_MODEL, FinlandiaMod.id("giant_iron_sword"));
+                gs.set(DataComponents.CUSTOM_NAME, Component.literal("Giant Sword").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+                applyWeaponAttackCooldownMultiplier(gs, Math.pow(3.0, st), 4.0);
+                player.getInventory().add(gs);
+            }
+            case BOUNCY -> player.getInventory().add(BedWarsShopCatalog.createBouncyBall(32));
+            case ICY -> player.getInventory().add(new ItemStack(Items.ICE, 16));
+            case SNIPER_SHOT -> {
+                player.getInventory().add(createSniperBow());
+                player.getInventory().add(new ItemStack(Items.ARROW, 16));
+            }
+            case PYROMANCER -> player.getInventory().add(io.github.landrcy.finlandia.testing.TestingGroundsGame.createTestFireball(8));
+            case GUST_KNOCKER -> {
+                ItemStack stick = HubItems.tagged(Items.STICK, ITEM_GUST_KNOCKER,
+                        Component.literal("Gust Knocker").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
+                        List.of(Component.literal("Knockback " + romanNumeral(Math.min(6, 1 + st)) + " Stick").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))));
+                stick.set(DataComponents.MAX_STACK_SIZE, 1);
+                stick.set(DataComponents.MAX_DAMAGE, 3 * st);
+                stick.set(DataComponents.DAMAGE, 0);
+                stick.set(DataComponents.WEAPON, new Weapon(1));
+                enchant(level, stick, Enchantments.KNOCKBACK, Math.min(6, 1 + st));
+                player.getInventory().add(stick);
+            }
+            case DECOY_CLONE -> {
+                ItemStack orb = HubItems.tagged(Items.AMETHYST_SHARD, ITEM_DECOY_ORB,
+                        Component.literal("Mirror Orb").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
+                        List.of(Component.literal("Right-click: Invis + sprinting clone!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))));
+                orb.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                orb.setCount(4);
+                player.getInventory().add(orb);
+            }
+            case GRAVITY_WELL -> {
+                ItemStack vortex = HubItems.tagged(Items.DRAGON_BREATH, ITEM_GRAVITY_WELL,
+                        Component.literal("Gravity Well").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_PURPLE).withBold(true)),
+                        List.of(Component.literal("Right-click: Opens a Black Hole pulling dummies & foes!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))));
+                vortex.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                vortex.setCount(4);
+                player.getInventory().add(vortex);
+            }
+            case PORTAL_GUN -> player.getInventory().add(createPortalGunItem());
+            case MAGNETIZER -> player.getInventory().add(createMagnetizerItem());
+            case RICOCHET -> {
+                ItemStack rBow = makeUnbreakable(Items.BOW, 1);
+                rBow.set(DataComponents.CUSTOM_NAME, Component.literal("🏹 Ricochet Bow").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
+                player.getInventory().add(rBow);
+                player.getInventory().add(new ItemStack(Items.ARROW, 16));
+            }
+            case GRAPPLE_HOOK -> player.getInventory().add(createGrappleHookItem(10 * st));
+            case KAIOKEN -> player.getInventory().add(createKaiokenItem());
+            case WEB_SHOOTER -> player.getInventory().add(createWebShooterItem(12 * st));
+            case THE_FORCE -> player.getInventory().add(createForceFocusItem());
+            case TIME_STOP -> player.getInventory().add(createTimeStopItem());
+            case BLUE_SHELL -> player.getInventory().add(createBlueShellItem(4));
+            case DOMAIN_EXPANSION -> player.getInventory().add(createDomainSealItem(4));
+            case PEARLBOUND -> player.getInventory().add(createPearlboundPearl());
+            case SKYBOUND -> {
+                ItemStack elytra = makeUnbreakable(Items.ELYTRA, 1);
+                elytra.set(DataComponents.CUSTOM_NAME, Component.literal("✦ Skybound Wings ✦").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD).withBold(true)));
+                player.setItemSlot(EquipmentSlot.CHEST, elytra);
+                player.getInventory().add(new ItemStack(Items.WIND_CHARGE, 16));
+            }
+            case BERSERKERS_DEBT -> {
+                ItemStack sw = makeUnbreakable(Items.NETHERITE_SWORD, 1);
+                sw.set(DataComponents.CUSTOM_NAME, Component.literal("✦ Blood-Debt Blade ✦").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_RED).withBold(true)));
+                enchant(level, sw, Enchantments.SHARPNESS, 5);
+                player.getInventory().add(sw);
             }
             case JUGGERNAUT_TURRET -> {
                 player.getInventory().add(createMachineBow(level));

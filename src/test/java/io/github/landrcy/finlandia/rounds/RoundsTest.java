@@ -23,16 +23,44 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas68ActiveAnd24VaultedPerksWith12SuperRares() {
+    void deckHas69ActiveAnd23VaultedPerksWith13FfaSuperRares() {
         assertEquals(92, RoundsPerk.values().length);
         List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
+        List<RoundsPerk> superRaresFfa = RoundsPerk.getSuperRarePerks(true);
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
         assertEquals(65, active2p.size(), "Exactly 65 active upgrades should be enabled in 2P duels (53 regular + 12 Super Rare)");
-        assertEquals(68, activeFfa.size(), "Exactly 68 active upgrades should be enabled in 3+P FFA (56 regular + 12 Super Rare)");
-        assertEquals(12, superRares.size(), "Exactly 12 Super Rare cursed upgrades should exist");
-        assertEquals(24, vaulted.size(), "All 24 remaining legacy upgrades should be vaulted");
+        assertEquals(69, activeFfa.size(), "Exactly 69 active upgrades should be enabled in 3+P FFA (56 regular + 13 Super Rare incl. TITAN)");
+        assertEquals(12, superRares.size(), "Exactly 12 Super Rare cursed upgrades should exist in 2P");
+        assertEquals(13, superRaresFfa.size(), "Exactly 13 Super Rare upgrades should exist in 3+P FFA (incl. Ultra-Rare TITAN)");
+        assertEquals(23, vaulted.size(), "All 23 remaining legacy upgrades should be vaulted");
+
+        // v5.10.15 Ultra-Rare FFA-Only TITAN Boss Perk
+        assertTrue(RoundsPerk.TITAN.isSuperRare(), "TITAN must be Super Rare");
+        assertTrue(RoundsPerk.TITAN.isUltraRare(), "TITAN must be Ultra Rare");
+        assertTrue(RoundsPerk.TITAN.isFfaOnly(), "TITAN must be 3+P FFA-only");
+        assertFalse(active2p.contains(RoundsPerk.TITAN), "TITAN must NEVER appear in 2P duels");
+        assertTrue(activeFfa.contains(RoundsPerk.TITAN), "TITAN must be active in 3+P FFA");
+        var titan2 = RoundsPerk.computeTitanScaling(2);
+        var titan4 = RoundsPerk.computeTitanScaling(4);
+        assertTrue(titan4.maxHealth() > titan2.maxHealth(), "TITAN HP must scale up with opponent count");
+        assertTrue(titan4.scale() > titan2.scale(), "TITAN body size must scale up with opponent count");
+        assertTrue(titan4.meleeDamageMult() > titan2.meleeDamageMult(), "TITAN melee dmg must scale up with opponent count");
+        assertTrue(titan4.bowDamageMult() > titan2.bowDamageMult(), "TITAN bow dmg must scale up with opponent count");
+        var titanStats = RoundsPerk.computeStats(Map.of(RoundsPerk.TITAN, 1), 100);
+        assertTrue(titanStats.titanBoss(), "TITAN stats must mark titanBoss=true");
+        assertTrue(titanStats.effectiveMaxHealth() >= 100.0, "TITAN baseline HP must be >= 50 hearts");
+        assertTrue(titanStats.effectiveScale() >= 2.4, "TITAN must be colossal");
+        Random titanRng = new Random(999L);
+        for (int trial = 0; trial < 200; trial++) {
+            assertFalse(RoundsPerk.rollDistinctCards(4, titanRng, false, true, true).contains(RoundsPerk.TITAN),
+                    "TITAN must NEVER roll in 2P duels");
+            assertFalse(RoundsPerk.rollDistinctCards(4, titanRng, true, true, false).contains(RoundsPerk.TITAN),
+                    "TITAN must NEVER roll when allowTitan=false");
+        }
+        assertTrue(RoundsMap.getTitanMaps().isEmpty(), "Titan-only map pool starts clean until Titan maps are added");
+
         var giantStats = RoundsPerk.computeStats(java.util.Map.of(RoundsPerk.GIANT, 1), 100);
         assertEquals(2.0, giantStats.effectiveScale(), 0.001, "GIANT must give 2x scale");
         assertEquals(5.0, giantStats.effectiveReach(), 0.001, "GIANT must give +2 block reach (base 3 + 2 = 5)");

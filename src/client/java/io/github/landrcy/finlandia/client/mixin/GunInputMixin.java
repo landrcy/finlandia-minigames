@@ -24,8 +24,18 @@ public abstract class GunInputMixin {
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void finlandia$interceptLeftClickShoot(CallbackInfoReturnable<Boolean> cir) {
-        if (this.player != null && FinlandiaGunItem.isGun(this.player.getMainHandItem())) {
+        if (this.player == null) {
+            return;
+        }
+        var held = this.player.getMainHandItem();
+        if (FinlandiaGunItem.isGun(held)) {
             GunClientControls.onLeftClickPress((Minecraft) (Object) this);
+            cir.setReturnValue(false);
+            return;
+        }
+        if (io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.isKatana(held)
+                && !io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.isKatanaDrawn(held)) {
+            GunClientControls.onKatanaSheathedLeftClick((Minecraft) (Object) this);
             cir.setReturnValue(false);
         }
     }
@@ -42,11 +52,20 @@ public abstract class GunInputMixin {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void finlandia$interceptRightClickAdsForFirearms(CallbackInfo ci) {
-        if (this.player != null && this.player.getMainHandItem().getItem() instanceof FinlandiaGunItem gun
-                && !gun.isDrawCharged()) {
+        if (this.player == null) {
+            return;
+        }
+        var held = this.player.getMainHandItem();
+        if (held.getItem() instanceof FinlandiaGunItem gun && !gun.isDrawCharged()) {
             // Right-click on firearms is dedicated to silky-smooth client Hold-to-ADS without
             // vanilla repeating useItem()/itemUsed() hand-drop pops!
             ci.cancel();
+            return;
+        }
+        if (io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.isKatana(held)
+                && !this.player.isShiftKeyDown()
+                && !this.player.getCooldowns().isOnCooldown(held)) {
+            io.github.landrcy.finlandia.client.GunClientState.triggerLocalKatanaParry();
         }
     }
 }
