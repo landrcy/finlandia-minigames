@@ -38,6 +38,8 @@ public final class GunClientState {
 
     private static final Map<Integer, AnimState> STATES = new HashMap<>();
     private static boolean localAdsHeld = false;
+    private static float localSmoothAds = 0.0f;
+    private static long lastAdsFrameNs = 0L;
     private static int localDrawTicks = 0;
     private static boolean localRailCharging = false;
     private static int localRailChargeTicks = 0;
@@ -53,6 +55,8 @@ public final class GunClientState {
     public static void reset() {
         STATES.clear();
         localAdsHeld = false;
+        localSmoothAds = 0.0f;
+        lastAdsFrameNs = 0L;
         localDrawTicks = 0;
         localRailCharging = false;
         localRailChargeTicks = 0;
@@ -292,8 +296,35 @@ public final class GunClientState {
     }
 
     public static float getAdsBlend(int entityId, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.player != null && mc.player.getId() == entityId) {
+            return updateAndGetLocalSmoothAds(mc, entityId);
+        }
         AnimState s = STATES.get(entityId);
         return s == null ? 0.0f : Mth.lerp(partialTick, s.prevAds, s.ads);
+    }
+
+    private static float updateAndGetLocalSmoothAds(Minecraft mc, int entityId) {
+        long now = System.nanoTime();
+        float dt = lastAdsFrameNs == 0L ? 0.016f : (float) ((now - lastAdsFrameNs) * 1e-9);
+        lastAdsFrameNs = now;
+        if (dt < 0.0f) dt = 0.0f;
+        if (dt > 0.05f) dt = 0.05f;
+
+        boolean holdingGun = FinlandiaGunItem.isGun(mc.player.getMainHandItem());
+        boolean noOpenScreen = (mc.gui == null || mc.gui.screen() == null);
+        boolean wantAds = holdingGun
+                && noOpenScreen
+                && !isReloading(entityId)
+                && mc.options.keyUse.isDown();
+        float target = wantAds ? 1.0f : 0.0f;
+        // Snappy ~80ms frame-rate-independent FPS ADS snap (zero 20Hz stutter, zero input lag!)
+        float step = Math.min(1.0f, dt * 13.0f);
+        localSmoothAds += (target - localSmoothAds) * step;
+        if (Math.abs(target - localSmoothAds) < 0.002f) {
+            localSmoothAds = target;
+        }
+        return localSmoothAds;
     }
 
     public static float getDrawCharge(int entityId, float partialTick) {

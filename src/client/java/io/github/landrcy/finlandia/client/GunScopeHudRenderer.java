@@ -1,17 +1,20 @@
 package io.github.landrcy.finlandia.client;
 
+import io.github.landrcy.finlandia.FinlandiaMod;
 import io.github.landrcy.finlandia.gungame.FinlandiaGunItem;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Renders crisp, clean FPS optics &amp; iron-sight overlays when aiming down sights (Right-Click Hold):
+ * Renders crisp, zero-lag FPS optics &amp; iron-sight overlays when aiming down sights (Right-Click Hold):
  * <ul>
- *   <li><b>Barrett M82A1 .50 BMG</b>: Smooth 1px circular Mil-Dot Sniper Scope with bezel housing &amp; crimson center dot</li>
- *   <li><b>Electromagnetic Railgun</b>: Smooth circular Cyan Holographic Gauss Optic with open-center reticle</li>
+ *   <li><b>Barrett M82A1 .50 BMG</b>: Anti-aliased 512×512 circular Mil-Dot Sniper Scope (single GPU texture blit!)</li>
+ *   <li><b>Electromagnetic Railgun</b>: Anti-aliased 512×512 circular Cyan Holographic Gauss Optic (single GPU texture blit!)</li>
  *   <li><b>Unscoped Firearms (SA-35, Desert Eagle, M16A2)</b>: Clean 3D iron sights paired with a razor-sharp
  *       2×2 glowing fiber-optic front-sight pip (replacing the clunky vanilla '+' crosshair while ADS)</li>
  *   <li><b>Tactical Compound Bow</b>: Live draw-charge power gauge beneath the crosshair</li>
@@ -21,6 +24,9 @@ public final class GunScopeHudRenderer {
 
     public static final float SCOPE_ACTIVATE_ADS = 0.48f;
     public static final float IRON_SIGHT_PIP_ADS = 0.72f;
+
+    private static final Identifier TEX_SCOPE_SNIPER = FinlandiaMod.id("textures/gui/scope_sniper.png");
+    private static final Identifier TEX_SCOPE_RAILGUN = FinlandiaMod.id("textures/gui/scope_railgun.png");
 
     private GunScopeHudRenderer() {}
 
@@ -115,58 +121,34 @@ public final class GunScopeHudRenderer {
         float fade = Mth.clamp((ads - SCOPE_ACTIVATE_ADS) / 0.24f, 0.0f, 1.0f);
         boolean isRail = gun.getHoldStyle() == FinlandiaGunItem.HoldStyle.RAILGUN;
         int scopeR = Math.max(70, (int) (Math.min(w, h) * (isRail ? 0.39f : 0.43f)));
-        int bezelOuterR = scopeR + 4;
+        // The 512x512 PNG aperture inner radius is 232/256 (~0.90625) of half-size
+        int texHalf = Math.round(scopeR / 0.90625f);
+        int texSize = texHalf * 2;
+        int texLeft = cx - texHalf;
+        int texTop = cy - texHalf;
+        int texRight = texLeft + texSize;
+        int texBot = texTop + texSize;
 
         int hoodAlpha = Math.round(fade * (isRail ? 242.0f : 252.0f));
         int frameColor = (hoodAlpha << 24) | (isRail ? 0x030B12 : 0x040507);
-        int bezelColor = (Math.round(fade * (isRail ? 175.0f : 235.0f)) << 24) | (isRail ? 0x22D6F2 : 0x1A1E24);
-        int innerShadow = (Math.round(fade * 70.0f) << 24) | 0x000000;
+        int texTint = (hoodAlpha << 24) | 0xFFFFFF;
 
-        int topEdge = Math.max(0, cy - bezelOuterR);
-        int botEdge = Math.min(h, cy + bezelOuterR);
-        int leftEdge = Math.max(0, cx - bezelOuterR);
-        int rightEdge = Math.min(w, cx + bezelOuterR);
+        // 4 outer solid hood panels + 1 SINGLE GPU blit of the 512x512 anti-aliased scope ring = 5 draw calls total!
+        if (texTop > 0) graphics.fill(0, 0, w, texTop, frameColor);
+        if (texBot < h) graphics.fill(0, texBot, w, h, frameColor);
+        if (texLeft > 0) graphics.fill(0, Math.max(0, texTop), texLeft, Math.min(h, texBot), frameColor);
+        if (texRight < w) graphics.fill(texRight, Math.max(0, texTop), w, Math.min(h, texBot), frameColor);
 
-        // Outer solid scope hood rectangles
-        graphics.fill(0, 0, w, topEdge, frameColor);
-        graphics.fill(0, botEdge, w, h, frameColor);
-        graphics.fill(0, topEdge, leftEdge, botEdge, frameColor);
-        graphics.fill(rightEdge, topEdge, w, botEdge, frameColor);
-
-        // Smooth 1-pixel circular aperture mask + sleek metallic/cyan scope housing bezel
-        double rInnerSq = (double) scopeR * scopeR;
-        double rOuterSq = (double) bezelOuterR * bezelOuterR;
-        double rShadowSq = (double) (scopeR - 2) * (scopeR - 2);
-        for (int dy = -bezelOuterR; dy < bezelOuterR; dy++) {
-            int y = cy + dy;
-            if (y < topEdge || y >= botEdge) {
-                continue;
-            }
-            double dy2 = (double) dy * dy;
-            int outerChord = dy2 < rOuterSq ? (int) Math.round(Math.sqrt(rOuterSq - dy2)) : 0;
-            int innerChord = dy2 < rInnerSq ? (int) Math.round(Math.sqrt(rInnerSq - dy2)) : 0;
-            int shadowChord = dy2 < rShadowSq ? (int) Math.round(Math.sqrt(rShadowSq - dy2)) : 0;
-
-            // Black hood corners outside outer bezel
-            if (cx - outerChord > leftEdge) {
-                graphics.fill(leftEdge, y, cx - outerChord, y + 1, frameColor);
-            }
-            if (cx + outerChord < rightEdge) {
-                graphics.fill(cx + outerChord, y, rightEdge, y + 1, frameColor);
-            }
-
-            // Circular bezel housing ring between innerChord and outerChord
-            if (outerChord > innerChord) {
-                graphics.fill(cx - outerChord, y, cx - innerChord, y + 1, bezelColor);
-                graphics.fill(cx + innerChord, y, cx + outerChord, y + 1, bezelColor);
-            }
-
-            // Subtle inner lens edge vignette ring (2px)
-            if (innerChord > shadowChord) {
-                graphics.fill(cx - innerChord, y, cx - shadowChord, y + 1, innerShadow);
-                graphics.fill(cx + shadowChord, y, cx + innerChord, y + 1, innerShadow);
-            }
-        }
+        Identifier scopeTex = isRail ? TEX_SCOPE_RAILGUN : TEX_SCOPE_SNIPER;
+        graphics.blit(
+                RenderPipelines.GUI_TEXTURED,
+                scopeTex,
+                texLeft, texTop,
+                0.0f, 0.0f,
+                texSize, texSize,
+                texSize, texSize,
+                texTint
+        );
 
         if (isRail) {
             // Clean Futuristic Cyan Holographic Gauss Optic

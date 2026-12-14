@@ -42,6 +42,7 @@
     "RoundsSpiderClimbMixin",
     "RoundsSpiderWebMixin",
     "ServerEntityInvisibleArmorMixin",
+    "SwingSwarmBowSyncMixin",
     "SwingSwarmProjectileMixin",
     "TntFallArrowMixin",
     "TntFallFallingBlockMixin"

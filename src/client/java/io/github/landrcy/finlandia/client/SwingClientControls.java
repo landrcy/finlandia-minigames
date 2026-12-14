@@ -245,9 +245,12 @@ public final class SwingClientControls {
         }
     }
 
-    /** Notifies server Swarm clones when the player swings a Mimic weapon/bow/block in Swing mode. */
+    /** Notifies server Swarm clones when the player swings a Mimic sword or block in Swing mode (Bows sync automatically on RMB Draw & Release!). */
     public static void onNonToolLeftClick(Minecraft mc) {
         if (!SwingClientState.isSwingEnabled() || mc.player == null || hasOpenScreen(mc)) return;
+        if (mc.player.getMainHandItem().getItem() instanceof net.minecraft.world.item.BowItem) {
+            return; // Swarm Bow fires in exact sync when you draw & release your own Bow!
+        }
         ClientPlayNetworking.send(new SwingActionPayload(SwingActionPayload.SWARM_MIMIC_ACTION, 1.0f));
     }
 

@@ -109,13 +109,15 @@ public final class SwingLimbWorldRenderer {
 
             boolean localFirstPerson = (player == mc.player && mc.options.getCameraType().isFirstPerson());
 
-            double shoulderOffset = (0.34 + morph.getBalloonTorso(pt) * 0.25) * scale;
-            Vec3 leftShoulder = new Vec3(playerPos.x, shoulderY, playerPos.z).subtract(bodyRight.scale(shoulderOffset));
-            Vec3 rightShoulder = new Vec3(playerPos.x, shoulderY, playerPos.z).add(bodyRight.scale(shoulderOffset));
+            double shoulderOffset = (0.25 + morph.getBalloonTorso(pt) * 0.22) * scale;
+            double socketY = playerPos.y + (1.33 * scale) + legLift;
+            Vec3 leftShoulder = new Vec3(playerPos.x, socketY, playerPos.z).subtract(bodyRight.scale(shoulderOffset));
+            Vec3 rightShoulder = new Vec3(playerPos.x, socketY, playerPos.z).add(bodyRight.scale(shoulderOffset));
             if (localFirstPerson) {
-                // Wide bottom-corner origins so elastic swing arms NEVER cover center crosshair!
-                leftShoulder = camPos.subtract(camRight.scale(0.50)).add(camUp.scale(-0.36)).add(look.scale(0.45));
-                rightShoulder = camPos.add(camRight.scale(0.50)).add(camUp.scale(-0.36)).add(look.scale(0.45));
+                // Anchor BEHIND & BELOW the camera plane (-look * 0.35) so stretched arms ALWAYS enter smoothly
+                // from the bottom-left / bottom-right screen edges and NEVER show a floating cut-off stump!
+                leftShoulder = camPos.subtract(camRight.scale(0.42)).add(camUp.scale(-0.46)).subtract(look.scale(0.35));
+                rightShoulder = camPos.add(camRight.scale(0.42)).add(camUp.scale(-0.46)).subtract(look.scale(0.35));
             }
 
             final Vec3 fLeftShoulder = leftShoulder;
@@ -124,6 +126,7 @@ public final class SwingLimbWorldRenderer {
             final Vec3 fCamUp = camUp;
             final double baseRadius = (0.11 + giantFists * 0.055) * scale;
             final double fistRadius = (0.165 + giantFists * 0.22) * scale;
+            final double socketEmbed = localFirstPerson ? 0.0 : (0.12 * scale);
 
             // --- PASS 1: Player Skin Geometry (Elastic Swing Arms, Stretch Punch, Giraffe Neck, Finger Gun, Rolling Ball) ---
             if (hasSkinLimbs || (hasBodyForm && (bodyForm == 2 || bodyForm == 4))) {
@@ -134,25 +137,25 @@ public final class SwingLimbWorldRenderer {
                             if (leftExt > 0.02f) {
                                 Vec3 tip = fLeftShoulder.lerp(morph.leftAnchor, leftExt);
                                 renderElasticLimb(pose, vc, camPos, fLeftShoulder, tip, baseRadius, fistRadius,
-                                        36f / 64f, 40f / 64f, 52f / 64f, 64f / 64f, morph.leftAnchored ? 0.35 : 0.05);
+                                        36f / 64f, 40f / 64f, 52f / 64f, 64f / 64f, morph.leftAnchored ? 0.32 : 0.05, socketEmbed);
                             }
                             if (rightExt > 0.02f) {
                                 Vec3 tip = fRightShoulder.lerp(morph.rightAnchor, rightExt);
                                 renderElasticLimb(pose, vc, camPos, fRightShoulder, tip, baseRadius, fistRadius,
-                                        44f / 64f, 48f / 64f, 20f / 64f, 32f / 64f, morph.rightAnchored ? 0.35 : 0.05);
+                                        44f / 64f, 48f / 64f, 20f / 64f, 32f / 64f, morph.rightAnchored ? 0.32 : 0.05, socketEmbed);
                             }
                             if (punchExt > 0.02f) {
                                 Vec3 start = morph.punchRightArm ? fRightShoulder : fLeftShoulder;
                                 Vec3 tip = start.lerp(morph.punchTarget, punchExt);
                                 renderElasticLimb(pose, vc, camPos, start, tip, baseRadius * 1.12, fistRadius * 1.42,
-                                        44f / 64f, 48f / 64f, 20f / 64f, 32f / 64f, 0.0);
+                                        44f / 64f, 48f / 64f, 20f / 64f, 32f / 64f, 0.0, socketEmbed);
                             }
                             if (neck > 0.03f && !localFirstPerson) {
-                                Vec3 neckBase = new Vec3(playerPos.x, playerPos.y + (1.42 * scale) + legLift, playerPos.z);
+                                Vec3 neckBase = new Vec3(playerPos.x, playerPos.y + (1.40 * scale) + legLift, playerPos.z);
                                 double neckHeight = SwingEngine.computeExtraEyeHeight(1.0f, neck, tiny);
                                 Vec3 neckTop = neckBase.add(0.0, neckHeight, 0.0);
                                 renderElasticLimb(pose, vc, camPos, neckBase, neckTop, 0.13 * scale, 0.0,
-                                        10f / 64f, 14f / 64f, 13f / 64f, 16f / 64f, 0.0);
+                                        10f / 64f, 14f / 64f, 13f / 64f, 16f / 64f, 0.0, 0.08 * scale);
                             }
                             if (hasBodyForm && bodyForm == 2) {
                                 renderFingerGun(pose, vc, camPos, localFirstPerson, fRightShoulder, look, fCamRight, fCamUp, fp, scale);
@@ -197,17 +200,16 @@ public final class SwingLimbWorldRenderer {
         double s = fp * scale;
 
         if (firstPerson) {
-            // NON-OBSTRUCTIVE 1st-PERSON VIEW: Sleek lower-right cannon barrel + bore evacuator + muzzle brake!
-            // Leaves center 88% of screen completely open — zero hollow tube blockage!
+            // NON-OBSTRUCTIVE 1st-PERSON VIEW: Anchored behind bottom-right camera plane so it NEVER cuts off!
             Vec3 aimPoint = camPos.add(look.scale(18.0));
-            Vec3 breech = camPos.add(camRight.scale(0.46)).add(camUp.scale(-0.40)).add(look.scale(0.80));
+            Vec3 breech = camPos.add(camRight.scale(0.46)).add(camUp.scale(-0.44)).subtract(look.scale(0.25));
             Vec3 dir = aimPoint.subtract(breech).normalize();
             Vec3 bRight = dir.cross(WORLD_UP);
             bRight = bRight.lengthSqr() > 1e-5 ? bRight.normalize() : camRight;
             Vec3 bUp = bRight.cross(dir).normalize();
 
-            Vec3 evacPos = breech.add(dir.scale(0.58 * fp));
-            Vec3 muzzlePos = breech.add(dir.scale(1.18 * fp));
+            Vec3 evacPos = breech.add(dir.scale(1.18 * fp));
+            Vec3 muzzlePos = breech.add(dir.scale(1.85 * fp));
 
             final Vec3 fBreech = breech;
             final Vec3 fEvac = evacPos;
@@ -336,9 +338,10 @@ public final class SwingLimbWorldRenderer {
         float u0 = 44f / 64f, u1 = 48f / 64f, v0 = 20f / 64f, v1 = 32f / 64f;
         float handV0 = 28f / 64f, handV1 = 32f / 64f;
 
-        // 1. Sleek Forearm connecting wrist back toward sleeve
-        emitOrientedBox(pose, vc, camPos, wrist.subtract(dir.scale(0.22 * hs)), rVec, uVec, dir,
-                0.062 * hs, 0.062 * hs, 0.22 * hs, 255, 255, 255, 255, u0, u1, v0, v1);
+        // 1. Sleek Forearm connecting wrist cleanly all the way back off-screen / into shoulder (NEVER cuts off!)
+        double armHalfLen = firstPerson ? 0.56 * hs : 0.34 * hs;
+        emitOrientedBox(pose, vc, camPos, wrist.subtract(dir.scale(armHalfLen)), rVec, uVec, dir,
+                0.062 * hs, 0.062 * hs, armHalfLen, 255, 255, 255, 255, u0, u1, v0, v1);
         // 2. Sculpted Palm Block
         Vec3 palm = wrist.add(dir.scale(0.08 * hs));
         emitOrientedBox(pose, vc, camPos, palm, rVec, uVec, dir,
@@ -846,8 +849,14 @@ public final class SwingLimbWorldRenderer {
                     0.34 * s, 0.34 * s, 0.11 * s, 250, 205, 38, 255, 0, 1, 0, 1);
         });
 
-        // Pass B: 4-Stage Tapered Steel Auger Cone + Twin Raised Helical Spiral Flutes!
+        // Pass B: 4-Stage Tapered Steel Auger Cone + Twin Raised Helical Spiral Flutes + Rear Mounting Shaft!
         ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), RenderTypes.entityCutout(TEX_IRON_BLOCK), (pose, vc) -> {
+            if (firstPerson) {
+                // Continuous rear drive shaft extending off bottom-right edge so drill NEVER floats cut-off!
+                Vec3 rearStart = base.subtract(dir.scale(1.15));
+                emitTaperedPrism(pose, vc, camPos, rearStart, base.add(dir.scale(0.05 * s)), rVec, uVec,
+                        0.15 * s, 0.22 * s, 145, 155, 165, 255, 0, 1, 0, 1);
+            }
             int stages = 4;
             for (int st = 0; st < stages; st++) {
                 double t0 = (double) st / stages;
@@ -891,7 +900,7 @@ public final class SwingLimbWorldRenderer {
     private static void renderElasticLimb(
             PoseStack.Pose pose, VertexConsumer vc, Vec3 camPos,
             Vec3 start, Vec3 end, double radius, double fistRadius,
-            float u0, float u1, float v0, float v1, double sagStrength
+            float u0, float u1, float v0, float v1, double sagStrength, double socketEmbed
     ) {
         Vec3 diff = end.subtract(start);
         double totalLen = diff.length();
@@ -903,15 +912,17 @@ public final class SwingLimbWorldRenderer {
         Vec3 sideA = forward.cross(upRef).normalize();
         Vec3 sideB = forward.cross(sideA).normalize();
 
-        double sag = Math.min(1.6, totalLen * 0.045) * sagStrength;
-        Vec3 prevPt = start;
+        // Embed shoulder root snugly inside the torso shoulder socket in 3rd-person so it NEVER detaches!
+        Vec3 anchoredStart = socketEmbed > 0.001 ? start.subtract(forward.scale(socketEmbed)) : start;
+        double sag = Math.min(1.5, totalLen * 0.042) * sagStrength;
+        Vec3 prevPt = anchoredStart;
         double prevR = radius;
 
         for (int i = 1; i <= segments; i++) {
             double t = (double) i / segments;
             double curveSag = Math.sin(t * Math.PI) * sag;
-            Vec3 nextPt = start.lerp(end, t).add(0.0, -curveSag, 0.0);
-            double nextR = radius * (1.0 - 0.25 * Math.sin(t * Math.PI));
+            Vec3 nextPt = anchoredStart.lerp(end, t).add(0.0, -curveSag, 0.0);
+            double nextR = radius * (1.0 - 0.22 * Math.sin(t * Math.PI));
 
             emitTaperedPrism(pose, vc, camPos, prevPt, nextPt, sideA, sideB, prevR, nextR, 255, 255, 255, 255, u0, u1, v0, v1);
             prevPt = nextPt;

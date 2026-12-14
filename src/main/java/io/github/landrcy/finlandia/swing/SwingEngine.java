@@ -265,7 +265,7 @@ public final class SwingEngine {
                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.YELLOW).withBold(true)));
         mimicBow.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("Hold to give all your Mini-Clones tiny Bows!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("LMB or Shoot to unleash a mini-arrow volley!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
+                Component.literal("Draw & Release RMB to fire a synced mini-arrow volley!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
         )));
         player.getInventory().setItem(6, mimicBow);
 

@@ -674,6 +674,62 @@ public final class SwingSwarmManager {
         }
     }
 
+    /**
+     * Fires a synchronized mini-arrow volley from all selected clones at the EXACT tick the player
+     * releases their own Bow — matching the player's draw charge velocity, crit state, and crosshair aim!
+     */
+    public void onOwnerBowRelease(ServerLevel level, ServerPlayer owner, float power) {
+        PlayerSwarm ps = swarms.get(owner.getUUID());
+        if (ps == null) return;
+        pruneDeadClones(ps);
+        if (ps.clones.isEmpty()) return;
+
+        List<MiniClone> controlled = getControlledClones(ps);
+        Vec3 aimPoint = raycastAimPoint(level, owner, 52.0);
+        float speed = Math.max(0.65f, power * 3.0f);
+        boolean crit = power >= 0.98f;
+        int fired = 0;
+
+        for (MiniClone mc : controlled) {
+            Mannequin ent = mc.entity;
+            if (ent == null || !ent.isAlive() || ent.isRemoved()) continue;
+            if (ent.isUsingItem()) {
+                ent.stopUsingItem();
+            }
+            Vec3 from = ent.position().add(0, 0.50, 0);
+            Vec3 toAim = aimPoint.subtract(from);
+            double dist = toAim.length();
+            Vec3 dir = dist > 1e-4 ? toAim.scale(1.0 / dist) : owner.getLookAngle().normalize();
+            Vec3 muzzle = from.add(dir.scale(0.32));
+
+            // Aim clone cleanly at the shot direction
+            float yaw = (float) (Math.atan2(-dir.x, dir.z) * (180.0 / Math.PI));
+            ent.setYRot(yaw);
+            ent.setYHeadRot(yaw);
+            ent.setYBodyRot(yaw);
+
+            Arrow arrow = new Arrow(EntityTypes.ARROW, level);
+            arrow.setOwner(owner);
+            arrow.addTag(TAG_SWARM_ARROW);
+            arrow.addTag(ownerTag(owner.getUUID()));
+            arrow.setPos(muzzle.x, muzzle.y, muzzle.z);
+            double arcLift = Math.min(0.14, dist * 0.0022);
+            arrow.shoot(dir.x, dir.y + arcLift, dir.z, speed, 1.4f);
+            arrow.setBaseDamage(1.0 + power * 1.4);
+            arrow.setCritArrow(crit);
+            arrow.pickup = Arrow.Pickup.CREATIVE_ONLY;
+            level.addFreshEntity(arrow);
+            ent.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+            fired++;
+        }
+
+        if (fired > 0) {
+            SoundHelper.play(owner, SoundEvents.ARROW_SHOOT, 0.7f, 1.55f);
+            SoundHelper.sendActionBar(owner, Component.literal("🏹 Synced Swarm Volley! (" + fired + " tiny arrows @ " + Math.round(power * 100f) + "% power)")
+                    .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+        }
+    }
+
     // --- Per-Tick Update ---
 
     public void tickAll(ServerLevel level, List<ServerPlayer> players) {
@@ -693,15 +749,39 @@ public final class SwingSwarmManager {
             pruneDeadClones(ps);
             if (ps.clones.isEmpty()) continue;
 
-            // 2. Tick every mini-clone (live held-item mimicry, movement, attack, selection ring!)
+            boolean ownerDrawingBow = owner.isUsingItem() && owner.getUseItem().getItem() instanceof BowItem;
+            Vec3 bowAimPoint = ownerDrawingBow ? raycastAimPoint(level, owner, 46.0) : null;
+
+            // 2. Tick every mini-clone (live held-item mimicry, synchronized bow draw, movement, attack, selection ring!)
             for (int i = 0; i < ps.clones.size(); i++) {
                 MiniClone mc = ps.clones.get(i);
                 Mannequin ent = mc.entity;
                 if (ent == null || !ent.isAlive() || ent.isRemoved()) continue;
 
-                // Mirror held item every 4 ticks
-                if ((tickCounter + i) % 4L == 0L) {
+                // Mirror held item immediately while drawing bow, or every 4 ticks otherwise
+                if (ownerDrawingBow || (tickCounter + i) % 4L == 0L) {
                     mirrorHeldItem(owner, ent);
+                }
+
+                boolean cloneSelected = (ps.selectedIndex < 0 || ps.selectedIndex == i);
+                if (ownerDrawingBow && cloneSelected && ent.getMainHandItem().getItem() instanceof BowItem) {
+                    if (!ent.isUsingItem()) {
+                        ent.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    }
+                    if (bowAimPoint != null) {
+                        Vec3 toAim = bowAimPoint.subtract(ent.position().add(0, 0.50, 0));
+                        if (toAim.lengthSqr() > 1e-4) {
+                            Vec3 dir = toAim.normalize();
+                            float yaw = (float) (Math.atan2(-dir.x, dir.z) * (180.0 / Math.PI));
+                            float pitch = (float) (-Math.asin(Mth.clamp(dir.y, -1.0, 1.0)) * (180.0 / Math.PI));
+                            ent.setYRot(yaw);
+                            ent.setYHeadRot(yaw);
+                            ent.setYBodyRot(yaw);
+                            ent.setXRot(pitch);
+                        }
+                    }
+                } else if (ent.isUsingItem()) {
+                    ent.stopUsingItem();
                 }
 
                 // Glowing cyan selection ring around individually selected clone!
@@ -864,20 +944,23 @@ public final class SwingSwarmManager {
         Vec3 to = desired.subtract(ent.position());
         double horizDist = Math.hypot(to.x, to.z);
         if (horizDist > 0.28) {
-            double speed = (mc.order == CloneOrder.ATTACK_TARGET || mc.order == CloneOrder.SCATTER_DECOY) ? 0.34 : 0.25;
-            if (horizDist > 5.0) speed = 0.42;
+            boolean drawingBow = ent.isUsingItem();
+            double speed = drawingBow ? 0.14 : ((mc.order == CloneOrder.ATTACK_TARGET || mc.order == CloneOrder.SCATTER_DECOY) ? 0.34 : 0.25);
+            if (!drawingBow && horizDist > 5.0) speed = 0.42;
             double nx = to.x / horizDist;
             double nz = to.z / horizDist;
             double vy = ent.getDeltaMovement().y;
-            if (ent.onGround() && (ent.horizontalCollision || to.y > 0.55 || (tickCounter + index * 7) % 24 == 0)) {
+            if (ent.onGround() && (ent.horizontalCollision || to.y > 0.55 || (!drawingBow && (tickCounter + index * 7) % 24 == 0))) {
                 vy = 0.38;
             }
             ent.setDeltaMovement(nx * speed, vy, nz * speed);
             ent.syncVelocity = true;
-            float yaw = (float) (Math.atan2(-nx, nz) * (180.0 / Math.PI));
-            ent.setYRot(yaw);
-            ent.setYHeadRot(yaw);
-            ent.setYBodyRot(yaw);
+            if (!drawingBow) {
+                float yaw = (float) (Math.atan2(-nx, nz) * (180.0 / Math.PI));
+                ent.setYRot(yaw);
+                ent.setYHeadRot(yaw);
+                ent.setYBodyRot(yaw);
+            }
         }
 
         // Melee mini-slash when attacking a live target (NEVER own owner or sibling clones!)
