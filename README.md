@@ -3,9 +3,10 @@
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.18` → **`5.10.19`**).
-- **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
-- **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+- **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul or core rewrite (`4.0.0` → `5.0.0`).
+- **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds).
+- **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix (`5.10.18` → **`5.10.19`**).
+- **Full Version Archive & Patch Notes (`v4.0.0` – `v5.10.19`, all 112 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
 
 ## What's New in `v5.10.19`
 - **1 Free Reroll Per Match in ROUNDS Card Draft** — Click **`🎲 REROLL ALL CARDS (1 LEFT) [R]`** (or press **`R`** / `/rounds reroll`) once per match to reroll all offered upgrade cards into a fresh set!
