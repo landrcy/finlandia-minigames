@@ -1,11 +1,19 @@
-# • finlandia • Minigames Mod (`v5.10.7`)
+# • finlandia • Minigames Mod (`v5.10.8`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.6` → **`5.10.7`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.7` → **`5.10.8`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.8`
+- **5 New ROUNDS Perks**:
+  - **Juggernaut Charge**: Sprint for 2s in a line to charge a fiery Ram — colliding with an enemy slams them for **3 ❤** (+3 ❤ per stack) + huge directional knockback! Stopping sprint or turning sharply cancels the charge.
+  - **Portal Gun**: Right-click to shoot linked **Blue & Orange Portals** onto arena surfaces (36m range, Shift+Right-click to clear). Players, knocked enemies, and projectiles warp seamlessly out the exit portal with preserved momentum!
+  - **Magnetizer**: Right-click to **YANK** all nearby enemies & projectiles toward you (8s cooldown, recharges on kill in FFA); **Shift+Right-click** reverses polarity to **REPEL** enemies and deflect incoming projectiles!
+  - **Mimic (Multiplayer FFA Only, 3+ Players)**: Killing a player **STEALS 1 of their perks** (1 per Mimic stack), immediately applying its stats & gear mid-fight and transferring the perk badge!
+  - **Mirror Match (✦ SUPER RARE ✦)**: Reflects **50%** of ALL damage you take (both melee & projectiles!) directly back at your attacker, balanced by **40% less outgoing damage**.
 
 ## What's New in `v5.10.7`
 - **ROUNDS — Grow Ray Buffed to `+10%` Per Hit**: Every melee or projectile hit now grows the target by **+10% base scale** per stack (up from +5%).

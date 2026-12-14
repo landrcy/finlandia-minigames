@@ -23,15 +23,15 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas53ActiveAnd25VaultedPerksWith10SuperRares() {
-        assertEquals(78, RoundsPerk.values().length);
+    void deckHas58ActiveAnd25VaultedPerksWith11SuperRares() {
+        assertEquals(83, RoundsPerk.values().length);
         List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(51, active2p.size(), "Exactly 51 active upgrades should be enabled in 2P duels (41 regular + 10 Super Rare)");
-        assertEquals(53, activeFfa.size(), "Exactly 53 active upgrades should be enabled in 3+P FFA (43 regular + 10 Super Rare)");
-        assertEquals(10, superRares.size(), "Exactly 10 Super Rare cursed upgrades should exist");
+        assertEquals(55, active2p.size(), "Exactly 55 active upgrades should be enabled in 2P duels (44 regular + 11 Super Rare)");
+        assertEquals(58, activeFfa.size(), "Exactly 58 active upgrades should be enabled in 3+P FFA (47 regular + 11 Super Rare)");
+        assertEquals(11, superRares.size(), "Exactly 11 Super Rare cursed upgrades should exist");
         assertEquals(25, vaulted.size(), "All 25 legacy upgrades should be vaulted");
         var giantStats = RoundsPerk.computeStats(java.util.Map.of(RoundsPerk.GIANT, 1), 100);
         assertEquals(2.0, giantStats.effectiveScale(), 0.001, "GIANT must give 2x scale");
@@ -40,6 +40,23 @@ class RoundsTest {
         assertEquals(2.0, giantStats.bowDamageMultiplier(), 0.001, "GIANT must give 2x bow damage");
         assertEquals(40.0, giantStats.effectiveMaxHealth(), 0.001, "GIANT must give 2x Max HP (40 HP = 20 hearts)");
         assertEquals(0.2, giantStats.attackSpeedMultiplier(), 0.001, "GIANT must give 5x attack cooldown (0.2x attack speed)");
+
+        // New v5.10.8 perks: Juggernaut Charge, Portal Gun, Magnetizer, Mimic (FFA-only), Mirror Match (Super Rare)
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.JUGGERNAUT_CHARGE, 1), 100).juggernautChargeStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.PORTAL_GUN, 1), 100).portalGunStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.MAGNETIZER, 1), 100).magnetizerStacks());
+        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.MIMIC, 1), 100).mimicStacks());
+        assertFalse(active2p.contains(RoundsPerk.MIMIC), "Mimic is multiplayer FFA-only (3+ players)");
+        assertTrue(activeFfa.contains(RoundsPerk.MIMIC), "Mimic must be active in 3+P FFA");
+        assertTrue(RoundsPerk.MIRROR_MATCH.isSuperRare(), "Mirror Match must be a Super Rare perk");
+        var mirror1 = RoundsPerk.computeStats(Map.of(RoundsPerk.MIRROR_MATCH, 1), 100);
+        assertEquals(0.50, mirror1.mirrorReflectFraction(), 1e-6, "Mirror Match 1x must reflect 50% damage");
+        assertEquals(0.60, mirror1.meleeDamageMultiplier(), 1e-6, "Mirror Match 1x must deal 40% less melee damage");
+        assertEquals(0.60, mirror1.bowDamageMultiplier(), 1e-6, "Mirror Match 1x must deal 40% less bow damage");
+        var mirror2 = RoundsPerk.computeStats(Map.of(RoundsPerk.MIRROR_MATCH, 2), 100);
+        assertEquals(0.75, mirror2.mirrorReflectFraction(), 1e-6, "Mirror Match 2x stacks reflection to 75%");
+        assertEquals(0.36, mirror2.meleeDamageMultiplier(), 1e-6, "Mirror Match 2x stacks outgoing penalty cleanly");
+
         assertFalse(active2p.contains(RoundsPerk.RAGE_QUIT), "Rage Quit is FFA-only (3+ players)");
         assertTrue(activeFfa.contains(RoundsPerk.RAGE_QUIT), "Rage Quit must be active in 3+P FFA");
         assertFalse(active2p.contains(RoundsPerk.VAMPIRE_KILLER), "Vampire is FFA-only (3+ players)");
@@ -54,7 +71,8 @@ class RoundsTest {
                 RoundsPerk.BERSERKERS_DEBT,
                 RoundsPerk.JUGGERNAUT_TURRET,
                 RoundsPerk.GRAVITY_FLIP,
-                RoundsPerk.ONE_PUNCH_MAN
+                RoundsPerk.ONE_PUNCH_MAN,
+                RoundsPerk.MIRROR_MATCH
         )));
 
         Set<String> ids = new HashSet<>();
@@ -254,6 +272,7 @@ class RoundsTest {
             assertFalse(hand.contains(RoundsPerk.DUPLICATE), "Duplicate must not be offered before owning a card");
             assertFalse(hand.contains(RoundsPerk.RAGE_QUIT), "Rage Quit must not be offered in 2P duels");
             assertFalse(hand.contains(RoundsPerk.VAMPIRE_KILLER), "Vampire must not be offered in 2P duels");
+            assertFalse(hand.contains(RoundsPerk.MIMIC), "Mimic must not be offered in 2P duels");
             for (RoundsPerk p : hand) {
                 totalSlots++;
                 if (p.isSuperRare()) srSeen++;

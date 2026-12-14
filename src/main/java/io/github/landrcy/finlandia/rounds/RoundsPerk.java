@@ -280,8 +280,32 @@ public enum RoundsPerk {
             List.of("2× Bigger size & +2 Block Reach", "2× Damage & 2× Max HP"),
             List.of("5× Attack Cooldown (very slow swings!)")
     ),
+    JUGGERNAUT_CHARGE(
+            "juggernaut_charge", "Juggernaut Charge", false, Items.GOAT_HORN,
+            "Unstoppable freight train slam",
+            List.of("Sprint 2s to charge a Ram: slam deals 3 ❤ + massive KB!", "Stacks add +3 ❤ slam damage & extra launch!"),
+            List.of("Stopping sprint or sharp turns cancel the charge")
+    ),
+    PORTAL_GUN(
+            "portal_gun", "Portal Gun", false, Items.ECHO_SHARD,
+            "Now you're fighting with portals",
+            List.of("Right-click shoots Blue & Orange linked portals (36m)", "Players, enemies & projectiles warp with momentum!"),
+            List.of("Shift+Right-click clears your portals")
+    ),
+    MAGNETIZER(
+            "magnetizer", "Magnetizer", false, Items.LODESTONE,
+            "Control the battlefield's magnetic field",
+            List.of("Right-click: YANK enemies & projectiles toward you (8s cd)", "Shift+Right-click: REPEL enemies & projectiles away!"),
+            List.of()
+    ),
+    MIMIC(
+            "mimic", "Mimic", false, Items.ZOMBIE_HEAD,
+            "Killers keep what they take (Multiplayer FFA)",
+            List.of("Killing a player STEALS 1 of their perks!", "Immediately activates stolen stats & gear mid-fight!"),
+            List.of("Multiplayer FFA only (3+ players)")
+    ),
 
-    // === SUPER RARE CURSED UPGRADES (10 High-Risk / High-Reward — ~12% roll chance per slot + Animated Card VFX!) ===
+    // === SUPER RARE CURSED UPGRADES (11 High-Risk / High-Reward — ~12% roll chance per slot + Animated Card VFX!) ===
     PEARLBOUND(
             "pearlbound", "Pearlbound", false, true, Items.ENDER_PEARL,
             "Rooted to the earth. Blink to survive.",
@@ -341,6 +365,12 @@ public enum RoundsPerk {
             "One punch to end it all. Don't miss.",
             List.of("Bare fist deals 100 True Dmg (1-SHOT KILL!)", "Kills RECHARGE your One Punch for FFA chains!"),
             List.of("NO weapons, -40% HP & miss = SKY LAUNCH!")
+    ),
+    MIRROR_MATCH(
+            "mirror_match", "Mirror Match", false, true, Items.TINTED_GLASS,
+            "Every blow they strike hurts them too",
+            List.of("Reflects 50% of ALL damage you take back at the attacker!", "Works on BOTH melee & projectiles!"),
+            List.of("You deal 40% LESS outgoing damage!")
     ),
 
     // === VAULTED UPGRADES (26 legacy upgrades — vaulted) ===
@@ -590,7 +620,12 @@ public enum RoundsPerk {
             boolean pyromancer,
             int gustKnockerDurability,
             int decoyClones,
-            int gravityWells
+            int gravityWells,
+            int juggernautChargeStacks,
+            int portalGunStacks,
+            int magnetizerStacks,
+            int mimicStacks,
+            double mirrorReflectFraction
     ) {
         /** Health downs stack cleanly, floored at 1 full heart (2.0 HP) minimum! Ant caps at 1 heart (2.0 HP); Glass Titan caps at 2 hearts (4.0 HP). */
         public double effectiveMaxHealth() {
@@ -690,7 +725,7 @@ public enum RoundsPerk {
     }
 
     public boolean isFfaOnly() {
-        return this == RAGE_QUIT || this == VAMPIRE_KILLER;
+        return this == RAGE_QUIT || this == VAMPIRE_KILLER || this == MIMIC;
     }
 
     public static List<RoundsPerk> getActivePerks() {
@@ -900,6 +935,11 @@ public enum RoundsPerk {
         int gustKnockerDur = 0;
         int decoyClones = 0;
         int gravityWells = 0;
+        int juggernautChargeStacks = 0;
+        int portalGunStacks = 0;
+        int magnetizerStacks = 0;
+        int mimicStacks = 0;
+        double mirrorReflect = 0.0;
 
         for (var entry : picked.entrySet()) {
             RoundsPerk perk = entry.getKey();
@@ -1000,6 +1040,10 @@ public enum RoundsPerk {
                         maxHp *= 2.0;
                         atkSpeed /= 5.0;
                     }
+                    case JUGGERNAUT_CHARGE -> juggernautChargeStacks += 1;
+                    case PORTAL_GUN -> portalGunStacks += 1;
+                    case MAGNETIZER -> magnetizerStacks += 1;
+                    case MIMIC -> mimicStacks += 1;
                     case PYROMANCER -> {
                         pyromancer = true;
                         fireballs += 2;
@@ -1066,6 +1110,11 @@ public enum RoundsPerk {
                     case ONE_PUNCH_MAN -> {
                         onePunchMan = true;
                         maxHp *= 0.60;
+                    }
+                    case MIRROR_MATCH -> {
+                        mirrorReflect = Math.min(0.85, 1.0 - (1.0 - mirrorReflect) * 0.50);
+                        meleeDmg *= 0.60;
+                        bowDmg *= 0.60;
                     }
                     case ARMOR_FORGE -> armorForge++;
                     case BLADE_SMITH -> swordUpgrades++;
@@ -1200,7 +1249,8 @@ public enum RoundsPerk {
                 flatReachBonus, glassTitanCap, antCap, noMovement, noJump, zeroFallDamage,
                 berserkersDebt, juggernautTurret, onePunchMan, skybound,
                 blindFury, timeBomb, pearlbound, weepingAngel, gravityFlip,
-                pyromancer, gustKnockerDur, decoyClones, gravityWells
+                pyromancer, gustKnockerDur, decoyClones, gravityWells,
+                juggernautChargeStacks, portalGunStacks, magnetizerStacks, mimicStacks, mirrorReflect
         );
     }
 

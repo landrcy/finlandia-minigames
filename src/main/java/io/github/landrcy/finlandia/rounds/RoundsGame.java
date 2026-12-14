@@ -23,6 +23,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Rotations;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -37,6 +38,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Unit;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
@@ -127,6 +129,8 @@ public final class RoundsGame implements FinlandiaGame {
     public static final String ITEM_GUST_KNOCKER = "rounds_gust_knocker";
     public static final String ITEM_DECOY_ORB = "rounds_decoy_orb";
     public static final String ITEM_GRAVITY_WELL = "rounds_gravity_well";
+    public static final String ITEM_PORTAL_GUN = "rounds_portal_gun";
+    public static final String ITEM_MAGNETIZER = "rounds_magnetizer";
     public static final int ARROW_REGEN_INTERVAL_TICKS = 10 * 20; // +2 arrows every 10s (when holding a Bow)
     public static final int ARROW_REGEN_AMOUNT = 2;
     public static final int RANDOMIZER_INTERVAL_TICKS = 5 * 20; // Rotate good + bad effect every 5s
@@ -252,6 +256,11 @@ public final class RoundsGame implements FinlandiaGame {
         public long onePunchHitTick = -100L;
         public double bonusGrowScale = 0.0;
         public boolean midairBonusActive = false;
+        public int juggernautSprintTicks = 0;
+        public float juggernautLastYaw = 0.0f;
+        public boolean juggernautReady = false;
+        public boolean nextPortalOrange = false;
+        public long magnetizerCooldownUntilTick = 0L;
 
         DuelistState(UUID uuid, String name, int side) {
             this.uuid = uuid;
@@ -291,6 +300,11 @@ public final class RoundsGame implements FinlandiaGame {
             this.onePunchHitTick = -100L;
             this.bonusGrowScale = 0.0;
             this.midairBonusActive = false;
+            this.juggernautSprintTicks = 0;
+            this.juggernautLastYaw = 0.0f;
+            this.juggernautReady = false;
+            this.nextPortalOrange = false;
+            this.magnetizerCooldownUntilTick = 0L;
         }
 
         public int totalPerkCount() {
@@ -442,11 +456,16 @@ public final class RoundsGame implements FinlandiaGame {
         }
     }
 
+    private record PortalNode(Vec3 center, Vec3 normal, BlockPos supportBlock, boolean isOrange) {}
+
     private final List<TrackedDemoTnt> activeDemoTnts = new ArrayList<>();
     private final List<TrackedDecoy> activeDecoys = new ArrayList<>();
     private final List<TrackedGravityWell> activeGravityWells = new ArrayList<>();
     private final List<PendingThor> pendingThor = new ArrayList<>();
     private final Map<BlockPos, Long> lavaFires = new LinkedHashMap<>();
+    private final Map<UUID, PortalNode> bluePortals = new HashMap<>();
+    private final Map<UUID, PortalNode> orangePortals = new HashMap<>();
+    private final Map<UUID, Long> entityPortalCooldownUntil = new HashMap<>();
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             UUID.randomUUID(),
@@ -1184,6 +1203,12 @@ public final class RoundsGame implements FinlandiaGame {
             if (ITEM_GRAVITY_WELL.equals(tagId)) {
                 return launchGravityWell(player, hand);
             }
+            if (ITEM_PORTAL_GUN.equals(tagId)) {
+                return usePortalGun(player, hand);
+            }
+            if (ITEM_MAGNETIZER.equals(tagId)) {
+                return activateMagnetizer(player, hand);
+            }
             if (BedWarsShopCatalog.ID_BOUNCY_BALL.equals(tagId)) {
                 return launchRoundsBouncyBall(player, hand);
             }
@@ -1222,6 +1247,12 @@ public final class RoundsGame implements FinlandiaGame {
             }
             if (ITEM_GRAVITY_WELL.equals(tagId)) {
                 return launchGravityWell(player, hand);
+            }
+            if (ITEM_PORTAL_GUN.equals(tagId)) {
+                return usePortalGun(player, hand);
+            }
+            if (ITEM_MAGNETIZER.equals(tagId)) {
+                return activateMagnetizer(player, hand);
             }
             if (BedWarsShopCatalog.ID_BOUNCY_BALL.equals(tagId)) {
                 return launchRoundsBouncyBall(player, hand);
@@ -1624,6 +1655,9 @@ public final class RoundsGame implements FinlandiaGame {
         }
         activeDecoys.clear();
         activeGravityWells.clear();
+        bluePortals.clear();
+        orangePortals.clear();
+        entityPortalCooldownUntil.clear();
         clearLavaFires(level);
         pendingThor.clear();
         if (level == null) {
@@ -2921,6 +2955,12 @@ public final class RoundsGame implements FinlandiaGame {
             vortex.setCount(Math.min(16, stats.gravityWells()));
             slot = giveNextSlot(player, slot, vortex);
         }
+        if (stats.portalGunStacks() > 0) {
+            slot = giveNextSlot(player, slot, createPortalGunItem());
+        }
+        if (stats.magnetizerStacks() > 0) {
+            slot = giveNextSlot(player, slot, createMagnetizerItem());
+        }
         if (stats.bouncyBalls() > 0) {
             slot = giveNextSlot(player, slot, BedWarsShopCatalog.createBouncyBall(Math.min(64, stats.bouncyBalls())));
         }
@@ -3494,6 +3534,32 @@ public final class RoundsGame implements FinlandiaGame {
                 }
             }
         }
+
+        // SUPER RARE — Mirror Match: reflects 50% (stackable) of ALL damage taken (melee & projectiles!) back at the attacker!
+        if (vicStats.mirrorReflectFraction() > 0.0 && !attacker.getUUID().equals(victim.getUUID()) && !applyingExtraDamage) {
+            float mirrorDmg = (float) (dealtDamage * vicStats.mirrorReflectFraction());
+            if (mirrorDmg >= 0.3f && attacker.isAlive()) {
+                Vec3 from = victim.getEyePosition().add(0, -0.35, 0);
+                Vec3 to = attacker.getEyePosition().add(0, -0.35, 0);
+                int steps = Math.max(4, Math.min(20, (int) (from.distanceTo(to) * 2.5)));
+                for (int i = 1; i <= steps; i++) {
+                    Vec3 p = from.lerp(to, i / (double) steps);
+                    level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0.04, 0.04, 0.04, 0.01);
+                }
+                level.sendParticles(ParticleTypes.ENCHANT, attacker.getX(), attacker.getY(0.5), attacker.getZ(), 14, 0.35, 0.45, 0.35, 0.15);
+                SoundHelper.play(attacker, SoundEvents.AMETHYST_BLOCK_HIT, 0.85f, 1.55f);
+                SoundHelper.play(victim, SoundEvents.AMETHYST_BLOCK_CHIME, 0.75f, 1.6f);
+                SoundHelper.sendActionBar(attacker,
+                        Component.literal("🪞 MIRROR MATCH reflected " + String.format(java.util.Locale.ROOT, "%.1f", mirrorDmg / 2.0f) + " ❤ back at you!")
+                                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                applyingExtraDamage = true;
+                try {
+                    applyTrueDamage(level, attacker, mirrorDmg, level.damageSources().thorns(victim));
+                } finally {
+                    applyingExtraDamage = false;
+                }
+            }
+        }
     }
 
     @Override
@@ -3579,7 +3645,7 @@ public final class RoundsGame implements FinlandiaGame {
         }
         loser.eliminatedThisPoint = true;
         if (killer != null) {
-            creditKill(killer);
+            creditKill(killer, loser);
         }
         spawnShatterVfxShards(level, victim, loser.side);
         if (victim != null) {
@@ -3707,7 +3773,7 @@ public final class RoundsGame implements FinlandiaGame {
         player.connection.send(new ClientboundSetExperiencePacket(progress, 0, sec));
     }
 
-    private void creditKill(ServerPlayer killer) {
+    private void creditKill(ServerPlayer killer, DuelistState loser) {
         if (state != State.FIGHTING || killer == null || !killer.isAlive()) return;
         DuelistState kd = getDuelist(killer.getUUID());
         if (kd == null || kd.eliminatedThisPoint) return;
@@ -3738,8 +3804,14 @@ public final class RoundsGame implements FinlandiaGame {
             SoundHelper.sendActionBar(killer,
                     Component.literal("👊 KILL! ONE PUNCH RECHARGED!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         }
-        // Multi-player FFA (3+ players) kill-chain recharges for single-use / low-durability perks!
+        // Multi-player FFA (3+ players) kill-chain recharges & Mimic perk stealing!
         if (duelists.size() >= 3) {
+            if (has(kd, RoundsPerk.MAGNETIZER)) {
+                kd.magnetizerCooldownUntilTick = 0L;
+            }
+            if (has(kd, RoundsPerk.MIMIC) && loser != null && !loser.uuid.equals(kd.uuid)) {
+                triggerMimicSteal(killer, kd, loser, level);
+            }
             if (has(kd, RoundsPerk.SNIPER_SHOT)) {
                 killer.getInventory().add(new ItemStack(Items.ARROW, 1));
                 SoundHelper.sendActionBar(killer,
@@ -4466,6 +4538,7 @@ public final class RoundsGame implements FinlandiaGame {
             case POINT_COUNTDOWN -> tickPointCountdown(server, level);
             case FIGHTING -> {
                 tickFighting(server, level);
+                tickPortals(server, level);
                 tickSpectatorsAndHealthHud(server, level);
             }
             case POINT_PAUSE -> {
@@ -4662,6 +4735,12 @@ public final class RoundsGame implements FinlandiaGame {
                 }
 
                 RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
+
+                // Juggernaut Charge: sprint 2s to charge a Ram; colliding slams enemies for 3 hearts + huge KB!
+                if (stats.juggernautChargeStacks() > 0) {
+                    tickJuggernautCharge(sp, d, stats, level, server);
+                    if (state != State.FIGHTING || d.eliminatedThisPoint) return;
+                }
 
                 // Ghost Veil expiry cleanup
                 if (d.ghostTicksRemaining > 0) {
@@ -5458,6 +5537,560 @@ public final class RoundsGame implements FinlandiaGame {
                 }
             }
         }
+    }
+
+    // =========================================================================
+    //  NEW PERKS: JUGGERNAUT CHARGE, PORTAL GUN, MAGNETIZER & MIMIC (FFA)
+    // =========================================================================
+
+    private static ItemStack createPortalGunItem() {
+        ItemStack gun = HubItems.tagged(
+                Items.ECHO_SHARD,
+                ITEM_PORTAL_GUN,
+                Component.literal("🌀 Portal Gun").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
+                List.of(
+                        Component.literal("Right-click: Shoot Blue / Orange Portal (36m)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                        Component.literal("Shift + Right-click: Clear your portals").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_GRAY))
+                )
+        );
+        gun.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        return gun;
+    }
+
+    private static ItemStack createMagnetizerItem() {
+        ItemStack mag = HubItems.tagged(
+                Items.LODESTONE,
+                ITEM_MAGNETIZER,
+                Component.literal("🧲 Magnetizer").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)),
+                List.of(
+                        Component.literal("Right-click: YANK enemies & projectiles toward you!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA)),
+                        Component.literal("Shift + Right-click: REPEL enemies & projectiles away!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GOLD))
+                )
+        );
+        mag.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        return mag;
+    }
+
+    private void tickJuggernautCharge(ServerPlayer sp, DuelistState d, RoundsPerk.ComputedStats stats, ServerLevel level, MinecraftServer server) {
+        float curYaw = sp.getYRot();
+        double yawDiff = Math.abs(Mth.wrapDegrees(curYaw - d.juggernautLastYaw));
+        d.juggernautLastYaw = curYaw;
+
+        boolean validSprint = sp.isSprinting() && !sp.isShiftKeyDown() && yawDiff <= 38.0;
+        if (!validSprint) {
+            if (d.juggernautReady) {
+                SoundHelper.sendActionBar(sp, Component.literal("⚡ Juggernaut Charge cancelled!").withStyle(ChatFormatting.GRAY));
+            }
+            d.juggernautSprintTicks = 0;
+            d.juggernautReady = false;
+            return;
+        }
+
+        d.juggernautSprintTicks++;
+        if (!d.juggernautReady) {
+            if (d.juggernautSprintTicks >= 40) {
+                d.juggernautReady = true;
+                level.sendParticles(ParticleTypes.FLAME, sp.getX(), sp.getY(0.5), sp.getZ(), 18, 0.4, 0.45, 0.4, 0.08);
+                level.sendParticles(ParticleTypes.CLOUD, sp.getX(), sp.getY() + 0.2, sp.getZ(), 12, 0.35, 0.1, 0.35, 0.06);
+                SoundHelper.play(sp, SoundEvents.RAVAGER_ROAR, 0.65f, 1.35f);
+                SoundHelper.sendActionBar(sp, Component.literal("🐂 JUGGERNAUT RAM READY! Slam into an enemy!")
+                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            } else if (d.juggernautSprintTicks % 5 == 0) {
+                int pct = Math.min(99, (d.juggernautSprintTicks * 100) / 40);
+                level.sendParticles(ParticleTypes.CLOUD, sp.getX(), sp.getY() + 0.15, sp.getZ(), 3, 0.2, 0.05, 0.2, 0.02);
+                SoundHelper.sendActionBar(sp, Component.literal("⚡ Charging Ram... " + pct + "%").withStyle(ChatFormatting.YELLOW));
+            }
+            return;
+        }
+
+        // Ready & charging! Fiery trail + slam check on nearby living enemies
+        if (tickCount % 2L == 0L) {
+            level.sendParticles(ParticleTypes.FLAME, sp.getX(), sp.getY(0.45), sp.getZ(), 4, 0.3, 0.35, 0.3, 0.03);
+            level.sendParticles(ParticleTypes.CRIT, sp.getX(), sp.getY(0.5), sp.getZ(), 2, 0.25, 0.25, 0.25, 0.02);
+        }
+
+        int stacks = Math.max(1, stats.juggernautChargeStacks());
+        for (DuelistState other : activeDuelists()) {
+            if (other == d || other.eliminatedThisPoint || other.phoenixRebirthing) continue;
+            ServerPlayer target = server.getPlayerList().getPlayer(other.uuid);
+            if (target == null || !target.isAlive() || target.isSpectator()) continue;
+            double dx = target.getX() - sp.getX();
+            double dz = target.getZ() - sp.getZ();
+            double dy = Math.abs(target.getY() - sp.getY());
+            if (dx * dx + dz * dz <= 2.15 * 2.15 && dy <= 2.25) {
+                d.juggernautReady = false;
+                d.juggernautSprintTicks = 0;
+
+                Vec3 look = sp.getLookAngle();
+                double hLen = Math.hypot(look.x, look.z);
+                double nx = hLen > 1e-4 ? look.x / hLen : (Math.hypot(dx, dz) > 1e-4 ? dx / Math.hypot(dx, dz) : 1.0);
+                double nz = hLen > 1e-4 ? look.z / hLen : (Math.hypot(dx, dz) > 1e-4 ? dz / Math.hypot(dx, dz) : 0.0);
+                double kbScale = (1.75 + 0.35 * (stacks - 1)) * getIncomingKnockbackMultiplier(target.getUUID());
+                float ramDmg = 6.0f * stacks; // 3 hearts per stack!
+
+                level.sendParticles(ParticleTypes.EXPLOSION, target.getX(), target.getY(0.5), target.getZ(), 2, 0.2, 0.2, 0.2, 0.0);
+                level.sendParticles(ParticleTypes.FLAME, target.getX(), target.getY(0.5), target.getZ(), 22, 0.45, 0.45, 0.45, 0.16);
+                level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY(0.5), target.getZ(), 16, 0.4, 0.4, 0.4, 0.2);
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.85f, 0.85f);
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.RAVAGER_ATTACK, SoundSource.PLAYERS, 1.0f, 1.0f);
+
+                target.hurtServer(level, level.damageSources().playerAttack(sp), ramDmg);
+                if (state == State.FIGHTING && !other.eliminatedThisPoint && target.isAlive() && !target.isSpectator()) {
+                    target.setDeltaMovement(nx * kbScale, 0.68, nz * kbScale);
+                    target.syncVelocity = true;
+                    if (target.connection != null) {
+                        target.connection.send(new ClientboundSetEntityMotionPacket(target));
+                    }
+                }
+                SoundHelper.sendActionBar(sp,
+                        Component.literal("🐂 JUGGERNAUT SLAM! (-" + (3 * stacks) + " ❤)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                SoundHelper.sendActionBar(target,
+                        Component.literal("💥 RAMMED by " + d.name + "!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                break;
+            }
+        }
+    }
+
+    private InteractionResult usePortalGun(ServerPlayer player, InteractionHand hand) {
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || state != State.FIGHTING) return InteractionResult.PASS;
+        ServerLevel level = player.level();
+        int stacks = Math.max(1, stacksOf(d, RoundsPerk.PORTAL_GUN));
+
+        if (player.isShiftKeyDown()) {
+            bluePortals.remove(player.getUUID());
+            orangePortals.remove(player.getUUID());
+            d.nextPortalOrange = false;
+            SoundHelper.play(player, SoundEvents.BEACON_DEACTIVATE, 0.7f, 1.4f);
+            SoundHelper.sendActionBar(player, Component.literal("🌀 Portals cleared!").withStyle(ChatFormatting.GRAY));
+            return InteractionResult.SUCCESS;
+        }
+
+        double range = 36.0 + 12.0 * (stacks - 1);
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 end = eye.add(look.scale(range));
+        BlockHitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (hit.getType() != HitResult.Type.BLOCK) {
+            SoundHelper.play(player, SoundEvents.DISPENSER_FAIL, 0.5f, 1.5f);
+            SoundHelper.sendActionBar(player, Component.literal("🌀 Aim at a solid arena surface!").withStyle(ChatFormatting.GRAY));
+            return InteractionResult.SUCCESS;
+        }
+        if (builtArena != null && hit.getBlockPos().getY() >= builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 2) {
+            SoundHelper.sendActionBar(player, Component.literal("🌀 Cannot place portals on the lobby ceiling!").withStyle(ChatFormatting.RED));
+            return InteractionResult.SUCCESS;
+        }
+
+        boolean isOrange = d.nextPortalOrange;
+        d.nextPortalOrange = !d.nextPortalOrange;
+        Direction face = hit.getDirection();
+        Vec3 normal = new Vec3(face.getStepX(), face.getStepY(), face.getStepZ());
+        Vec3 center = hit.getLocation().add(normal.scale(0.55));
+        PortalNode node = new PortalNode(center, normal, hit.getBlockPos().immutable(), isOrange);
+        if (isOrange) {
+            orangePortals.put(player.getUUID(), node);
+        } else {
+            bluePortals.put(player.getUUID(), node);
+        }
+
+        // Laser beam from gun to placed portal
+        int beamSteps = Math.max(6, Math.min(28, (int) (eye.distanceTo(center) * 1.5)));
+        var beamParticle = isOrange ? ParticleTypes.FLAME : ParticleTypes.SOUL_FIRE_FLAME;
+        for (int i = 1; i <= beamSteps; i++) {
+            Vec3 p = eye.lerp(center, i / (double) beamSteps);
+            level.sendParticles(beamParticle, p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0.0);
+        }
+        renderPortalRing(level, node);
+        level.playSound(null, center.x, center.y, center.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, isOrange ? 1.45f : 1.1f);
+
+        boolean linked = bluePortals.containsKey(player.getUUID()) && orangePortals.containsKey(player.getUUID());
+        if (isOrange) {
+            SoundHelper.sendActionBar(player,
+                    Component.literal(linked ? "🟠 Orange Portal LINKED! Walk or shoot through!" : "🟠 Orange Portal placed!")
+                            .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        } else {
+            SoundHelper.sendActionBar(player,
+                    Component.literal(linked ? "🔵 Blue Portal LINKED! Walk or shoot through!" : "🔵 Blue Portal placed! Right-click again for 🟠 Orange!")
+                            .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    private void tickPortals(MinecraftServer server, ServerLevel level) {
+        if (bluePortals.isEmpty() && orangePortals.isEmpty()) return;
+
+        Set<UUID> owners = new HashSet<>(bluePortals.keySet());
+        owners.addAll(orangePortals.keySet());
+
+        boolean renderNow = (tickCount % 3L == 0L);
+        for (UUID ownerId : owners) {
+            DuelistState ownerState = getDuelist(ownerId);
+            if (ownerState == null || ownerState.eliminatedThisPoint) {
+                bluePortals.remove(ownerId);
+                orangePortals.remove(ownerId);
+                continue;
+            }
+            PortalNode blue = bluePortals.get(ownerId);
+            PortalNode orange = orangePortals.get(ownerId);
+            if (renderNow) {
+                if (blue != null) renderPortalRing(level, blue);
+                if (orange != null) renderPortalRing(level, orange);
+            }
+            if (blue == null || orange == null) continue;
+
+            int stacks = Math.max(1, stacksOf(ownerState, RoundsPerk.PORTAL_GUN));
+            double exitBoost = 1.0 + 0.25 * (stacks - 1);
+
+            // 1. Warp living fighters (self AND enemies knocked into either portal!)
+            for (DuelistState f : activeDuelists()) {
+                if (f.eliminatedThisPoint || f.phoenixRebirthing) continue;
+                ServerPlayer sp = server.getPlayerList().getPlayer(f.uuid);
+                if (sp == null || !sp.isAlive() || sp.isSpectator()) continue;
+                if (entityPortalCooldownUntil.getOrDefault(sp.getUUID(), 0L) > tickCount) continue;
+
+                Vec3 bodyMid = sp.position().add(0, sp.getBbHeight() * 0.45, 0);
+                if (bodyMid.distanceToSqr(blue.center) <= 1.45 * 1.45) {
+                    warpPlayerThroughPortal(sp, level, blue, orange, exitBoost);
+                } else if (bodyMid.distanceToSqr(orange.center) <= 1.45 * 1.45) {
+                    warpPlayerThroughPortal(sp, level, orange, blue, exitBoost);
+                }
+            }
+
+            // 2. Warp projectiles (arrows, snowballs, fireballs, wind charges, pearls, potions!)
+            warpProjectilesForPortal(level, blue, orange, exitBoost);
+            warpProjectilesForPortal(level, orange, blue, exitBoost);
+        }
+    }
+
+    private void warpPlayerThroughPortal(ServerPlayer sp, ServerLevel level, PortalNode entry, PortalNode exit, double boost) {
+        entityPortalCooldownUntil.put(sp.getUUID(), tickCount + 18L);
+        Vec3 curVel = sp.getDeltaMovement();
+        double speed = Math.min(2.4, Math.max(0.75, curVel.length()) * boost);
+
+        double footOffsetY = (Math.abs(exit.normal.y) < 0.5) ? -0.65 : (exit.normal.y < 0 ? -sp.getBbHeight() - 0.15 : 0.05);
+        Vec3 dest = exit.center.add(exit.normal.scale(0.95)).add(0, footOffsetY, 0);
+        if (builtArena != null) {
+            dest = new Vec3(
+                    Math.max(builtArena.minX() + 0.5, Math.min(builtArena.maxX() - 0.5, dest.x)),
+                    Math.max(builtArena.voidDeathY() + 3.0, Math.min(builtArena.origin().getY() + RoundsArenaBuilder.LOBBY_OFFSET_Y - 3.0, dest.y)),
+                    Math.max(builtArena.minZ() + 0.5, Math.min(builtArena.maxZ() - 0.5, dest.z))
+            );
+        }
+
+        float newYaw = sp.getYRot();
+        if (Math.hypot(exit.normal.x, exit.normal.z) > 0.5) {
+            newYaw = (float) (Math.toDegrees(Math.atan2(-exit.normal.x, exit.normal.z)));
+        }
+
+        Vec3 outVel = exit.normal.scale(speed);
+        if (Math.abs(exit.normal.y) < 0.5) {
+            outVel = outVel.add(0, 0.22, 0);
+        }
+
+        level.sendParticles(ParticleTypes.PORTAL, entry.center.x, entry.center.y, entry.center.z, 18, 0.35, 0.45, 0.35, 0.2);
+        teleport(sp, level, dest, newYaw, sp.getXRot());
+        sp.fallDistance = 0.0;
+        sp.setDeltaMovement(outVel);
+        sp.syncVelocity = true;
+        if (sp.connection != null) {
+            sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+        }
+        level.sendParticles(ParticleTypes.PORTAL, dest.x, dest.y + 0.8, dest.z, 22, 0.35, 0.45, 0.35, 0.25);
+        level.playSound(null, entry.center.x, entry.center.y, entry.center.z, SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 0.75f, 1.35f);
+        level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 0.85f, 1.15f);
+    }
+
+    private void warpProjectilesForPortal(ServerLevel level, PortalNode entry, PortalNode exit, double boost) {
+        AABB box = new AABB(entry.center.x - 1.5, entry.center.y - 1.5, entry.center.z - 1.5,
+                entry.center.x + 1.5, entry.center.y + 1.5, entry.center.z + 1.5);
+        for (Projectile proj : level.getEntitiesOfClass(Projectile.class, box, Entity::isAlive)) {
+            if (entityPortalCooldownUntil.getOrDefault(proj.getUUID(), 0L) > tickCount) continue;
+            entityPortalCooldownUntil.put(proj.getUUID(), tickCount + 12L);
+            double speed = Math.min(3.5, Math.max(1.15, proj.getDeltaMovement().length()) * boost);
+            Vec3 dest = exit.center.add(exit.normal.scale(1.05));
+            Vec3 outVel = exit.normal.scale(speed);
+            proj.setPos(dest.x, dest.y, dest.z);
+            proj.setDeltaMovement(outVel);
+            proj.syncVelocity = true;
+            level.sendParticles(ParticleTypes.PORTAL, dest.x, dest.y, dest.z, 10, 0.2, 0.2, 0.2, 0.15);
+            level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.55f, 1.65f);
+        }
+    }
+
+    private static void renderPortalRing(ServerLevel level, PortalNode node) {
+        Vec3 n = node.normal;
+        Vec3 up = Math.abs(n.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
+        Vec3 u = n.cross(up).normalize();
+        Vec3 v = n.cross(u).normalize();
+        DustParticleOptions dust = new DustParticleOptions(node.isOrange ? 0xFF7A00 : 0x00BFFF, 1.35f);
+        double rx = 0.62;
+        double ry = Math.abs(n.y) < 0.5 ? 0.95 : 0.62;
+        for (int i = 0; i < 10; i++) {
+            double ang = (Math.PI * 2.0 * i) / 10.0;
+            Vec3 pt = node.center.add(u.scale(Math.cos(ang) * rx)).add(v.scale(Math.sin(ang) * ry));
+            level.sendParticles(dust, pt.x, pt.y, pt.z, 1, 0.02, 0.02, 0.02, 0.0);
+        }
+        level.sendParticles(node.isOrange ? ParticleTypes.FLAME : ParticleTypes.SOUL_FIRE_FLAME,
+                node.center.x, node.center.y, node.center.z, 2, 0.2, 0.25, 0.2, 0.01);
+    }
+
+    private InteractionResult activateMagnetizer(ServerPlayer player, InteractionHand hand) {
+        DuelistState d = getDuelist(player.getUUID());
+        if (d == null || d.eliminatedThisPoint || state != State.FIGHTING) return InteractionResult.PASS;
+        if (tickCount < d.magnetizerCooldownUntilTick) {
+            int remSec = (int) Math.ceil((d.magnetizerCooldownUntilTick - tickCount) / 20.0);
+            SoundHelper.play(player, SoundEvents.DISPENSER_FAIL, 0.55f, 1.4f);
+            SoundHelper.sendActionBar(player,
+                    Component.literal("🧲 Magnetizer recharging... (" + remSec + "s)").withStyle(ChatFormatting.GRAY));
+            return InteractionResult.SUCCESS;
+        }
+
+        ServerLevel level = player.level();
+        MinecraftServer server = level.getServer();
+        int stacks = Math.max(1, stacksOf(d, RoundsPerk.MAGNETIZER));
+        int cdTicks = Math.max(70, 160 - 30 * (stacks - 1)); // 8s -> 6.5s -> 5s -> 3.5s
+        d.magnetizerCooldownUntilTick = tickCount + cdTicks;
+
+        boolean repel = player.isShiftKeyDown();
+        double radius = 14.0 + 4.0 * (stacks - 1);
+        Vec3 origin = player.position().add(0, 1.0, 0);
+
+        // Expanding magnetic pulse ring VFX
+        DustParticleOptions ringDust = new DustParticleOptions(repel ? 0xFF5533 : 0x38BDF8, 1.5f);
+        for (int i = 0; i < 24; i++) {
+            double ang = (Math.PI * 2.0 * i) / 24.0;
+            double r = repel ? 2.6 : 4.2;
+            level.sendParticles(ringDust, origin.x + Math.cos(ang) * r, origin.y, origin.z + Math.sin(ang) * r, 1, 0.04, 0.04, 0.04, 0.0);
+        }
+        level.playSound(null, origin.x, origin.y, origin.z,
+                repel ? SoundEvents.BREEZE_WIND_CHARGE_BURST.value() : SoundEvents.BEACON_ACTIVATE,
+                SoundSource.PLAYERS, 1.0f, repel ? 0.85f : 1.55f);
+
+        int pulledPlayers = 0;
+        if (server != null) {
+            for (DuelistState other : activeDuelists()) {
+                if (other == d || other.eliminatedThisPoint || other.phoenixRebirthing) continue;
+                ServerPlayer target = server.getPlayerList().getPlayer(other.uuid);
+                if (target == null || !target.isAlive() || target.isSpectator()) continue;
+                Vec3 tPos = target.position().add(0, 1.0, 0);
+                double dist = tPos.distanceTo(origin);
+                if (dist > radius || dist < 0.05) continue;
+
+                Vec3 dir = repel ? tPos.subtract(origin).normalize() : origin.subtract(tPos).normalize();
+                double strength = (repel ? (1.65 + 0.30 * (stacks - 1)) : (1.35 + 0.25 * (stacks - 1)))
+                        * getIncomingKnockbackMultiplier(target.getUUID());
+                double vy = repel ? 0.52 : 0.42;
+                target.setDeltaMovement(dir.x * strength, Math.max(vy, dir.y * strength + 0.25), dir.z * strength);
+                target.syncVelocity = true;
+                if (target.connection != null) {
+                    target.connection.send(new ClientboundSetEntityMotionPacket(target));
+                }
+                for (int s = 1; s <= 10; s++) {
+                    Vec3 p = tPos.lerp(origin, s / 10.0);
+                    level.sendParticles(repel ? ParticleTypes.FLAME : ParticleTypes.SOUL_FIRE_FLAME, p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0.0);
+                }
+                SoundHelper.sendActionBar(target,
+                        Component.literal(repel ? "🧲 BLASTED AWAY by " + d.name + "'s Magnetizer!" : "🧲 YANKED by " + d.name + "'s Magnetizer!")
+                                .withStyle(repel ? ChatFormatting.GOLD : ChatFormatting.AQUA, ChatFormatting.BOLD));
+                pulledPlayers++;
+            }
+        }
+
+        // Also pull or deflect every nearby projectile!
+        AABB projBox = new AABB(origin.x - radius, origin.y - radius, origin.z - radius,
+                origin.x + radius, origin.y + radius, origin.z + radius);
+        int affectedProj = 0;
+        for (Projectile proj : level.getEntitiesOfClass(Projectile.class, projBox, Entity::isAlive)) {
+            Vec3 pPos = proj.position();
+            if (pPos.distanceTo(origin) > radius) continue;
+            Vec3 dir = repel ? pPos.subtract(origin).normalize() : origin.subtract(pPos).normalize();
+            double speed = Math.max(1.45, proj.getDeltaMovement().length() * 1.25);
+            if (repel) {
+                proj.setOwner(player);
+            }
+            proj.setDeltaMovement(dir.scale(speed));
+            proj.syncVelocity = true;
+            level.sendParticles(ParticleTypes.CRIT, pPos.x, pPos.y, pPos.z, 4, 0.1, 0.1, 0.1, 0.05);
+            affectedProj++;
+        }
+
+        String cdTxt = String.format(java.util.Locale.US, "%.2g", cdTicks / 20.0);
+        SoundHelper.sendActionBar(player,
+                Component.literal((repel ? "🧲 MAGNETIC REPEL! (" : "🧲 MAGNETIC PULL! (")
+                        + pulledPlayers + " enemies, " + affectedProj + " proj • " + cdTxt + "s cd)")
+                        .withStyle(repel ? ChatFormatting.GOLD : ChatFormatting.AQUA, ChatFormatting.BOLD));
+        return InteractionResult.SUCCESS;
+    }
+
+    private void triggerMimicSteal(ServerPlayer killer, DuelistState kd, DuelistState loser, ServerLevel level) {
+        int mimicStacks = Math.max(1, stacksOf(kd, RoundsPerk.MIMIC));
+        List<RoundsPerk> stealable = new ArrayList<>();
+        for (var entry : loser.pickedPerks.entrySet()) {
+            RoundsPerk p = entry.getKey();
+            int c = entry.getValue() != null ? entry.getValue() : 0;
+            if (c > 0 && p != RoundsPerk.MIMIC && !p.isInstantCard()) {
+                for (int i = 0; i < c; i++) {
+                    stealable.add(p);
+                }
+            }
+        }
+        if (stealable.isEmpty()) {
+            SoundHelper.sendActionBar(killer,
+                    Component.literal("🎭 MIMIC — " + loser.name + " had no perks to steal!").withStyle(ChatFormatting.GRAY));
+            return;
+        }
+
+        Collections.shuffle(stealable, rng);
+        int steals = Math.min(mimicStacks, stealable.size());
+        List<String> stolenNames = new ArrayList<>(steals);
+        for (int i = 0; i < steals; i++) {
+            RoundsPerk stolen = stealable.get(i);
+            if (!loser.removePerk(stolen)) continue;
+            kd.recordPerk(stolen);
+            stolenNames.add(stolen.getDisplayName());
+            grantMimicPerkGearMidFight(killer, kd, stolen, level);
+        }
+        if (stolenNames.isEmpty()) return;
+
+        refreshMimicAttributesMidFight(killer, kd, level);
+        level.sendParticles(ParticleTypes.WITCH, killer.getX(), killer.getY(0.5), killer.getZ(), 28, 0.45, 0.65, 0.45, 0.12);
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, killer.getX(), killer.getY(0.6), killer.getZ(), 20, 0.35, 0.5, 0.35, 0.25);
+        SoundHelper.play(killer, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1.0f, 1.15f);
+        SoundHelper.play(killer, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 1.4f);
+
+        String joined = String.join(", ", stolenNames);
+        SoundHelper.sendActionBar(killer,
+                Component.literal("🎭 MIMIC STOLE [" + joined + "] from " + loser.name + "!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+        MinecraftServer server = level.getServer();
+        if (server != null) {
+            broadcast(server, Component.literal("🎭 ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
+                    .append(Component.literal(kd.name).withStyle(fighterColor(kd.side), ChatFormatting.BOLD))
+                    .append(Component.literal(" MIMIC-STOLE ").withStyle(ChatFormatting.LIGHT_PURPLE))
+                    .append(Component.literal("[" + joined + "]").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                    .append(Component.literal(" from ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal(loser.name).withStyle(fighterColor(loser.side), ChatFormatting.BOLD))
+                    .append(Component.literal("!").withStyle(ChatFormatting.LIGHT_PURPLE)));
+            syncRoundsScoreHud(server);
+        }
+    }
+
+    private void refreshMimicAttributesMidFight(ServerPlayer player, DuelistState d, ServerLevel level) {
+        RoundsPerk.ComputedStats stats = RoundsPerk.computeStats(d.pickedPerks, settings.getPerkStrengthPercent());
+        double prevMax = Math.max(1.0, player.getMaxHealth());
+        double newMax = stats.effectiveMaxHealth();
+        double hpGain = Math.max(0.0, newMax - prevMax);
+        setAttr(player, Attributes.MAX_HEALTH, newMax);
+        player.setHealth((float) Math.min(newMax, player.getHealth() + hpGain));
+
+        double playerBaseAtkSpeed = Math.max(0.16, Math.min(16.0, 4.0 * stats.attackSpeedMultiplier()));
+        setAttr(player, Attributes.ATTACK_SPEED, playerBaseAtkSpeed);
+        double baseMoveSpeed = stats.noMovement()
+                ? 0.0
+                : Math.max(0.04, Math.min(0.32, 0.10000000149011612 * stats.moveSpeedMultiplier()));
+        setAttr(player, Attributes.MOVEMENT_SPEED, baseMoveSpeed);
+        setAttr(player, Attributes.ENTITY_INTERACTION_RANGE, stats.effectiveReach());
+        setAttr(player, Attributes.SCALE, Math.min(4.0, stats.effectiveScale() + d.bonusGrowScale));
+        setAttr(player, Attributes.GRAVITY, stats.effectiveGravity());
+        double baseJumpStrength = stats.noJump()
+                ? 0.0
+                : Math.max(0.25, Math.min(0.95, 0.41999998688697815 * stats.jumpMultiplier()));
+        setAttr(player, Attributes.JUMP_STRENGTH, baseJumpStrength);
+        setAttr(player, Attributes.SAFE_FALL_DISTANCE, Math.max(3.0, 3.0 * stats.safeFallMultiplier()));
+        setAttr(player, Attributes.KNOCKBACK_RESISTANCE, stats.knockbackResistance());
+        setAttr(player, Attributes.ARMOR_TOUGHNESS, stats.armorToughnessBonus());
+        syncPlayerAttributesAndDimensions(player, level.getServer());
+        applyPermanentEffects(player, stats);
+    }
+
+    private void grantMimicPerkGearMidFight(ServerPlayer player, DuelistState d, RoundsPerk stolen, ServerLevel level) {
+        switch (stolen) {
+            case PERKS_PACK -> {
+                player.getInventory().add(new ItemStack(Items.GOLDEN_APPLE, 1));
+                player.getInventory().add(new ItemStack(Items.WIND_CHARGE, 8));
+            }
+            case OLD_FAITHFUL -> player.getInventory().add(createOldFaithfulCrossbow(level, Math.max(1, stacksOf(d, RoundsPerk.OLD_FAITHFUL))));
+            case BEDWARS -> {
+                player.getInventory().add(new ItemStack(Items.FIRE_CHARGE, 1));
+                player.getInventory().add(new ItemStack(Items.WOOL.white(), 32));
+            }
+            case DASH -> {
+                ItemStack spear = new ItemStack(Items.NETHERITE_SPEAR, 1);
+                spear.set(DataComponents.MAX_DAMAGE, 3);
+                spear.set(DataComponents.DAMAGE, 0);
+                enchant(level, spear, Enchantments.LUNGE, 3);
+                player.getInventory().add(spear);
+            }
+            case SHARP_SHOOTER -> {
+                player.getInventory().add(makeUnbreakable(Items.BOW, 1));
+                player.getInventory().add(new ItemStack(Items.ARROW, 2));
+            }
+            case PROTECTOR -> {
+                ItemStack sh = new ItemStack(Items.SHIELD, 1);
+                sh.set(DataComponents.MAX_DAMAGE, 3);
+                sh.set(DataComponents.DAMAGE, 0);
+                player.getInventory().add(sh);
+            }
+            case THE_MACE -> {
+                ItemStack mace = new ItemStack(Items.MACE, 1);
+                mace.set(DataComponents.MAX_DAMAGE, 2);
+                mace.set(DataComponents.DAMAGE, 0);
+                enchant(level, mace, Enchantments.WIND_BURST, 1);
+                player.getInventory().add(mace);
+                player.getInventory().add(new ItemStack(Items.WIND_CHARGE, 1));
+            }
+            case SPIDER -> player.getInventory().add(new ItemStack(Items.COBWEB, 8));
+            case BIRDY -> {
+                player.setItemSlot(EquipmentSlot.CHEST, makeUnbreakable(Items.ELYTRA, 1));
+                ItemStack fw = new ItemStack(Items.FIREWORK_ROCKET, 5);
+                fw.set(DataComponents.FIREWORKS, new Fireworks(1, List.of()));
+                player.getInventory().add(fw);
+            }
+            case DEMOLITIONIST -> player.getInventory().add(new ItemStack(Items.TNT, 4));
+            case WITCHS_BREW -> {
+                player.getInventory().add(PotionContents.createItemStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+                player.getInventory().add(PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HARMING));
+                player.getInventory().add(createWitchSlownessSplash());
+            }
+            case BLINK -> player.getInventory().add(new ItemStack(Items.ENDER_PEARL, 2));
+            case SWAPPER -> {
+                ItemStack orb = HubItems.tagged(Items.SNOWBALL, ITEM_SWAPPER_ORB,
+                        Component.literal("Swapper Orb").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.LIGHT_PURPLE).withBold(true)),
+                        List.of(Component.literal("Throw at your enemy to swap positions!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))));
+                orb.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                player.getInventory().add(orb);
+            }
+            case DECOY_CLONE -> {
+                ItemStack orb = HubItems.tagged(Items.AMETHYST_SHARD, ITEM_DECOY_ORB,
+                        Component.literal("Mirror Orb").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)),
+                        List.of(Component.literal("Right-click: Invis + sprinting clone (EXPLODES if enemy hits it!)").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))));
+                orb.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                player.getInventory().add(orb);
+            }
+            case GRAVITY_WELL -> {
+                ItemStack vortex = HubItems.tagged(Items.DRAGON_BREATH, ITEM_GRAVITY_WELL,
+                        Component.literal("Gravity Well").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_PURPLE).withBold(true)),
+                        List.of(Component.literal("Throw to open a Black Hole sucking enemies inward!").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY))));
+                vortex.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                vortex.setCount(2);
+                player.getInventory().add(vortex);
+            }
+            case BOUNCY -> player.getInventory().add(BedWarsShopCatalog.createBouncyBall(16));
+            case PYROMANCER -> player.getInventory().add(new ItemStack(Items.FIRE_CHARGE, 2));
+            case PORTAL_GUN -> player.getInventory().add(createPortalGunItem());
+            case MAGNETIZER -> player.getInventory().add(createMagnetizerItem());
+            case PHOENIX -> d.phoenixRevivesRemaining += 1;
+            case PEARLBOUND -> player.getInventory().add(createPearlboundPearl());
+            case SKYBOUND -> {
+                player.setItemSlot(EquipmentSlot.CHEST, makeUnbreakable(Items.ELYTRA, 1));
+                player.getInventory().add(new ItemStack(Items.WIND_CHARGE, 4));
+            }
+            case JUGGERNAUT_TURRET -> {
+                player.getInventory().add(createMachineBow(level));
+                player.getInventory().add(new ItemStack(Items.ARROW, 1));
+            }
+            default -> {}
+        }
+        player.containerMenu.broadcastChanges();
     }
 
     private static String truncate(String s, int max) {
