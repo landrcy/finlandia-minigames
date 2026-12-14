@@ -30,6 +30,17 @@ public final class GunGameArenaBuilder {
 
     public static final int ORIGIN_Y = 80;
     public static final int RADIUS = 37;
+    public static final int LOBBY_Y = 148;
+    public static final Vec3 LOBBY_SPAWN = new Vec3(0.5, LOBBY_Y + 1.0, 0.5);
+
+    public static void buildWaitingLobby(ServerLevel level) {
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.build(
+                level, 0, LOBBY_Y, 0, Blocks.STAINED_GLASS.yellow());
+    }
+
+    public static void clearWaitingLobby(ServerLevel level) {
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.clear(level, 0, LOBBY_Y, 0);
+    }
 
     public record SpawnPoint(int index, String label, int localX, int localY, int localZ) {
         public Vec3 worldPos() {

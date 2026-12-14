@@ -907,43 +907,12 @@ public final class SkyWarsArenaBuilder {
     }
 
     public static void buildWaitingLobby(ServerLevel level) {
-        int r = LOBBY_HALF_SIZE;
-        BlockState floorGlass = Blocks.STAINED_GLASS.lightBlue().defaultBlockState();
-        BlockState trim = Blocks.SMOOTH_QUARTZ.defaultBlockState();
-        BlockState lantern = Blocks.SEA_LANTERN.defaultBlockState();
-        BlockState wallGlass = Blocks.STAINED_GLASS_PANE.white().defaultBlockState();
-        BlockState air = Blocks.AIR.defaultBlockState();
-
-        for (int x = -r; x <= r; x++) {
-            for (int z = -r; z <= r; z++) {
-                boolean border = Math.abs(x) == r || Math.abs(z) == r;
-                boolean corner = Math.abs(x) == r && Math.abs(z) == r;
-                BlockState floor = corner ? lantern : (border ? trim : floorGlass);
-                level.setBlock(new BlockPos(x, LOBBY_Y, z), floor, Block.UPDATE_CLIENTS);
-
-                for (int dy = 1; dy <= 4; dy++) {
-                    BlockPos bp = new BlockPos(x, LOBBY_Y + dy, z);
-                    if (border && dy <= 3) {
-                        level.setBlock(bp, corner ? trim : wallGlass, Block.UPDATE_CLIENTS);
-                    } else {
-                        level.setBlock(bp, air, Block.UPDATE_CLIENTS);
-                    }
-                }
-            }
-        }
-        level.setBlock(new BlockPos(0, LOBBY_Y, 0), Blocks.GOLD_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.build(
+                level, 0, LOBBY_Y, 0, Blocks.STAINED_GLASS.lightBlue());
     }
 
     public static void clearWaitingLobby(ServerLevel level) {
-        int r = LOBBY_HALF_SIZE;
-        BlockState air = Blocks.AIR.defaultBlockState();
-        for (int x = -r; x <= r; x++) {
-            for (int z = -r; z <= r; z++) {
-                for (int dy = 0; dy <= 4; dy++) {
-                    level.setBlock(new BlockPos(x, LOBBY_Y + dy, z), air, Block.UPDATE_CLIENTS);
-                }
-            }
-        }
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.clear(level, 0, LOBBY_Y, 0);
     }
 
     public static void resetArena(ServerLevel level) {
@@ -962,7 +931,7 @@ public final class SkyWarsArenaBuilder {
         SkyWarsMapSize effective = size == null ? SkyWarsMapSize.DEFAULT : size;
         int wipeExtent = Math.min(ARENA_HORIZONTAL_LIMIT + 4, Math.max(lastBuiltHorizontalExtent, effective.getArenaHalfSpan()) + 8);
         AABB box = new AABB(-wipeExtent - 4, VOID_Y - 10, -wipeExtent - 4,
-                wipeExtent + 4, LOBBY_Y + 12, wipeExtent + 4);
+                wipeExtent + 4, LOBBY_Y + io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.HEIGHT + 4, wipeExtent + 4);
         for (Entity e : level.getEntities((Entity) null, box, ent -> !(ent instanceof Player))) {
             e.discard();
         }

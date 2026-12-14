@@ -843,7 +843,7 @@ public final class KitEvolutionGame implements FinlandiaGame {
                         }
                         if (Math.abs(sp.getX()) > 52.0 || Math.abs(sp.getZ()) > 52.0
                                 || sp.getY() < KitEvolutionArenaBuilder.VOID_DEATH_Y + 6.0
-                                || sp.getY() > KitEvolutionArenaBuilder.LOBBY_Y + 24.0) {
+                                || sp.getY() > KitEvolutionArenaBuilder.LOBBY_Y + io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.HEIGHT + 6.0) {
                             teleport(sp, level, new Vec3(0.5, KitEvolutionArenaBuilder.BASE_Y + 14.0, 0.5), sp.getYRot(), 30.0f);
                         }
                     }

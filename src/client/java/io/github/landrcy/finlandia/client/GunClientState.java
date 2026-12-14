@@ -39,6 +39,10 @@ public final class GunClientState {
     private static final Map<Integer, AnimState> STATES = new HashMap<>();
     private static boolean localAdsHeld = false;
     private static int localDrawTicks = 0;
+    private static boolean localRailCharging = false;
+    private static int localRailChargeTicks = 0;
+    private static int prevLocalRailChargeTicks = 0;
+    private static int localRailMaxTicks = 22;
 
     private GunClientState() {}
 
@@ -46,6 +50,9 @@ public final class GunClientState {
         STATES.clear();
         localAdsHeld = false;
         localDrawTicks = 0;
+        localRailCharging = false;
+        localRailChargeTicks = 0;
+        prevLocalRailChargeTicks = 0;
     }
 
     public static boolean isLocalAdsHeld() {
@@ -54,6 +61,39 @@ public final class GunClientState {
 
     public static float getLocalDrawCharge() {
         return Mth.clamp(localDrawTicks / 11.0f, 0.0f, 1.0f);
+    }
+
+    public static boolean isLocalRailCharging() {
+        return localRailCharging;
+    }
+
+    public static void startLocalRailCharge(int maxTicks) {
+        localRailCharging = true;
+        localRailMaxTicks = Math.max(1, maxTicks);
+        localRailChargeTicks = 0;
+        prevLocalRailChargeTicks = 0;
+    }
+
+    public static int advanceLocalRailCharge() {
+        prevLocalRailChargeTicks = localRailChargeTicks;
+        if (localRailCharging) {
+            localRailChargeTicks = Math.min(localRailMaxTicks, localRailChargeTicks + 1);
+        }
+        return localRailChargeTicks;
+    }
+
+    public static float getLocalRailCharge(float partialTick) {
+        if (!localRailCharging && localRailChargeTicks <= 0 && prevLocalRailChargeTicks <= 0) {
+            return 0.0f;
+        }
+        float t = Mth.lerp(partialTick, (float) prevLocalRailChargeTicks, (float) localRailChargeTicks);
+        return Mth.clamp(t / (float) Math.max(1, localRailMaxTicks), 0.0f, 1.0f);
+    }
+
+    public static void resetLocalRailCharge() {
+        localRailCharging = false;
+        localRailChargeTicks = 0;
+        prevLocalRailChargeTicks = 0;
     }
 
     public static void setLocalAdsInput(boolean held, boolean isDrawChargedWeapon) {

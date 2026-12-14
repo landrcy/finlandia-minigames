@@ -59,7 +59,7 @@ public final class KitEvolutionArenaBuilder {
     public static AABB getArenaEntityBounds() {
         return new AABB(
                 -CLEAR_HALF - 16, VOID_DEATH_Y - 24, -CLEAR_HALF - 16,
-                CLEAR_HALF + 16, LOBBY_Y + 24, CLEAR_HALF + 16
+                CLEAR_HALF + 16, LOBBY_Y + io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.HEIGHT + 6, CLEAR_HALF + 16
         );
     }
 
@@ -144,30 +144,8 @@ public final class KitEvolutionArenaBuilder {
     }
 
     private static void buildLobbyDeck(ServerLevel level) {
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        BlockState glass = Blocks.STAINED_GLASS.lightGray().defaultBlockState();
-        BlockState trim = Blocks.SMOOTH_STONE.defaultBlockState();
-        BlockState lantern = Blocks.SEA_LANTERN.defaultBlockState();
-        BlockState rail = Blocks.STAINED_GLASS_PANE.white().defaultBlockState();
-        BlockState air = Blocks.AIR.defaultBlockState();
-
-        for (int x = -LOBBY_HALF; x <= LOBBY_HALF; x++) {
-            for (int z = -LOBBY_HALF; z <= LOBBY_HALF; z++) {
-                boolean edge = Math.abs(x) == LOBBY_HALF || Math.abs(z) == LOBBY_HALF;
-                boolean corner = Math.abs(x) == LOBBY_HALF && Math.abs(z) == LOBBY_HALF;
-
-                pos.set(x, LOBBY_Y, z);
-                setIfDiff(level, pos, corner ? lantern : (edge ? trim : glass));
-
-                pos.set(x, LOBBY_Y + 1, z);
-                setIfDiff(level, pos, edge ? rail : air);
-
-                for (int y = LOBBY_Y + 2; y <= LOBBY_Y + 4; y++) {
-                    pos.set(x, y, z);
-                    setIfDiff(level, pos, air);
-                }
-            }
-        }
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.build(
+                level, 0, LOBBY_Y, 0, Blocks.STAINED_GLASS.orange());
     }
 
     public static void clearArenaEntities(ServerLevel level) {

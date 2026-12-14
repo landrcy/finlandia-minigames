@@ -187,6 +187,16 @@ public abstract class FinlandiaGunItem extends Item {
         return holdStyle == HoldStyle.COMPOUND_BOW;
     }
 
+    /** True for charge-up energy weapons (hold Left-Click to charge damage & laser size, release to fire!). */
+    public boolean isChargeFire() {
+        return holdStyle == HoldStyle.RAILGUN;
+    }
+
+    /** Number of ticks holding Left-Click to reach 100% Railgun Overcharge (22 ticks = 1.1s). */
+    public int getMaxChargeTicks() {
+        return 22;
+    }
+
     /** FOV zoom multiplier when fully Aiming Down Sights (lower = stronger zoom). */
     public float getAdsFovMultiplier() {
         return switch (holdStyle) {
@@ -369,10 +379,36 @@ public abstract class FinlandiaGunItem extends Item {
         double sy = (rng.nextDouble() - 0.5) * 2.0 * spread;
         Vec3 shotDir = look.add(right.scale(sx)).add(up.scale(sy)).normalize();
 
-        // Compound Bow scales speed & damage smoothly with Right-Click ADS draw charge (0.45 -> 1.0)!
-        float effectiveCharge = isDrawCharged() ? Math.max(0.45f, Math.min(1.0f, adsActive ? Math.max(0.55f, charge) : 0.60f)) : 1.0f;
-        float shotBodyDmg = bodyDamage * effectiveCharge;
-        float shotHeadDmg = headshotDamage * effectiveCharge;
+        // Compound Bow scales speed & damage with Right-Click draw; Railgun scales damage & laser beam size with Left-Click charge!
+        float effectiveCharge;
+        float shotBodyDmg;
+        float shotHeadDmg;
+        float bulletCharge = 0.0f;
+        if (isDrawCharged()) {
+            effectiveCharge = Math.max(0.45f, Math.min(1.0f, adsActive ? Math.max(0.55f, charge) : 0.60f));
+            shotBodyDmg = bodyDamage * effectiveCharge;
+            shotHeadDmg = headshotDamage * effectiveCharge;
+        } else if (isChargeFire()) {
+            bulletCharge = Math.max(0.0f, Math.min(1.0f, charge));
+            effectiveCharge = 1.0f + bulletCharge * 0.35f; // Faster hypervelocity bolt at full charge!
+            float dmgScale = 0.72f + bulletCharge * 1.00f; // 10..24 body, 17..41 headshot!
+            shotBodyDmg = bodyDamage * dmgScale;
+            shotHeadDmg = headshotDamage * dmgScale;
+            if (bulletCharge >= 0.35f) {
+                int extraRings = Math.round(2 + bulletCharge * 6.0f);
+                serverLevel.sendParticles(FinlandiaParticles.RAILGUN_PLASMA,
+                        muzzlePos.x, muzzlePos.y, muzzlePos.z, extraRings,
+                        0.08 + bulletCharge * 0.14, 0.08 + bulletCharge * 0.14, 0.08 + bulletCharge * 0.14,
+                        0.06 + bulletCharge * 0.08);
+                serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        net.minecraft.sounds.SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS,
+                        0.38f + bulletCharge * 0.58f, 1.15f + bulletCharge * 0.45f);
+            }
+        } else {
+            effectiveCharge = 1.0f;
+            shotBodyDmg = bodyDamage;
+            shotHeadDmg = headshotDamage;
+        }
 
         FinlandiaBulletEntity.launch(
                 serverLevel,
@@ -383,13 +419,16 @@ public abstract class FinlandiaGunItem extends Item {
                 shotBodyDmg,
                 shotHeadDmg,
                 shortLabel,
-                effectiveCharge
+                effectiveCharge,
+                bulletCharge
         );
 
         ChatFormatting ammoColor = newAmmo == 0 ? ChatFormatting.RED
                 : (newAmmo <= Math.max(1, maxAmmo / 4) ? ChatFormatting.GOLD : ChatFormatting.WHITE);
         String suffix = newAmmo == 0 ? "  [EMPTY - Press R to Reload]"
-                : (adsActive ? "  [ADS]" : "");
+                : (isChargeFire() && bulletCharge >= 0.90f ? "  ⚡ OVERCHARGED!"
+                : (isChargeFire() && bulletCharge >= 0.35f ? "  ⚡ " + Math.round(bulletCharge * 100.0f) + "% CHARGE"
+                : (adsActive ? "  [ADS]" : "")));
         Component bar = Component.literal(shortLabel + "  [ " + newAmmo + " / " + maxAmmo + " ]" + suffix)
                 .withStyle(ammoColor);
         sendActionBar(player, bar);

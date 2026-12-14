@@ -1002,26 +1002,8 @@ public final class AdvancementHuntersGame implements FinlandiaGame {
     private void ensureLobbyBuilt(ServerLevel voidLevel) {
         if (lobbyBuilt || voidLevel == null) return;
         BlockPos c = FinlandiaWorlds.ADV_LOBBY_CENTER;
-        for (int dx = -8; dx <= 8; dx++) {
-            for (int dz = -8; dz <= 8; dz++) {
-                double d = Math.hypot(dx, dz);
-                if (d > 8.2) continue;
-                Block b = d >= 7.2 ? Blocks.EMERALD_BLOCK
-                        : (d <= 2.4 ? Blocks.GOLD_BLOCK : (((dx + dz) & 1) == 0 ? Blocks.SMOOTH_QUARTZ : Blocks.CALCITE));
-                voidLevel.setBlock(c.offset(dx, 0, dz), b.defaultBlockState(), Block.UPDATE_CLIENTS);
-                for (int y = 1; y <= 6; y++) {
-                    voidLevel.setBlock(c.offset(dx, y, dz), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                }
-                if (d >= 7.2) {
-                    voidLevel.setBlock(c.offset(dx, 1, dz), Blocks.STAINED_GLASS_PANE.lime().defaultBlockState(), Block.UPDATE_CLIENTS);
-                }
-            }
-        }
-        voidLevel.setBlock(c.offset(0, 1, -5), Blocks.ENCHANTING_TABLE.defaultBlockState(), Block.UPDATE_CLIENTS);
-        voidLevel.setBlock(c.offset(-2, 1, -5), Blocks.BOOKSHELF.defaultBlockState(), Block.UPDATE_CLIENTS);
-        voidLevel.setBlock(c.offset(2, 1, -5), Blocks.BOOKSHELF.defaultBlockState(), Block.UPDATE_CLIENTS);
-        voidLevel.setBlock(c.offset(-2, 2, -5), Blocks.LANTERN.defaultBlockState(), Block.UPDATE_CLIENTS);
-        voidLevel.setBlock(c.offset(2, 2, -5), Blocks.LANTERN.defaultBlockState(), Block.UPDATE_CLIENTS);
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.build(
+                voidLevel, c.getX(), c.getY(), c.getZ(), Blocks.STAINED_GLASS.lime());
         lobbyBuilt = true;
     }
 

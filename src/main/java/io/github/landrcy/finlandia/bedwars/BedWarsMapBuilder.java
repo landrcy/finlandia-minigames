@@ -465,47 +465,14 @@ public final class BedWarsMapBuilder {
 
     public static void buildWaitingLobby(ServerLevel level, BlockPos center, BedWarsMapSize size) {
         int baseY = center.getY() + size.getLobbyOffsetY();
-        int radius = size.getLobbyRadius();
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
-                boolean border = Math.abs(dx) == radius || Math.abs(dz) == radius;
-                BlockPos floorPos = new BlockPos(center.getX() + dx, baseY, center.getZ() + dz);
-                level.setBlock(
-                        floorPos,
-                        (border ? Blocks.SMOOTH_STONE : Blocks.STAINED_GLASS.white()).defaultBlockState(),
-                        Block.UPDATE_CLIENTS
-                );
-                if (border) {
-                    for (int dy = 1; dy <= 3; dy++) {
-                        level.setBlock(
-                                floorPos.above(dy),
-                                (dy == 1 ? Blocks.STONE_BRICKS : Blocks.STAINED_GLASS.lightGray()).defaultBlockState(),
-                                Block.UPDATE_CLIENTS
-                        );
-                    }
-                } else {
-                    for (int dy = 1; dy <= 4; dy++) {
-                        level.setBlock(floorPos.above(dy), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    }
-                }
-            }
-        }
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.build(
+                level, center.getX(), baseY, center.getZ(), Blocks.STAINED_GLASS.red());
     }
 
     public static void clearWaitingLobby(ServerLevel level, BlockPos center, BedWarsMapSize size) {
         int baseY = center.getY() + size.getLobbyOffsetY();
-        int radius = size.getLobbyRadius();
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
-                for (int dy = 0; dy <= 4; dy++) {
-                    level.setBlock(
-                            new BlockPos(center.getX() + dx, baseY + dy, center.getZ() + dz),
-                            Blocks.AIR.defaultBlockState(),
-                            Block.UPDATE_CLIENTS
-                    );
-                }
-            }
-        }
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.clear(
+                level, center.getX(), baseY, center.getZ());
     }
 
     /**

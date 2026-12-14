@@ -1,11 +1,25 @@
-# • finlandia • Minigames Mod (`v5.10.12`)
+# • finlandia • Minigames Mod (`v5.10.13`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.11` → **`5.10.12`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.12` → **`5.10.13`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.13` — Railgun Charge-Up Laser & Big Floating Glass Sky Parkour Lobbies!
+- **Electromagnetic Railgun Charge-Up (More Damage + Bigger Laser!)**:
+  - **Hold Left-Click** (works seamlessly from hipfire AND while aiming through the Cyan Holographic Scope!) to charge the Gauss coils (`0% → 100%` over `1.1s`) with rising pitch hum, first-person coil vibration, and a live **Charge Meter** (`⚡ 0%..100%` → pulsing **`⚡ OVERCHARGED 100%`**); **Release Left-Click** to unleash!
+  - **Scaled Damage & EMP**: Scales from quick snap-shot (`10` body / `17` headshot) up to **`24` body / `41` headshot (instant 1-tap!)** at 100% Overcharge, plus wider EMP Chain-Lightning (`3.8 → 6.6` blocks), higher chain damage (`4 → 8.5`), and up to `8` pierces!
+  - **Massively Scaled 3D Laser & VFX**: Beam thickness scales **`1.0× → 3.1×`**, streak length scales **`4.2 → 9.8` blocks**, gains a blazing white-hot inner plasma core + additive cyan-violet overcharge aura, denser expanding `finlandia:railgun_plasma` shockwave rings, and a thunderous layered Sonic Boom blast!
+- **Big Floating Glass Sky Parkour Pre-Game Lobbies (`SkyParkourLobbyBuilder`)** across **ALL 9 Ready-Up Minigames** (*Bed Wars, SkyWars, Pillars of Fortune, TNT Fall, ROUNDS, Gun Game, Kit Evolution FFA, Manhunt, and Advancement Hunters*):
+  - **33×33 Floating Glass Sky Platform** (`±16` blocks) with per-game colored accent glass ring, Smooth Quartz border, Sea Lantern lights, central Spawn Medallion, and Emerald Start Pad.
+  - **48-Block Tall Invisible Barrier Border (`Blocks.BARRIER`)** around the entire `±16` perimeter + sky ceiling so nobody can fall out while keeping the sky view wide open!
+  - **44-Jump Progressive Skyward Parkour Course** climbing **40 blocks up into the sky** across 4 color-coded tiers:
+    1. **Easy (`dy = 1..10`)**: Wide `2×2` Lime/Emerald pads → Checkpoint 1
+    2. **Medium (`dy = 11..20`)**: `1×1` Cyan/Light-Blue blocks & diagonals → Checkpoint 2
+    3. **Hard (`dy = 21..30`)**: Orange/Gold + narrow Lightning Rod posts + **Blue Ice 4-Block Sprint Runway** → Checkpoint 3
+    4. **Extreme (`dy = 31..40`)**: Magenta/Amethyst + **1-Block Amethyst Neo Wall-Wrap** + narrow End Rod posts + **4-Block Flat Sky Sprint Jump** → **`5×5` Golden, Diamond & Beacon Sky Summit Crown**!
 
 ## What's New in `v5.10.12` — Custom Animated Gun Particles & Glowing Yellow VFX Bullets!
 - **Glowing Video-Game Yellow VFX Bullets (`FinlandiaBulletRenderer`)**:

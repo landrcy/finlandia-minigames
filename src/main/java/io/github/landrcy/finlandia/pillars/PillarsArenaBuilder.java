@@ -177,58 +177,12 @@ public final class PillarsArenaBuilder {
     }
 
     public static void buildWaitingLobby(ServerLevel level) {
-        BlockState quartz = Blocks.SMOOTH_QUARTZ.defaultBlockState();
-        BlockState purpleGlass = Blocks.STAINED_GLASS.purple().defaultBlockState();
-        BlockState lightGlass = Blocks.TINTED_GLASS.defaultBlockState();
-        BlockState clearGlass = Blocks.GLASS.defaultBlockState();
-        BlockState seaLantern = Blocks.SEA_LANTERN.defaultBlockState();
-        BlockState rail = Blocks.STAINED_GLASS_PANE.magenta().defaultBlockState();
-        BlockState air = Blocks.AIR.defaultBlockState();
-
-        for (int dx = -LOBBY_HALF_SIZE; dx <= LOBBY_HALF_SIZE; dx++) {
-            for (int dz = -LOBBY_HALF_SIZE; dz <= LOBBY_HALF_SIZE; dz++) {
-                boolean border = Math.abs(dx) == LOBBY_HALF_SIZE || Math.abs(dz) == LOBBY_HALF_SIZE;
-                boolean innerRing = Math.abs(dx) == LOBBY_HALF_SIZE - 1 || Math.abs(dz) == LOBBY_HALF_SIZE - 1;
-                boolean corner = Math.abs(dx) == LOBBY_HALF_SIZE && Math.abs(dz) == LOBBY_HALF_SIZE;
-
-                BlockState floor;
-                if (corner) {
-                    floor = seaLantern;
-                } else if (border) {
-                    floor = quartz;
-                } else if (innerRing) {
-                    floor = ((dx + dz) & 1) == 0 ? purpleGlass : lightGlass;
-                } else {
-                    floor = clearGlass;
-                }
-                level.setBlock(new BlockPos(dx, LOBBY_Y, dz), floor, Block.UPDATE_CLIENTS);
-
-                for (int dy = 1; dy <= 4; dy++) {
-                    BlockPos pos = new BlockPos(dx, LOBBY_Y + dy, dz);
-                    if (corner && dy <= 3) {
-                        level.setBlock(pos, dy == 3 ? seaLantern : quartz, Block.UPDATE_CLIENTS);
-                    } else if (border && dy == 1) {
-                        level.setBlock(pos, rail, Block.UPDATE_CLIENTS);
-                    } else {
-                        level.setBlock(pos, air, Block.UPDATE_CLIENTS);
-                    }
-                }
-            }
-        }
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.build(
+                level, 0, LOBBY_Y, 0, Blocks.STAINED_GLASS.purple());
     }
 
     public static void clearWaitingLobby(ServerLevel level) {
-        BlockState air = Blocks.AIR.defaultBlockState();
-        for (int dx = -LOBBY_HALF_SIZE - 1; dx <= LOBBY_HALF_SIZE + 1; dx++) {
-            for (int dz = -LOBBY_HALF_SIZE - 1; dz <= LOBBY_HALF_SIZE + 1; dz++) {
-                for (int dy = 0; dy <= 4; dy++) {
-                    BlockPos pos = new BlockPos(dx, LOBBY_Y + dy, dz);
-                    if (!level.getBlockState(pos).isAir()) {
-                        level.setBlock(pos, air, Block.UPDATE_CLIENTS);
-                    }
-                }
-            }
-        }
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.clear(level, 0, LOBBY_Y, 0);
     }
 
     /**
@@ -294,7 +248,8 @@ public final class PillarsArenaBuilder {
         }
 
         // 3. Discard all non-player entities (mobs from spawn eggs, dropped items, arrows, TNT, boats, etc.)
-        AABB sweepBox = new AABB(-r - 12, VOID_Y - 20, -r - 12, r + 12, LOBBY_Y + 30, r + 12);
+        AABB sweepBox = new AABB(-r - 12, VOID_Y - 20, -r - 12,
+                r + 12, LOBBY_Y + io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.HEIGHT + 6, r + 12);
         for (Entity e : level.getEntities((Entity) null, sweepBox, ent -> !(ent instanceof Player))) {
             e.discard();
         }

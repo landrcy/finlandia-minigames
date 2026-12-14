@@ -35,6 +35,7 @@ public final class FinlandiaBulletRenderer extends EntityRenderer<FinlandiaBulle
         public float yRot = 0.0f;
         public float xRot = 0.0f;
         public boolean stuck = false;
+        public float charge = 0.0f;
     }
 
     public FinlandiaBulletRenderer(EntityRendererProvider.Context context) {
@@ -54,6 +55,7 @@ public final class FinlandiaBulletRenderer extends EntityRenderer<FinlandiaBulle
         state.yRot = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
         state.xRot = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
         state.stuck = entity.isStuckInBlock();
+        state.charge = entity.getChargeLevel();
     }
 
     @Override
@@ -74,7 +76,7 @@ public final class FinlandiaBulletRenderer extends EntityRenderer<FinlandiaBulle
         if (style == FinlandiaBulletEntity.BulletStyle.CARBON_ARROW) {
             submitCarbonArrow(poseStack, submitCollector, style, stuck);
         } else {
-            submitVideoGameVfxBullet(poseStack, submitCollector, style);
+            submitVideoGameVfxBullet(poseStack, submitCollector, style, state.charge);
         }
 
         poseStack.popPose();
@@ -84,23 +86,25 @@ public final class FinlandiaBulletRenderer extends EntityRenderer<FinlandiaBulle
     private static void submitVideoGameVfxBullet(
             PoseStack poseStack,
             SubmitNodeCollector submitCollector,
-            FinlandiaBulletEntity.BulletStyle style
+            FinlandiaBulletEntity.BulletStyle style,
+            float chargeLevel
     ) {
         boolean isRail = (style == FinlandiaBulletEntity.BulletStyle.RAILGUN_SLUG);
-        float r = style.radius;
-        float slugLen = style.length;
-        // Long video-game tracer streak length behind the pointed slug
+        float c = isRail ? Mth.clamp(chargeLevel, 0.0f, 1.0f) : 0.0f;
+        float r = isRail ? style.radius * (1.0f + c * 2.1f) : style.radius;
+        float slugLen = isRail ? style.length * (1.0f + c * 0.65f) : style.length;
+        // Long video-game tracer streak length behind the pointed slug (massive beam on charged Railgun!)
         float streakLen = switch (style) {
             case BULLET_9MM -> 1.65f;
             case MAGNUM_429 -> 2.15f;
             case RIFLE_556 -> 2.35f;
             case SNIPER_50BMG -> 3.45f;
-            case RAILGUN_SLUG -> 4.20f;
+            case RAILGUN_SLUG -> 4.20f + c * 5.60f;
             case CARBON_ARROW -> 0.80f;
         };
 
-        // Vivid video-game yellow palette (or electric cyan for Railgun!)
-        int tipR = isRail ? 235 : 255;
+        // Vivid video-game yellow palette (or blazing white-cyan-violet overcharge beam for Railgun!)
+        int tipR = isRail ? 245 : 255;
         int tipG = 255;
         int tipB = isRail ? 255 : 215;
 
@@ -108,11 +112,11 @@ public final class FinlandiaBulletRenderer extends EntityRenderer<FinlandiaBulle
         int coreG = (style.coreRgb >> 8) & 0xFF;
         int coreB = style.coreRgb & 0xFF;
 
-        int trailR = (style.trailRgb >> 16) & 0xFF;
-        int trailG = (style.trailRgb >> 8) & 0xFF;
-        int trailB = style.trailRgb & 0xFF;
+        int trailR = isRail ? Mth.lerpInt(c, 0, 155) : ((style.trailRgb >> 16) & 0xFF);
+        int trailG = isRail ? Mth.lerpInt(c, 168, 95) : ((style.trailRgb >> 8) & 0xFF);
+        int trailB = (style.trailRgb & 0xFF);
 
-        // Layer 1: Emissive pointed 3D bullet slug + razor-sharp inner tracer ribbon
+        // Layer 1: Emissive pointed 3D bullet slug + razor-sharp inner tracer/laser ribbon
         submitCollector.submitCustomGeometry(
                 poseStack,
                 RenderTypes.entityTranslucentEmissive(WHITE_TEX),
@@ -123,34 +127,44 @@ public final class FinlandiaBulletRenderer extends EntityRenderer<FinlandiaBulle
 
                     // Aerodynamic pointed bullet nose cone (4 tapered faces meeting at white-hot tip!)
                     emitPointedNose(pose, vc, r * 0.92f, zShoulder, zTip, coreR, coreG, coreB, tipR, tipG, tipB, 255);
-                    // Vivid glowing yellow bullet slug jacket
+                    // Vivid glowing yellow bullet slug jacket (or incandescent white-cyan rail core)
                     emitBox(pose, vc, -r * 0.92f, -r * 0.92f, zBase, r * 0.92f, r * 0.92f, zShoulder, coreR, coreG, coreB, 255);
 
-                    // Crossed 4-plane tapered video-game tracer streak (visible from EVERY angle!)
+                    // Crossed 4-plane tapered video-game tracer/laser streak (visible from EVERY angle!)
                     float zTail = zBase - streakLen;
-                    emitCrossedStreak(pose, vc, r * 0.88f, r * 0.05f, zBase + 0.04f, zTail,
-                            tipR, tipG, tipB, 235,
-                            trailR, trailG, trailB, 20);
+                    emitCrossedStreak(pose, vc, r * (isRail ? 1.05f : 0.88f), r * (isRail ? 0.14f : 0.05f),
+                            zBase + 0.04f, zTail,
+                            tipR, tipG, tipB, 240,
+                            trailR, trailG, trailB, isRail ? 35 : 20);
+
+                    // Charged Railgun inner blinding white-hot laser core!
+                    if (isRail && c > 0.15f) {
+                        float innerR = r * 0.48f;
+                        emitCrossedStreak(pose, vc, innerR, innerR * 0.18f,
+                                zTip * 0.85f, zBase - streakLen * 0.85f,
+                                255, 255, 255, 255,
+                                180, 252, 255, 45);
+                    }
                 }
         );
 
-        // Layer 2: Additive luminous video-game yellow energy glow halo (RenderTypes.eyes!)
+        // Layer 2: Additive luminous video-game energy glow halo (RenderTypes.eyes!)
         submitCollector.submitCustomGeometry(
                 poseStack,
                 RenderTypes.eyes(WHITE_TEX),
                 (pose, vc) -> {
-                    float glowR = r * 2.05f;
+                    float glowR = r * (isRail ? (2.15f + c * 0.95f) : 2.05f);
                     float zTip = slugLen * 0.72f;
                     float zBase = -slugLen * 0.35f;
-                    float zGlowTail = zBase - streakLen * 0.88f;
+                    float zGlowTail = zBase - streakLen * (isRail ? 0.96f : 0.88f);
 
                     // Soft additive aura wrapping the glowing bullet head
                     emitBox(pose, vc, -glowR * 0.72f, -glowR * 0.72f, zBase, glowR * 0.72f, glowR * 0.72f, zTip,
-                            coreR, coreG, coreB, 115);
+                            coreR, coreG, coreB, isRail ? 140 : 115);
 
-                    // Wide additive golden-yellow tracer bloom fins tapering smoothly to zero
-                    emitCrossedStreak(pose, vc, glowR, r * 0.10f, zTip * 0.65f, zGlowTail,
-                            coreR, coreG, coreB, 145,
+                    // Wide additive tracer/laser bloom fins tapering smoothly to zero
+                    emitCrossedStreak(pose, vc, glowR, r * (isRail ? 0.24f : 0.10f), zTip * 0.65f, zGlowTail,
+                            coreR, coreG, coreB, isRail ? 165 : 145,
                             trailR, trailG, trailB, 0);
                 }
         );

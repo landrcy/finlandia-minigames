@@ -265,11 +265,23 @@ public final class GunGame implements FinlandiaGame {
     }
 
     private void ensureArenaBuilt(MinecraftServer server) {
-        if (arenaBuilt) {
-            return;
+        ServerLevel level = getLevel(server);
+        if (!arenaBuilt) {
+            GunGameArenaBuilder.buildInLevel(level);
+            arenaBuilt = true;
         }
-        GunGameArenaBuilder.buildInLevel(getLevel(server));
-        arenaBuilt = true;
+        if (state == State.LOBBY) {
+            GunGameArenaBuilder.buildWaitingLobby(level);
+        }
+    }
+
+    private void teleportToSkyLobby(ServerPlayer player, MinecraftServer server) {
+        ServerLevel level = getLevel(server);
+        if (level == null) return;
+        Vec3 pos = GunGameArenaBuilder.LOBBY_SPAWN;
+        player.teleportTo(level, pos.x, pos.y, pos.z, Set.of(), 0.0f, 0.0f, true);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.fallDistance = 0.0f;
     }
 
     @Override
@@ -295,7 +307,7 @@ public final class GunGame implements FinlandiaGame {
                     .append(Component.literal("Gun Game • " + gameMode.displayName).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
                     .append(Component.literal(" — First to " + getKillsToWin() + " kills wins!").withStyle(ChatFormatting.GRAY)));
         } else {
-            teleportToSpawnIndex(player, server, (participants.size() - 1) % GunGameArenaBuilder.getSpawns().size());
+            teleportToSkyLobby(player, server);
             giveLobbyKit(player);
             broadcast(server, Component.literal("🔫 " + player.getName().getString() + " joined Gun Game! (" + participants.size() + "P)")
                     .withStyle(ChatFormatting.GREEN));
@@ -475,6 +487,7 @@ public final class GunGame implements FinlandiaGame {
         lastHitBy.clear();
         List<Item> rolled = rollRandomizedMatchLadder();
 
+        GunGameArenaBuilder.clearWaitingLobby(getLevel(server));
         List<GunGameArenaBuilder.SpawnPoint> spawns = GunGameArenaBuilder.getSpawns();
         int idx = 0;
         for (UUID id : participants) {
@@ -590,15 +603,13 @@ public final class GunGame implements FinlandiaGame {
         spawnProtectedUntil.clear();
         lastHitBy.clear();
         phaseTicksRemaining = 0;
-        List<GunGameArenaBuilder.SpawnPoint> spawns = GunGameArenaBuilder.getSpawns();
-        int idx = 0;
+        GunGameArenaBuilder.buildWaitingLobby(getLevel(server));
         for (UUID id : participants) {
             ServerPlayer sp = server.getPlayerList().getPlayer(id);
             if (sp != null) {
-                teleportToSpawnIndex(sp, server, idx % spawns.size());
+                teleportToSkyLobby(sp, server);
                 giveLobbyKit(sp);
             }
-            idx++;
         }
     }
 
@@ -627,7 +638,11 @@ public final class GunGame implements FinlandiaGame {
 
             if (sp.level() == level) {
                 double horizDist = Math.hypot(sp.getX(), sp.getZ());
-                if (sp.getY() < GunGameArenaBuilder.ORIGIN_Y + 5 || horizDist > GunGameArenaBuilder.RADIUS + 5) {
+                if (state == State.LOBBY) {
+                    if (sp.getY() < GunGameArenaBuilder.LOBBY_Y - 6 || horizDist > 26.0) {
+                        teleportToSkyLobby(sp, server);
+                    }
+                } else if (sp.getY() < GunGameArenaBuilder.ORIGIN_Y + 5 || horizDist > GunGameArenaBuilder.RADIUS + 5) {
                     if (state == State.PLAYING) {
                         spawnIntoCombat(sp, server);
                     } else {

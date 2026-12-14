@@ -52,9 +52,9 @@ public final class RailgunItem extends FinlandiaGunItem {
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Electromagnetic Railgun")
                 .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA).withBold(true)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Zero-Drop Piercing Gauss Bolt • EMP Chain-Lightning • 2.1× Holo-Optic")
+                Component.literal("Charge-Up Piercing Gauss Laser • EMP Chain-Lightning • 2.1× Holo-Optic")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("Left-Click: Fire • Right-Click Hold: Holo ADS • R: Recharge")
+                Component.literal("Hold Left-Click: Charge Bigger Laser • Right-Click: Scope • R: Recharge")
                         .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.AQUA))
         )));
         return stack;

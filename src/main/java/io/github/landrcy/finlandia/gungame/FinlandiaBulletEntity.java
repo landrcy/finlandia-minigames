@@ -100,6 +100,8 @@ public final class FinlandiaBulletEntity extends Projectile {
             SynchedEntityData.defineId(FinlandiaBulletEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_STUCK =
             SynchedEntityData.defineId(FinlandiaBulletEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Float> DATA_CHARGE =
+            SynchedEntityData.defineId(FinlandiaBulletEntity.class, EntityDataSerializers.FLOAT);
 
     private static final DustParticleOptions HIT_BLOOD_MIST = new DustParticleOptions(0xC81E1E, 0.46f);
     private static final DustParticleOptions RAIL_COIL = new DustParticleOptions(0x28EEFF, 0.44f);
@@ -130,14 +132,34 @@ public final class FinlandiaBulletEntity extends Projectile {
             String weaponLabel,
             double speedMultiplier
     ) {
+        return launch(level, shooter, muzzlePos, direction, style, bodyDamage, headshotDamage, weaponLabel, speedMultiplier, 0.0f);
+    }
+
+    public static FinlandiaBulletEntity launch(
+            ServerLevel level,
+            Player shooter,
+            Vec3 muzzlePos,
+            Vec3 direction,
+            BulletStyle style,
+            float bodyDamage,
+            float headshotDamage,
+            String weaponLabel,
+            double speedMultiplier,
+            float chargeLevel
+    ) {
         FinlandiaBulletEntity bullet = new FinlandiaBulletEntity(FinlandiaEntities.BULLET, level);
         bullet.setOwner(shooter);
         bullet.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
         bullet.setBulletStyle(style);
+        float clampedCharge = Mth.clamp(chargeLevel, 0.0f, 1.0f);
+        bullet.setChargeLevel(clampedCharge);
         bullet.bodyDamage = bodyDamage;
         bullet.headshotDamage = headshotDamage;
         bullet.weaponLabel = weaponLabel;
-        bullet.piercesRemaining = style.maxPierces;
+        int bonusPierces = (style == BulletStyle.RAILGUN_SLUG)
+                ? (clampedCharge >= 0.75f ? 4 : (clampedCharge >= 0.35f ? 2 : 0))
+                : 0;
+        bullet.piercesRemaining = style.maxPierces + bonusPierces;
         bullet.maxLifeTicks = (style == BulletStyle.CARBON_ARROW) ? 80 : 32;
 
         Vec3 dir = direction.normalize();
@@ -152,6 +174,7 @@ public final class FinlandiaBulletEntity extends Projectile {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_STYLE, BulletStyle.BULLET_9MM.id);
         builder.define(DATA_STUCK, false);
+        builder.define(DATA_CHARGE, 0.0f);
     }
 
     public BulletStyle getBulletStyle() {
@@ -164,6 +187,14 @@ public final class FinlandiaBulletEntity extends Projectile {
 
     public boolean isStuckInBlock() {
         return this.entityData.get(DATA_STUCK);
+    }
+
+    public float getChargeLevel() {
+        return this.entityData.get(DATA_CHARGE);
+    }
+
+    public void setChargeLevel(float charge) {
+        this.entityData.set(DATA_CHARGE, Mth.clamp(charge, 0.0f, 1.0f));
     }
 
     private void syncOrientationFromVelocity(Vec3 vel) {
@@ -396,7 +427,10 @@ public final class FinlandiaBulletEntity extends Projectile {
     }
 
     private void triggerRailgunEmpChain(ServerLevel sl, LivingEntity primary, Vec3 hitPos, Entity owner) {
-        AABB chainBox = new AABB(hitPos, hitPos).inflate(3.8);
+        float charge = getChargeLevel();
+        double chainRadius = 3.8 + charge * 2.8;
+        float chainDmg = 4.0f + charge * 4.5f;
+        AABB chainBox = new AABB(hitPos, hitPos).inflate(chainRadius);
         List<LivingEntity> nearby = sl.getEntitiesOfClass(LivingEntity.class, chainBox,
                 e -> e != primary && e != owner && e.isAlive() && !e.isSpectator());
         for (LivingEntity chainTarget : nearby) {
@@ -407,8 +441,8 @@ public final class FinlandiaBulletEntity extends Projectile {
             chainTarget.setInvulnerableTime(0);
             chainTarget.hurtServer(sl,
                     owner instanceof Player p ? sl.damageSources().playerAttack(p) : sl.damageSources().lightningBolt(),
-                    4.0f);
-            chainTarget.addEffect(new MobEffectInstance(MobEffects.GLOWING, 50, 0, false, false, true));
+                    chainDmg);
+            chainTarget.addEffect(new MobEffectInstance(MobEffects.GLOWING, 50 + Math.round(charge * 40), 0, false, false, true));
 
             Vec3 targetCenter = chainTarget.position().add(0.0, chainTarget.getBbHeight() * 0.55, 0.0);
             for (int i = 1; i <= 8; i++) {
@@ -436,9 +470,13 @@ public final class FinlandiaBulletEntity extends Projectile {
         // Material-authentic real recorded impact SFX + custom bouncing ricochet sparks & smoke!
         boolean isWood = hitState.is(BlockTags.LOGS) || hitState.is(BlockTags.PLANKS) || hitState.is(BlockTags.FENCES);
         if (style == BulletStyle.RAILGUN_SLUG) {
-            sl.sendParticles(FinlandiaParticles.RAILGUN_PLASMA, outPos.x, outPos.y, outPos.z, 6, 0.12, 0.12, 0.12, 0.05);
-            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, outPos.x, outPos.y, outPos.z, 14, 0.18, 0.18, 0.18, 0.22);
-            sl.playSound(null, outPos.x, outPos.y, outPos.z, FinlandiaSounds.BULLET_RICOCHET, SoundSource.BLOCKS, 0.9f, 1.3f);
+            float charge = getChargeLevel();
+            int rings = Math.round(6 + charge * 10);
+            int sparks = Math.round(14 + charge * 18);
+            double spread = 0.12 + charge * 0.22;
+            sl.sendParticles(FinlandiaParticles.RAILGUN_PLASMA, outPos.x, outPos.y, outPos.z, rings, spread, spread, spread, 0.05 + charge * 0.08);
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, outPos.x, outPos.y, outPos.z, sparks, spread + 0.06, spread + 0.06, spread + 0.06, 0.22 + charge * 0.16);
+            sl.playSound(null, outPos.x, outPos.y, outPos.z, FinlandiaSounds.BULLET_RICOCHET, SoundSource.BLOCKS, 0.9f + charge * 0.4f, 1.3f - charge * 0.25f);
         } else if (style == BulletStyle.CARBON_ARROW) {
             sl.playSound(null, outPos.x, outPos.y, outPos.z,
                     isWood ? FinlandiaSounds.BULLET_IMPACT_WOOD : SoundEvents.ARROW_HIT, SoundSource.BLOCKS, 0.7f, 1.15f);
@@ -464,20 +502,27 @@ public final class FinlandiaBulletEntity extends Projectile {
     private void spawnFlightTrail(ServerLevel sl, Vec3 start, Vec3 end, BulletStyle style) {
         double dist = start.distanceTo(end);
         if (dist < 0.25) return;
+        float charge = getChargeLevel();
         double spacing = switch (style) {
-            case RAILGUN_SLUG -> 0.55;
+            case RAILGUN_SLUG -> 0.55 - charge * 0.22;
             case SNIPER_50BMG -> 0.75;
             case CARBON_ARROW -> 1.15;
             default -> 0.85;
         };
-        int steps = Math.min(14, Math.max(2, (int) (dist / spacing)));
+        int steps = Math.min(22, Math.max(2, (int) (dist / spacing)));
         for (int i = 1; i <= steps; i++) {
             Vec3 p = start.lerp(end, (double) i / steps);
             switch (style) {
                 case RAILGUN_SLUG -> {
-                    sl.sendParticles(RAIL_COIL, p.x, p.y, p.z, 1, 0.0, 0.0, 0.0, 0.0);
-                    if (i % 2 == 0) {
-                        sl.sendParticles(FinlandiaParticles.RAILGUN_PLASMA, p.x, p.y, p.z, 1, 0.01, 0.01, 0.01, 0.0);
+                    int coilCount = charge >= 0.55f ? 2 : 1;
+                    double coilSpread = charge * 0.08;
+                    sl.sendParticles(RAIL_COIL, p.x, p.y, p.z, coilCount, coilSpread, coilSpread, coilSpread, 0.0);
+                    if (charge >= 0.45f || i % 2 == 0) {
+                        int ringCount = charge >= 0.80f ? 2 : 1;
+                        sl.sendParticles(FinlandiaParticles.RAILGUN_PLASMA, p.x, p.y, p.z, ringCount, coilSpread * 0.8, coilSpread * 0.8, coilSpread * 0.8, charge * 0.02);
+                    }
+                    if (charge >= 0.65f && i % 3 == 0) {
+                        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 2, 0.12, 0.12, 0.12, 0.08);
                     }
                 }
                 case SNIPER_50BMG -> {

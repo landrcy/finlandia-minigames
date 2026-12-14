@@ -103,7 +103,12 @@ public final class GunScopeHudRenderer {
         }
 
         // 3. Full-Screen Clean Scoped Optics (Barrett .50 BMG & Electromagnetic Railgun)
+        float railCharge = gun.isChargeFire() ? GunClientState.getLocalRailCharge(pt) : 0.0f;
         if (ads < SCOPE_ACTIVATE_ADS) {
+            // Show compact live Railgun Charge Meter beneath crosshair when charging from hipfire!
+            if (gun.isChargeFire() && railCharge > 0.01f) {
+                renderRailgunChargeBar(graphics, mc, cx, cy + 16, railCharge, 1.0f);
+            }
             return;
         }
 
@@ -165,7 +170,7 @@ public final class GunScopeHudRenderer {
 
         if (isRail) {
             // Clean Futuristic Cyan Holographic Gauss Optic
-            int cyan = (Math.round(fade * 215.0f) << 24) | 0x30EEFF;
+            int cyan = (Math.round(fade * 215.0f) << 24) | (railCharge >= 0.95f ? 0xD880FF : 0x30EEFF);
             int cyanSoft = (Math.round(fade * 105.0f) << 24) | 0x30EEFF;
             int bright = (Math.round(fade * 255.0f) << 24) | 0xA8FFFF;
 
@@ -190,6 +195,10 @@ public final class GunScopeHudRenderer {
             graphics.fill(cx - b, cy + 14, cx - b + 9, cy + 15, cyan);
             graphics.fill(cx + b - 9, cy - 14, cx + b, cy - 13, cyan);
             graphics.fill(cx + b - 9, cy + 14, cx + b, cy + 15, cyan);
+
+            if (railCharge > 0.01f) {
+                renderRailgunChargeBar(graphics, mc, cx, cy + scopeR - 36, railCharge, fade);
+            }
 
             if (fade > 0.6f) {
                 int labelColor = (Math.round(fade * 190.0f) << 24) | 0x60F0FF;
@@ -233,5 +242,23 @@ public final class GunScopeHudRenderer {
                 graphics.text(mc.font, tag, cx - tw / 2, cy + scopeR - 18, labelColor, false);
             }
         }
+    }
+
+    private static void renderRailgunChargeBar(GuiGraphicsExtractor graphics, Minecraft mc, int cx, int by, float charge, float alpha) {
+        int barW = 76;
+        int barH = 5;
+        int bx = cx - barW / 2;
+        int bgA = Math.round(alpha * 210.0f);
+        int fgA = Math.round(alpha * 255.0f);
+        boolean overcharged = charge >= 0.96f;
+        int fillRgb = overcharged ? 0xD878FF : (charge >= 0.55f ? 0x7CF8FF : 0x28D4FF);
+
+        graphics.fill(bx - 1, by - 1, bx + barW + 1, by + barH + 1, (bgA << 24) | 0x050C14);
+        int fillW = Math.max(2, Math.round(barW * charge));
+        graphics.fill(bx, by, bx + fillW, by + barH, (fgA << 24) | fillRgb);
+
+        String lbl = overcharged ? "⚡ OVERCHARGED 100%" : ("⚡ " + Math.round(charge * 100.0f) + "%");
+        int tw = mc.font.width(lbl);
+        graphics.text(mc.font, lbl, cx - tw / 2, by + barH + 3, (fgA << 24) | fillRgb, true);
     }
 }

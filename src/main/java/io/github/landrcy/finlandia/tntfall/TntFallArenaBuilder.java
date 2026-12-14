@@ -43,7 +43,8 @@ public final class TntFallArenaBuilder {
     public static final int VOID_Y = ARENA_ORIGIN.getY() - 36;
     private static final int WIPE_RADIUS = 72;
     private static final int WIPE_MIN_Y = ARENA_ORIGIN.getY() - 45;
-    private static final int WIPE_MAX_Y = ARENA_ORIGIN.getY() + LOBBY_OFFSET_Y + 14;
+    private static final int WIPE_MAX_Y = ARENA_ORIGIN.getY() + LOBBY_OFFSET_Y
+            + io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.HEIGHT + 4;
 
     public static final Block SUPPORT_BLOCK = Blocks.TINTED_GLASS;
 
@@ -327,19 +328,7 @@ public final class TntFallArenaBuilder {
             case CLASSIC_VOLCANIC -> Blocks.STAINED_GLASS.red();
             case MEGA_RAINBOW -> Blocks.STAINED_GLASS.magenta();
         };
-        for (int dx = -6; dx <= 6; dx++) {
-            for (int dz = -6; dz <= 6; dz++) {
-                double d = Math.hypot(dx, dz);
-                if (d > 6.3) continue;
-                boolean rim = d >= 5.2;
-                setFast(level, new BlockPos(ox + dx, ly, oz + dz),
-                        (rim ? accent : Blocks.STAINED_GLASS.lightGray()).defaultBlockState());
-                if (rim) {
-                    setFast(level, new BlockPos(ox + dx, ly + 1, oz + dz), Blocks.GLASS_PANE.defaultBlockState());
-                }
-            }
-        }
-        setFast(level, new BlockPos(ox, ly, oz), Blocks.SEA_LANTERN.defaultBlockState());
+        io.github.landrcy.finlandia.hub.SkyParkourLobbyBuilder.build(level, ox, ly, oz, accent);
     }
 
     private static void placeSupportPin(ServerLevel level, BlockPos pinPos, Set<BlockPos> supportSet) {

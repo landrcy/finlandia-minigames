@@ -130,6 +130,17 @@ public abstract class GunFirstPersonRendererMixin {
         }
         poseStack.translate(breathX, breathY, 0.0f);
 
+        // 1b. Railgun electromagnetic coil charge-up hum vibration & slight braced pullback
+        if (gun.isChargeFire() && !reloading) {
+            float railC = GunClientState.getLocalRailCharge(partialTick);
+            if (railC > 0.01f) {
+                float vibeX = Mth.sin(age * 3.1f) * 0.0042f * railC;
+                float vibeY = Mth.cos(age * 3.7f) * 0.0032f * railC;
+                poseStack.translate(vibeX, vibeY, 0.026f * railC);
+                poseStack.rotateDegrees(Axis.XP, 1.8f * railC);
+            }
+        }
+
         // 2. Smooth tactical sprint low-ready pose
         if (sprint > 0.001f) {
             boolean isLongGun = (style == FinlandiaGunItem.HoldStyle.ASSAULT_RIFLE
