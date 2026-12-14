@@ -23,18 +23,18 @@ class RoundsTest {
     }
 
     @Test
-    void deckHas79ActiveAnd23VaultedPerksWith13FfaSuperRares() {
+    void deckHas73ActiveAnd29VaultedPerksWith12FfaSuperRares() {
         assertEquals(102, RoundsPerk.values().length);
         List<RoundsPerk> active2p = RoundsPerk.getActivePerks();
         List<RoundsPerk> activeFfa = RoundsPerk.getActivePerks(true);
         List<RoundsPerk> superRares = RoundsPerk.getSuperRarePerks();
         List<RoundsPerk> superRaresFfa = RoundsPerk.getSuperRarePerks(true);
         List<RoundsPerk> vaulted = RoundsPerk.getVaultedPerks();
-        assertEquals(75, active2p.size(), "Exactly 75 active upgrades should be enabled in 2P duels (63 regular + 12 Super Rare)");
-        assertEquals(79, activeFfa.size(), "Exactly 79 active upgrades should be enabled in 3+P FFA (66 regular + 13 Super Rare incl. TITAN)");
-        assertEquals(12, superRares.size(), "Exactly 12 Super Rare cursed upgrades should exist in 2P");
-        assertEquals(13, superRaresFfa.size(), "Exactly 13 Super Rare upgrades should exist in 3+P FFA (incl. Ultra-Rare TITAN)");
-        assertEquals(23, vaulted.size(), "All 23 remaining legacy upgrades should be vaulted");
+        assertEquals(69, active2p.size(), "Exactly 69 active upgrades should be enabled in 2P duels (58 regular + 11 Super Rare)");
+        assertEquals(73, activeFfa.size(), "Exactly 73 active upgrades should be enabled in 3+P FFA (61 regular + 12 Super Rare incl. TITAN)");
+        assertEquals(11, superRares.size(), "Exactly 11 Super Rare cursed upgrades should exist in 2P");
+        assertEquals(12, superRaresFfa.size(), "Exactly 12 Super Rare upgrades should exist in 3+P FFA (incl. Ultra-Rare TITAN)");
+        assertEquals(29, vaulted.size(), "All 29 vaulted upgrades (23 legacy + 6 removed pop-culture perks) should be vaulted");
 
         // v5.10.15 Ultra-Rare FFA-Only TITAN Boss Perk + v5.10.16 3 Exclusive Titan Boss Arenas
         assertTrue(RoundsPerk.TITAN.isSuperRare(), "TITAN must be Super Rare");
@@ -86,7 +86,7 @@ class RoundsTest {
         assertEquals(40.0, giantStats.effectiveMaxHealth(), 0.001, "GIANT must give 2x Max HP (40 HP = 20 hearts)");
         assertEquals(0.2, giantStats.attackSpeedMultiplier(), 0.001, "GIANT must give 5x attack cooldown (0.2x attack speed)");
 
-        // v5.10.8 + v5.10.9 + v5.10.10 perks
+        // v5.10.8 + v5.10.9 perks
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.JUGGERNAUT_CHARGE, 1), 100).juggernautChargeStacks());
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.PORTAL_GUN, 1), 100).portalGunStacks());
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.MAGNETIZER, 1), 100).magnetizerStacks());
@@ -97,16 +97,29 @@ class RoundsTest {
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.GRAPPLE_HOOK, 1), 100).grappleHookStacks());
         assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.PARRY_MASTER, 1), 100).parryMasterStacks());
 
-        // v5.10.10 Pop-Culture Perks: Kaioken, Web-Shooters, The Force, Time Stop, Blue Shell & Super Rare Domain Expansion
-        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.KAIOKEN, 1), 100).kaiokenStacks());
-        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.WEB_SHOOTER, 1), 100).webShooterStacks());
-        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.THE_FORCE, 1), 100).theForceStacks());
-        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.TIME_STOP, 1), 100).timeStopStacks());
-        assertEquals(1, RoundsPerk.computeStats(Map.of(RoundsPerk.BLUE_SHELL, 1), 100).blueShellStacks());
-        assertTrue(RoundsPerk.DOMAIN_EXPANSION.isSuperRare(), "Domain Expansion must be a Super Rare perk");
-        var domStats = RoundsPerk.computeStats(Map.of(RoundsPerk.DOMAIN_EXPANSION, 1), 100);
-        assertEquals(1, domStats.domainExpansionStacks());
-        assertEquals(15.0, domStats.effectiveMaxHealth(), 1e-6, "Domain Expansion must apply -25% Max HP (15 HP)");
+        // v5.10.17: All 6 Pop-Culture Perks removed/vaulted from all ROUNDS pools & Testing Grounds
+        List<RoundsPerk> removedPopCulture = List.of(
+                RoundsPerk.KAIOKEN,
+                RoundsPerk.WEB_SHOOTER,
+                RoundsPerk.THE_FORCE,
+                RoundsPerk.TIME_STOP,
+                RoundsPerk.BLUE_SHELL,
+                RoundsPerk.DOMAIN_EXPANSION
+        );
+        for (RoundsPerk removed : removedPopCulture) {
+            assertTrue(removed.isVaulted(), removed.getId() + " must be vaulted");
+            assertFalse(active2p.contains(removed), removed.getId() + " must NEVER appear in 2P active pool");
+            assertFalse(activeFfa.contains(removed), removed.getId() + " must NEVER appear in FFA active pool or Testing Grounds");
+            assertFalse(superRares.contains(removed), removed.getId() + " must NEVER appear in 2P Super Rare pool");
+            assertFalse(superRaresFfa.contains(removed), removed.getId() + " must NEVER appear in FFA Super Rare pool");
+        }
+        Random popRng = new Random(2026L);
+        for (int trial = 0; trial < 200; trial++) {
+            List<RoundsPerk> rolled = RoundsPerk.rollDistinctCards(4, popRng, true, true, true);
+            for (RoundsPerk removed : removedPopCulture) {
+                assertFalse(rolled.contains(removed), removed.getId() + " must NEVER roll in card drafts");
+            }
+        }
 
         assertFalse(active2p.contains(RoundsPerk.MIMIC), "Mimic is multiplayer FFA-only (3+ players)");
         assertTrue(activeFfa.contains(RoundsPerk.MIMIC), "Mimic must be active in 3+P FFA");
@@ -134,8 +147,7 @@ class RoundsTest {
                 RoundsPerk.JUGGERNAUT_TURRET,
                 RoundsPerk.GRAVITY_FLIP,
                 RoundsPerk.ONE_PUNCH_MAN,
-                RoundsPerk.MIRROR_MATCH,
-                RoundsPerk.DOMAIN_EXPANSION
+                RoundsPerk.MIRROR_MATCH
         )));
 
         Set<String> ids = new HashSet<>();

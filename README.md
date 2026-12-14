@@ -1,11 +1,14 @@
-# • finlandia • Minigames Mod (`v5.10.16`)
+# • finlandia • Minigames Mod (`v5.10.17`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **15 Active Minigames**, **Swing**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
 ## Versioning Policy (`X.Y.Z`)
-- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.15` → **`5.10.16`**).
+- **Patch (`+0.0.1`)**: Any update, fix, or tweak (`5.10.16` → **`5.10.17`**).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding/unvaulting a minigame (`5.9.5` → `5.10.0`).
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul (`4.0.0` → `5.0.0`).
+
+## What's New in `v5.10.17`
+- **Removed Pop-Culture ROUNDS Perks** — Vaulted all 6 pop-culture crossover upgrades (**Kaioken**, **Web-Shooters**, **The Force**, **Time Stop**, **Blue Shell**, and Super Rare **Domain Expansion**) so they no longer appear in ROUNDS 1v1, ROUNDS FFA, Randomize, or the Testing Grounds Perks Tester (`73` active perks in FFA / `69` active perks in 1v1; **Weeping Angel** and **One-Punch Man** remain active).
 
 ## What's New in `v5.10.16`
 - **3 Exclusive TITAN-Only Raid Boss Arenas (27 ROUNDS Arenas Total!)** — ONLY unlock once a player picks the Ultra-Rare **`TITAN`** perk (with the Titan always spawning on the dedicated North Boss Throne and all Allied Hunters lined up on the South Staging Gallery!):
