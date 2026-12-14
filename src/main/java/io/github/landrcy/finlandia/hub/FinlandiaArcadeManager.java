@@ -1027,6 +1027,12 @@ public final class FinlandiaArcadeManager {
         return !isInVoidHub(victim);
     }
 
+    public void onLivingDamage(LivingEntity entity, DamageSource source, float amount) {
+        if (classTreesGame.isActive()) {
+            classTreesGame.onLivingDamage(entity, source, amount);
+        }
+    }
+
     public boolean onAllowDeath(ServerPlayer victim, DamageSource source, float damageAmount) {
         FinlandiaGame game = resolveGameFor(victim.getUUID());
         if (game != null) {

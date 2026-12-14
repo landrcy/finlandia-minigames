@@ -44,7 +44,7 @@ public final class FinlandiaMod implements ModInitializer {
         return FabricLoader.getInstance()
                 .getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.11.1");
+                .orElse("5.11.2");
     }
 
     public static Identifier id(String path) {
@@ -284,6 +284,7 @@ public final class FinlandiaMod implements ModInitializer {
                 return false;
             }
             if (!(entity instanceof ServerPlayer sp)) {
+                ARCADE.onLivingDamage(entity, source, amount);
                 return true;
             }
             if (io.github.landrcy.finlandia.gungame.FinlandiaMeleeWeaponItem.tryConsumeKatanaParry(sp, source, amount)) {

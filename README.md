@@ -1,4 +1,4 @@
-# • finlandia • Minigames Mod (`v5.11.1`)
+# • finlandia • Minigames Mod (`v5.11.2`)
 
 A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fabric API is bundled inside the mod JAR** (no separate Fabric API download required!) AND includes **built-in Dual-Relay Online Singleplayer World Hosting** (e4mc + pure-TCP fallback, host your singleplayer world to friends with 1 click!). Features **16 Active Minigames**, including **Class Trees**, **Swing & Swarm**, **All-Games Testing Grounds**, **Gun Game**, **Unlimited-Player ROUNDS FFA**, **Kit Evolution FFA**, **Makers Wars II**, **The Pit**, **12 Bed Wars Maps**, **13 SkyWars Maps**, **Pillars of Fortune**, **TNT Fall**, and the **Organic Alpine Sakura Sky Hub**!
 
@@ -6,7 +6,12 @@ A true **single-JAR drop-in Server + Client Fabric 26.3** minigame hub — **Fab
 - **Major (`+1.0.0`, reset minor & patch to `0`)**: Brand-new major overhaul or core rewrite (`4.0.0` → `5.0.0`).
 - **Minor (`+0.1.0`, reset patch to `0`)**: Adding or unvaulting a brand-new minigame (`5.7.0` ROUNDS, `5.8.0` Kit Evolution FFA, `5.9.0` Gun Game, `5.10.0` Swing + Testing Grounds, **`5.11.0` Class Trees**).
 - **Patch (`+0.0.1`)**: Any update, new perks, new maps, balance tweak, or bug fix.
-- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.11.1`, all 123 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+- **Full Version Archive & Patch Notes (`v1.0.0` – `v5.11.2`, all 124 versions downloadable!)**: See **[CHANGELOG.md](CHANGELOG.md)** or browse all **[GitHub Releases](https://github.com/landrcy/finlandia-minigames/releases)**!
+
+## What's New in `v5.11.2` — 100% Universal Kill Tracking Fix Across All 35 Class Trees Kits!
+- **Fixed Missing Kills on Magic, Fire/Burn, Necromancer Wraiths, Launch/Fall & Void Knock-Offs**:
+  - Attached the real player attacker (`indirectMagic(player, player)`) to **Apprentice (Arcane Bolt)**, **Cryomancer (Glacial Spike)**, and **Arcanist (Chain Lightning)** spells (previously used unattributed `magic()`/`freeze()` so spell kills granted 0 kills!).
+  - Added universal damage-credit tracking (`onLivingDamage` + `resolveKiller`) for **BOTH players AND Arena Challengers**, covering **Soul Wraith minion kills**, **Pyromancer/Elementalist fire-burn ticks**, **Lumberjack/Titanfist/Heavyweight/Colossus/Monk fall-damage kills**, **Snare Traps**, **Arrows/Crossbows**, and **Void knock-offs** (including 1v1 Duel wins!), plus instant sidebar HUD sync on every kill!
 
 ## What's New in `v5.11.1` — True 3D Knuckle-Fitted Dual Brawler Gauntlets & One-Click `Unlock All Kits` Button!
 - **True 3D Knuckle-Fitted Brawler Gauntlets (Both Hands!)**:

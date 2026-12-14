@@ -41,6 +41,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -564,9 +565,13 @@ public final class ClassTreesGame implements FinlandiaGame {
                 enterFfaArena(sp);
             }
 
-            // Void safety net
+            // Void safety net — credit last attacker if knocked off while fighting!
             if (sp.getY() < ClassTreeArenaBuilder.ARENA_Y - 18.0) {
-                sendPlayerToSkyHall(sp, level);
+                if (currentlyInArena) {
+                    handlePlayerDefeat(sp, level.damageSources().fellOutOfWorld(), level, server);
+                } else {
+                    sendPlayerToSkyHall(sp, level);
+                }
                 continue;
             }
 
@@ -890,6 +895,7 @@ public final class ClassTreesGame implements FinlandiaGame {
 
         // Apply active melee passives (Assassin Backstab, Berserker Low-HP Fury, Champion 4th-hit KO Crit!)
         if (target instanceof LivingEntity victim && player.level() instanceof ServerLevel sl) {
+            recordDamageCredit(victim, player);
             ClassKit kit = store.getOrCreate(player.getUUID()).getSelectedKit();
             if (kit == ClassKit.SWORD_ASSASSIN) {
                 Vec3 toVictim = victim.position().subtract(player.position()).multiply(1, 0, 1);
@@ -927,6 +933,71 @@ public final class ClassTreesGame implements FinlandiaGame {
         return InteractionResult.PASS;
     }
 
+    /**
+     * Records damage credit on non-player entities (Arena Challengers!) from arrows, melee, magic, and Soul Wraiths
+     * so indirect kills (burn, fall, freeze, Wraiths, void) ALWAYS award class kills!
+     */
+    public void onLivingDamage(LivingEntity victim, DamageSource source, float amount) {
+        if (victim == null || !victim.entityTags().contains(TAG_BOT_CHALLENGER)) return;
+        MinecraftServer server = victim.level().getServer();
+        ServerPlayer attacker = resolveAttacker(source, server);
+        if (attacker != null && participants.contains(attacker.getUUID())) {
+            recordDamageCredit(victim, attacker);
+        }
+    }
+
+    private void recordDamageCredit(LivingEntity victim, ServerPlayer attacker) {
+        if (victim == null || attacker == null) return;
+        if (victim.getUUID().equals(attacker.getUUID())) return;
+        lastDamager.put(victim.getUUID(), attacker.getUUID());
+        lastDamagedTick.put(victim.getUUID(), serverTick);
+    }
+
+    private ServerPlayer resolveAttacker(DamageSource source, MinecraftServer server) {
+        if (source == null) return null;
+        Entity e = source.getEntity();
+        if (e instanceof ServerPlayer sp) {
+            return sp;
+        }
+        if (e != null && server != null) {
+            for (String tag : e.entityTags()) {
+                if (tag.startsWith(TAG_WRAITH_PREFIX)) {
+                    try {
+                        UUID ownerId = UUID.fromString(tag.substring(TAG_WRAITH_PREFIX.length()));
+                        ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
+                        if (owner != null) return owner;
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+            }
+        }
+        Entity direct = source.getDirectEntity();
+        if (direct instanceof Projectile proj && proj.getOwner() instanceof ServerPlayer sp) {
+            return sp;
+        }
+        return null;
+    }
+
+    private ServerPlayer resolveKiller(LivingEntity victim, DamageSource source, MinecraftServer server) {
+        ServerPlayer direct = resolveAttacker(source, server);
+        if (direct != null && !direct.getUUID().equals(victim.getUUID())) {
+            return direct;
+        }
+        if (server != null) {
+            UUID lastId = lastDamager.get(victim.getUUID());
+            if (lastId != null && !lastId.equals(victim.getUUID())
+                    && (serverTick - lastDamagedTick.getOrDefault(victim.getUUID(), 0L)) <= 240L) {
+                ServerPlayer sp = server.getPlayerList().getPlayer(lastId);
+                if (sp != null) return sp;
+            }
+        }
+        LivingEntity credit = victim.getKillCredit();
+        if (credit instanceof ServerPlayer sp && !sp.getUUID().equals(victim.getUUID())) {
+            return sp;
+        }
+        return null;
+    }
+
     @Override
     public boolean onAllowDamage(ServerPlayer victim, DamageSource source, float amount) {
         if (!participants.contains(victim.getUUID())) return true;
@@ -954,6 +1025,7 @@ public final class ClassTreesGame implements FinlandiaGame {
             parryUntilTick.remove(victim.getUUID());
             Entity attacker = source.getEntity();
             if (attacker instanceof LivingEntity le && victim.level() instanceof ServerLevel sl) {
+                recordDamageCredit(le, victim);
                 le.hurtServer(sl, sl.damageSources().playerAttack(victim), 5.5f);
                 sl.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY(0.6), victim.getZ(), 14, 0.4, 0.4, 0.4, 0.15);
             }
@@ -961,10 +1033,10 @@ public final class ClassTreesGame implements FinlandiaGame {
             SoundHelper.sendActionBar(victim, Component.literal("⚔ PARRY RIPOSTE! Reflected 5.5 DMG!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             return false;
         }
-        // Track last player damager for kill credit
-        if (source.getEntity() instanceof ServerPlayer attacker && !attacker.getUUID().equals(victim.getUUID())) {
-            lastDamager.put(victim.getUUID(), attacker.getUUID());
-            lastDamagedTick.put(victim.getUUID(), serverTick);
+        // Track last player damager (melee, arrows, magic, Soul Wraiths) for 100% reliable kill credit
+        ServerPlayer attacker = resolveAttacker(source, victim.level().getServer());
+        if (attacker != null && !attacker.getUUID().equals(victim.getUUID())) {
+            recordDamageCredit(victim, attacker);
         }
         return true;
     }
@@ -974,16 +1046,12 @@ public final class ClassTreesGame implements FinlandiaGame {
         if (!participants.contains(victim.getUUID())) return true;
         MinecraftServer server = victim.level().getServer();
         ServerLevel level = (ServerLevel) victim.level();
+        handlePlayerDefeat(victim, source, level, server);
+        return false;
+    }
 
-        ServerPlayer killer = null;
-        if (source.getEntity() instanceof ServerPlayer sp && !sp.getUUID().equals(victim.getUUID())) {
-            killer = sp;
-        } else if (server != null) {
-            UUID lastId = lastDamager.get(victim.getUUID());
-            if (lastId != null && (serverTick - lastDamagedTick.getOrDefault(victim.getUUID(), 0L)) <= 200L) {
-                killer = server.getPlayerList().getPlayer(lastId);
-            }
-        }
+    private void handlePlayerDefeat(ServerPlayer victim, DamageSource source, ServerLevel level, MinecraftServer server) {
+        ServerPlayer killer = resolveKiller(victim, source, server);
 
         // Check if this was a 1v1 Duel!
         boolean wasDuel = duelActive && (victim.getUUID().equals(duelPlayerA) || victim.getUUID().equals(duelPlayerB));
@@ -1013,14 +1081,16 @@ public final class ClassTreesGame implements FinlandiaGame {
                 Component.literal("Pick or evolve your Class Kit in the Sky Hall!").withStyle(ChatFormatting.GRAY),
                 4, 36, 8);
         sendPlayerToSkyHall(victim, level);
-        return false;
     }
 
     @Override
     public void onLivingDeath(LivingEntity entity, DamageSource source, MinecraftServer server) {
         if (entity == null || !entity.entityTags().contains(TAG_BOT_CHALLENGER)) return;
         arenaChallengers.remove(entity.getUUID());
-        if (source != null && source.getEntity() instanceof ServerPlayer killer && participants.contains(killer.getUUID())) {
+        ServerPlayer killer = resolveKiller(entity, source, server);
+        lastDamager.remove(entity.getUUID());
+        lastDamagedTick.remove(entity.getUUID());
+        if (killer != null && participants.contains(killer.getUUID())) {
             awardClassKills(killer, 1, entity.getName().getString());
         }
     }
@@ -1051,6 +1121,10 @@ public final class ClassTreesGame implements FinlandiaGame {
                     Component.literal("New " + kit.branch.displayName + " Evolution Branches ready in the Sky Hall!").withStyle(ChatFormatting.YELLOW),
                     5, 55, 12);
             SoundHelper.play(killer, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.15f);
+        }
+        MinecraftServer srv = killer.level().getServer();
+        if (srv != null) {
+            FinlandiaMod.getArcadeManager().syncHudToAll(srv);
         }
     }
 
@@ -1096,6 +1170,7 @@ public final class ClassTreesGame implements FinlandiaGame {
                 launchPlayer(player, flatLook.scale(1.3).add(0, 0.16, 0));
                 LivingEntity hit = raycastEnemy(level, player, 5.5, 0.8);
                 if (hit != null) {
+                    recordDamageCredit(hit, player);
                     hit.hurtServer(level, level.damageSources().playerAttack(player), 5.0f);
                     level.sendParticles(ParticleTypes.CRIT, hit.getX(), hit.getY(0.5), hit.getZ(), 10, 0.3, 0.3, 0.3, 0.15);
                 }
@@ -1177,6 +1252,7 @@ public final class ClassTreesGame implements FinlandiaGame {
                 // Guillotine Chop (+4 execute dmg under 50% HP!)
                 LivingEntity hit = raycastEnemy(level, player, 4.8, 0.95);
                 if (hit != null) {
+                    recordDamageCredit(hit, player);
                     boolean execute = hit.getHealth() <= hit.getMaxHealth() * 0.5f;
                     float dmg = execute ? 10.5f : 6.5f;
                     hit.hurtServer(level, level.damageSources().playerAttack(player), dmg);
@@ -1206,6 +1282,7 @@ public final class ClassTreesGame implements FinlandiaGame {
                 Vec3 end = hit != null ? hit.getEyePosition() : eye.add(look.scale(16.0));
                 spawnBeamParticles(level, eye.add(look.scale(0.6)), end, 0xF59E0B);
                 if (hit != null) {
+                    recordDamageCredit(hit, player);
                     hit.hurtServer(level, level.damageSources().playerAttack(player), 6.5f);
                     hit.push(look.x * 0.65, 0.25, look.z * 0.65);
                 }
@@ -1233,7 +1310,8 @@ public final class ClassTreesGame implements FinlandiaGame {
                 Vec3 end = hit != null ? hit.getEyePosition() : eye.add(look.scale(20.0));
                 spawnBeamParticles(level, eye.add(look.scale(0.6)), end, 0xA855F7);
                 if (hit != null) {
-                    hit.hurtServer(level, level.damageSources().magic(), 5.0f);
+                    recordDamageCredit(hit, player);
+                    hit.hurtServer(level, level.damageSources().indirectMagic(player, player), 5.0f);
                 }
                 SoundHelper.play(player, SoundEvents.AMETHYST_BLOCK_CHIME, 0.9f, 1.45f);
             }
@@ -1270,7 +1348,8 @@ public final class ClassTreesGame implements FinlandiaGame {
                 Vec3 end = hit != null ? hit.getEyePosition() : eye.add(look.scale(22.0));
                 spawnBeamParticles(level, eye.add(look.scale(0.6)), end, 0x38BDF8);
                 if (hit != null) {
-                    hit.hurtServer(level, level.damageSources().freeze(), 6.5f);
+                    recordDamageCredit(hit, player);
+                    hit.hurtServer(level, level.damageSources().indirectMagic(player, player), 6.5f);
                     hit.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 70, 2, true, true));
                     level.sendParticles(ParticleTypes.SNOWFLAKE, hit.getX(), hit.getY(0.6), hit.getZ(), 20, 0.5, 0.6, 0.5, 0.05);
                 }
@@ -1282,11 +1361,13 @@ public final class ClassTreesGame implements FinlandiaGame {
                 Vec3 end = first != null ? first.getEyePosition() : eye.add(look.scale(18.0));
                 spawnBeamParticles(level, eye.add(look.scale(0.6)), end, 0xC084FC);
                 if (first != null) {
-                    first.hurtServer(level, level.damageSources().magic(), 5.5f);
+                    recordDamageCredit(first, player);
+                    first.hurtServer(level, level.damageSources().indirectMagic(player, player), 5.5f);
                     int chained = 0;
                     for (LivingEntity other : findEnemiesNear(level, player, first.position(), 6.5)) {
                         if (other == first) continue;
-                        other.hurtServer(level, level.damageSources().magic(), 4.2f);
+                        recordDamageCredit(other, player);
+                        other.hurtServer(level, level.damageSources().indirectMagic(player, player), 4.2f);
                         spawnBeamParticles(level, first.getEyePosition(), other.getEyePosition(), 0xE879F9);
                         if (++chained >= 2) break;
                     }
@@ -1350,6 +1431,7 @@ public final class ClassTreesGame implements FinlandiaGame {
                 // Suplex Yoink!
                 LivingEntity target = raycastEnemy(level, player, 7.0, 1.15);
                 if (target != null) {
+                    recordDamageCredit(target, player);
                     Vec3 front = player.position().add(flatLook.scale(1.4));
                     target.teleportTo(level, front.x, front.y + 0.4, front.z, Set.of(), target.getYRot(), target.getXRot(), true);
                     target.hurtServer(level, level.damageSources().playerAttack(player), 7.5f);
@@ -1408,6 +1490,7 @@ public final class ClassTreesGame implements FinlandiaGame {
                 if (e instanceof ServerPlayer sp && !inArena.contains(sp.getUUID())) continue;
                 LivingEntity le = (LivingEntity) e;
                 ServerPlayer owner = level.getServer().getPlayerList().getPlayer(t.ownerId);
+                recordDamageCredit(le, owner);
                 le.hurtServer(level, owner != null ? level.damageSources().playerAttack(owner) : level.damageSources().generic(), 5.5f);
                 le.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 4, true, true));
                 level.playSound(null, t.pos.x, t.pos.y, t.pos.z, SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 1.0f, 0.7f);
@@ -1446,6 +1529,7 @@ public final class ClassTreesGame implements FinlandiaGame {
 
     private void damageEnemiesInRadius(ServerLevel level, ServerPlayer attacker, Vec3 center, double radius, float dmg, double horizKb, double vertKb) {
         for (LivingEntity e : findEnemiesNear(level, attacker, center, radius)) {
+            recordDamageCredit(e, attacker);
             e.hurtServer(level, level.damageSources().playerAttack(attacker), dmg);
             Vec3 push = e.position().subtract(center).multiply(1, 0, 1);
             Vec3 dir = push.lengthSqr() > 1e-4 ? push.normalize() : attacker.getLookAngle().multiply(1, 0, 1).normalize();
@@ -1458,6 +1542,7 @@ public final class ClassTreesGame implements FinlandiaGame {
 
     private void igniteEnemiesInRadius(ServerLevel level, ServerPlayer attacker, Vec3 center, double radius, int fireTicks) {
         for (LivingEntity e : findEnemiesNear(level, attacker, center, radius)) {
+            recordDamageCredit(e, attacker);
             e.igniteForTicks(fireTicks);
         }
     }
