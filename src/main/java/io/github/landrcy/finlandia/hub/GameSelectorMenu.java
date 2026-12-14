@@ -51,7 +51,7 @@ public final class GameSelectorMenu extends ChestMenu {
     public static void open(ServerPlayer player, FinlandiaArcadeManager arcade) {
         player.openMenu(new SimpleMenuProvider(
                 (syncId, inv, p) -> new GameSelectorMenu(syncId, inv, new SimpleContainer(54), player, arcade),
-                Component.literal("• finlandia • Game Selector (15 Games)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                Component.literal("• finlandia • Game Selector").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
         ));
     }
 
